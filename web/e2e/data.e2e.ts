@@ -1,4 +1,4 @@
-import { expect, test, type Browser } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { axe } from './axe';
@@ -14,6 +14,22 @@ test.use({ storageState: OWNER });
 
 async function person(browser: Browser, name: string) {
 	return newPerson(() => browser.newContext(SIGNED_OUT), name);
+}
+
+/**
+ * The workspace's tasks once all `count` of them are on the server. An
+ * import makes each parent before its subtasks, with the task's comments
+ * right after it, so the comments can arrive before the last tasks do.
+ */
+async function syncedTasks<T>(page: Page, ws: string, count: number): Promise<T[]> {
+	let rows: T[] = [];
+	await expect
+		.poll(async () => {
+			rows = (await apiCall(page, 'GET', `/workspaces/${ws}/tasks?limit=500`)).body.items;
+			return rows.length;
+		})
+		.toBe(count);
+	return rows;
 }
 
 test('a workspace exports, downloads and comes back as a new one', async ({ browser }) => {
@@ -181,11 +197,11 @@ test('issues from GitHub come in after a dry run, with their comments', async ({
 	await expect
 		.poll(async () => (await apiCall(own, 'GET', `/workspaces/${ws}/comments`)).body.items.length)
 		.toBe(4);
-	const tasks = (await apiCall(own, 'GET', `/workspaces/${ws}/tasks?limit=500`)).body.items as {
+	const tasks = await syncedTasks<{
 		id: string;
 		title: string;
 		completed_at: string | null;
-	}[];
+	}>(own, ws, 7);
 	const byTitle = new Map(tasks.map((t) => [t.title, t]));
 	expect(new Date(byTitle.get('Wiki size adjustability')!.completed_at!).toISOString()).toBe(
 		'2026-11-03T04:02:46.000Z'
@@ -258,14 +274,14 @@ test('a ClickUp file opens the column screen matched, and comes in after a dry r
 	await expect
 		.poll(async () => (await apiCall(own, 'GET', `/workspaces/${ws}/comments`)).body.items.length)
 		.toBe(2);
-	const tasks = (await apiCall(own, 'GET', `/workspaces/${ws}/tasks?limit=500`)).body.items as {
+	const tasks = await syncedTasks<{
 		id: string;
 		title: string;
 		parent_id: string | null;
 		estimate_minutes: number | null;
 		made_at: string;
 		notes: string;
-	}[];
+	}>(own, ws, 7);
 	const byTitle = new Map(tasks.map((t) => [t.title, t]));
 	const plant = byTitle.get('Plant the bulbs')!;
 	expect(byTitle.get('Order compost')!.parent_id).toBe(plant.id);
@@ -413,14 +429,14 @@ test('Todoist files come in, a project each, with sections, subtasks and repeats
 	await expect
 		.poll(async () => (await apiCall(own, 'GET', `/workspaces/${ws}/comments`)).body.items.length)
 		.toBe(2);
-	const tasks = (await apiCall(own, 'GET', `/workspaces/${ws}/tasks?limit=500`)).body.items as {
+	const tasks = await syncedTasks<{
 		id: string;
 		title: string;
 		parent_id: string | null;
 		recurrence: string | null;
 		recurrence_mode: string;
 		due_time: string | null;
-	}[];
+	}>(own, ws, 10);
 	const byTitle = new Map(tasks.map((t) => [t.title, t]));
 	const gate = byTitle.get('Fix the gate')!;
 	expect(byTitle.get('Buy hinges')!.parent_id).toBe(gate.id);
@@ -482,13 +498,13 @@ test('monday.com boards come in, a project each, with groups, subitems and updat
 	await expect
 		.poll(async () => (await apiCall(own, 'GET', `/workspaces/${ws}/comments`)).body.items.length)
 		.toBe(3);
-	const tasks = (await apiCall(own, 'GET', `/workspaces/${ws}/tasks?limit=500`)).body.items as {
+	const tasks = await syncedTasks<{
 		id: string;
 		title: string;
 		parent_id: string | null;
 		start_date: string | null;
 		due_date: string | null;
-	}[];
+	}>(own, ws, 10);
 	const byTitle = new Map(tasks.map((t) => [t.title, t]));
 	const seeds = byTitle.get('Order seeds')!;
 	expect([seeds.start_date, seeds.due_date]).toEqual(['2026-11-07', '2026-11-08']);
