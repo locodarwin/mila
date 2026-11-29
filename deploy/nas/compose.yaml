@@ -8,7 +8,7 @@ services:
     restart: unless-stopped
     # The user Mila runs as, who must own the data folder. Left out, it is the
     # image's own (65532); TrueNAS's apps user is "568:568", and on UGREEN it
-    # is the data folder's owner, usually "1000:1000".
+    # is the data folder's owner, such as "1000:10".
     # user: "568:568"
     # Mila needs no privileges and writes only to /data, and to /tmp for
     # large uploads on their way in.

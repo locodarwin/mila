@@ -181,7 +181,7 @@ Mila says in its log once the certificate is ready, or why it is not: most often
 
 ## Option 4: a NAS
 
-Mila runs in the container app of a NAS, with its data in a folder of the NAS's, using `deploy/nas/compose.yaml`. The NAS's own reverse proxy, where it has one, gives it a domain and HTTPS; without one, Mila answers on port 8080 on your network, where only email links sign in, since passkeys need a domain and HTTPS. Each of these is written from the NAS's own documentation, or for UGREEN from a working UGOS setup, and none has been tried on its NAS yet; say if a step differs.
+Mila runs in the container app of a NAS, with its data in a folder of the NAS's, using `deploy/nas/compose.yaml`. The NAS's own reverse proxy, where it has one, gives it a domain and HTTPS; without one, Mila answers on port 8080 on your network, where only email links sign in, since passkeys need a domain and HTTPS. UGREEN's steps were followed on a UGREEN NAS (UGOS Pro) in November 2026; the others are written from each NAS's own documentation and have not been tried on it yet, so say if a step differs.
 
 Behind a reverse proxy, Mila needs to know the proxy's address, as in option 2, to tell visitors apart for its sign-in limits and the security log. The NAS files trust no one until told, since every container on the NAS, and on some networks other computers too, would otherwise be believed. Once the proxy works, open Mila through it once; Mila's log then says "a request came through a proxy that MILA_TRUSTED_PROXIES does not name", with the address after `proxy=`. Set `MILA_TRUSTED_PROXIES` to that address and start Mila again. Until then nothing breaks, but everyone coming through the proxy shares one sign-in limit. If the proxy's address ever changes, the log says so again.
 
@@ -217,9 +217,9 @@ Behind a reverse proxy, Mila needs to know the proxy's address, as in option 2, 
 This follows the usual way of running apps on a UGREEN NAS: each app is a Project in the Docker app, its compose file kept in `docker/compose/<app>` and its data in `docker/appdata/<app>`, with Nginx Proxy Manager in front on a shared Docker network named `proxy`, holding the certificate. If you don't run a proxy yet, leave out the network changes in step 3 and Mila answers on port 8080 on your network.
 
 1. In File Manager, make the folders `docker/compose/mila` and `docker/appdata/mila` (`/volume1/docker/...`; check the `docker` shared folder's path if your pool is elsewhere). The Docker app won't make a missing folder for you: Deploy fails with "NAS path not found".
-2. Find who owns `appdata/mila`. On UGOS the first account is usually 1000:1000; by SSH, `id <your user>` says for certain. Mila runs as that user, set in step 3, so it can write its data.
+2. Find who owns `appdata/mila`: by SSH, `ls -lnd` followed by the folder's full path (from step 1) gives the user and group as numbers, such as `1000 10`. Mila runs as that user, set in step 3, so it can write its data.
 3. In the Docker app, Project, Create: name it `mila`, set its path to `/volume1/docker/compose/mila`, and paste `deploy/nas/compose.yaml`, with these changes:
-   - `user: "1000:1000"` uncommented, with the owner from step 2;
+   - `user: "1000:10"` uncommented, with the owner from step 2;
    - the volume as `/volume1/docker/appdata/mila:/data`;
    - `MILA_BASE_URL` as the address people will use, such as `https://mila.example.com`;
    - behind Nginx Proxy Manager, `container_name: mila` under the service, the `ports` lines taken out, and the shared network added:
@@ -232,14 +232,17 @@ This follows the usual way of running apps on a UGREEN NAS: each app is a Projec
        external: true
    ```
 
-   Deploy, then save the same compose text in `docker/compose/mila`, with the rest of your compose files.
+   Behind Nginx Proxy Manager, you can set `MILA_TRUSTED_PROXIES` now rather than in step 6: by SSH, `sudo docker inspect -f '{{(index .NetworkSettings.Networks "proxy").IPAddress}}' npm` gives its address on `proxy` (use your proxy container's name if it isn't `npm`).
+
+   Deploy, then check the same compose text is in `docker/compose/mila`, with the rest of your compose files, and save it there if the Docker app didn't.
 4. In Nginx Proxy Manager, Hosts, Proxy Hosts, Add Proxy Host:
    - Details: Domain Names `mila.example.com`; Scheme `http`; Forward Hostname `mila`; Forward Port `8080`; Block Common Exploits on; **Websockets Support on**, since Mila keeps every open page in step through a WebSocket.
-   - SSL: your certificate, such as a wildcard for the domain; Force SSL and HTTP/2 Support on.
+   - SSL: your certificate, such as a wildcard for the domain; Force SSL and HTTP/2 Support on. HSTS can stay off: Mila sends its own.
+   - Advanced: `client_max_body_size 260m;`, so a workspace import of up to 256 MB gets through.
 5. The setup link is in the project's log: the Docker app, Project, `mila`, the container's log.
-6. Open Mila through `https://mila.example.com` once. The log then names Nginx Proxy Manager's address on the `proxy` network (`proxy=172.20.0.2`, say): set `MILA_TRUSTED_PROXIES` to it in the compose text, as above, and deploy again. Without published ports, Mila is reached only over that network. Should Nginx Proxy Manager be made again and get another address, the log names the new one.
+6. If you didn't set `MILA_TRUSTED_PROXIES` in step 3, open Mila through `https://mila.example.com` once. The log then names Nginx Proxy Manager's address on the `proxy` network (`proxy=172.20.0.2`, say): set `MILA_TRUSTED_PROXIES` to it in the compose text, as above, and deploy again. Without published ports, Mila is reached only over that network. Should Nginx Proxy Manager be made again and get another address, the log names the new one.
 
-For use only at home and over a private network such as Tailscale, an internal name such as `mila.int.example.com` works the same way, as long as the certificate covers it: passkeys need the domain and HTTPS, not a public address. If uploading a file or importing an export fails with "413 Request Entity Too Large", add `client_max_body_size 100m;` under the proxy host's Advanced tab. Everything Mila keeps, its nightly backups included, is in `appdata/mila`: back that folder up with the NAS.
+For use only at home and over a private network such as Tailscale, an internal name such as `mila.int.example.com` works the same way, as long as the certificate covers it and your own DNS answers for it: passkeys need the domain and HTTPS, not a public address. If your router forwards a port to Nginx Proxy Manager for some other app, anyone who sends Mila's name to your public address reaches Mila too, even with no public record for the name; an access list keeps it home-only. In Nginx Proxy Manager, Access Lists, add one that allows your network (such as `192.168.1.0/24`) and your tailnet (`100.64.0.0/10`), and choose it in the proxy host's Details; Nginx Proxy Manager denies everyone else. Settings, Security, Recent activity then shows your own addresses, never a Docker one, when the proxy is trusted. Everything Mila keeps, its nightly backups included, is in `appdata/mila`: back that folder up with the NAS.
 
 ## The first account
 
