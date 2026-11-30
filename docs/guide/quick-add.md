@@ -18,9 +18,11 @@ This makes a task called "Call Dana", due tomorrow at 3 PM, in the project Work,
 
 ## Where the task goes
 
-With no project named, the task goes to the project on screen (a project, or a saved view of one project). Otherwise it goes to the Inbox. The line under the field says which. Added from My Day, it also goes into My Day.
+The Project list under the field shows where the task goes, and the line at the bottom says so too. A project named with `#` comes first. Then comes one you choose in the list, then the project on screen (a project, or a saved view of one project), and otherwise the Inbox. Added from My Day, the task also goes into My Day.
 
-Guests cannot add to the Inbox, so they should name a project or start from one. See [If you are a guest](guests.md#what-you-cannot-change).
+Choosing in the list takes a `#` project out of the text, so the two never disagree, and naming one with `#` afterwards moves the list to it. Each time quick add opens, the list starts again from the project on screen.
+
+Guests cannot add to the Inbox, so they should name a project, choose one in the list, or start from one. See [If you are a guest](guests.md#what-you-cannot-change).
 
 ## Everything it reads
 

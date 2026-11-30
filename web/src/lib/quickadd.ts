@@ -454,3 +454,29 @@ export function parseQuickAdd(input: string, ctx: QuickAddContext): Parsed {
 	out.tokens.sort((a, b) => a.start - b.start);
 	return out;
 }
+
+/**
+ * Where a quick-added task goes: a project typed with # first, then one
+ * chosen in the dialog's list ('' for the Inbox), then the project on
+ * screen; null is the Inbox, or for a guest, nowhere yet.
+ */
+export function quickAddProject(
+	typed: string | undefined,
+	picked: string | null,
+	here: string | null
+): string | null {
+	if (typed) return typed;
+	if (picked !== null) return picked || null;
+	return here;
+}
+
+/** The text without its tokens of one kind, and the spaces they leave. */
+export function withoutTokens(text: string, tokens: Token[], kind: TokenKind): string {
+	let out = text;
+	for (const t of tokens.filter((t) => t.kind === kind).sort((a, b) => b.start - a.start)) {
+		const before = out.slice(0, t.start).replace(/[ \t]+$/, '');
+		const after = out.slice(t.end).replace(/^[ \t]+/, '');
+		out = before && after ? `${before} ${after}` : before + after;
+	}
+	return out;
+}

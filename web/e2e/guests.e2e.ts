@@ -71,15 +71,30 @@ test('a guest has no inbox, and quick add asks for a project', async ({ page, br
 	const add = guest.getByRole('dialog').getByRole('textbox').first();
 	await add.fill('Nowhere to go');
 	await expect(guest.getByText('Name a project with #, or open one first.')).toBeVisible();
+	// The list has no Inbox either, and asks for a project.
+	const where = guest.getByRole('dialog').getByRole('combobox', { name: 'Project' });
+	await expect(where.locator('option:checked')).toHaveText('Choose a project');
+	await expect(where.locator('option', { hasText: 'Inbox' })).toHaveCount(0);
 	await guest.keyboard.press('Enter');
 	await expect(add).toBeVisible();
 	await expect(add).toHaveValue('Nowhere to go');
+	await expect(where).toBeFocused();
 
 	// Named, it goes there.
 	await add.fill('Somewhere to go #shared');
 	await expect(guest.locator('.foot .hint')).not.toContainText('Name a project');
-	await guest.keyboard.press('Enter');
+	await add.press('Enter');
 	await expect(guest.getByRole('status').filter({ hasText: 'to Shared garden' })).toBeVisible();
+
+	// Or chosen in the list.
+	await guest.keyboard.press('q');
+	await add.fill('Chosen instead');
+	await where.selectOption({ label: 'Shared garden' });
+	await expect(guest.locator('.foot .hint')).toContainText('to add to Shared garden');
+	await add.press('Enter');
+	await expect(
+		guest.getByRole('status').filter({ hasText: 'Added "Chosen instead" to Shared garden' })
+	).toBeVisible();
 });
 
 test('an edit the server refuses is taken back, and says so', async ({ page, browser }) => {

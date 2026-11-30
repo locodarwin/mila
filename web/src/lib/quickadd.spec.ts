@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseQuickAdd, type QuickAddContext } from './quickadd';
+import { parseQuickAdd, quickAddProject, withoutTokens, type QuickAddContext } from './quickadd';
 
 // Wednesday, 28 October 2026.
 const ctx: QuickAddContext = {
@@ -234,5 +234,24 @@ describe('parseQuickAdd', () => {
 			['repeat', 'every mon and thu'],
 			['time', '7am']
 		]);
+	});
+});
+
+describe('where a quick-added task goes', () => {
+	it('takes a typed project, then the one chosen, then the one on screen', () => {
+		expect(quickAddProject('p-work', 'p-kitchen', 'p-here')).toBe('p-work');
+		expect(quickAddProject(undefined, 'p-kitchen', 'p-here')).toBe('p-kitchen');
+		// The Inbox chosen over the project on screen.
+		expect(quickAddProject(undefined, '', 'p-here')).toBeNull();
+		expect(quickAddProject(undefined, null, 'p-here')).toBe('p-here');
+		expect(quickAddProject(undefined, null, null)).toBeNull();
+	});
+
+	it('takes a project out of the text, leaving the rest as typed', () => {
+		const drop = (text: string) => withoutTokens(text, parseQuickAdd(text, ctx).tokens, 'project');
+		expect(drop('Call Dana #work tomorrow')).toBe('Call Dana tomorrow');
+		expect(drop('#kitchen Buy tiles')).toBe('Buy tiles');
+		expect(drop('Buy tiles #kitchen')).toBe('Buy tiles');
+		expect(drop('Buy tiles !high')).toBe('Buy tiles !high');
 	});
 });

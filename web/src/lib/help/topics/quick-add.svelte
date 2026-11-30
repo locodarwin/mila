@@ -110,9 +110,20 @@
 		id="panel.close"
 		trail=" closes it without adding, as does Cancel on a touch screen."
 		otherwise="Cancel on a touch screen closes it without adding."
-	/> With no project named, the task goes to the project on screen (a project, or a saved view of one
-	project), or else to the Inbox; the line under the field says which. Added from My Day, it also goes
-	into My Day. A guest has no Inbox, so a guest names a project or opens one first.
+	/> Added from My Day, it also goes into My Day.
+</p>
+<p>
+	The Project list under the field shows where the task goes, and the line at the bottom says so
+	too. A project named with <code>#</code> comes first; then one you choose in the list; then the project
+	on screen (a project, or a saved view of one project); else the Inbox.
+</p>
+<p>
+	Choosing in the list takes a <code>#</code> project out of the text, so the two never disagree,
+	and naming one with <code>#</code> afterwards moves the list to it. Each time quick add opens, the list
+	starts again from the project on screen.
+</p>
+<p>
+	A guest has no Inbox, so a guest names a project, chooses one in the list, or opens one first.
 </p>
 
 <style>

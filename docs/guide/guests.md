@@ -49,7 +49,7 @@ The Time page shows only your own time.
 The app leaves out what a guest cannot do, so you will not find these:
 
 - Making a project, or renaming, archiving or deleting one, or editing its statuses.
-- Adding a task to the Inbox. Guests have no Inbox, and going there takes you to Projects. Quick add asks you to name a project, such as `#alpha`, or to open one first.
+- Adding a task to the Inbox. Guests have no Inbox, and going there takes you to Projects. Quick add asks you to name a project, such as `#alpha`, to choose one in its Project list, or to open one first.
 - Adding a label, or a custom field.
 - Email to task. Guests have no addresses for turning email into tasks.
 

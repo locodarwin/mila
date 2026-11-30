@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { weekStart } from '../dates';
-	import { parseQuickAdd } from '../quickadd';
+	import { parseQuickAdd, quickAddProject, withoutTokens } from '../quickadd';
 	import { TOKEN_LABELS } from '../quickaddTokens';
 	import { session } from '../session.svelte';
 	import { canOrganize } from '../roles';
@@ -13,18 +13,23 @@
 	import Button from './Button.svelte';
 	import HelpLink from './help/HelpLink.svelte';
 	import Kbd from './Kbd.svelte';
+	import ProjectSelect from './ProjectSelect.svelte';
 	import Token from './help/Token.svelte';
 
 	let dialog = $state<HTMLDialogElement>();
+	let projectSelect = $state<HTMLSelectElement>();
 	let text = $state('');
+	// The project chosen in the list ('' for the Inbox), or null while
+	// nobody has chosen one since the dialog opened.
+	let picked = $state<string | null>(null);
 	// The style guide gives it a sample workspace; the app, the one in view.
 	let { ws: sample }: { ws?: string } = $props();
 	const ws = $derived(sample ?? session.workspace?.id ?? '');
 	const replica = $derived(engine.replica(ws));
 
-	// Where the task goes when the text names no project: the project on
-	// screen (a project, or a saved view of one), else the inbox. Added
-	// from My Day, it lands in My Day too.
+	// Where the task goes when the text names no project and none is chosen:
+	// the project on screen (a project, or a saved view of one), else the
+	// inbox. Added from My Day, it lands in My Day too.
 	const here = $derived.by(() => {
 		const path = page.url.pathname;
 		const project = path.match(/^\/projects\/([^/]+)/)?.[1];
@@ -45,17 +50,24 @@
 				labels: replica?.labels() ?? [],
 				members: members.map((m) => ({ id: m.userId, name: m.name }))
 			});
-		const where = read(session.members(ws)).projectId ?? here;
+		const where = quickAddProject(read(session.members(ws)).projectId, picked, here);
 		return read(session.reachable(ws, where));
 	});
+	const where = $derived(quickAddProject(parsed.projectId, picked, here));
 	// A guest has no inbox: the task needs a project.
-	const needsProject = $derived(
-		!!session.workspace && !canOrganize(session.workspace.role) && !(parsed.projectId ?? here)
-	);
+	const guest = $derived(!!session.workspace && !canOrganize(session.workspace.role));
+	const needsProject = $derived(guest && !where);
+
+	/** A project chosen in the list takes the place of one typed, so the two never disagree. */
+	function choose(id: string) {
+		if (parsed.projectId) text = withoutTokens(text, parsed.tokens, 'project');
+		picked = id;
+	}
 
 	$effect(() => {
 		if (ui.overlay === 'quickadd' && dialog && !dialog.open) {
 			text = '';
+			picked = null;
 			dialog.showModal();
 			// autofocus is not enough when a key opened it: the key's target keeps focus.
 			dialog.querySelector('input')?.focus();
@@ -72,15 +84,20 @@
 		if (!parsed.title || !ws) return;
 		if (needsProject) {
 			toasts.error('Name a project with #, or open one first.');
+			projectSelect?.focus();
 			return;
 		}
 		const p = parsed;
+		const to = where;
 		ui.close();
 		try {
-			await quickAdd(ws, p, { projectId: here, myDayFor: inMyDay ? session.user?.id : undefined });
-			const where = p.projectId ?? here;
+			await quickAdd(
+				ws,
+				{ ...p, projectId: to ?? undefined },
+				{ projectId: to, myDayFor: inMyDay ? session.user?.id : undefined }
+			);
 			toasts.show(
-				`Added "${p.title}"${where ? ` to ${replica?.project(where)?.name ?? 'the project'}` : ' to the inbox'}`
+				`Added "${p.title}"${to ? ` to ${replica?.project(to)?.name ?? 'the project'}` : ' to the inbox'}`
 			);
 		} catch (err) {
 			toasts.error(err instanceof Error ? err.message : 'Could not add the task.');
@@ -112,6 +129,16 @@
 				<li class={t.kind}><span>{TOKEN_LABELS[t.kind]}</span> {text.slice(t.start, t.end)}</li>
 			{/each}
 		</ul>
+		<div class="where">
+			<ProjectSelect
+				{ws}
+				value={where ?? ''}
+				inbox={!guest}
+				title="Choose the project the task goes in"
+				onchange={choose}
+				bind:select={projectSelect}
+			/>
+		</div>
 		<!-- The rules beside the field: following a link closes quick add,
 		     and it opens empty again. -->
 		<details class="syntax">
@@ -139,8 +166,8 @@
 				{#if needsProject}
 					Name a project with #, or open one first.
 				{:else}
-					<Kbd command="quickadd.add" /> to add{here
-						? ` to ${replica?.project(here)?.name}`
+					<Kbd command="quickadd.add" /> to add{where
+						? ` to ${replica?.project(where)?.name ?? 'the project'}`
 						: ' to the inbox'}{inMyDay ? ' and My Day' : ''}
 				{/if}
 				<span class="esc">· <Kbd command="panel.close" /> to cancel</span>
@@ -191,6 +218,10 @@
 	input:focus-visible {
 		border-color: var(--accent);
 		box-shadow: inset 0 0 0 1px var(--accent);
+	}
+	.where {
+		display: flex;
+		min-width: 0;
 	}
 	.chips {
 		display: flex;

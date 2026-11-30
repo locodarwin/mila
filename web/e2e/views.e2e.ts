@@ -27,6 +27,49 @@ function ymd(d: Date) {
 	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+test('quick add shows where the task goes, and its list changes that', async ({
+	page,
+	isMobile
+}) => {
+	const porch = unique('Porch');
+	await newProject(page, porch);
+	const shed = unique('Shed');
+	await newProject(page, shed);
+	const open = async () => {
+		if (isMobile) await page.getByRole('button', { name: 'Add a task' }).click();
+		else await page.locator('body').press('q');
+	};
+	const dialog = page.getByRole('dialog', { name: 'Add a task' });
+	const input = dialog.getByLabel('Quick add', { exact: true });
+	const where = dialog.getByRole('combobox', { name: 'Project' });
+
+	// The project on screen, to begin with.
+	await open();
+	await expect(where.locator('option:checked')).toHaveText(shed);
+	await expect(dialog.getByText(`to add to ${shed}`)).toBeVisible();
+
+	// A project typed moves the list to it, and the hint with it.
+	await input.fill(`Sand the floor #${porch}`);
+	await expect(where.locator('option:checked')).toHaveText(porch);
+	await expect(dialog.getByText(`to add to ${porch}`)).toBeVisible();
+
+	// One chosen in the list takes the typed one out of the text.
+	await where.selectOption({ label: 'Inbox' });
+	await expect(input).toHaveValue('Sand the floor');
+	await expect(dialog.getByText('to add to the inbox')).toBeVisible();
+	await where.selectOption({ label: porch });
+	await input.press('Enter');
+	await expect(page.getByText(`Added "Sand the floor" to ${porch}`)).toBeVisible();
+
+	// Opened again, it starts from the project on screen.
+	await open();
+	await expect(where.locator('option:checked')).toHaveText(shed);
+	await input.fill('Oil the hinges');
+	await input.press('Enter');
+	await expect(page.getByText(`Added "Oil the hinges" to ${shed}`)).toBeVisible();
+	await expect(row(page, 'Oil the hinges')).toBeVisible();
+});
+
 test.describe('the keyboard', () => {
 	test.skip(({ isMobile }) => isMobile, 'phones have no keyboard shortcuts');
 
