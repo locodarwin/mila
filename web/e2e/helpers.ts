@@ -141,10 +141,16 @@ export const WORKSPACE_SETTINGS = [
 	'themes',
 	'webhooks',
 	'calendar',
-	'email',
-	'data',
-	'data/csv',
-	'data/apps'
+	'email'
+];
+
+/** Import and export's pages, under This Mila. */
+export const DATA_PAGES = [
+	'/settings/data',
+	'/settings/data/export',
+	'/settings/data/import',
+	'/settings/data/apps',
+	'/settings/data/copy'
 ];
 
 export async function saved(page: Page, key: string, value: unknown) {

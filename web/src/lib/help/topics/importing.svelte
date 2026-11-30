@@ -4,9 +4,16 @@
 
 <h2 id="dry-run" tabindex="-1">Checking first</h2>
 <p>
-	Settings, Import and export, has two ways to bring tasks in from elsewhere: a CSV file, and a file
-	from another app. Both run in your browser and show you a dry run before anything changes: how
-	many tasks would come in and where, what would be made for them, what is left out and why.
+	Settings, Import and export, is under This Mila, and each way in or out says where it comes from
+	and where it goes. You choose the workspace on each page; the one picked in Settings is only where
+	it starts.
+</p>
+<p>
+	From a spreadsheet or another app brings tasks in from a CSV file, a Mila CSV export, or a file
+	from another app. Pick where your work is now, get the file as it says, choose the workspace it
+	goes to, then check the import. It runs in your browser and shows you a dry run before anything
+	changes: how many tasks would come in and where, what would be made for them, what is left out and
+	why. Every source at a glance, at the end of the page, compares them.
 </p>
 <p>
 	An import takes up to 5,000 tasks at a time. Once you have chosen the file, it works offline, like
@@ -19,11 +26,30 @@
 	once.
 </p>
 
+<h2 id="exports" tabindex="-1">Bringing back a Mila export</h2>
+<p>
+	Bring back a Mila export reads the zip first and says what it is. A JSON export, from this Mila or
+	another, comes in whole as a new workspace that you own, under the name you give it. Your own My
+	Day, reminders and views come with it; what others wrote is credited to you, and automations
+	arrive switched off.
+</p>
+<p>
+	Mila chooses the IDs for you, and you can change them: Keep the original IDs when the workspace
+	isn't one of yours here, so links and scripts keep working, and New IDs when it is, for a second
+	copy beside it.
+</p>
+<p>
+	A CSV export can't become a workspace, but its spreadsheets can come in as projects of one you
+	have. Choose the workspace and which spreadsheets; each becomes a project of its name, or joins
+	one of that name, and Inbox.csv goes to the Inbox. Mila's own columns are matched for you. A
+	Markdown export is for other editors, and Mila can't bring it back.
+</p>
+
 <h2 id="csv" tabindex="-1">A CSV file</h2>
 <p>
-	Any spreadsheet or app that saves CSV works. After you choose the file, Mila guesses what each
-	column means from its heading, and you can change any of them. One column must be the title. Dates
-	are read as 2026-11-03.
+	Choose A CSV file under From a spreadsheet or another app. Any spreadsheet or app that saves CSV
+	works. After you choose the file, Mila guesses what each column means from its heading, and you
+	can change any of them. One column must be the title. Dates are read as 2026-11-03.
 </p>
 <p>
 	With a Project column, each row can go in the project it names, made if there is none by that
@@ -45,8 +71,8 @@
 <h2 id="github" tabindex="-1">GitHub Issues</h2>
 <p>
 	GitHub's site has no export for issues, so the file comes from GitHub's gh tool. Install it and
-	sign in, then run the command shown under Import from another app in the repository's folder. It
-	writes issues.json, which you choose on the same page.
+	sign in, then run the command shown under From a spreadsheet or another app in the repository's
+	folder. It writes issues.json, which you choose on the same page.
 </p>
 <p>
 	Each issue becomes a task, in a new project named after the repository unless you choose another
@@ -72,9 +98,9 @@
 	CSV instead.
 </p>
 <p>
-	Choose the file under Import from another app, ClickUp. It opens the same column screen as a CSV
-	file, with ClickUp's columns already matched, so a heading ClickUp renames only means choosing
-	that column by hand.
+	Choose the file under From a spreadsheet or another app, ClickUp. It opens the same column screen
+	as a CSV file, with ClickUp's columns already matched, so a heading ClickUp renames only means
+	choosing that column by hand.
 </p>
 <p>
 	Each List becomes a project named after it, and where two Spaces each have a List of the same
@@ -112,9 +138,9 @@
 	file holds one project, so export each one you want.
 </p>
 <p>
-	Choose the file under Import from another app, Asana. It opens the same column screen as a CSV
-	file, with Asana's columns already matched, so a heading Asana renames only means choosing that
-	column by hand.
+	Choose the file under From a spreadsheet or another app, Asana. It opens the same column screen as
+	a CSV file, with Asana's columns already matched, so a heading Asana renames only means choosing
+	that column by hand.
 </p>
 <p>
 	The tasks go in a project named after Asana's, or one you have of that name. A task in several
@@ -141,9 +167,9 @@
 	template, then Export as a file. The file holds one project, so export each one you want.
 </p>
 <p>
-	Choose the files under Import from another app, Todoist, all at once. Each becomes a project named
-	after its file, or goes in one you have of that name. You can put everything in one project or the
-	inbox instead.
+	Choose the files under From a spreadsheet or another app, Todoist, all at once. Each becomes a
+	project named after its file, or goes in one you have of that name. You can put everything in one
+	project or the inbox instead.
 </p>
 <p>
 	Each section becomes a status, counted as to do, in progress or done by its name, so a board shows
@@ -171,9 +197,9 @@
 	so export each one you want.
 </p>
 <p>
-	Choose the files under Import from another app, monday.com, all at once. Each board becomes a
-	project of its name, or goes in one you have of that name. You can put everything in one project
-	or the inbox instead.
+	Choose the files under From a spreadsheet or another app, monday.com, all at once. Each board
+	becomes a project of its name, or goes in one you have of that name. You can put everything in one
+	project or the inbox instead.
 </p>
 <p>
 	Each item becomes a task, and its subitems its subtasks. Each group and tag becomes a label, so
@@ -198,12 +224,12 @@
 	include subpages and files. With or without folders for subpages, the pages keep their tree.
 </p>
 <p>
-	Choose the zip under Import from another app, Notion, as it downloaded. It can be up to 500 MB,
-	and a zip that unpacks into far more than its own size is refused. Its pages go in the wiki as the
-	same tree, under a new page called Notion by default, or at the top of the workspace wiki or in a
-	project's wiki. Links between them point at the new pages, and a link to a page that is not in the
-	export becomes its text. Images and files are uploaded as the page's own, so the import needs a
-	connection; one over 25 MB is left out, and the dry run names it.
+	Choose the zip under From a spreadsheet or another app, Notion, as it downloaded. It can be up to
+	500 MB, and a zip that unpacks into far more than its own size is refused. Its pages go in the
+	wiki as the same tree, under a new page called Notion by default, or at the top of the workspace
+	wiki or in a project's wiki. Links between them point at the new pages, and a link to a page that
+	is not in the export becomes its text. Images and files are uploaded as the page's own, so the
+	import needs a connection; one over 25 MB is left out, and the dry run names it.
 </p>
 <p>
 	Each database comes in as tasks, in a project of its name, or as pages under the page it was on.
@@ -225,11 +251,11 @@
 	holds one page, without the pages under it, so export each page you want.
 </p>
 <p>
-	Choose all the files at once under Import from another app, Confluence. Each becomes a page,
-	titled with its first heading, under a new page called Confluence by default, or at the top of the
-	workspace wiki or in a project's wiki. They go side by side, in title order, since the files don't
-	say which page was under which: drag them into a tree afterwards. The dry run says when a page of
-	that title is already there; importing it again makes another.
+	Choose all the files at once under From a spreadsheet or another app, Confluence. Each becomes a
+	page, titled with its first heading, under a new page called Confluence by default, or at the top
+	of the workspace wiki or in a project's wiki. They go side by side, in title order, since the
+	files don't say which page was under which: drag them into a tree afterwards. The dry run says
+	when a page of that title is already there; importing it again makes another.
 </p>
 <p>
 	Text, headings and tables come in. Pictures and attached files are not in Confluence's Markdown,

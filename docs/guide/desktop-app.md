@@ -78,7 +78,7 @@ Each place after it has a folder in `places` there. Show its folder, in the plac
 
 Removing a place from the app keeps its work in its folder, unless you tick "Also delete its work", type the place's name, and then choose "Delete its work" again in the box your system shows (OK on Windows). Deleting cannot be undone. Removing the app itself keeps every folder.
 
-To move a workspace to a server, export it in Settings, Import and export, and import it on the server. See [Exports and imports](exports-and-imports.md). The two are not kept in step afterward.
+To move a workspace to a server, export it in Settings, Import and export, and bring it back on the server. See [Exports and imports](exports-and-imports.md). The two are not kept in step afterward.
 
 ## Quick add from anywhere
 

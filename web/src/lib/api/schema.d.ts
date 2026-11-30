@@ -459,6 +459,10 @@ export interface paths {
 		 *     by the caller, in the background; the workspace appears when it is
 		 *     complete. ids keep restores every row under its own ID, refused
 		 *     if any is already on this instance; fresh gives every row a new one.
+		 *     name, sent before the file, names the new workspace; the export's
+		 *     own name otherwise. A zip that is no JSON export (a CSV or Markdown
+		 *     export, or another app's) is refused with a message saying what to
+		 *     do with it.
 		 */
 		post: operations['startImport'];
 		delete?: never;
@@ -7296,6 +7300,8 @@ export interface operations {
 					 * @enum {string}
 					 */
 					ids?: 'keep' | 'fresh';
+					/** @description The new workspace's name, sent before the file. */
+					name?: string;
 					/** Format: binary */
 					file: string;
 				};

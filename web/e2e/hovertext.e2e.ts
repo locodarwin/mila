@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiCall, newPerson, OWNER, SIGNED_OUT, WORKSPACE_SETTINGS } from './helpers';
+import { apiCall, DATA_PAGES, newPerson, OWNER, SIGNED_OUT, WORKSPACE_SETTINGS } from './helpers';
 
 test.use({ storageState: OWNER });
 test.skip(({ isMobile }) => isMobile, 'a phone has nothing to hover with');
@@ -70,6 +70,7 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 		'/settings/security',
 		'/settings/tokens',
 		'/settings/admin',
+		...DATA_PAGES,
 		...WORKSPACE_SETTINGS.map((p) => `/settings/w/${ws}/${p}`)
 	];
 	const found: Record<string, string[]> = {};

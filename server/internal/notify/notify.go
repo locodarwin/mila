@@ -786,13 +786,14 @@ func (s *Service) WebhooksPaused(ctx context.Context, workspaceID string) {
 	}
 }
 
-// itemPath is where a notification leads in the app: the workspace's
-// Import and export settings for an export, its Webhooks settings for a
-// paused webhook, the workspace an import made, or the task.
+// itemPath is where a notification leads in the app: Import and export,
+// where the export is under Recent, for an export, the workspace's Webhooks
+// settings for a paused webhook, the workspace an import or copy went to,
+// or the task.
 func itemPath(kind, workspaceID, taskID string) string {
 	switch Kind(kind) {
 	case ExportReady:
-		return "/settings/w/" + workspaceID + "/data"
+		return "/settings/data"
 	case WebhookStopped:
 		return "/settings/w/" + workspaceID + "/webhooks"
 	}

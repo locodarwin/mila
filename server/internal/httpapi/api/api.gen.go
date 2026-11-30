@@ -6535,6 +6535,9 @@ type RequestMagicLinkJSONBody struct {
 type StartImportMultipartBody struct {
 	File openapi_types.File           `json:"file"`
 	Ids  *StartImportMultipartBodyIds `json:"ids,omitempty"`
+
+	// Name The new workspace's name, sent before the file.
+	Name *string `json:"name,omitempty"`
 }
 
 // StartImportMultipartBodyIds defines parameters for StartImport.

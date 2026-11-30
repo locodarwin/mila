@@ -8,13 +8,9 @@
 	import { session } from '../../session.svelte';
 	import { workspaceSettings, type WorkspacePage } from '../../settingsAddress';
 
-	let { to, hash }: { to: WorkspacePage | 'data/apps' | 'data/csv'; hash?: string } = $props();
+	let { to, hash }: { to: WorkspacePage; hash?: string } = $props();
 
-	function target(ws: string): string {
-		if (to === 'data/apps') return resolve('/(app)/settings/w/[ws]/data/apps', { ws });
-		if (to === 'data/csv') return resolve('/(app)/settings/w/[ws]/data/csv', { ws });
-		return workspaceSettings(ws, to);
-	}
+	const target = (ws: string) => workspaceSettings(ws, to);
 
 	let gone = false;
 	$effect(() => {

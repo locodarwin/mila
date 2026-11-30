@@ -34,37 +34,48 @@ async function syncedTasks<T>(page: Page, ws: string, count: number): Promise<T[
 
 test('a workspace exports, downloads and comes back as a new one', async ({ browser }) => {
 	test.setTimeout(60_000);
-	const { page: own, context } = await person(browser, 'Exporter');
+	const { page: own, context, workspace } = await person(browser, 'Exporter');
 	await own.goto('/settings/data');
-	await expect(own.getByRole('heading', { name: 'Export' })).toBeVisible();
+	await expect(own.getByRole('heading', { name: 'Import and export' })).toBeVisible();
+	await axe(own);
+	await own.getByRole('link', { name: /^Export… Export a workspace/ }).click();
+	await expect(own.getByRole('heading', { name: 'Export a workspace' })).toBeVisible();
+	await expect(own.getByRole('combobox', { name: 'Workspace to export' })).toHaveValue(
+		workspace.id
+	);
 	await own.getByRole('radio', { name: /^JSON/ }).check();
+	await expect(own.getByText('a JSON export (.zip) to download')).toBeVisible();
 	await own.getByRole('button', { name: /^Export / }).click();
 	await expect(own.getByText('Export started')).toBeVisible();
+	await expect(own).toHaveURL(/\/settings\/data$/);
 
-	// The list follows the export until its download is ready.
+	// Recent follows the export until its download is ready.
 	const download = own.getByRole('link', { name: /^Download JSON export of / });
 	await expect(download).toBeVisible({ timeout: 15_000 });
 	const [file] = await Promise.all([own.waitForEvent('download'), download.click()]);
 	expect(file.suggestedFilename()).toMatch(/^mila-.+-json-\d{4}-\d{2}-\d{2}\.zip$/);
 	const path = await file.path();
 
-	// The bell says so too.
+	// The bell says so too, and leads to Import and export.
 	const notes = await apiCall(own, 'GET', '/me/notifications');
-	expect(notes.body.items[0]).toMatchObject({
-		kind: 'export_ready',
-		url: expect.stringMatching(/^\/settings\/w\/[^/]+\/data$/)
-	});
+	expect(notes.body.items[0]).toMatchObject({ kind: 'export_ready', url: '/settings/data' });
 
-	// The zip goes back in with new IDs, as a workspace of its own.
+	// The zip is read first: its workspace is here, so new IDs are chosen.
 	const before = (await apiCall(own, 'GET', '/workspaces')).body.length;
-	await own.getByLabel('JSON export (.zip)').setInputFiles({
+	await own.getByRole('link', { name: /^Choose the export… / }).click();
+	await own.getByLabel('Export (.zip)').setInputFiles({
 		name: 'export.zip',
 		mimeType: 'application/zip',
 		buffer: readFileSync(path)
 	});
-	await own.getByRole('button', { name: 'Import', exact: true }).click();
+	await expect(own.getByRole('heading', { name: /^A JSON export of / })).toBeVisible();
+	await expect(own.getByRole('radio', { name: /^New IDs/ })).toBeChecked();
+	await own.getByLabel('A new workspace, named').fill('Exporter again');
+	await own.getByRole('button', { name: 'Import as a new workspace' }).click();
 	await expect(own.getByText('Import started')).toBeVisible();
-	await expect(own.getByRole('link', { name: /^Open / })).toBeVisible({ timeout: 15_000 });
+	await expect(own.getByRole('link', { name: 'Open Exporter again' })).toBeVisible({
+		timeout: 15_000
+	});
 	await expect
 		.poll(async () => (await apiCall(own, 'GET', '/workspaces')).body.length)
 		.toBe(before + 1);
@@ -72,20 +83,92 @@ test('a workspace exports, downloads and comes back as a new one', async ({ brow
 	// A finished export can be deleted; it asks twice.
 	await own.getByRole('button', { name: /^Delete JSON export/ }).click();
 	await own.getByRole('button', { name: /^Confirm delete JSON export/ }).click();
-	await expect(own.getByText('No exports yet.')).toBeVisible();
+	await expect(own.getByRole('link', { name: /^Download JSON export of / })).toHaveCount(0);
+	await context.close();
+});
+
+test("a CSV export comes back as projects; a Markdown one says it can't", async ({ browser }) => {
+	test.setTimeout(60_000);
+	const { page: own, context, workspace } = await person(browser, 'Sheets');
+	const ws = workspace.id;
+	const make = async (entity: string, body: unknown) =>
+		(await apiCall(own, 'POST', `/workspaces/${ws}/${entity}`, body)).body.id as string;
+	const porch = await make('projects', { name: 'Porch' });
+	const paint = await make('tasks', { project_id: porch, title: 'Paint the rail' });
+	await make('tasks', { project_id: porch, parent_id: paint, title: 'Buy primer' });
+	await make('tasks', { project_id: null, title: 'Call the bank' });
+	const exported = async (format: string) => {
+		const e = await apiCall(own, 'POST', `/workspaces/${ws}/exports`, { format });
+		expect(e.status).toBe(202);
+		await expect
+			.poll(
+				async () =>
+					(await apiCall(own, 'GET', '/me/exports')).body.find(
+						(x: { id: string }) => x.id === e.body.id
+					).status,
+				{ timeout: 15_000 }
+			)
+			.toBe('ready');
+		return own.evaluate(async (id) => {
+			const b = await (await fetch(`/api/v1/exports/${id}/download`)).arrayBuffer();
+			return [...new Uint8Array(b)];
+		}, e.body.id as string);
+	};
+	const personal = (await apiCall(own, 'GET', '/workspaces')).body.find(
+		(w: { isPersonal: boolean }) => w.isPersonal
+	).id as string;
+
+	await own.goto('/settings/data/import');
+	await own.getByLabel('Export (.zip)').setInputFiles({
+		name: 'sheets.zip',
+		mimeType: 'application/zip',
+		buffer: Buffer.from(await exported('csv'))
+	});
+	await expect(own.getByRole('heading', { name: 'A CSV export' })).toBeVisible();
+	await own.getByRole('combobox', { name: 'Workspace to import into' }).selectOption(personal);
+	await expect(own.getByRole('checkbox', { name: /^Porch.csv/ })).toBeChecked();
+	await expect(own.getByRole('checkbox', { name: /^Inbox.csv/ })).toBeChecked();
+	await expect(own.getByLabel('Parent ID goes to')).toHaveValue('parent');
+	await expect(own.getByLabel('Project goes to')).toHaveValue('project');
+	await own.getByRole('button', { name: 'Check the import' }).click();
+	await expect(own.getByText('3 tasks would come in')).toBeVisible();
+	await own.getByRole('button', { name: 'Import 3 tasks' }).click();
+	await expect(own.getByRole('heading', { name: 'Imported 3 tasks' })).toBeFocused();
+	let tasks: { title: string; project_id: string | null; parent_id: string | null; id: string }[] =
+		[];
+	await expect
+		.poll(async () => {
+			tasks = (await apiCall(own, 'GET', `/workspaces/${personal}/tasks?limit=500`)).body.items;
+			return tasks.length;
+		})
+		.toBe(3);
+	const rail = tasks.find((t) => t.title === 'Paint the rail')!;
+	expect(rail.project_id).not.toBeNull();
+	expect(tasks.find((t) => t.title === 'Buy primer')?.parent_id).toBe(rail.id);
+	expect(tasks.find((t) => t.title === 'Call the bank')?.project_id).toBeNull();
+
+	// A Markdown export is for other editors.
+	await own.getByLabel('Export (.zip)').setInputFiles({
+		name: 'notes.zip',
+		mimeType: 'application/zip',
+		buffer: Buffer.from(await exported('markdown'))
+	});
+	await expect(own.getByText('This is a Markdown export')).toBeVisible();
+	await expect(own.getByRole('button', { name: 'Import as a new workspace' })).toHaveCount(0);
 	await context.close();
 });
 
 test('a CSV file comes in after a dry run', async ({ browser }) => {
 	const { page: own, context } = await person(browser, 'Spreadsheet');
 	await own.goto('/settings/data/csv');
+	await expect(own).toHaveURL(/\/settings\/data\/apps\?from=csv/);
 	const csv = [
 		'Task,Due date,Tags,Priority,Status',
 		'Order paint,2026-11-08,"house, weekend",high,In progress',
 		'Measure the porch,soon,house,,',
 		',2026-11-02,,,'
 	].join('\n');
-	await own.getByLabel('CSV file').setInputFiles({
+	await own.getByLabel('Spreadsheet file (CSV)').setInputFiles({
 		name: 'Porch.csv',
 		mimeType: 'text/csv',
 		buffer: Buffer.from(csv)
@@ -111,7 +194,7 @@ test('a CSV file comes in after a dry run', async ({ browser }) => {
 	await own.getByRole('button', { name: 'Check the import' }).click();
 	await own.getByRole('button', { name: 'Import 2 tasks' }).click();
 	await expect(own.getByRole('heading', { name: 'Imported 2 tasks' })).toBeFocused();
-	await own.getByRole('link', { name: 'Open the project' }).click();
+	await own.getByRole('link', { name: 'Open the project' }).press('Enter');
 	await expect(own.getByLabel('Project name')).toHaveValue('Porch');
 	for (const title of ['Order paint', 'Measure the porch'])
 		await expect(
@@ -147,8 +230,8 @@ test('issues from GitHub come in after a dry run, with their comments', async ({
 	issues.push('not an issue');
 
 	await own.goto('/settings/data');
-	await own.getByRole('link', { name: 'import from another app' }).click();
-	await expect(own).toHaveURL(/\/settings\/w\/[^/]+\/data\/apps$/);
+	await own.getByRole('link', { name: /^Choose where it's from… / }).click();
+	await expect(own).toHaveURL(/\/settings\/data\/apps\?workspace=/);
 	await expect(own.getByRole('button', { name: 'GitHub Issues' })).toHaveAttribute(
 		'aria-pressed',
 		'true'
@@ -184,7 +267,7 @@ test('issues from GitHub come in after a dry run, with their comments', async ({
 
 	await own.getByRole('button', { name: 'Import 7 tasks' }).click();
 	await expect(own.getByRole('heading', { name: 'Imported 7 tasks' })).toBeFocused();
-	await own.getByRole('link', { name: 'Open the project' }).click();
+	await own.getByRole('link', { name: 'Open the project' }).press('Enter');
 	await expect(own.getByLabel('Project name')).toHaveValue('mila');
 	await expect(
 		own.locator('#main').getByRole('button', { name: 'Porch light flickers', exact: true })
@@ -527,7 +610,7 @@ test("Confluence's Markdown pages come in under a page of their own", async ({ b
 	const { page: own, context, workspace } = await person(browser, 'Ada');
 	await own.goto('/settings/data/apps');
 	await own.getByRole('button', { name: 'Confluence', exact: true }).click();
-	await expect(own.getByText('Export to Markdown')).toBeVisible();
+	await expect(own.getByText('Export to Markdown').first()).toBeVisible();
 	const md = (name: string, text: string) => ({
 		name,
 		mimeType: 'text/markdown',

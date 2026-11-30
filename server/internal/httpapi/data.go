@@ -153,7 +153,7 @@ func (h *handlers) StartImport(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid", "Send the export as multipart/form-data in a field named file.")
 		return
 	}
-	keep := false
+	keep, name := false, ""
 	for {
 		part, err := reader.NextPart()
 		if err != nil {
@@ -172,11 +172,15 @@ func (h *handlers) StartImport(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			continue
+		case "name":
+			b, _ := io.ReadAll(io.LimitReader(part, 1024))
+			name = string(b)
+			continue
 		case "file":
 		default:
 			continue
 		}
-		im, err := h.data.StartImport(r.Context(), a.User.ID, part, cleanFilename(part.FileName()), keep)
+		im, err := h.data.StartImportAs(r.Context(), a.User.ID, part, cleanFilename(part.FileName()), keep, name)
 		var tooBig *http.MaxBytesError
 		if errors.Is(err, ownership.ErrTooLarge) || errors.As(err, &tooBig) {
 			writeError(w, http.StatusRequestEntityTooLarge, "too_large",

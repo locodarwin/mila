@@ -1,12 +1,19 @@
 # Exports and imports
 
-Settings, Import and export is where you export a workspace and import one. It applies to the workspace picked under Workspace in Settings.
+Settings, Import and export, under This Mila, is where work comes into Mila and goes out of it. It has four ways, each saying where it comes from and where it goes:
 
-![Settings, Import and export, Import from another app: the apps Mila can import from, each with the steps for exporting from it.](images/import-apps-light.webp)
+- Export a workspace: from a workspace you're in, to a file you download.
+- Bring back a Mila export: from a Mila export, to a new workspace of yours, or, for a CSV export, projects of one you have.
+- From a spreadsheet or another app: from a CSV file or another app's file, to a workspace and a project or wiki in it.
+- Copy between your workspaces: from one workspace you're in to another, without a file in between.
+
+Each page has its own choice of workspace; the one picked under Workspace in Settings is only where it starts. Under the four ways, Recent lists your exports, imports and copies, what each was, where from and to, when, and how it went.
+
+![Settings, Import and export, From a spreadsheet or another app: where your work can come from, and for each what to do there, the file, what comes in and what stays behind.](images/import-apps-light.webp)
 
 ## Exporting
 
-Choose a format and choose Export, followed by the workspace's name. The export is made in the background on the server, so it needs a connection. You get a notification when it is ready, and you can download it for 7 days. Your exports are listed on the same page, where you can also delete them.
+Choose Export a workspace, then the workspace and a format; each format says what it holds, whether it comes back into Mila, and what it is for. Choose Export, followed by the workspace's name. The export is made in the background on the server, so it needs a connection. You get a notification when it is ready, and you can download it for 7 days from Recent, where you can also delete it.
 
 There are limits, each with its own message:
 
@@ -22,25 +29,25 @@ An export holds the workspace as you see it. A guest's export holds only the pro
 | Format | Holds | Mila can import it |
 |---|---|---|
 | JSON | Everything, the wikis too, with attachments and history | Yes |
-| CSV | A spreadsheet per project, a row per task, a column per field. Tasks in the Inbox have their own, and time logged goes in `Time logged.csv` | Not as a whole. Each spreadsheet can go through the [CSV import](#importing-a-csv-file) |
+| CSV | A spreadsheet per project, a row per task, a column per field. Tasks in the Inbox have their own, and time logged goes in `Time logged.csv` | As projects of a workspace you choose, [brought back](#bringing-back-a-csv-export) |
 | Markdown | A folder per project and for the Inbox, a file per task and per wiki page, for Obsidian or any editor | No |
 
 Each wiki in a Markdown export is a Wiki folder, with a file per page and a folder for each page's subpages. Links between pages and tasks point at their files.
 
-## Importing a JSON export
+## Bringing back a JSON export
 
-A JSON export, from this Mila or another, comes back as a new workspace that you own. It can be up to 256 MB unless whoever runs your Mila changed that. A zip that unpacks into far more than its own size, its files included, is refused. Exports Mila makes always fit.
+Choose Bring back a Mila export, then the `.zip` file. Mila reads it first and says what it is: whose export, when it was made and what it holds. A JSON export, from this Mila or another, comes back as a new workspace that you own. It can be up to 256 MB unless whoever runs your Mila changed that. A zip that unpacks into far more than its own size, its files included, is refused. Exports Mila makes always fit.
 
-1. Under Import, choose the `.zip` file.
-2. Choose how to treat IDs.
-3. Choose Import.
+1. Name the new workspace. It starts as the exported one's name.
+2. Check the IDs choice.
+3. Choose Import as a new workspace.
 
-The IDs choice:
+The IDs choice is made for you, and you can change it:
 
-- New IDs works always, even while the original workspace is still here.
-- Keep the original IDs is for moving a workspace to this Mila. It is refused if any of them is already here.
+- Keep the original IDs, chosen when the workspace isn't one of yours here: for moving a workspace to this Mila, so links, scripts and notes that name a task or page keep working. It is refused if any of them is already here.
+- New IDs, chosen when the original is still here: a second copy beside it. It always works.
 
-The import runs in the background, and the new workspace appears when it is complete.
+The import runs in the background, and the new workspace appears when it is complete. Recent shows how it went.
 
 What comes across:
 
@@ -49,15 +56,27 @@ What comes across:
 - Links and images in notes and wiki pages point at what came in with them.
 - [Automations](automations.md) come across switched off. Turn on the ones you want.
 
+A zip that isn't a JSON export gets its own answer: a CSV export can come back as projects (below), a Markdown export is for other editors and can't come back, and anything else belongs under From a spreadsheet or another app. The server says the same to a script that sends one.
+
 This is also how to move a workspace from the [desktop app](desktop-app.md) on your own computer to a server, or back: export it in one place and import it in the other. The two are not kept in step afterward.
+
+## Bringing back a CSV export
+
+A CSV export can't become a workspace, but its spreadsheets can come in as projects of one you have. Choose it under Bring back a Mila export, or as A Mila CSV export under From a spreadsheet or another app (which takes every spreadsheet in it).
+
+1. Choose the workspace it goes to.
+2. Choose which spreadsheets come in. `Time logged.csv` stays out.
+3. Check the columns, which are matched for you, then choose Check the import, and Import.
+
+Each spreadsheet becomes a project of its name, or joins one you have of that name, and `Inbox.csv` goes to the Inbox. Tasks come with their status, dates, priority, labels, subtasks, dependencies, estimates, notes and fields. Comments, checklists, attachments and wiki pages are not in a CSV export, and repeats and time logged stay out: export as JSON to keep them.
 
 ## Importing a CSV file
 
-A CSV import brings in tasks from a spreadsheet or another app, into the workspace picked under Workspace in Settings. It runs on your device, so it works offline. Choose Import a CSV file on Settings, Import and export. Guests cannot use it.
+A CSV import brings in tasks from a spreadsheet or another app, into a workspace you choose. It runs on your device, so it works offline. Choose From a spreadsheet or another app, then A CSV file. Guests cannot use it.
 
 The file can be up to 20 MB and 5,000 rows, and must have headings in its first row.
 
-1. Choose the file.
+1. Choose the file, and the workspace it goes to.
 2. Under Columns, say what each column means. Mila guesses from the headings, and from your custom fields' names, and shows sample values.
 3. Choose where rows with no project go: a new project, one you have, or the Inbox.
 4. Choose Check the import.

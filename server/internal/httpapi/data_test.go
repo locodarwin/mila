@@ -72,7 +72,7 @@ func TestYourDataOverHTTP(t *testing.T) {
 	}
 	_, page := owner.do("GET", "/me/notifications", nil)
 	items := page["items"].([]any)
-	if n := items[0].(map[string]any); n["kind"] != "export_ready" || n["url"] != "/settings/w/"+team+"/data" {
+	if n := items[0].(map[string]any); n["kind"] != "export_ready" || n["url"] != "/settings/data" {
 		t.Fatalf("notification = %v", n)
 	}
 

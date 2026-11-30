@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { settingsWorkspace } from '../../settingsWorkspace.svelte';
+	import { session } from '../../session.svelte';
 	// Confluence's import (confluenceimport.ts): the files its Export to
 	// Markdown writes, where their pages go, the dry run, and the import. The
 	// apps page loads it only when Confluence is chosen.
@@ -21,7 +22,11 @@
 	import { pageHref } from '../../wiki';
 	import Button from '../Button.svelte';
 
-	const ws = $derived(settingsWorkspace());
+	/** The workspace to import into; the one Settings is about by default. */
+	let { workspace }: { workspace?: string } = $props();
+	const ws = $derived(
+		workspace ? (session.workspaces.find((w) => w.id === workspace) ?? null) : settingsWorkspace()
+	);
 	const replica = $derived(ws ? engine.replica(ws.id) : undefined);
 	const projects = $derived(replica?.projects() ?? []);
 

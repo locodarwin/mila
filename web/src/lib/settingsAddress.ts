@@ -12,8 +12,7 @@ export type WorkspacePage =
 	| 'themes'
 	| 'webhooks'
 	| 'calendar'
-	| 'email'
-	| 'data';
+	| 'email';
 
 /** The address of a workspace's page in Settings. */
 export function workspaceSettings(ws: string, p: WorkspacePage): string {
@@ -36,7 +35,5 @@ export function workspaceSettings(ws: string, p: WorkspacePage): string {
 			return resolve('/(app)/settings/w/[ws]/calendar', { ws });
 		case 'email':
 			return resolve('/(app)/settings/w/[ws]/email', { ws });
-		case 'data':
-			return resolve('/(app)/settings/w/[ws]/data', { ws });
 	}
 }

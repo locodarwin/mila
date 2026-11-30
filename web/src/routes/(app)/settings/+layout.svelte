@@ -6,6 +6,7 @@
 	import RailIcon from '#lib/components/settings/RailIcon.svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { session } from '#lib/session.svelte.js';
+	import { settingsPick } from '#lib/settingsWorkspace.svelte.js';
 	import {
 		settingsNav,
 		workspaceSettings,
@@ -21,12 +22,11 @@
 	// the last one picked here, or else the sidebar's. Picking one changes
 	// Settings alone; the rest of the app stays where it was.
 	const routeWs = $derived(page.params.ws);
-	let chosen = $state<string | null>(null);
 	$effect(() => {
-		if (routeWs) chosen = routeWs;
+		if (routeWs) settingsPick.id = routeWs;
 	});
 	const picked = $derived(
-		session.workspaces.find((w) => w.id === (routeWs ?? chosen)) ?? session.workspace
+		session.workspaces.find((w) => w.id === (routeWs ?? settingsPick.id)) ?? session.workspace
 	);
 	const groups = $derived(
 		settingsNav({
@@ -43,7 +43,7 @@
 	);
 
 	async function pick(id: string) {
-		chosen = id;
+		settingsPick.id = id;
 		if (!routeWs) return;
 		const w = session.workspaces.find((x) => x.id === id) ?? null;
 		const offered = settingsNav({ workspace: w, local: session.local, instanceAdmin: false })
@@ -56,7 +56,7 @@
 	const section = (id: NavGroup['id']) => groups.filter((g) => g.id === id);
 	const workspaceGroups = $derived(groups.filter((g) => g.id === 'everyone' || g.id === 'yours'));
 
-	// A page stays marked on the pages under it (Import and export's CSV import).
+	// A page stays marked on the pages under it (Import and export's Export, say).
 	const here = (href: string) =>
 		page.url.pathname === href || page.url.pathname.startsWith(href + '/');
 </script>

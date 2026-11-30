@@ -80,8 +80,8 @@
 	Windows). Deleting can't be undone. Removing the app itself keeps every folder.
 </p>
 <p>
-	To move a workspace to a server, export it in Settings, Import and export, and import it on the
-	server. They aren't kept in step afterward.
+	To move a workspace to a server, export it in Settings, Import and export, and bring it back on
+	the server. They aren't kept in step afterward.
 </p>
 
 <h2 id="shortcut" tabindex="-1">Quick add from anywhere</h2>

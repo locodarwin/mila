@@ -1,7 +1,7 @@
 // Settings' pages in their three sections: about
 // you, about a workspace (the one the picker in the Workspace heading
 // chooses; its pages in two groups, for everyone in it and just yours), and
-// about this Mila. Each page has an icon, so a page never reads as a
+// about this Mila (Import and export for everyone, Admin for its admins). Each page has an icon, so a page never reads as a
 // heading. The rail draws this; roles and the desktop app's local mode leave
 // out what they cannot use, as the tabs did.
 import { resolve } from '$app/paths';
@@ -102,17 +102,24 @@ export function settingsNav({ workspace: w, local, instanceAdmin }: NavFor): Nav
 				items: [
 					...(local ? [] : [at('Calendar feeds', 'calendar')]),
 					// Guests make no tasks by email.
-					...(!local && canReceiveEmail(w.role) ? [at('Email to task', 'email')] : []),
-					at('Import and export', 'data')
+					...(!local && canReceiveEmail(w.role) ? [at('Email to task', 'email')] : [])
 				]
 			}
 		);
 	}
-	if (instanceAdmin && !local)
-		groups.push({
-			id: 'mila',
-			label: 'This Mila',
-			items: [{ label: 'Admin', icon: 'admin', href: resolve('/(app)/settings/admin') }]
-		});
+	// The desktop app's own mode has nothing of the person's own in a workspace.
+	const empty = groups.findIndex((g) => g.id === 'yours' && !g.items.length);
+	if (empty >= 0) groups.splice(empty, 1);
+	// Import and export is everyone's: each way chooses its own workspaces.
+	groups.push({
+		id: 'mila',
+		label: 'This Mila',
+		items: [
+			{ label: 'Import and export', icon: 'data', href: resolve('/(app)/settings/data') },
+			...(instanceAdmin && !local
+				? [{ label: 'Admin', icon: 'admin' as const, href: resolve('/(app)/settings/admin') }]
+				: [])
+		]
+	});
 	return groups;
 }

@@ -14,11 +14,13 @@
 	import { untrack } from 'svelte';
 	import { announce } from '../../announce.svelte';
 	import { api, call, messageOf, type Schemas } from '../../api/client';
+	import { landingIn } from '../../places.svelte';
 	import { canOrganize } from '../../roles';
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import { toasts } from '../../toasts.svelte';
 	import Button from '../Button.svelte';
+	import Crumb from './Crumb.svelte';
 
 	type Report = Schemas['CopyReport'];
 	type Job = Schemas['Copy'];
@@ -34,7 +36,8 @@
 	const query = page.url.searchParams;
 	const listed = (key: string) => (query.get(key) ?? '').split(',').filter(Boolean);
 	const first = untrack(() => {
-		const want = query.get('from') ?? start ?? session.workspace?.id ?? '';
+		const want =
+			query.get('from') ?? query.get('workspace') ?? start ?? session.workspace?.id ?? '';
 		return mine.some((w) => w.id === want) ? want : (mine[0]?.id ?? '');
 	});
 	let from = $state(first);
@@ -178,10 +181,14 @@
 		return () => clearInterval(timer);
 	});
 
+	// Out of Settings, to the workspace's last place or its first.
 	function openThere() {
-		if (!job?.toWorkspaceId) return;
-		session.select(job.toWorkspaceId);
-		void goto(resolve('/(app)'));
+		const ws = job?.toWorkspaceId;
+		if (!ws) return;
+		const to = landingIn(ws);
+		session.select(ws);
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- a place of the workspace, made from resolved paths
+		void goto(resolve('/(app)') + to.slice(1));
 	}
 
 	const n = (r: Record<string, number> | undefined, ...keys: string[]) =>
@@ -205,10 +212,7 @@
 	}
 </script>
 
-<p class="crumbs">
-	<a href={resolve('/(app)/settings/data')}>Import and export</a>
-	<span aria-hidden="true">›</span> Copy between your workspaces
-</p>
+<Crumb here="Copy between your workspaces" />
 
 <section>
 	<h2>Copy between your workspaces</h2>
@@ -492,11 +496,6 @@
 {/if}
 
 <style>
-	.crumbs {
-		font-size: var(--text-sm);
-		color: var(--text-secondary);
-	}
-	.crumbs a,
 	.link {
 		color: var(--accent-text);
 		font-weight: 550;
@@ -509,8 +508,7 @@
 		font-size: var(--text-sm);
 		cursor: pointer;
 	}
-	.link:hover,
-	.crumbs a:hover {
+	.link:hover {
 		text-decoration: underline;
 	}
 	.card {

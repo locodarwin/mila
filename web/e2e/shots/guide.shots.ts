@@ -78,7 +78,7 @@ const SHOTS: Shot[] = [
 	{ name: 'templates', take: whole((s) => `/settings/w/${s.ws}/templates`) },
 	{ name: 'themes', take: whole(() => '/settings/appearance') },
 	{ name: 'people', take: whole((s) => `/settings/w/${s.ws}/people`) },
-	{ name: 'import-apps', take: whole((s) => `/settings/w/${s.ws}/data/apps`) },
+	{ name: 'import-apps', take: whole((s) => `/settings/data/apps?workspace=${s.ws}`) },
 	{
 		name: 'palette',
 		take: async (page, s) => {

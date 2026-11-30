@@ -609,6 +609,10 @@ paths:
         by the caller, in the background; the workspace appears when it is
         complete. ids keep restores every row under its own ID, refused
         if any is already on this instance; fresh gives every row a new one.
+        name, sent before the file, names the new workspace; the export's
+        own name otherwise. A zip that is no JSON export (a CSV or Markdown
+        export, or another app's) is refused with a message saying what to
+        do with it.
       requestBody:
         required: true
         content:
@@ -618,6 +622,7 @@ paths:
               required: [file]
               properties:
                 ids: { type: string, enum: [keep, fresh], default: fresh }
+                name: { type: string, maxLength: 100, description: "The new workspace's name, sent before the file." }
                 file: { type: string, format: binary }
       responses:
         "202":

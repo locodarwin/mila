@@ -12,8 +12,7 @@
 	import ImportDone from '#lib/components/data/ImportDone.svelte';
 	import ImportPlan from '#lib/components/data/ImportPlan.svelte';
 	import DeleteAccount from '#lib/components/data/DeleteAccount.svelte';
-	import ExportList from '#lib/components/data/ExportList.svelte';
-	import ImportList from '#lib/components/data/ImportList.svelte';
+	import RecentList from '#lib/components/data/RecentList.svelte';
 	import AdminStatus from '#lib/components/admin/AdminStatus.svelte';
 	import MicrosoftMailbox from '#lib/components/admin/MicrosoftMailbox.svelte';
 	import InviteList from '#lib/components/admin/InviteList.svelte';
@@ -289,9 +288,31 @@
 			fileName: 'notes.zip',
 			keepIds: true,
 			status: 'failed',
-			error: 'This zip is not a Mila JSON export (it has no Mila manifest.json).',
+			error:
+				"This zip isn't a Mila export. To bring in work from another app, use From a spreadsheet or another app.",
 			createdAt: ago(2000),
 			finishedAt: ago(2000)
+		}
+	];
+	const demoCopies: Schemas['Copy'][] = [
+		{
+			id: 'c1',
+			fromName: 'Garden club',
+			toName: 'Personal',
+			request: { from: 'w2', to: 'w', projects: ['p'], move: true },
+			status: 'ready',
+			createdAt: ago(10),
+			finishedAt: ago(9),
+			report: {
+				copied: { task: 24, page: 3, comment: 7 },
+				left: { task_assignee: 2 },
+				credited: 4,
+				joined: [],
+				made: ['Seed swap'],
+				views: 1,
+				automations: 0,
+				moved: 1
+			}
 		}
 	];
 	const demoFields: CustomField[] = [
@@ -471,15 +492,16 @@
 <section>
 	<h2>Import and export</h2>
 	<p class="note">
-		Settings, Import and export: exports in each state (a finished one downloads; delete asks twice)
-		and imports with their report; then Settings, Profile's Delete your account, which asks for the
-		email address.
+		Settings, Import and export's Recent: exports in each state (a finished one downloads; delete
+		asks twice), imports and copies with their reports; then Settings, Profile's Delete your
+		account, which asks for the email address.
 	</p>
-	<ExportList
-		items={demoExports}
+	<RecentList
+		exports={demoExports}
+		imports={demoImports}
+		copies={demoCopies}
 		onremove={(id) => (demoExports = demoExports.filter((e) => e.id !== id))}
 	/>
-	<ImportList items={demoImports} />
 	<DeleteAccount email="shawn@example.com" ondelete={() => {}} />
 	<h3>CSV import</h3>
 	<p class="note">

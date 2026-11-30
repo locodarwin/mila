@@ -479,7 +479,10 @@ test('controls are big enough to tap', async ({ page }) => {
 		['help', () => page.goto('/help')],
 		['help topic', () => page.goto('/help/touch-gestures')],
 		['shortcut reference', () => page.goto('/help/shortcuts')],
-		['your data', () => page.goto('/settings/data')],
+		['import and export', () => page.goto('/settings/data')],
+		['export', () => page.goto('/settings/data/export')],
+		['bring back an export', () => page.goto('/settings/data/import')],
+		['copy between workspaces', () => page.goto('/settings/data/copy')],
 		['email to task', () => page.goto('/settings/email')],
 		['automations', () => page.goto('/settings/automations')],
 		[
@@ -500,7 +503,7 @@ test('controls are big enough to tap', async ({ page }) => {
 			'csv import',
 			async () => {
 				await page.goto('/settings/data/csv');
-				await page.getByLabel('CSV file').setInputFiles({
+				await page.getByLabel('Spreadsheet file (CSV)').setInputFiles({
 					name: 'taps.csv',
 					mimeType: 'text/csv',
 					buffer: Buffer.from('Title,Due date\nTap me,2026-11-03\n')

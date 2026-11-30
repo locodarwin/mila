@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { settingsWorkspace } from '../../settingsWorkspace.svelte';
 	// The CSV import's column screen, its dry run and the import, for any CSV
-	// file (Settings, Import and export, Import a CSV file) or an app's (ClickUp's,
-	// Asana's, Todoist's or monday.com's, from Import from another app), whose
+	// file or an app's (ClickUp's, Asana's, Todoist's or monday.com's, from
+	// Import and export, From a spreadsheet or another app; a Mila CSV
+	// export's, from there or Bring back a Mila export), whose
 	// dialect matches its columns first, after making the app's files one
 	// table where they are not (Todoist's and monday.com's, several at once;
 	// monday.com's are Excel, read by its own reader). The page holds the file
@@ -37,16 +38,24 @@
 		fallbackName?: string;
 		/** Whether the headings are the ones the dialect expects; a hint says when not. */
 		recognized?: (headers: string[]) => boolean;
+		/** The workspace to import into; the one Settings is about by default. */
+		workspace?: string;
+		/** Where rows naming no project go when each goes in the one it names. */
+		ownRest?: 'new' | 'inbox';
 	}
 
 	let {
 		dialect = ANY_CSV,
 		ownLabel = 'The project each row names',
 		fallbackName = 'Imported',
-		recognized = () => true
+		recognized = () => true,
+		workspace,
+		ownRest = 'new'
 	}: Props = $props();
 
-	const ws = $derived(settingsWorkspace());
+	const ws = $derived(
+		workspace ? (session.workspaces.find((w) => w.id === workspace) ?? null) : settingsWorkspace()
+	);
 	const replica = $derived(ws ? engine.replica(ws.id) : undefined);
 
 	let fileName = $state('');
@@ -71,11 +80,13 @@
 	});
 	const newProject = $derived(newName.trim() || fallbackName);
 	const destination = $derived<Destination>(
-		where === 'new' || where === 'own'
-			? { kind: 'new', name: newProject }
-			: where === 'inbox'
-				? { kind: 'inbox' }
-				: { kind: 'project', id: where }
+		where === 'own' && ownRest === 'inbox'
+			? { kind: 'inbox' }
+			: where === 'new' || where === 'own'
+				? { kind: 'new', name: newProject }
+				: where === 'inbox'
+					? { kind: 'inbox' }
+					: { kind: 'project', id: where }
 	);
 	const ownProjects = $derived(where === 'own' && byColumn);
 	// The dry run holds only for the choices it was made with.
@@ -223,7 +234,11 @@
 					<span>{ownLabel}</span>
 				</label>
 				{#if where === 'own'}
-					<p class="hint">Rows that name none go to a new project, {newProject}.</p>
+					<p class="hint">
+						Rows that name none go to {ownRest === 'inbox'
+							? 'the Inbox'
+							: `a new project, ${newProject}`}.
+					</p>
 				{/if}
 			{/if}
 			<label class="choice">

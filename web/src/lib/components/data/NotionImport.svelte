@@ -31,7 +31,11 @@
 	import CsvMapping from './CsvMapping.svelte';
 	import ImportPlan from './ImportPlan.svelte';
 
-	const ws = $derived(settingsWorkspace());
+	/** The workspace to import into; the one Settings is about by default. */
+	let { workspace }: { workspace?: string } = $props();
+	const ws = $derived(
+		workspace ? (session.workspaces.find((w) => w.id === workspace) ?? null) : settingsWorkspace()
+	);
 	const replica = $derived(ws ? engine.replica(ws.id) : undefined);
 	const projects = $derived(replica?.projects() ?? []);
 	const fields = $derived(replica?.fields() ?? []);

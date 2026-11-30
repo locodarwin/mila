@@ -396,6 +396,11 @@ export const HELP: Topic[] = [
 				keywords: ['dry run', 'limit', 'offline', 'twice', 'trash']
 			},
 			{
+				id: 'exports',
+				title: 'Bringing back a Mila export',
+				keywords: ['json', 'zip', 'export', 'restore', 'ids', 'workspace', 'markdown', 'csv export']
+			},
+			{
 				id: 'csv',
 				title: 'A CSV file',
 				keywords: [

@@ -637,9 +637,19 @@ func TestImportRefusesWhatIsNotAnExport(t *testing.T) {
 		if err := start(zipBytes(t, z, map[string]string{"manifest.json": newer})); err == nil || !strings.Contains(err.Error(), "newer Mila") {
 			t.Errorf("a newer format: %v", err)
 		}
-		csvZip := f.export("owner", ownership.CSV)
-		if err := start(zipBytes(t, csvZip, nil)); apperr.KindOf(err) != apperr.Invalid {
-			t.Errorf("a CSV export: %v", err)
+		// Mila's other exports, and other zips, are each told what to do.
+		for _, c := range []struct {
+			zip  []byte
+			want string
+		}{
+			{zipBytes(t, f.export("owner", ownership.CSV), nil), "This is a Mila CSV export"},
+			{zipBytes(t, f.export("owner", ownership.Markdown), nil), "This is a Mila Markdown export"},
+			{zipBytes(t, z, map[string]string{"manifest.json": "", "notes.md": "# Notes", "list.csv": "a,b"}), "This zip isn't a Mila export"},
+		} {
+			err := start(c.zip)
+			if apperr.KindOf(err) != apperr.Invalid || !strings.HasPrefix(err.Error(), c.want) {
+				t.Errorf("want %q: %v", c.want, err)
+			}
 		}
 		if err := start(bytes.Repeat([]byte("x"), 65<<10)); err != ownership.ErrTooLarge {
 			t.Errorf("too large: %v", err)
@@ -842,6 +852,28 @@ func TestImportBringsBackPagesAndTheirHistory(t *testing.T) {
 		must(t, err)
 		if len(versions) != 2 || versions[0].Body != "Second." || versions[1].Body != "First." {
 			t.Errorf("history after the import: %+v", versions)
+		}
+	})
+}
+
+func TestImportTakesANameForTheWorkspace(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d, 64<<20)
+		owner := f.users["owner"]
+		f.fill()
+		z := f.export("owner", ownership.JSON)
+		_, err := f.svc.StartImportAs(ctx, owner, bytes.NewReader(zipBytes(t, z, nil)), "export.zip", false, "  Home again ")
+		must(t, err)
+		_, err = f.runner.RunDue(ctx)
+		must(t, err)
+		list, err := f.svc.Imports(ctx, owner)
+		must(t, err)
+		if len(list) != 1 || list[0].Status != "ready" || list[0].WorkspaceName != "Home again" {
+			t.Fatalf("imports %+v", list)
+		}
+		if _, err := f.svc.StartImportAs(ctx, owner, bytes.NewReader(zipBytes(t, z, nil)), "export.zip", false, strings.Repeat("x", 101)); apperr.KindOf(err) != apperr.Invalid {
+			t.Errorf("a name too long: %v", err)
 		}
 	})
 }

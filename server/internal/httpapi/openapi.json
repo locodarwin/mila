@@ -951,7 +951,7 @@
           "data"
         ],
         "operationId": "startImport",
-        "description": "Uploads a JSON export's zip and imports it into a new workspace owned\nby the caller, in the background; the workspace appears when it is\ncomplete. ids keep restores every row under its own ID, refused\nif any is already on this instance; fresh gives every row a new one.\n",
+        "description": "Uploads a JSON export's zip and imports it into a new workspace owned\nby the caller, in the background; the workspace appears when it is\ncomplete. ids keep restores every row under its own ID, refused\nif any is already on this instance; fresh gives every row a new one.\nname, sent before the file, names the new workspace; the export's\nown name otherwise. A zip that is no JSON export (a CSV or Markdown\nexport, or another app's) is refused with a message saying what to\ndo with it.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -969,6 +969,11 @@
                       "fresh"
                     ],
                     "default": "fresh"
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "description": "The new workspace's name, sent before the file."
                   },
                   "file": {
                     "type": "string",

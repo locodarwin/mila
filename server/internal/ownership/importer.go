@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"strings"
 
 	"github.com/google/uuid"
@@ -70,10 +71,27 @@ type Report struct {
 	MissingFiles int `json:"missingFiles"`
 }
 
+// importJob is an import's job: its ID, and the name the person gave the
+// workspace it makes, if any (the export's own otherwise).
+type importJob struct {
+	ID   string `json:"id"`
+	Name string `json:"name,omitempty"`
+}
+
 // StartImport takes a JSON export's zip and queues its import into a new
 // workspace for the user, keeping its IDs or giving every row new ones.
 // The zip is checked enough to refuse the wrong kind of file at once.
 func (s *Service) StartImport(ctx context.Context, userID string, upload io.Reader, fileName string, keepIDs bool) (Import, error) {
+	return s.StartImportAs(ctx, userID, upload, fileName, keepIDs, "")
+}
+
+// StartImportAs is StartImport with a name for the new workspace; empty
+// keeps the export's.
+func (s *Service) StartImportAs(ctx context.Context, userID string, upload io.Reader, fileName string, keepIDs bool, name string) (Import, error) {
+	name = strings.TrimSpace(name)
+	if len([]rune(name)) > 100 {
+		return Import{}, apperr.New(apperr.Invalid, "A workspace's name can be up to 100 characters.")
+	}
 	// One upload at a time per person, held from before the upload is
 	// read: the count of imports below sees only those already queued, so
 	// uploads sent together would all pass it.
@@ -122,7 +140,7 @@ func (s *Service) StartImport(ctx context.Context, userID string, upload io.Read
 		if err := q.InsertImport(ctx, sqlitedb.InsertImportParams{ID: id, UserID: userID, FileName: fileName, KeepIds: keepIDs, Now: now}); err != nil {
 			return err
 		}
-		return jobs.Enqueue(ctx, q, jobImport, ref{ID: id}, now, now)
+		return jobs.Enqueue(ctx, q, jobImport, importJob{ID: id, Name: name}, now, now)
 	})
 	if err != nil {
 		_ = os.Remove(s.importPath(id))
@@ -182,12 +200,66 @@ func manifestOf(z *zip.Reader) (*Manifest, error) {
 	var m Manifest
 	err := readJSON(z, "manifest.json", func(*zip.File) int64 { return maxManifest }, func(r io.Reader, _ int64) error { return json.NewDecoder(r).Decode(&m) })
 	if err != nil || m.Format != FormatName {
-		return nil, apperr.New(apperr.Invalid, "This zip is not a Mila JSON export (it has no Mila manifest.json). CSV and Markdown exports cannot be imported.")
+		return nil, notAnExport(z)
 	}
 	if m.Version > FormatVersion || m.Version < 1 {
 		return nil, apperr.New(apperr.Invalid, "This export was made by a newer Mila (format %d). Update this Mila to import it.", m.Version)
 	}
 	return &m, nil
+}
+
+// Mila's other exports, told apart by their first lines: a CSV export's
+// spreadsheets start with Mila's own columns, a Markdown export's task
+// files with their ID.
+var (
+	csvExportHead      = "ID,Title,Status,Status category,"
+	markdownExportHead = "---\nid: "
+)
+
+// notAnExport says what a zip with no Mila manifest is, and what to do
+// with it: a CSV export's spreadsheets come in as projects, a Markdown
+// export doesn't come back, and anything else is for the other imports.
+func notAnExport(z *zip.Reader) error {
+	kind := ""
+	for _, f := range z.File {
+		ext := strings.ToLower(path.Ext(f.Name))
+		if ext != ".csv" && ext != ".md" {
+			continue
+		}
+		head, err := headOf(f, 64)
+		if err != nil {
+			continue
+		}
+		head = strings.TrimPrefix(head, "\ufeff")
+		switch {
+		case ext == ".csv" && strings.HasPrefix(head, csvExportHead):
+			kind = CSV
+		case ext == ".md" && strings.HasPrefix(head, markdownExportHead) && kind == "":
+			kind = Markdown
+		}
+		if kind == CSV {
+			break
+		}
+	}
+	switch kind {
+	case CSV:
+		return apperr.New(apperr.Invalid, "This is a Mila CSV export, not a JSON one, so it can't become a workspace. "+
+			"Its spreadsheets can come in as projects: choose it under Import and export, Bring back a Mila export, or import each one as a CSV file.")
+	case Markdown:
+		return apperr.New(apperr.Invalid, "This is a Mila Markdown export, made for other editors; Mila can't import it. Export the workspace as JSON to move it.")
+	}
+	return apperr.New(apperr.Invalid, "This zip isn't a Mila export. To bring in work from another app, use From a spreadsheet or another app.")
+}
+
+// headOf reads the first n bytes of a file in a zip.
+func headOf(f *zip.File, n int64) (string, error) {
+	r, err := f.Open()
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = r.Close() }()
+	b, err := io.ReadAll(io.LimitReader(r, n))
+	return string(b), err
 }
 
 // contentLimit is how many bytes workspace.json may unpack to, from what it
@@ -391,7 +463,7 @@ func skipValue(dec *json.Decoder) error {
 }
 
 func (s *Service) handleImport(ctx context.Context, payload []byte) error {
-	var r ref
+	var r importJob
 	if err := json.Unmarshal(payload, &r); err != nil {
 		return err
 	}
@@ -421,7 +493,7 @@ func (s *Service) handleImport(ctx context.Context, payload []byte) error {
 		})
 	}
 	var rep Report
-	wsID, name, err := s.runImport(ctx, im, &rep)
+	wsID, name, err := s.runImport(ctx, im, r.Name, &rep)
 	if err != nil && ctx.Err() != nil {
 		// The server is stopping: queue it again, upload and all, for the
 		// job's retry after the restart (which removes the workspace).
@@ -482,7 +554,7 @@ func (s *Service) handleImport(ctx context.Context, payload []byte) error {
 // runImport restores the upload into a new, hidden workspace and returns
 // it, with its name. On failure the workspace (if made) is the caller's to
 // remove.
-func (s *Service) runImport(ctx context.Context, im sqlitedb.Import, rep *Report) (string, string, error) {
+func (s *Service) runImport(ctx context.Context, im sqlitedb.Import, named string, rep *Report) (string, string, error) {
 	z, size, err := openZip(s.importPath(im.ID))
 	if err != nil {
 		return "", "", err
@@ -494,6 +566,9 @@ func (s *Service) runImport(ctx context.Context, im sqlitedb.Import, rep *Report
 	}
 
 	name := strings.TrimSpace(m.Workspace.Name)
+	if named != "" {
+		name = named
+	}
 	if name == "" || len([]rune(name)) > 100 {
 		name = "Imported workspace"
 	}

@@ -14,7 +14,8 @@ import {
 	SIGNED_OUT,
 	newPerson,
 	settingsWorkspace,
-	WORKSPACE_SETTINGS
+	WORKSPACE_SETTINGS,
+	DATA_PAGES
 } from './helpers';
 
 type Scheme = 'light' | 'dark';
@@ -275,7 +276,8 @@ for (const scheme of ['light', 'dark'] as const) {
 				'/settings/notifications',
 				'/settings/security',
 				'/settings/tokens',
-				'/settings/admin'
+				'/settings/admin',
+				...DATA_PAGES
 			]) {
 				test(`${path} passes axe`, async ({ page }) => {
 					await page.goto(path);
@@ -414,7 +416,7 @@ for (const scheme of ['light', 'dark'] as const) {
 					'/settings/preferences',
 					'/settings/security',
 					`/settings/w/${workspace.id}/general`,
-					`/settings/w/${workspace.id}/data`
+					`/settings/data/export?workspace=${workspace.id}`
 				]) {
 					await own.goto(path);
 					await expect(own.getByRole('heading', { name: 'Settings' })).toBeVisible();
