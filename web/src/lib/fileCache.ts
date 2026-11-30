@@ -7,7 +7,8 @@ export const FILES_CACHE = 'mila-files';
 /** Beyond this, the files held longest go first. */
 export const FILES_LIMIT = 500 * 1024 * 1024;
 
-const FILE_PATH = /^\/api\/v1\/workspaces\/([^/]+)\/attachments\/[^/]+\/file$/;
+// A task's or page's attachment, or a version of a file in Files.
+const FILE_PATH = /^\/api\/v1\/workspaces\/([^/]+)\/(?:attachments|file-versions)\/[^/]+\/file$/;
 
 export const isFilePath = (path: string) => FILE_PATH.test(path);
 

@@ -6419,7 +6419,7 @@ components:
 
     SidebarItem:
       type: string
-      enum: [inbox, today, upcoming, wiki, time, reports, views, projects]
+      enum: [inbox, today, upcoming, wiki, files, time, reports, views, projects]
 
     ThemeList:
       type: object
@@ -6898,7 +6898,7 @@ components:
       properties:
         entity:
           type: string
-          enum: [project, status, label, task, task_label, task_dependency, task_assignee, checklist_item, comment, doc_update, page, page_update, attachment, page_attachment, my_day_entry, reminder, custom_field, custom_field_value, saved_view, template, time_entry]
+          enum: [project, status, label, task, task_label, task_dependency, task_assignee, checklist_item, comment, doc_update, page, page_update, page_thread, page_comment, attachment, page_attachment, page_drawing, drawing_shape, folder, file, file_version, task_file, page_file, my_day_entry, reminder, custom_field, custom_field_value, saved_view, template, time_entry, project_time_entry, workspace_theme, automation]
         id: { type: string }
         fields:
           type: object

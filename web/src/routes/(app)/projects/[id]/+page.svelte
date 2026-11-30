@@ -10,6 +10,7 @@
 	import Kanban from '@lucide/svelte/icons/kanban';
 	import List from '@lucide/svelte/icons/list';
 	import Table2 from '@lucide/svelte/icons/table-2';
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import ChartGantt from '@lucide/svelte/icons/chart-gantt';
 	import LayoutTemplate from '@lucide/svelte/icons/layout-template';
 	import Archive from '@lucide/svelte/icons/archive';
@@ -56,11 +57,11 @@
 		}
 	}
 	// The project's tabs, in order: its tasks, its wiki, and the time on it.
-	type Tab = 'tasks' | 'wiki' | 'time';
-	const TABS: Tab[] = ['tasks', 'wiki', 'time'];
+	type Tab = 'tasks' | 'wiki' | 'files' | 'time';
+	const TABS: Tab[] = ['tasks', 'wiki', 'files', 'time'];
 	const tab = $derived.by((): Tab => {
 		const asked = page.url.searchParams.get('tab') ?? storedTab(page.params.id ?? '');
-		return asked === 'wiki' || asked === 'time' ? asked : 'tasks';
+		return asked === 'wiki' || asked === 'files' || asked === 'time' ? asked : 'tasks';
 	});
 	function showTab(id: Tab) {
 		if (!project) return;
@@ -72,6 +73,10 @@
 		const u = new URL(page.url.href);
 		u.searchParams.set('tab', id);
 		if (id === 'tasks') u.searchParams.delete('page');
+		if (id !== 'files') {
+			u.searchParams.delete('folder');
+			u.searchParams.delete('file');
+		}
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- same page, new query
 		void goto(u, { reset: false, replace: true });
 	}
@@ -79,6 +84,17 @@
 		const u = new URL(page.url.href);
 		u.searchParams.set('tab', 'wiki');
 		u.searchParams.set('page', id);
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- same page, new query
+		return goto(u, { reset: false });
+	}
+	/** Where the Files tab is, and the file open there: in the address. */
+	function goFiles(to: { folder?: string | null; file?: string | null }) {
+		const u = new URL(page.url.href);
+		u.searchParams.set('tab', 'files');
+		for (const [key, value] of Object.entries(to)) {
+			if (value) u.searchParams.set(key, value);
+			else u.searchParams.delete(key);
+		}
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- same page, new query
 		return goto(u, { reset: false });
 	}
@@ -418,6 +434,16 @@
 				onkeydown={tabKeys}><BookOpen size={15} />Project Wiki</button
 			>
 			<button
+				id="tab-files"
+				type="button"
+				role="tab"
+				aria-selected={tab === 'files'}
+				aria-controls="tabpanel"
+				tabindex={tab === 'files' ? 0 : -1}
+				onclick={() => showTab('files')}
+				onkeydown={tabKeys}><FolderOpen size={15} />Files</button
+			>
+			<button
 				id="tab-time"
 				type="button"
 				role="tab"
@@ -433,6 +459,21 @@
 				<!-- The time loads only when its tab is shown. -->
 				{#await import('#lib/components/time/ProjectTime.svelte') then { default: ProjectTime }}
 					<ProjectTime {ws} projectId={project.id} logNow={page.url.hash === '#log'} />
+				{/await}
+				<div class="fab-room" aria-hidden="true"></div>
+			</div>
+		{:else if tab === 'files'}
+			<div class="view" id="tabpanel" role="tabpanel" aria-labelledby="tab-files">
+				<!-- The files load only when their tab is shown. -->
+				{#await import('#lib/components/files/Files.svelte') then { default: Files }}
+					<Files
+						{ws}
+						projectId={project.id}
+						folder={page.url.searchParams.get('folder')}
+						file={page.url.searchParams.get('file')}
+						heading="h2"
+						go={goFiles}
+					/>
 				{/await}
 				<div class="fab-room" aria-hidden="true"></div>
 			</div>

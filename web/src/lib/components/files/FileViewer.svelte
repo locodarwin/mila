@@ -1,0 +1,577 @@
+<script lang="ts">
+	// A file open in Files: its name, where it is and its version above;
+	// the file drawn by the viewer for its kind, which loads only when a
+	// file of that kind opens; and beside it (on a phone, behind About) its
+	// details, where it is used, and its versions. Text and Markdown can be
+	// edited here, each save a new version; anything Mila can't draw gets
+	// its details and Download.
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import Download from '@lucide/svelte/icons/download';
+	import Info from '@lucide/svelte/icons/info';
+	import Link from '@lucide/svelte/icons/link';
+	import { resolve } from '$app/paths';
+	import { formatDate } from '../../dates';
+	import {
+		downloadUrl,
+		editable,
+		KIND_NAMES,
+		kindOf,
+		sizeWords,
+		versionUrl,
+		type FileKind
+	} from '../../files';
+	import { session } from '../../session.svelte';
+	import { engine } from '../../sync/engine.svelte';
+	import type { StoredFile } from '../../sync/entities';
+	import { deleteVersion, FilesError, uploadVersion } from '../../sync/files';
+	import { openTask } from '../../taskLink';
+	import { toasts } from '../../toasts.svelte';
+	import { pageHref, pageTitle } from '../../wiki';
+	import Button from '../Button.svelte';
+	import FileBadge from './FileBadge.svelte';
+
+	interface Props {
+		ws: string;
+		file: StoredFile;
+		heading?: 'h1' | 'h2';
+		/** Where the file is, in words. */
+		where: string;
+		back: () => void;
+		backLabel: string;
+		onattach: (f: StoredFile) => void;
+		ondelete: (f: StoredFile) => void;
+	}
+
+	let { ws, file, heading = 'h1', where, back, backLabel, onattach, ondelete }: Props = $props();
+	const replica = $derived(engine.replica(ws));
+	const versions = $derived(replica?.fileVersions(file.id) ?? []);
+	/** The version shown: the current one unless an older one was opened. */
+	let picked = $state<string | null>(null);
+	const version = $derived(versions.find((v) => v.id === picked) ?? versions[0] ?? null);
+	const current = $derived(version !== null && version.id === versions[0]?.id);
+	const kind = $derived<FileKind>(kindOf(file.name, version?.mime ?? ''));
+	const src = $derived(version ? versionUrl(ws, version.id) : '');
+	const links = $derived(replica?.fileLinks(file.id) ?? []);
+	const first = $derived(versions.at(-1));
+	let about = $state(false);
+	let failed = $state(false);
+	$effect(() => {
+		// Another version, another try.
+		void src;
+		failed = false;
+	});
+
+	let online = $state(navigator.onLine);
+	const away = $derived(!online || engine.state === 'offline');
+
+	const who = (id: string | undefined) => (id ? session.nameOf(ws, id) : '');
+	const when = (at: string | undefined) => (at ? formatDate(new Date(at)) : '');
+
+	function download() {
+		if (!version) return;
+		const a = document.createElement('a');
+		a.href = downloadUrl(ws, version.id);
+		a.download = file.name;
+		a.click();
+	}
+
+	let sending = $state(false);
+	/** Saves an edit as a new version, the one the file shows from now on. */
+	async function save(text: string) {
+		if (!version) return;
+		sending = true;
+		try {
+			await uploadVersion(
+				ws,
+				file.id,
+				new Blob([text], { type: version.mime || 'text/plain' }),
+				file.name
+			);
+			await engine.pull(ws);
+			picked = null;
+			toasts.show(`Saved ${file.name} as a new version`);
+		} catch (err) {
+			toasts.error(err instanceof FilesError ? err.message : 'Saving failed.');
+			throw err;
+		} finally {
+			sending = false;
+		}
+	}
+
+	let versionInput = $state<HTMLInputElement>();
+	async function newVersion(e: Event & { currentTarget: HTMLInputElement }) {
+		const f = e.currentTarget.files?.[0];
+		e.currentTarget.value = '';
+		if (!f) return;
+		sending = true;
+		try {
+			await uploadVersion(ws, file.id, f, file.name);
+			await engine.pull(ws);
+			picked = null;
+			toasts.show(`Uploaded a new version of ${file.name}`);
+		} catch (err) {
+			toasts.error(err instanceof FilesError ? err.message : 'The upload failed.');
+		} finally {
+			sending = false;
+		}
+	}
+
+	async function dropVersion(id: string, n: number) {
+		const { done, undo } = engine.track(() => deleteVersion(ws, id));
+		await done;
+		if (picked === id) picked = null;
+		toasts.show(`Deleted version ${n}`, { onundo: () => void undo() });
+	}
+
+	const Heading = $derived(heading);
+
+	/** What a link leads to, for Used in. */
+	function linkOf(l: { kind: 'task' | 'page'; id: string }) {
+		if (l.kind === 'task') {
+			const t = replica?.task(l.id);
+			return { label: `Task · ${t?.title ?? 'A task'}`, href: null };
+		}
+		const p = replica?.page(l.id);
+		return {
+			label: `Page · ${p ? pageTitle(ws, p, replica?.project(p.projectId ?? '')) : 'A page'}`,
+			href: p ? pageHref(p) : null
+		};
+	}
+	void resolve;
+</script>
+
+<svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
+
+<div class="viewer" class:about>
+	<header class="bar">
+		<Button variant="ghost" aria-label={backLabel} title={backLabel} onclick={back}
+			><ArrowLeft size={18} /></Button
+		>
+		<FileBadge name={file.name} mime={version?.mime} />
+		<div class="what">
+			<svelte:element this={Heading} class="name">{file.name}</svelte:element>
+			<div class="sub">
+				{[
+					where,
+					version ? sizeWords(version.size) : '',
+					version ? `version ${version.number}${current ? '' : ' (an old one)'}` : ''
+				]
+					.filter(Boolean)
+					.join(' · ')}
+			</div>
+		</div>
+		<div class="actions">
+			<Button onclick={download} disabled={!version}><Download size={16} />Download</Button>
+			<Button onclick={() => onattach(file)}><Link size={16} />Attach to a task or page…</Button>
+			<Button
+				variant="ghost"
+				class="about-button"
+				aria-label="About this file"
+				aria-expanded={about}
+				onclick={() => (about = !about)}><Info size={18} /></Button
+			>
+		</div>
+	</header>
+
+	<div class="body">
+		<section class="shown" aria-label={file.name}>
+			{#if !version}
+				<div class="none">
+					<strong>This file has no version to show</strong>
+					<p>Its bytes didn't come in. Upload it again as a new version.</p>
+				</div>
+			{:else if failed || kind === 'other' || kind === 'powerpoint'}
+				<div class="none">
+					<FileBadge name={file.name} mime={version.mime} />
+					{#if failed && away}
+						<strong>This file hasn't been opened on this device</strong>
+						<p>Opening it needs a connection. Once opened, it opens here offline too.</p>
+					{:else if failed}
+						<strong>Mila couldn't show this file</strong>
+						<p>
+							It may be damaged, or of a kind its viewer can't read. Download it to open it in its
+							app.
+						</p>
+					{:else if kind === 'powerpoint'}
+						<strong>Mila doesn't show PowerPoint decks yet</strong>
+						<p>Download it to open it in PowerPoint, Keynote or LibreOffice Impress.</p>
+					{:else}
+						<strong>Mila can't show this kind of file</strong>
+					{/if}
+					<p class="muted">
+						{KIND_NAMES[kind]}, {sizeWords(version.size)}, added {when(
+							version.at
+						)}{#if who(version.uploadedBy)}
+							by {who(version.uploadedBy)}{/if}
+					</p>
+					<div class="row">
+						<Button variant="primary" onclick={download}><Download size={16} />Download</Button>
+						<Button onclick={() => onattach(file)}>Attach to a task or page…</Button>
+					</div>
+				</div>
+			{:else}
+				{#key src}
+					{#if kind === 'pdf'}
+						{#await import('./viewers/PdfView.svelte') then { default: View }}
+							<View {src} name={file.name} onfail={() => (failed = true)} />
+						{/await}
+					{:else if kind === 'word'}
+						{#await import('./viewers/DocxView.svelte') then { default: View }}
+							<View {src} name={file.name} onfail={() => (failed = true)} />
+						{/await}
+					{:else if kind === 'excel'}
+						{#await import('./viewers/XlsxView.svelte') then { default: View }}
+							<View {src} name={file.name} onfail={() => (failed = true)} />
+						{/await}
+					{:else if kind === 'image'}
+						{#await import('./viewers/ImageView.svelte') then { default: View }}
+							<View {ws} {src} {file} mime={version.mime} onfail={() => (failed = true)} />
+						{/await}
+					{:else if kind === 'audio' || kind === 'video'}
+						{#await import('./viewers/MediaView.svelte') then { default: View }}
+							<View
+								{src}
+								name={file.name}
+								video={kind === 'video'}
+								onfail={() => (failed = true)}
+							/>
+						{/await}
+					{:else if kind === 'markdown'}
+						{#await import('./viewers/MarkdownView.svelte') then { default: View }}
+							<View
+								{src}
+								name={file.name}
+								canEdit={current && !away && editable(kind)}
+								{sending}
+								onsave={save}
+								onfail={() => (failed = true)}
+							/>
+						{/await}
+					{:else}
+						{#await import('./viewers/TextView.svelte') then { default: View }}
+							<View
+								{src}
+								name={file.name}
+								csv={kind === 'csv'}
+								canEdit={current && !away && editable(kind)}
+								{sending}
+								onsave={save}
+								onfail={() => (failed = true)}
+							/>
+						{/await}
+					{/if}
+				{/key}
+			{/if}
+		</section>
+
+		<aside class="side" aria-label="About this file">
+			<h2 class="label">Details</h2>
+			<dl>
+				<dt>Type</dt>
+				<dd>{KIND_NAMES[kind]}{version ? `, ${sizeWords(version.size)}` : ''}</dd>
+				{#if first}
+					<dt>Added</dt>
+					<dd>{[when(first.at), who(first.uploadedBy)].filter(Boolean).join(' by ')}</dd>
+				{/if}
+				{#if versions[0] && versions.length > 1}
+					<dt>Changed</dt>
+					<dd>
+						{[when(versions[0].at), who(versions[0].uploadedBy)].filter(Boolean).join(' by ')}
+					</dd>
+				{/if}
+				<dt>Folder</dt>
+				<dd><button type="button" class="link" onclick={back}>{where}</button></dd>
+			</dl>
+
+			<h2 class="label">Used in</h2>
+			{#if links.length}
+				<ul class="links">
+					{#each links as l (l.linkId)}
+						{@const to = linkOf(l)}
+						<li>
+							{#if to.href}
+								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- pageHref resolves -->
+								<a href={to.href}>{to.label}</a>
+							{:else}
+								<button type="button" class="link" onclick={() => void openTask(l.id)}
+									>{to.label}</button
+								>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+				<p class="muted">Attached by link: they show the newest version.</p>
+			{:else}
+				<p class="muted">No task or page uses it yet.</p>
+			{/if}
+
+			<h2 class="label">Versions</h2>
+			<ol class="versions">
+				{#each versions as v, i (v.id)}
+					<li class:shown={v.id === version?.id}>
+						<span class="v">
+							<strong>{v.number}</strong>
+							{[when(v.at), who(v.uploadedBy)].filter(Boolean).join(', ')}
+						</span>
+						<span class="ops">
+							{#if i === 0}
+								<span class="muted">current</span>
+							{/if}
+							{#if v.id !== version?.id}
+								<button type="button" class="link" onclick={() => (picked = v.id)}
+									>Open<span class="visually-hidden"> version {v.number}</span></button
+								>
+							{/if}
+							{#if i > 0}
+								<button
+									type="button"
+									class="link danger"
+									onclick={() => void dropVersion(v.id, v.number)}
+									>Delete<span class="visually-hidden"> version {v.number}</span></button
+								>
+							{/if}
+						</span>
+					</li>
+				{/each}
+			</ol>
+			<label class="new-version" class:busy={sending}>
+				<input
+					bind:this={versionInput}
+					type="file"
+					class="visually-hidden"
+					onchange={newVersion}
+					disabled={sending}
+				/>
+				{sending ? 'Uploading…' : 'Upload a new version'}
+			</label>
+			<p class="muted">
+				Old versions stay until deleted, and count toward the workspace's room for files.
+			</p>
+			<div class="danger-zone">
+				<Button variant="danger" size="sm" onclick={() => ondelete(file)}>Delete file</Button>
+			</div>
+		</aside>
+	</div>
+</div>
+
+<style>
+	.viewer {
+		display: flex;
+		flex-direction: column;
+		height: calc(100% - var(--above, 0px));
+		min-height: 480px;
+	}
+	.bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3);
+		padding: var(--space-3) var(--space-4);
+		border-bottom: var(--border-width) solid var(--border);
+	}
+	.what {
+		flex: 1 1 200px;
+		min-width: 0;
+	}
+	.name {
+		margin: 0;
+		overflow: hidden;
+		font-size: var(--text-md);
+		font-weight: 600;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.sub {
+		overflow: hidden;
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+	.actions :global(.about-button) {
+		display: none;
+	}
+	.body {
+		display: flex;
+		flex: 1;
+		min-height: 0;
+	}
+	.shown {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
+		background: var(--surface-1);
+	}
+	.none {
+		display: grid;
+		place-items: center;
+		align-content: center;
+		gap: var(--space-2);
+		height: 100%;
+		padding: var(--space-6, var(--space-5));
+		text-align: center;
+	}
+	.none p {
+		max-width: 46ch;
+		margin: 0;
+		color: var(--text-secondary);
+	}
+	.row {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: var(--space-2);
+		margin-top: var(--space-2);
+	}
+	.side {
+		flex: 0 0 300px;
+		padding: var(--space-4);
+		overflow-y: auto;
+		border-left: var(--border-width) solid var(--border);
+	}
+	.label {
+		margin: var(--space-4) 0 var(--space-2);
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
+		font-weight: 700;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+	.label:first-child {
+		margin-top: 0;
+	}
+	dl {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: var(--space-1) var(--space-3);
+		margin: 0;
+		font-size: var(--text-sm);
+	}
+	dt {
+		color: var(--text-secondary);
+	}
+	dd {
+		margin: 0;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.muted {
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
+	}
+	.side p {
+		margin: var(--space-1) 0 0;
+	}
+	.links,
+	.versions {
+		display: grid;
+		gap: var(--space-1);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		font-size: var(--text-sm);
+	}
+	.links a {
+		color: var(--accent-text);
+	}
+	.versions li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-1) var(--space-2);
+		padding: var(--space-1) var(--space-2);
+		border-radius: var(--radius-sm);
+	}
+	.versions li.shown {
+		background: var(--accent-soft);
+	}
+	.v strong {
+		margin-right: var(--space-1);
+	}
+	.ops {
+		display: flex;
+		flex: none;
+		gap: var(--space-2);
+	}
+	.link {
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--accent-text);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.link:hover {
+		text-decoration: underline;
+	}
+	.link.danger {
+		color: var(--text-secondary);
+	}
+	.link.danger:hover {
+		color: var(--danger);
+	}
+	.new-version {
+		position: relative;
+		display: inline-flex;
+		margin-top: var(--space-3);
+		padding: var(--space-1) var(--space-3);
+		border: var(--border-width) solid var(--border-control);
+		border-radius: var(--button-radius);
+		font-size: var(--text-sm);
+		font-weight: 550;
+		cursor: pointer;
+	}
+	.new-version:hover {
+		background: var(--surface-2);
+	}
+	.new-version:has(:focus-visible) {
+		box-shadow: var(--focus-ring);
+	}
+	.busy {
+		opacity: 0.6;
+	}
+	.danger-zone {
+		margin-top: var(--space-4);
+	}
+	@media (max-width: 900px) {
+		.actions :global(.about-button) {
+			display: inline-flex;
+		}
+		.side {
+			display: none;
+		}
+		.about .side {
+			display: block;
+			position: absolute;
+			inset: auto 0 0;
+			z-index: 10;
+			max-height: 70%;
+			border-top: var(--border-width) solid var(--border);
+			border-left: none;
+			background: var(--dialog-bg);
+			box-shadow: var(--shadow-lg);
+		}
+		.body {
+			position: relative;
+		}
+	}
+	@media (max-width: 720px) {
+		.bar {
+			gap: var(--space-2);
+			padding: var(--space-2) var(--space-3);
+		}
+		.actions :global(.button:not(.about-button)) {
+			display: none;
+		}
+	}
+</style>

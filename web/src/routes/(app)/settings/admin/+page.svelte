@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api, call, messageOf, type Schemas } from '#lib/api/client.js';
 	import AdminStatus from '#lib/components/admin/AdminStatus.svelte';
+	import FileLimits from '#lib/components/admin/FileLimits.svelte';
 	import InviteList from '#lib/components/admin/InviteList.svelte';
 	import UserList from '#lib/components/admin/UserList.svelte';
 	import { session } from '#lib/session.svelte.js';
@@ -140,6 +141,15 @@
 		{:else}
 			<p class="hint">Loading…</p>
 		{/if}
+	</section>
+
+	<section>
+		<h2>Files</h2>
+		<p class="hint">
+			Limits on what each workspace's Files hold, old versions and the trash included, and on any
+			one file. Empty is no limit. Files there already stay; only new uploads are held to them.
+		</p>
+		<FileLimits />
 	</section>
 
 	<section>

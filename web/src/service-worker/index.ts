@@ -50,7 +50,8 @@ self.addEventListener('fetch', (event) => {
 	const url = new URL(event.request.url);
 	if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
 	if (isFilePath(url.pathname)) {
-		event.respondWith(fetchFile(event, url.pathname));
+		// A download (?download=true) is kept apart from the file as shown.
+		event.respondWith(fetchFile(event, url.pathname + url.search));
 		return;
 	}
 	// The API reference at /api/docs is a page of the app: offline it gets

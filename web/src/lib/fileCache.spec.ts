@@ -4,6 +4,7 @@ import { isFilePath, overLimit } from './fileCache';
 describe('isFilePath', () => {
 	it("knows a file's address and nothing else in the API", () => {
 		expect(isFilePath('/api/v1/workspaces/w/attachments/a/file')).toBe(true);
+		expect(isFilePath('/api/v1/workspaces/w/file-versions/v/file')).toBe(true);
 		expect(isFilePath('/api/v1/workspaces/w/attachments/a')).toBe(false);
 		expect(isFilePath('/api/v1/workspaces/w/sync/bootstrap')).toBe(false);
 		expect(isFilePath('/api/v1/me/exports/e/file')).toBe(false);

@@ -67,7 +67,7 @@ func TestPreferences(t *testing.T) {
 		}
 		// Items left out of an order each go after the one before them in
 		// the usual order.
-		if want := []string{"projects", "inbox", "today", "upcoming", "wiki", "time", "reports", "views"}; !reflect.DeepEqual(p.SidebarOrder, want) {
+		if want := []string{"projects", "inbox", "today", "upcoming", "wiki", "files", "time", "reports", "views"}; !reflect.DeepEqual(p.SidebarOrder, want) {
 			t.Fatalf("sidebar order = %v", p.SidebarOrder)
 		}
 		if !reflect.DeepEqual(accounts.PreferencesOf(u), p) {

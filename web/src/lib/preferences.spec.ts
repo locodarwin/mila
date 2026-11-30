@@ -28,6 +28,7 @@ describe('parsePreferences', () => {
 			'today',
 			'upcoming',
 			'wiki',
+			'files',
 			'time',
 			'reports',
 			'views'

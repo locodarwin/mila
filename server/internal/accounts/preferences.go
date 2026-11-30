@@ -62,7 +62,7 @@ var (
 	taskPanels  = []string{"boxes", "summary"}
 	// SidebarItems are the sidebar's parts that can be moved or hidden,
 	// in their first order.
-	SidebarItems = []string{"inbox", "today", "upcoming", "wiki", "time", "reports", "views", "projects"}
+	SidebarItems = []string{"inbox", "today", "upcoming", "wiki", "files", "time", "reports", "views", "projects"}
 )
 
 // DefaultPreferences are the preferences of someone who never changed one.

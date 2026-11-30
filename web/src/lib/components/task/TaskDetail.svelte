@@ -89,6 +89,7 @@
 	const subtasks = $derived(replica?.subtasks(taskId) ?? []);
 	const doneSubtasks = $derived(subtasks.filter((t) => t.completedAt).length);
 	const files = $derived(replica?.attachments(taskId) ?? []);
+	const linkedFiles = $derived(replica?.linkedFiles('task', taskId) ?? []);
 	const comments = $derived(replica?.comments(taskId) ?? []);
 	const fields = $derived(task ? (replica?.fields(task.projectId) ?? []) : []);
 	const values = $derived(replica?.fieldValues(taskId) ?? {});
@@ -519,8 +520,13 @@
 				</PanelSection>
 			{/if}
 
-			<PanelSection id="files" title="Files" {panel} summary={countOf(files.length, 'file')}>
-				<Attachments {ws} taskId={task.id} items={files} />
+			<PanelSection
+				id="files"
+				title="Files"
+				{panel}
+				summary={countOf(files.length + linkedFiles.length, 'file')}
+			>
+				<Attachments {ws} taskId={task.id} items={files} linked={linkedFiles} />
 			</PanelSection>
 
 			<PanelSection

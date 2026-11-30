@@ -2079,6 +2079,7 @@ func (e SetStatusActionKind) Valid() bool {
 
 // Defines values for SidebarItem.
 const (
+	SidebarItemFiles    SidebarItem = "files"
 	SidebarItemInbox    SidebarItem = "inbox"
 	SidebarItemProjects SidebarItem = "projects"
 	SidebarItemReports  SidebarItem = "reports"
@@ -2092,6 +2093,8 @@ const (
 // Valid indicates whether the value is a known member of the SidebarItem enum.
 func (e SidebarItem) Valid() bool {
 	switch e {
+	case SidebarItemFiles:
+		return true
 	case SidebarItemInbox:
 		return true
 	case SidebarItemProjects:
@@ -2224,32 +2227,46 @@ func (e StatusPatchCategory) Valid() bool {
 // Defines values for SyncChangeEntity.
 const (
 	SyncChangeEntityAttachment       SyncChangeEntity = "attachment"
+	SyncChangeEntityAutomation       SyncChangeEntity = "automation"
 	SyncChangeEntityChecklistItem    SyncChangeEntity = "checklist_item"
 	SyncChangeEntityComment          SyncChangeEntity = "comment"
 	SyncChangeEntityCustomField      SyncChangeEntity = "custom_field"
 	SyncChangeEntityCustomFieldValue SyncChangeEntity = "custom_field_value"
 	SyncChangeEntityDocUpdate        SyncChangeEntity = "doc_update"
+	SyncChangeEntityDrawingShape     SyncChangeEntity = "drawing_shape"
+	SyncChangeEntityFile             SyncChangeEntity = "file"
+	SyncChangeEntityFileVersion      SyncChangeEntity = "file_version"
+	SyncChangeEntityFolder           SyncChangeEntity = "folder"
 	SyncChangeEntityLabel            SyncChangeEntity = "label"
 	SyncChangeEntityMyDayEntry       SyncChangeEntity = "my_day_entry"
 	SyncChangeEntityPage             SyncChangeEntity = "page"
 	SyncChangeEntityPageAttachment   SyncChangeEntity = "page_attachment"
+	SyncChangeEntityPageComment      SyncChangeEntity = "page_comment"
+	SyncChangeEntityPageDrawing      SyncChangeEntity = "page_drawing"
+	SyncChangeEntityPageFile         SyncChangeEntity = "page_file"
+	SyncChangeEntityPageThread       SyncChangeEntity = "page_thread"
 	SyncChangeEntityPageUpdate       SyncChangeEntity = "page_update"
 	SyncChangeEntityProject          SyncChangeEntity = "project"
+	SyncChangeEntityProjectTimeEntry SyncChangeEntity = "project_time_entry"
 	SyncChangeEntityReminder         SyncChangeEntity = "reminder"
 	SyncChangeEntitySavedView        SyncChangeEntity = "saved_view"
 	SyncChangeEntityStatus           SyncChangeEntity = "status"
 	SyncChangeEntityTask             SyncChangeEntity = "task"
 	SyncChangeEntityTaskAssignee     SyncChangeEntity = "task_assignee"
 	SyncChangeEntityTaskDependency   SyncChangeEntity = "task_dependency"
+	SyncChangeEntityTaskFile         SyncChangeEntity = "task_file"
 	SyncChangeEntityTaskLabel        SyncChangeEntity = "task_label"
 	SyncChangeEntityTemplate         SyncChangeEntity = "template"
 	SyncChangeEntityTimeEntry        SyncChangeEntity = "time_entry"
+	SyncChangeEntityWorkspaceTheme   SyncChangeEntity = "workspace_theme"
 )
 
 // Valid indicates whether the value is a known member of the SyncChangeEntity enum.
 func (e SyncChangeEntity) Valid() bool {
 	switch e {
 	case SyncChangeEntityAttachment:
+		return true
+	case SyncChangeEntityAutomation:
 		return true
 	case SyncChangeEntityChecklistItem:
 		return true
@@ -2261,6 +2278,14 @@ func (e SyncChangeEntity) Valid() bool {
 		return true
 	case SyncChangeEntityDocUpdate:
 		return true
+	case SyncChangeEntityDrawingShape:
+		return true
+	case SyncChangeEntityFile:
+		return true
+	case SyncChangeEntityFileVersion:
+		return true
+	case SyncChangeEntityFolder:
+		return true
 	case SyncChangeEntityLabel:
 		return true
 	case SyncChangeEntityMyDayEntry:
@@ -2269,9 +2294,19 @@ func (e SyncChangeEntity) Valid() bool {
 		return true
 	case SyncChangeEntityPageAttachment:
 		return true
+	case SyncChangeEntityPageComment:
+		return true
+	case SyncChangeEntityPageDrawing:
+		return true
+	case SyncChangeEntityPageFile:
+		return true
+	case SyncChangeEntityPageThread:
+		return true
 	case SyncChangeEntityPageUpdate:
 		return true
 	case SyncChangeEntityProject:
+		return true
+	case SyncChangeEntityProjectTimeEntry:
 		return true
 	case SyncChangeEntityReminder:
 		return true
@@ -2285,11 +2320,15 @@ func (e SyncChangeEntity) Valid() bool {
 		return true
 	case SyncChangeEntityTaskDependency:
 		return true
+	case SyncChangeEntityTaskFile:
+		return true
 	case SyncChangeEntityTaskLabel:
 		return true
 	case SyncChangeEntityTemplate:
 		return true
 	case SyncChangeEntityTimeEntry:
+		return true
+	case SyncChangeEntityWorkspaceTheme:
 		return true
 	default:
 		return false
@@ -2320,32 +2359,46 @@ func (e SyncResultStatus) Valid() bool {
 // Defines values for SyncRowEntity.
 const (
 	SyncRowEntityAttachment       SyncRowEntity = "attachment"
+	SyncRowEntityAutomation       SyncRowEntity = "automation"
 	SyncRowEntityChecklistItem    SyncRowEntity = "checklist_item"
 	SyncRowEntityComment          SyncRowEntity = "comment"
 	SyncRowEntityCustomField      SyncRowEntity = "custom_field"
 	SyncRowEntityCustomFieldValue SyncRowEntity = "custom_field_value"
 	SyncRowEntityDocUpdate        SyncRowEntity = "doc_update"
+	SyncRowEntityDrawingShape     SyncRowEntity = "drawing_shape"
+	SyncRowEntityFile             SyncRowEntity = "file"
+	SyncRowEntityFileVersion      SyncRowEntity = "file_version"
+	SyncRowEntityFolder           SyncRowEntity = "folder"
 	SyncRowEntityLabel            SyncRowEntity = "label"
 	SyncRowEntityMyDayEntry       SyncRowEntity = "my_day_entry"
 	SyncRowEntityPage             SyncRowEntity = "page"
 	SyncRowEntityPageAttachment   SyncRowEntity = "page_attachment"
+	SyncRowEntityPageComment      SyncRowEntity = "page_comment"
+	SyncRowEntityPageDrawing      SyncRowEntity = "page_drawing"
+	SyncRowEntityPageFile         SyncRowEntity = "page_file"
+	SyncRowEntityPageThread       SyncRowEntity = "page_thread"
 	SyncRowEntityPageUpdate       SyncRowEntity = "page_update"
 	SyncRowEntityProject          SyncRowEntity = "project"
+	SyncRowEntityProjectTimeEntry SyncRowEntity = "project_time_entry"
 	SyncRowEntityReminder         SyncRowEntity = "reminder"
 	SyncRowEntitySavedView        SyncRowEntity = "saved_view"
 	SyncRowEntityStatus           SyncRowEntity = "status"
 	SyncRowEntityTask             SyncRowEntity = "task"
 	SyncRowEntityTaskAssignee     SyncRowEntity = "task_assignee"
 	SyncRowEntityTaskDependency   SyncRowEntity = "task_dependency"
+	SyncRowEntityTaskFile         SyncRowEntity = "task_file"
 	SyncRowEntityTaskLabel        SyncRowEntity = "task_label"
 	SyncRowEntityTemplate         SyncRowEntity = "template"
 	SyncRowEntityTimeEntry        SyncRowEntity = "time_entry"
+	SyncRowEntityWorkspaceTheme   SyncRowEntity = "workspace_theme"
 )
 
 // Valid indicates whether the value is a known member of the SyncRowEntity enum.
 func (e SyncRowEntity) Valid() bool {
 	switch e {
 	case SyncRowEntityAttachment:
+		return true
+	case SyncRowEntityAutomation:
 		return true
 	case SyncRowEntityChecklistItem:
 		return true
@@ -2357,6 +2410,14 @@ func (e SyncRowEntity) Valid() bool {
 		return true
 	case SyncRowEntityDocUpdate:
 		return true
+	case SyncRowEntityDrawingShape:
+		return true
+	case SyncRowEntityFile:
+		return true
+	case SyncRowEntityFileVersion:
+		return true
+	case SyncRowEntityFolder:
+		return true
 	case SyncRowEntityLabel:
 		return true
 	case SyncRowEntityMyDayEntry:
@@ -2365,9 +2426,19 @@ func (e SyncRowEntity) Valid() bool {
 		return true
 	case SyncRowEntityPageAttachment:
 		return true
+	case SyncRowEntityPageComment:
+		return true
+	case SyncRowEntityPageDrawing:
+		return true
+	case SyncRowEntityPageFile:
+		return true
+	case SyncRowEntityPageThread:
+		return true
 	case SyncRowEntityPageUpdate:
 		return true
 	case SyncRowEntityProject:
+		return true
+	case SyncRowEntityProjectTimeEntry:
 		return true
 	case SyncRowEntityReminder:
 		return true
@@ -2381,11 +2452,15 @@ func (e SyncRowEntity) Valid() bool {
 		return true
 	case SyncRowEntityTaskDependency:
 		return true
+	case SyncRowEntityTaskFile:
+		return true
 	case SyncRowEntityTaskLabel:
 		return true
 	case SyncRowEntityTemplate:
 		return true
 	case SyncRowEntityTimeEntry:
+		return true
+	case SyncRowEntityWorkspaceTheme:
 		return true
 	default:
 		return false

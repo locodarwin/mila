@@ -14,6 +14,7 @@
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import FileCode from '@lucide/svelte/icons/file-code';
 	import History from '@lucide/svelte/icons/history';
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import Type from '@lucide/svelte/icons/type';
 	import LayoutTemplate from '@lucide/svelte/icons/layout-template';
 	import MessageSquare from '@lucide/svelte/icons/message-square';
@@ -375,6 +376,9 @@
 	let source = $state(false);
 	// The page's history, in a dialog loaded when it opens.
 	let historyOpen = $state(false);
+	// Files from Files this page links to, and choosing more.
+	let attachingFiles = $state(false);
+	const pageFiles = $derived(engine.replica(ws)?.linkedFiles('page', currentId) ?? []);
 	let here = $state<string[]>([]);
 	const shortPath = $derived(
 		!!toolbarParts &&
@@ -724,6 +728,11 @@
 						{/each}
 					</div>
 				{/if}
+				{#if pageFiles.length}
+					{#await import('../files/PageFiles.svelte') then { default: PageFiles }}
+						<PageFiles {ws} pageId={currentId} files={pageFiles} />
+					{/await}
+				{/if}
 				<LinkedFrom {ws} id={currentId} />
 			</div>
 			{#if sideShown}
@@ -872,6 +881,14 @@
 			historyOpen = true;
 		}}><History size={15} />History</button
 	>
+	<button
+		type="button"
+		class="option"
+		onclick={() => {
+			menu?.hidePopover();
+			attachingFiles = true;
+		}}><FolderOpen size={15} />Attach from Files…</button
+	>
 	{#if isMain}
 		<p class="note">The main page goes with its {projectId ? 'project' : 'workspace'}.</p>
 	{:else}
@@ -936,6 +953,15 @@
 {#if historyOpen}
 	{#await import('./PageHistory.svelte') then { default: PageHistory }}
 		<PageHistory {ws} pageId={currentId} title={titleOf(currentId)} bind:open={historyOpen} />
+	{/await}
+{/if}
+{#if attachingFiles}
+	{#await import('../files/FilePicker.svelte') then { default: FilePicker }}
+		<FilePicker
+			{ws}
+			to={{ kind: 'page', id: currentId }}
+			onclose={() => (attachingFiles = false)}
+		/>
 	{/await}
 {/if}
 

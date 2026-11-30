@@ -18,6 +18,7 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
 	'today',
 	'upcoming',
 	'wiki',
+	'files',
 	'time',
 	'reports',
 	'views',

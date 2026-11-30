@@ -5,12 +5,32 @@
 	import { hasFile } from '../../fileCache';
 	import { deleteAttachment } from '../../sync/data';
 	import { engine } from '../../sync/engine.svelte';
-	import type { Attachment } from '../../sync/entities';
+	import type { Attachment, StoredFile } from '../../sync/entities';
+	import { resolve } from '$app/paths';
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import { toasts } from '../../toasts.svelte';
 	import { fileUrl, uploadFile } from '../../uploads';
 
-	let { ws, taskId, items }: { ws: string; taskId: string; items: Attachment[] } = $props();
+	let {
+		ws,
+		taskId,
+		items,
+		linked = []
+	}: { ws: string; taskId: string; items: Attachment[]; linked?: StoredFile[] } = $props();
 	let busy = $state(false);
+	let picking = $state(false);
+
+	/** Where a file in Files opens: its project's Files tab, or Workspace Files. */
+	const openIn = (f: StoredFile) =>
+		f.projectId
+			? `${resolve('/(app)/projects/[id]', { id: f.projectId })}?tab=files&file=${f.id}`
+			: `${resolve('/(app)/files')}?file=${f.id}`;
+	async function unlink(f: StoredFile) {
+		const { unlinkFile } = await import('../../sync/files');
+		const { done, undo } = engine.track(() => unlinkFile(ws, { kind: 'task', id: taskId }, f.id));
+		await done;
+		toasts.show(`Took ${f.name} off this task`, { onundo: () => void undo() });
+	}
 
 	// Offline, a file opens only if this device has opened it before.
 	// The browser knows at once; the engine, when a request or its socket fails.
@@ -53,6 +73,25 @@
 
 <svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
 
+{#if linked.length}
+	<ul aria-label="From Files">
+		{#each linked as f (f.id)}
+			<li>
+				<FolderOpen size={14} />
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- openIn resolves -->
+				<a href={openIn(f)} title={`Open ${f.name} in Files`}>{f.name}</a>
+				<span class="size">In Files</span>
+				<button
+					type="button"
+					aria-label={`Take ${f.name} off this task`}
+					onclick={() => void unlink(f)}
+				>
+					<X size={14} />
+				</button>
+			</li>
+		{/each}
+	</ul>
+{/if}
 {#if items.length}
 	<ul aria-label="Attachments">
 		{#each items as a (a.id)}
@@ -77,10 +116,20 @@
 		{/each}
 	</ul>
 {/if}
-<label class="upload" class:busy>
-	<input type="file" class="visually-hidden" onchange={upload} disabled={busy} />
-	<Paperclip size={14} />{busy ? 'Uploading…' : 'Add a file'}
-</label>
+<div class="adds">
+	<label class="upload" class:busy>
+		<input type="file" class="visually-hidden" onchange={upload} disabled={busy} />
+		<Paperclip size={14} />{busy ? 'Uploading…' : 'Add a file'}
+	</label>
+	<button type="button" class="upload" onclick={() => (picking = true)}
+		><FolderOpen size={14} />From Files…</button
+	>
+</div>
+{#if picking}
+	{#await import('../files/FilePicker.svelte') then { default: FilePicker }}
+		<FilePicker {ws} to={{ kind: 'task', id: taskId }} onclose={() => (picking = false)} />
+	{/await}
+{/if}
 
 <style>
 	ul {
@@ -132,6 +181,11 @@
 		background: var(--surface-2);
 		color: var(--danger);
 	}
+	.adds {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1);
+	}
 	.upload {
 		display: inline-flex;
 		align-items: center;
@@ -144,6 +198,16 @@
 	}
 	.upload:hover {
 		background: var(--surface-2);
+		color: var(--text-primary);
+	}
+	button.upload {
+		display: inline-flex;
+		width: auto;
+		height: auto;
+		font: inherit;
+		font-size: var(--text-sm);
+	}
+	button.upload:hover {
 		color: var(--text-primary);
 	}
 	.upload:has(:focus-visible) {

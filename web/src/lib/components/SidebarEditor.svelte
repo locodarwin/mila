@@ -19,6 +19,7 @@
 		today: 'My Day',
 		upcoming: 'Upcoming',
 		wiki: 'Workspace Wiki',
+		files: 'Workspace Files',
 		time: 'Time',
 		reports: 'Reports',
 		views: 'Views',

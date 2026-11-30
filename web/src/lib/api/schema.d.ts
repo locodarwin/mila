@@ -3866,7 +3866,7 @@ export interface components {
 		};
 		/** @enum {string} */
 		SidebarItem:
-			'inbox' | 'today' | 'upcoming' | 'wiki' | 'time' | 'reports' | 'views' | 'projects';
+			'inbox' | 'today' | 'upcoming' | 'wiki' | 'files' | 'time' | 'reports' | 'views' | 'projects';
 		ThemeList: {
 			themes: components['schemas']['CustomTheme'][];
 		};
@@ -4318,15 +4318,27 @@ export interface components {
 				| 'doc_update'
 				| 'page'
 				| 'page_update'
+				| 'page_thread'
+				| 'page_comment'
 				| 'attachment'
 				| 'page_attachment'
+				| 'page_drawing'
+				| 'drawing_shape'
+				| 'folder'
+				| 'file'
+				| 'file_version'
+				| 'task_file'
+				| 'page_file'
 				| 'my_day_entry'
 				| 'reminder'
 				| 'custom_field'
 				| 'custom_field_value'
 				| 'saved_view'
 				| 'template'
-				| 'time_entry';
+				| 'time_entry'
+				| 'project_time_entry'
+				| 'workspace_theme'
+				| 'automation';
 			id: string;
 			fields: {
 				[key: string]: unknown;

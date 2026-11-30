@@ -1,0 +1,1082 @@
+<script lang="ts">
+	// Files: Workspace Files (projectId null), with its folder tree, Projects
+	// and a folder per project in it; or one project's files, its Files tab,
+	// the same folder. Where it is and the file open are in the address,
+	// which the page keeps (folder and file); go() changes them. Uploads by
+	// dropping files or folders anywhere on it, or by browsing; folders made,
+	// renamed, moved and deleted to the trash; search by name; a file opens
+	// in its viewer (FileViewer), which loads only what its kind needs.
+	import { resolve } from '$app/paths';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import FolderPlus from '@lucide/svelte/icons/folder-plus';
+	import Search from '@lucide/svelte/icons/search';
+	import Upload from '@lucide/svelte/icons/upload';
+	import { announce } from '../../announce.svelte';
+	import { copyText } from '../../clipboard';
+	import { menu, type MenuItem, type MenuSpec } from '../../contextMenu.svelte';
+	import { formatDate } from '../../dates';
+	import {
+		downloadUrl,
+		dropWords,
+		matches,
+		pathTo,
+		pickedFolder,
+		readDropped,
+		sizeWords,
+		type Picked
+	} from '../../files';
+	import { uploads } from '../../fileUploads.svelte';
+	import { Growing } from '../../growing.svelte';
+	import { anchored } from '../../popover';
+	import { session } from '../../session.svelte';
+	import { engine } from '../../sync/engine.svelte';
+	import type { Folder, Project, StoredFile } from '../../sync/entities';
+	import {
+		deleteItems,
+		filesUsage,
+		moveItems,
+		newFolder,
+		renameFile,
+		renameFolder,
+		type FilesPlace,
+		type Item,
+		type Usage
+	} from '../../sync/files';
+	import { toasts } from '../../toasts.svelte';
+	import Button from '../Button.svelte';
+	import EmptyState from '../EmptyState.svelte';
+	import FileBadge from './FileBadge.svelte';
+	import FolderIcon from './FolderIcon.svelte';
+	import FolderTree from './FolderTree.svelte';
+	import NameDialog from './NameDialog.svelte';
+	import UploadPanel from './UploadPanel.svelte';
+
+	interface Props {
+		ws: string;
+		/** A project's files (its Files tab), or null for Workspace Files. */
+		projectId: string | null;
+		/** Where, from the address: a folder's ID, 'projects', 'p.<project>', or null for the top. */
+		folder: string | null;
+		/** The file open, from the address. */
+		file: string | null;
+		heading?: 'h1' | 'h2';
+		go: (to: { folder?: string | null; file?: string | null }) => void;
+	}
+
+	let { ws, projectId, folder: folderParam, file: fileParam, heading = 'h1', go }: Props = $props();
+	const uid = $props.id();
+
+	const replica = $derived(engine.replica(ws));
+	const guest = $derived(session.workspace?.role === 'guest');
+
+	/** Where the list is: the top of a scope, Projects, or a folder. */
+	type Where =
+		| { kind: 'top'; projectId: string | null }
+		| { kind: 'projects' }
+		| { kind: 'folder'; folder: Folder };
+
+	const where = $derived.by((): Where => {
+		const p = folderParam;
+		if (projectId) {
+			const f = p ? replica?.folder(p) : undefined;
+			if (f && !f.deletedAt && f.projectId === projectId) return { kind: 'folder', folder: f };
+			return { kind: 'top', projectId };
+		}
+		if (p === 'projects' || (!p && guest)) return { kind: 'projects' };
+		if (p?.startsWith('p.')) {
+			const id = p.slice(2);
+			if (replica?.project(id)) return { kind: 'top', projectId: id };
+		}
+		const f = p ? replica?.folder(p) : undefined;
+		if (f && !f.deletedAt) return { kind: 'folder', folder: f };
+		return guest ? { kind: 'projects' } : { kind: 'top', projectId: null };
+	});
+
+	/** The place uploads and new folders go: none in Projects itself. */
+	const place = $derived.by((): FilesPlace | null => {
+		if (where.kind === 'projects') return null;
+		if (where.kind === 'top')
+			return guest && !where.projectId ? null : { projectId: where.projectId, folderId: null };
+		return { projectId: where.folder.projectId, folderId: where.folder.id };
+	});
+
+	const projectName = (id: string | null) => (id ? (replica?.project(id)?.name ?? 'Project') : '');
+
+	/** What a place is called on the screen. */
+	const title = $derived.by(() => {
+		if (where.kind === 'projects') return 'Projects';
+		if (where.kind === 'folder') return where.folder.name;
+		if (projectId) return 'Files';
+		return where.projectId ? projectName(where.projectId) : 'Workspace Files';
+	});
+
+	/** The places above this one, the top first. */
+	const crumbs = $derived.by(() => {
+		const out: { label: string; param: string | null }[] = [];
+		const scope =
+			where.kind === 'folder'
+				? where.folder.projectId
+				: where.kind === 'top'
+					? where.projectId
+					: null;
+		if (projectId) out.push({ label: 'Files', param: null });
+		else {
+			if (!guest) out.push({ label: 'Workspace Files', param: null });
+			if (where.kind === 'projects' || scope) out.push({ label: 'Projects', param: 'projects' });
+			if (scope) out.push({ label: projectName(scope), param: `p.${scope}` });
+		}
+		if (where.kind === 'folder' && replica) {
+			for (const f of pathTo(where.folder.id, (id) => replica.folder(id)))
+				out.push({ label: f.name, param: f.id });
+		}
+		return out;
+	});
+
+	/** A row of the list: a folder (a project's, in Projects), or a file. */
+	type Entry =
+		| {
+				kind: 'folder';
+				id: string;
+				name: string;
+				param: string;
+				folder: Folder | null;
+				project: Project | null;
+				holds: string;
+				path?: string;
+		  }
+		| { kind: 'file'; id: string; name: string; file: StoredFile; path?: string };
+
+	function holds(projectOf: string | null, folderId: string | null): string {
+		const n =
+			(replica?.folders(projectOf, folderId).length ?? 0) +
+			(replica?.files(projectOf, folderId).length ?? 0);
+		return n === 0 ? 'empty' : n === 1 ? '1 item' : `${n} items`;
+	}
+
+	const folderEntry = (f: Folder, path?: string): Entry => ({
+		kind: 'folder',
+		id: f.id,
+		name: f.name,
+		param: f.id,
+		folder: f,
+		project: null,
+		holds: holds(f.projectId, f.id),
+		path
+	});
+
+	let query = $state('');
+	const searching = $derived(query.trim().length > 0);
+
+	/** Where a folder or file is, in words, for search results. */
+	function pathOf(projectOf: string | null, folderId: string | null): string {
+		const top = projectOf ? projectName(projectOf) : 'Workspace Files';
+		const up = replica ? pathTo(folderId, (id) => replica.folder(id)).map((f) => f.name) : [];
+		return [projectId ? 'Files' : top, ...up].join(' › ');
+	}
+
+	const entries = $derived.by((): Entry[] => {
+		if (!replica) return [];
+		if (searching) {
+			const inScope = (p: string | null) => (projectId ? p === projectId : true);
+			const folders = replica
+				.allFolders()
+				.filter((f) => inScope(f.projectId) && matches(f.name, query))
+				.map((f) => folderEntry(f, pathOf(f.projectId, f.parentId)));
+			const files = replica
+				.allFiles()
+				.filter((f) => inScope(f.projectId) && matches(f.name, query))
+				.map((f): Entry => ({
+					kind: 'file',
+					id: f.id,
+					name: f.name,
+					file: f,
+					path: pathOf(f.projectId, f.folderId)
+				}));
+			return [...folders, ...files];
+		}
+		if (where.kind === 'projects') {
+			return [...replica.projects(), ...replica.archivedProjects()].map((p): Entry => ({
+				kind: 'folder',
+				id: `p.${p.id}`,
+				name: p.name,
+				param: `p.${p.id}`,
+				folder: null,
+				project: p,
+				holds: p.archivedAt ? `archived, ${holds(p.id, null)}` : holds(p.id, null)
+			}));
+		}
+		const scope = where.kind === 'folder' ? where.folder.projectId : where.projectId;
+		const folderId = where.kind === 'folder' ? where.folder.id : null;
+		const out: Entry[] = [];
+		if (where.kind === 'top' && !where.projectId && !projectId)
+			out.push({
+				kind: 'folder',
+				id: 'projects',
+				name: 'Projects',
+				param: 'projects',
+				folder: null,
+				project: null,
+				holds: `${replica.projects().length} ${replica.projects().length === 1 ? 'folder' : 'folders'}`
+			});
+		for (const f of replica.folders(scope, folderId)) out.push(folderEntry(f));
+		for (const f of replica.files(scope, folderId))
+			out.push({ kind: 'file', id: f.id, name: f.name, file: f });
+		return out;
+	});
+
+	const growing = new Growing(() => entries.length);
+
+	// Selection: folders and files picked with their boxes.
+	let picked = $state.raw<Set<string>>(new Set());
+	const keyOf = (e: Entry) => `${e.kind}:${e.id}`;
+	const selectable = (e: Entry) => e.kind === 'file' || (e.kind === 'folder' && !!e.folder);
+	const chosen = $derived(entries.filter((e) => selectable(e) && picked.has(keyOf(e))));
+	const chosenFiles = $derived(chosen.flatMap((e) => (e.kind === 'file' ? [e.file] : [])));
+	$effect(() => {
+		// A new place starts with nothing picked.
+		void folderParam;
+		void projectId;
+		picked = new Set();
+	});
+	function toggle(e: Entry, on: boolean) {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a new set each time, held raw
+		const next = new Set(picked);
+		if (on) next.add(keyOf(e));
+		else next.delete(keyOf(e));
+		picked = next;
+		announce(`${next.size} selected`);
+	}
+	const allPicked = $derived(
+		entries.some(selectable) && entries.filter(selectable).every((e) => picked.has(keyOf(e)))
+	);
+	function toggleAll(on: boolean) {
+		picked = on ? new Set(entries.filter(selectable).map(keyOf)) : new Set();
+		announce(`${picked.size} selected`);
+	}
+	const itemsOf = (list: Entry[]): Item[] =>
+		list.flatMap((e): Item[] =>
+			e.kind === 'file'
+				? [{ kind: 'file', id: e.id }]
+				: e.folder
+					? [{ kind: 'folder', id: e.id }]
+					: []
+		);
+
+	// What a row says.
+	function usedIn(f: StoredFile): string {
+		const links = replica?.fileLinks(f.id) ?? [];
+		const tasks = links.filter((l) => l.kind === 'task').length;
+		const pages = links.length - tasks;
+		const parts = [];
+		if (tasks) parts.push(`${tasks} ${tasks === 1 ? 'task' : 'tasks'}`);
+		if (pages) parts.push(`${pages} ${pages === 1 ? 'page' : 'pages'}`);
+		return parts.join(', ');
+	}
+	const changed = (f: StoredFile) => (f.current ? formatDate(new Date(f.current.at)) : '');
+	const byWhom = (f: StoredFile) =>
+		f.current?.uploadedBy ? session.nameOf(ws, f.current.uploadedBy) : '';
+
+	function open(e: Entry) {
+		query = '';
+		if (e.kind === 'file') go({ file: e.id });
+		else go({ folder: e.param, file: null });
+	}
+
+	// Dialogs: a name for a new folder or a rename; moving; attaching; deleting.
+	let naming = $state<{
+		title: string;
+		label: string;
+		value: string;
+		action: string;
+		done: (name: string) => unknown;
+	} | null>(null);
+	let moving = $state<Item[] | null>(null);
+	let attaching = $state<StoredFile[] | null>(null);
+	let deleting = $state<{ items: Item[]; used: string } | null>(null);
+
+	function askNewFolder() {
+		const at = place;
+		if (!at) return;
+		const taken = replica?.folders(at.projectId, at.folderId).map((f) => f.name) ?? [];
+		let name = 'New folder';
+		for (let n = 2; taken.some((t) => t.toLowerCase() === name.toLowerCase()); n++)
+			name = `New folder ${n}`;
+		naming = {
+			title: 'New folder',
+			label: 'Folder name',
+			value: name,
+			action: 'Make folder',
+			done: async (n) => {
+				await newFolder(ws, at, n);
+				toasts.show(`Made ${n}`);
+			}
+		};
+	}
+
+	function askRename(e: Entry) {
+		if (e.kind === 'file') {
+			naming = {
+				title: `Rename ${e.name}`,
+				label: 'File name',
+				value: e.name,
+				action: 'Rename',
+				done: (n) => tracked(`Renamed to ${n}`, () => renameFile(ws, e.id, n))
+			};
+		} else if (e.folder) {
+			naming = {
+				title: `Rename ${e.name}`,
+				label: 'Folder name',
+				value: e.name,
+				action: 'Rename',
+				done: (n) => tracked(`Renamed to ${n}`, () => renameFolder(ws, e.id, n))
+			};
+		}
+	}
+
+	async function tracked(said: string, fn: () => Promise<unknown>) {
+		const { done, undo } = engine.track(fn);
+		await done;
+		toasts.show(said, { onundo: () => void undo() });
+	}
+
+	/** Files in use are named before they go: the tasks and pages show them as gone. */
+	function askDelete(list: Entry[]) {
+		const items = itemsOf(list);
+		if (!items.length) return;
+		const files = list.flatMap((e) => (e.kind === 'file' ? [e.file] : []));
+		const used = files.filter((f) => (replica?.fileLinks(f.id).length ?? 0) > 0);
+		if (used.length) {
+			deleting = {
+				items,
+				used:
+					used.length === 1
+						? `${used[0].name} is used in ${usedIn(used[0])}.`
+						: `${used.length} of these files are used in tasks or pages.`
+			};
+			return;
+		}
+		void reallyDelete(items);
+	}
+	async function reallyDelete(items: Item[]) {
+		deleting = null;
+		picked = new Set();
+		const said =
+			items.length === 1 ? `Deleted ${nameOf(items[0])}` : `Deleted ${items.length} items`;
+		await tracked(said, () => deleteItems(ws, items));
+	}
+	function nameOf(i: Item): string {
+		return (i.kind === 'file' ? replica?.file(i.id)?.name : replica?.folder(i.id)?.name) ?? 'it';
+	}
+
+	function download(files: StoredFile[]) {
+		for (const f of files) {
+			if (!f.current) continue;
+			const a = document.createElement('a');
+			a.href = downloadUrl(ws, f.current.id);
+			a.download = f.name;
+			a.click();
+		}
+	}
+
+	/** A link to open the file in Mila: only for people who can already see it. */
+	function linkTo(f: StoredFile): string {
+		if (projectId)
+			return `${resolve('/(app)/projects/[id]', { id: projectId })}?tab=files&file=${f.id}`;
+		return `${resolve('/(app)/files')}?file=${f.id}`;
+	}
+	async function copyLinks(files: StoredFile[]) {
+		const text = files.map((f) => location.origin + linkTo(f)).join('\n');
+		if (await copyText(text)) toasts.show(files.length === 1 ? 'Link copied' : 'Links copied');
+	}
+
+	function rowMenu(e: Entry): MenuSpec | null {
+		if (e.kind === 'folder' && !e.folder) {
+			return {
+				name: e.name,
+				kind: 'folder actions',
+				items: [{ id: 'open', label: 'Open', run: () => open(e) }]
+			};
+		}
+		const items: MenuItem[] = [{ id: 'open', label: 'Open', run: () => open(e) }];
+		if (e.kind === 'file') {
+			items.push(
+				{ id: 'download', label: 'Download', run: () => download([e.file]) },
+				{ id: 'attach', label: 'Attach to a task or page…', run: () => (attaching = [e.file]) },
+				{ id: 'link', label: 'Copy link', run: () => void copyLinks([e.file]) }
+			);
+		}
+		items.push(
+			'separator',
+			{ id: 'rename', label: 'Rename…', run: () => askRename(e) },
+			{ id: 'move', label: 'Move to…', run: () => (moving = itemsOf([e])) },
+			'separator',
+			{ id: 'delete', label: 'Delete', danger: true, run: () => askDelete([e]) }
+		);
+		return { name: e.name, kind: e.kind === 'file' ? 'file actions' : 'folder actions', items };
+	}
+
+	// Uploading: the Upload button's choices, and dropping on the page.
+	let uploadOpen = $state(false);
+	let uploadMenu = $state<HTMLElement>();
+	function choose(input: HTMLInputElement | undefined) {
+		uploadMenu?.hidePopover();
+		input?.click();
+	}
+	let filesInput = $state<HTMLInputElement>();
+	let folderInput = $state<HTMLInputElement>();
+	let photoInput = $state<HTMLInputElement>();
+	const coarse = matchMedia('(pointer: coarse)').matches;
+
+	function send(list: Picked[]) {
+		if (!place || !list.length) return;
+		uploads.add(ws, place, list);
+		announce(`Uploading ${dropWords(list.length, 0)}`);
+	}
+	function picked_(e: Event & { currentTarget: HTMLInputElement }, folders: boolean) {
+		const input = e.currentTarget;
+		const list = input.files
+			? folders
+				? pickedFolder(input.files)
+				: Array.from(input.files).map((file) => ({ file, dirs: [] }))
+			: [];
+		input.value = '';
+		send(list);
+	}
+
+	let over = $state(0);
+	const dragging = $derived(over > 0);
+	const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false;
+	function dragenter(e: DragEvent) {
+		if (!hasFiles(e) || !place) return;
+		e.preventDefault();
+		over++;
+	}
+	function dragover(e: DragEvent) {
+		if (!hasFiles(e) || !place) return;
+		e.preventDefault();
+		if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+	}
+	function dragleave(e: DragEvent) {
+		if (!hasFiles(e) || !place) return;
+		over = Math.max(0, over - 1);
+	}
+	async function drop(e: DragEvent) {
+		if (!hasFiles(e) || !place) return;
+		e.preventDefault();
+		over = 0;
+		send(await readDropped(e.dataTransfer?.items ?? null));
+	}
+
+	// The room left, under the tree: only where a limit is set.
+	let usage = $state<Usage | null>(null);
+	$effect(() => {
+		void ws;
+		void uploads.pending;
+		let stale = false;
+		void filesUsage(ws).then((u) => {
+			if (!stale) usage = u;
+		});
+		return () => {
+			stale = true;
+		};
+	});
+
+	const fileOpen = $derived(fileParam ? replica?.file(fileParam) : undefined);
+	const Heading = $derived(heading);
+	const headingId = `${uid}-title`;
+</script>
+
+{#if fileParam}
+	{#if fileOpen && !fileOpen.deletedAt}
+		{#await import('./FileViewer.svelte') then { default: FileViewer }}
+			<FileViewer
+				{ws}
+				file={fileOpen}
+				{heading}
+				where={pathOf(fileOpen.projectId, fileOpen.folderId)}
+				back={() => go({ file: null })}
+				backLabel={`Back to ${title}`}
+				onattach={(f) => (attaching = [f])}
+				ondelete={(f) => askDelete([{ kind: 'file', id: f.id, name: f.name, file: f }])}
+			/>
+		{/await}
+	{:else}
+		<div class="gone">
+			<Button onclick={() => go({ file: null })}><ArrowLeft size={16} />Back</Button>
+			<EmptyState
+				title="That file isn't here"
+				hint="It may have been deleted or moved somewhere you can't see. The trash keeps deleted files for 30 days."
+			/>
+		</div>
+	{/if}
+{:else}
+	<div
+		class="files"
+		class:with-tree={!projectId}
+		role="region"
+		aria-labelledby={headingId}
+		ondragenter={dragenter}
+		ondragover={dragover}
+		ondragleave={dragleave}
+		ondrop={drop}
+	>
+		{#if !projectId}
+			<FolderTree
+				{ws}
+				current={where.kind === 'folder'
+					? where.folder.id
+					: where.kind === 'projects'
+						? 'projects'
+						: where.projectId
+							? `p.${where.projectId}`
+							: null}
+				{guest}
+				{usage}
+				onpick={(param) => go({ folder: param, file: null })}
+			/>
+		{/if}
+		<div class="main">
+			<div class="head">
+				<svelte:element
+					this={Heading}
+					id={headingId}
+					class="title"
+					class:visually-hidden={!!projectId}>{title}</svelte:element
+				>
+				<label class="search">
+					<Search size={15} aria-hidden="true" />
+					<span class="visually-hidden">Search files</span>
+					<input type="search" placeholder="Search files" bind:value={query} />
+				</label>
+				{#if place}
+					<Button onclick={askNewFolder}><FolderPlus size={16} />New folder</Button>
+					<div class="upload">
+						<Button
+							variant="primary"
+							aria-haspopup="menu"
+							aria-expanded={uploadOpen}
+							popovertarget="{uid}-upload"
+							><Upload size={16} />Upload<ChevronDown size={14} /></Button
+						>
+						<div
+							bind:this={uploadMenu}
+							id="{uid}-upload"
+							class="menu"
+							popover="auto"
+							role="menu"
+							aria-label="Upload"
+							use:anchored
+							ontoggle={(e) => (uploadOpen = e.newState === 'open')}
+						>
+							<button type="button" role="menuitem" onclick={() => choose(filesInput)}
+								>Files…</button
+							>
+							<button type="button" role="menuitem" onclick={() => choose(folderInput)}
+								>A folder…</button
+							>
+							{#if coarse}
+								<button type="button" role="menuitem" onclick={() => choose(photoInput)}
+									>Take a photo</button
+								>
+							{/if}
+						</div>
+						<input
+							bind:this={filesInput}
+							class="visually-hidden"
+							type="file"
+							multiple
+							tabindex="-1"
+							aria-hidden="true"
+							onchange={(e) => picked_(e, false)}
+						/>
+						<input
+							bind:this={folderInput}
+							class="visually-hidden"
+							type="file"
+							webkitdirectory
+							tabindex="-1"
+							aria-hidden="true"
+							onchange={(e) => picked_(e, true)}
+						/>
+						<input
+							bind:this={photoInput}
+							class="visually-hidden"
+							type="file"
+							accept="image/*"
+							capture="environment"
+							tabindex="-1"
+							aria-hidden="true"
+							onchange={(e) => picked_(e, false)}
+						/>
+					</div>
+				{/if}
+			</div>
+			<nav class="crumbs" aria-label="Where in Files">
+				{#each crumbs as c, i (i)}
+					{#if i > 0}<span aria-hidden="true">›</span>{/if}
+					{#if i === crumbs.length - 1 && !searching}
+						<span aria-current="page">{c.label}</span>
+					{:else}
+						<button type="button" onclick={() => go({ folder: c.param, file: null })}
+							>{c.label}</button
+						>
+					{/if}
+				{/each}
+				{#if projectId}
+					<span class="also">
+						· also at
+						<a href="{resolve('/(app)/files')}?folder=p.{projectId}"
+							>Workspace Files › Projects › {projectName(projectId)}</a
+						>
+					</span>
+				{:else if where.kind === 'projects'}
+					<span class="also">· One folder per project, made with it</span>
+				{:else if where.kind === 'top' && where.projectId}
+					<span class="also">
+						· The same folder is
+						<a href="{resolve('/(app)/projects/[id]', { id: where.projectId })}?tab=files"
+							>this project's Files tab</a
+						>
+					</span>
+				{/if}
+			</nav>
+
+			{#if chosen.length}
+				<div class="selected" role="toolbar" aria-label="Selected files">
+					<strong>{chosen.length} selected</strong>
+					{#if chosenFiles.length}
+						<Button size="sm" onclick={() => download(chosenFiles)}>Download</Button>
+					{/if}
+					<Button size="sm" onclick={() => (moving = itemsOf(chosen))}>Move to…</Button>
+					{#if chosenFiles.length}
+						<Button size="sm" onclick={() => (attaching = chosenFiles)}
+							>Attach to a task or page…</Button
+						>
+						<Button size="sm" onclick={() => void copyLinks(chosenFiles)}>Copy link</Button>
+					{/if}
+					<Button size="sm" variant="danger" onclick={() => askDelete(chosen)}>Delete</Button>
+					<Button size="sm" variant="ghost" onclick={() => toggleAll(false)}>Clear</Button>
+				</div>
+			{/if}
+
+			{#if !entries.length}
+				{#if searching}
+					<EmptyState
+						title="Nothing by that name"
+						hint="Search looks at the names of files and folders here."
+					/>
+				{:else if where.kind === 'projects'}
+					<EmptyState
+						title="No projects yet"
+						hint="Each project has a folder here, made with it."
+					/>
+				{:else}
+					<EmptyState
+						title="Nothing here yet"
+						hint={place ? 'Drop files or folders on this page, or choose Upload.' : ''}
+					/>
+				{/if}
+			{:else}
+				<div class="table-wrap">
+					<table aria-label={searching ? 'Files found' : `In ${title}`}>
+						<thead>
+							<tr>
+								<th scope="col" class="pick">
+									{#if entries.some(selectable)}
+										<input
+											type="checkbox"
+											class="box"
+											aria-label="Select all"
+											checked={allPicked}
+											onchange={(e) => toggleAll(e.currentTarget.checked)}
+										/>
+									{/if}
+								</th>
+								<th scope="col">Name</th>
+								<th scope="col" class="wide">Used in</th>
+								<th scope="col" class="wide">Modified</th>
+								<th scope="col" class="wider">By</th>
+								<th scope="col" class="size">Size</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each entries.slice(0, growing.limit) as e (keyOf(e))}
+								<tr use:menu={() => rowMenu(e)} class:on={picked.has(keyOf(e))}>
+									<td class="pick">
+										{#if selectable(e)}
+											<input
+												type="checkbox"
+												class="box"
+												aria-label={`Select ${e.name}`}
+												checked={picked.has(keyOf(e))}
+												onchange={(ev) => toggle(e, ev.currentTarget.checked)}
+											/>
+										{/if}
+									</td>
+									<td class="name">
+										<button type="button" class="open" onclick={() => open(e)}>
+											{#if e.kind === 'file'}
+												<FileBadge name={e.name} mime={e.file.current?.mime} />
+											{:else}
+												<FolderIcon project={!!e.project || e.id === 'projects'} />
+											{/if}
+											<span class="label">
+												<span class="text">{e.name}</span>
+												{#if e.path}<span class="path">{e.path}</span>{/if}
+												<span class="meta">
+													{#if e.kind === 'file'}
+														{[
+															changed(e.file),
+															e.file.current ? sizeWords(e.file.current.size) : '',
+															usedIn(e.file)
+														]
+															.filter(Boolean)
+															.join(' · ')}
+													{:else}
+														{e.holds}
+													{/if}
+												</span>
+											</span>
+										</button>
+									</td>
+									<td class="wide muted">{e.kind === 'file' ? usedIn(e.file) || '—' : '—'}</td>
+									<td class="wide muted">{e.kind === 'file' ? changed(e.file) || '—' : '—'}</td>
+									<td class="wider muted">{e.kind === 'file' ? byWhom(e.file) || '—' : '—'}</td>
+									<td class="size muted">
+										{e.kind === 'file'
+											? e.file.current
+												? sizeWords(e.file.current.size)
+												: '—'
+											: e.holds}
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+					<div use:growing.more></div>
+				</div>
+			{/if}
+			{#if place}
+				<p class="hint">
+					Drop files or folders anywhere on this page to upload them here; folders keep their
+					contents.
+				</p>
+			{/if}
+		</div>
+		{#if dragging}
+			<div class="drop" aria-hidden="true">
+				<strong>Drop to upload to {title}</strong>
+				<span>Folders keep their contents</span>
+			</div>
+		{/if}
+	</div>
+{/if}
+
+<UploadPanel {ws} />
+
+{#if naming}
+	<NameDialog
+		title={naming.title}
+		label={naming.label}
+		value={naming.value}
+		action={naming.action}
+		onclose={() => (naming = null)}
+		onsave={(n) => {
+			const done = naming?.done;
+			naming = null;
+			void done?.(n);
+		}}
+	/>
+{/if}
+{#if moving}
+	{#await import('./MoveTo.svelte') then { default: MoveTo }}
+		<MoveTo
+			{ws}
+			items={moving}
+			{projectId}
+			onclose={() => (moving = null)}
+			onmove={(to) => {
+				const items = moving ?? [];
+				moving = null;
+				picked = new Set();
+				void tracked(
+					items.length === 1 ? `Moved ${nameOf(items[0])}` : `Moved ${items.length} items`,
+					() => moveItems(ws, items, to)
+				);
+			}}
+		/>
+	{/await}
+{/if}
+{#if attaching}
+	{#await import('./AttachTo.svelte') then { default: AttachTo }}
+		<AttachTo {ws} files={attaching} onclose={() => (attaching = null)} />
+	{/await}
+{/if}
+{#if deleting}
+	{#await import('./ConfirmDialog.svelte') then { default: ConfirmDialog }}
+		<ConfirmDialog
+			title="Delete what's in use?"
+			action="Delete"
+			onclose={() => (deleting = null)}
+			onconfirm={() => deleting && void reallyDelete(deleting.items)}
+		>
+			<p>{deleting.used}</p>
+			<p>
+				They'll show the file as deleted. The trash keeps it for 30 days, so you can bring it back.
+			</p>
+		</ConfirmDialog>
+	{/await}
+{/if}
+
+<style>
+	.files {
+		position: relative;
+		display: flex;
+		min-height: 100%;
+	}
+	.main {
+		flex: 1;
+		min-width: 0;
+		padding: var(--space-4) var(--space-5);
+	}
+	.with-tree .main {
+		border-left: var(--border-width) solid var(--border);
+	}
+	.head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		margin-bottom: var(--space-1);
+	}
+	.title {
+		flex: 1 1 auto;
+		min-width: 0;
+		margin: 0;
+		overflow: hidden;
+		font-size: var(--text-xl);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.title.visually-hidden + .search {
+		margin-right: auto;
+	}
+	.search {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		color: var(--text-muted);
+	}
+	.search :global(svg) {
+		position: absolute;
+		left: var(--space-2);
+		pointer-events: none;
+	}
+	.search input {
+		width: min(220px, 50vw);
+		min-height: max(var(--tap-min), calc(32px * var(--control-scale)));
+		padding: 0 var(--space-2) 0 calc(var(--space-2) * 2 + 15px);
+		border: var(--border-width) solid var(--border-control);
+		border-radius: var(--radius-md);
+		background: var(--surface-0);
+		color: var(--text-primary);
+	}
+	.upload {
+		position: relative;
+	}
+	.menu button {
+		display: block;
+		width: 100%;
+		min-height: max(var(--tap-min), 32px);
+		padding: var(--space-1) var(--space-3);
+		border: none;
+		background: none;
+		color: var(--text-primary);
+		text-align: left;
+		cursor: pointer;
+	}
+	.menu button:hover,
+	.menu button:focus-visible {
+		background: var(--surface-2);
+	}
+	.crumbs {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-1);
+		margin: 0 0 var(--space-3);
+		color: var(--text-secondary);
+		font-size: var(--text-sm);
+	}
+	.crumbs button {
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--text-secondary);
+		cursor: pointer;
+	}
+	.crumbs button:hover {
+		color: var(--text-primary);
+		text-decoration: underline;
+	}
+	.crumbs [aria-current] {
+		color: var(--text-primary);
+	}
+	.also a {
+		color: var(--accent-text);
+	}
+	.selected {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		margin-bottom: var(--space-3);
+		padding: var(--space-2) var(--space-3);
+		border: var(--border-width) solid var(--accent);
+		border-radius: var(--radius-md);
+		background: var(--accent-soft);
+	}
+	.selected strong {
+		margin-right: var(--space-2);
+		font-size: var(--text-sm);
+	}
+	.table-wrap {
+		overflow-x: auto;
+		border: var(--border-width) solid var(--border);
+		border-radius: var(--radius-md);
+	}
+	table {
+		width: 100%;
+		border-collapse: collapse;
+	}
+	th,
+	td {
+		padding: var(--space-1) var(--space-3);
+		font-size: var(--text-sm);
+		text-align: left;
+		white-space: nowrap;
+	}
+	thead th {
+		background: var(--surface-1);
+		color: var(--text-secondary);
+		font-weight: 600;
+	}
+	tbody tr {
+		border-top: var(--border-width) solid var(--border);
+	}
+	tbody tr:hover,
+	tbody tr.on {
+		background: var(--surface-1);
+	}
+	.pick {
+		width: 36px;
+	}
+	.box {
+		width: 16px;
+		height: 16px;
+		margin: 0;
+		accent-color: var(--accent);
+		cursor: pointer;
+	}
+	@media (pointer: coarse) {
+		.box {
+			width: 22px;
+			height: 22px;
+		}
+	}
+	.size {
+		text-align: right;
+	}
+	.muted {
+		color: var(--text-secondary);
+	}
+	td.name {
+		width: 100%;
+		max-width: 0;
+	}
+	.open {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		width: 100%;
+		min-height: max(var(--tap-min), var(--row-height));
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--text-primary);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.open:hover .text {
+		text-decoration: underline;
+	}
+	.label {
+		display: grid;
+		min-width: 0;
+	}
+	.text {
+		overflow: hidden;
+		font-weight: 500;
+		text-overflow: ellipsis;
+	}
+	.path,
+	.meta {
+		overflow: hidden;
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
+		text-overflow: ellipsis;
+	}
+	.meta {
+		display: none;
+	}
+	.hint {
+		margin: var(--space-3) 0 0;
+		color: var(--text-secondary);
+		font-size: var(--text-sm);
+	}
+	.drop {
+		position: absolute;
+		inset: var(--space-3);
+		z-index: 5;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-1);
+		border: 2px dashed var(--accent);
+		border-radius: var(--radius-lg);
+		background: var(--accent-soft);
+		color: var(--text-primary);
+		pointer-events: none;
+	}
+	.drop strong {
+		font-size: var(--text-lg);
+	}
+	.drop span {
+		color: var(--text-secondary);
+	}
+	.gone {
+		padding: var(--space-4) var(--space-5);
+	}
+	/* Narrower, the columns go, and each row says what they did. */
+	@media (max-width: 1100px) {
+		.wider {
+			display: none;
+		}
+	}
+	@media (max-width: 720px) {
+		.main {
+			padding: var(--space-3);
+		}
+		.wide,
+		.wider,
+		.size {
+			display: none;
+		}
+		.meta {
+			display: block;
+		}
+	}
+</style>

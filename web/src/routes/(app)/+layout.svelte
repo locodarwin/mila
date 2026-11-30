@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { tick, untrack, type Component } from 'svelte';
 	import BookOpen from '@lucide/svelte/icons/book-open';
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
 	import ChartColumn from '@lucide/svelte/icons/chart-column';
@@ -314,6 +315,7 @@
 		{ id: 'today', href: resolve('/(app)/today'), label: 'My Day', icon: Sun },
 		{ id: 'upcoming', href: resolve('/(app)/upcoming'), label: 'Upcoming', icon: CalendarDays },
 		{ id: 'wiki', href: resolve('/(app)/wiki'), label: 'Workspace Wiki', icon: BookOpen },
+		{ id: 'files', href: resolve('/(app)/files'), label: 'Workspace Files', icon: FolderOpen },
 		{ id: 'time', href: resolve('/(app)/time'), label: 'Time', icon: Clock },
 		{ id: 'reports', href: resolve('/(app)/reports'), label: 'Reports', icon: ChartColumn }
 	];

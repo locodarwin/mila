@@ -4,6 +4,8 @@
 	import FileText from '@lucide/svelte/icons/file-text';
 	import FolderKanban from '@lucide/svelte/icons/folder-kanban';
 	import ListTodo from '@lucide/svelte/icons/list-todo';
+	import FileIcon from '@lucide/svelte/icons/file';
+	import Folder from '@lucide/svelte/icons/folder';
 	import { api, call, messageOf, type Schemas } from '#lib/api/client.js';
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -35,13 +37,20 @@
 	});
 
 	// A page deleted with the page above it comes back with that one, so
-	// only the page that was deleted is listed.
+	// only the page that was deleted is listed; the same for what a deleted
+	// folder held.
 	const shown = $derived(
-		(items ?? []).filter(
-			(r) =>
-				r.entity !== 'page' ||
-				!(items ?? []).some((p) => p.entity === 'page' && p.id === r.fields.parent_id)
-		)
+		(items ?? []).filter((r) => {
+			if (r.entity === 'page')
+				return !(items ?? []).some((p) => p.entity === 'page' && p.id === r.fields.parent_id);
+			if (r.entity === 'folder' || r.entity === 'file') {
+				const up = r.entity === 'folder' ? r.fields.parent_id : r.fields.folder_id;
+				return !(items ?? []).some(
+					(f) => f.entity === 'folder' && f.id === up && f.fields.deleted_at === r.fields.deleted_at
+				);
+			}
+			return true;
+		})
 	);
 	const nameOf = (row: Schemas['SyncRow']) =>
 		String(row.fields.name ?? row.fields.title ?? '').trim() || 'Untitled';
@@ -58,6 +67,28 @@
 				(engine.replica(ws)?.pages(row.fields.project_id as string | null) ?? []).map((p) => p.id)
 			);
 			items = items?.filter((r) => !back.has(r.id)) ?? null;
+		} else if (row.entity === 'folder' || row.entity === 'file') {
+			// What it held comes back with it, and the folders above it.
+			const replica = engine.replica(ws);
+			for (const r of items ?? [])
+				if (r.entity === 'folder' || r.entity === 'file')
+					replica?.remote(r.entity, r.id, r.fields, r.clocks);
+			const { restoreItem } = await import('#lib/sync/files.js');
+			await restoreItem(ws, { kind: row.entity, id: row.id });
+			const live = new Set(
+				(items ?? [])
+					.filter((r) => {
+						const now =
+							r.entity === 'folder'
+								? replica?.folder(r.id)
+								: r.entity === 'file'
+									? replica?.file(r.id)
+									: null;
+						return now && !now.deletedAt;
+					})
+					.map((r) => r.id)
+			);
+			items = items?.filter((r) => !live.has(r.id)) ?? null;
 		} else {
 			await restore(ws, row);
 			items = items?.filter((r) => r.id !== row.id) ?? null;
@@ -76,11 +107,12 @@
 {:else if items.length === 0}
 	<EmptyState
 		title="The trash is empty"
-		hint="Deleted projects, tasks, wiki pages and templates stay here for 30 days."
+		hint="Deleted projects, tasks, wiki pages, templates and files stay here for 30 days."
 	/>
 {:else}
 	<p class="hint">
-		Deleted projects, tasks, wiki pages and templates stay here for 30 days, then are gone for good.
+		Deleted projects, tasks, wiki pages, templates and files stay here for 30 days, then are gone
+		for good.
 	</p>
 	<ul aria-label="Deleted items">
 		{#each shown as row (row.id)}
@@ -89,9 +121,11 @@
 						size={16}
 					/>{:else if row.entity === 'page'}<FileText
 						size={16}
-					/>{:else if row.entity === 'template'}<LayoutTemplate size={16} />{:else}<ListTodo
+					/>{:else if row.entity === 'template'}<LayoutTemplate
 						size={16}
-					/>{/if}
+					/>{:else if row.entity === 'folder'}<Folder
+						size={16}
+					/>{:else if row.entity === 'file'}<FileIcon size={16} />{:else}<ListTodo size={16} />{/if}
 				<span class="name">{nameOf(row)}</span>
 				<span class="when">deleted {relative(String(row.fields.deleted_at))}</span>
 				<Button title="Bring this back from the trash" size="sm" onclick={() => bringBack(row)}

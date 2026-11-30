@@ -16,6 +16,9 @@ import {
 	FIRST_WINS,
 	type Attachment,
 	type ChecklistItem,
+	type FileVersion,
+	type Folder,
+	type StoredFile,
 	type Comment,
 	type PageComment,
 	type PageThread,
@@ -79,6 +82,9 @@ function toPage(r: Row): Page {
 }
 
 const byId = (a: Row, b: Row) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const byName = (a: { name: string; id: string }, b: { name: string; id: string }) =>
+	a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }) ||
+	(a.id < b.id ? -1 : 1);
 const byTitle = (a: Task, b: Task) => a.title.localeCompare(b.title) || (a.id < b.id ? -1 : 1);
 
 /** When an HLC was made, as an ISO time. */
@@ -156,6 +162,11 @@ export class Replica {
 	#running: Index = new Map();
 	// Time logged to a project itself, by its project.
 	#projectTime: Index = new Map();
+	// Files: folders by the folder they are in and files by theirs (the
+	// top of a project's or the workspace's files is top:<project or ''>),
+	// and a file's versions and links by the file.
+	#inFolder: Index = new Map();
+	#byFile: Index = new Map();
 	/* eslint-enable svelte/prefer-svelte-reactivity */
 
 	#index(row: Row, add: boolean) {
@@ -170,6 +181,12 @@ export class Replica {
 			index(this.#running, v.user_id, row, add);
 		if (row.entity === 'project_time_entry' && typeof v.project_id === 'string')
 			index(this.#projectTime, v.project_id, row, add);
+		if (row.entity === 'folder' || row.entity === 'file') {
+			const up = (row.entity === 'folder' ? v.parent_id : v.folder_id) as string | null | undefined;
+			const key = up ? up : `top:${(v.project_id as string | null | undefined) ?? ''}`;
+			index(this.#inFolder, `${row.entity}/${key}`, row, add);
+		}
+		if (typeof v.file_id === 'string') index(this.#byFile, `${row.entity}/${v.file_id}`, row, add);
 		if (row.entity === 'task') {
 			index(this.#byParent, (v.parent_id as string | null | undefined) ?? '', row, add);
 			index(this.#byProject, (v.project_id as string | null | undefined) ?? '', row, add);
@@ -614,6 +631,120 @@ export class Replica {
 			size: Number(r.values.size),
 			uploadedBy: r.values.uploaded_by as string
 		}));
+	}
+
+	// Files (lib/files.ts). A folder or file is in its folder, or at the top
+	// of its project's files or Workspace Files (projectId null).
+
+	#folder(r: Row): Folder {
+		const v = r.values;
+		return {
+			id: r.id,
+			projectId: (v.project_id as string | null | undefined) ?? null,
+			parentId: (v.parent_id as string | null | undefined) ?? null,
+			name: (v.name as string | undefined) ?? '',
+			madeBy: (v.made_by as string | undefined) ?? '',
+			deletedAt: (v.deleted_at as string | null | undefined) ?? null
+		};
+	}
+
+	#toVersion(r: Row): FileVersion {
+		const v = r.values;
+		return {
+			id: r.id,
+			fileId: v.file_id as string,
+			number: Number(v.number ?? 1),
+			mime: (v.mime as string | undefined) ?? '',
+			size: Number(v.size ?? 0),
+			uploadedBy: (v.uploaded_by as string | undefined) ?? '',
+			at: hlcTime(r.clocks.storage_key ?? r.clocks.file_id)
+		};
+	}
+
+	#file(r: Row): StoredFile {
+		const v = r.values;
+		return {
+			id: r.id,
+			projectId: (v.project_id as string | null | undefined) ?? null,
+			folderId: (v.folder_id as string | null | undefined) ?? null,
+			name: (v.name as string | undefined) ?? '',
+			uploadedBy: (v.uploaded_by as string | undefined) ?? '',
+			deletedAt: (v.deleted_at as string | null | undefined) ?? null,
+			current: this.fileVersions(r.id)[0] ?? null
+		};
+	}
+
+	/** A folder, deleted or not. */
+	folder(id: string): Folder | undefined {
+		const r = this.get('folder', id);
+		return r && this.#folder(r);
+	}
+
+	/** The live folders in a folder, or at the top of a project's files (or, null, Workspace Files). */
+	folders(projectId: string | null, folderId: string | null): Folder[] {
+		const key = folderId ?? `top:${projectId ?? ''}`;
+		return this.#liveIn(this.#inFolder, `folder/${key}`)
+			.map((r) => this.#folder(r))
+			.sort(byName);
+	}
+
+	/** The live files in a folder, or at the top, as folders(). */
+	files(projectId: string | null, folderId: string | null): StoredFile[] {
+		const key = folderId ?? `top:${projectId ?? ''}`;
+		return this.#liveIn(this.#inFolder, `file/${key}`)
+			.map((r) => this.#file(r))
+			.sort(byName);
+	}
+
+	/** A file, deleted or not. */
+	file(id: string): StoredFile | undefined {
+		const r = this.get('file', id);
+		return r && this.#file(r);
+	}
+
+	/** Every live folder and file of the workspace, for search and moving. */
+	allFolders(): Folder[] {
+		return this.#live('folder').map((r) => this.#folder(r));
+	}
+
+	allFiles(): StoredFile[] {
+		return this.#live('file').map((r) => this.#file(r));
+	}
+
+	/** A file's live versions, newest first: the first is the one it shows. */
+	fileVersions(fileId: string): FileVersion[] {
+		return this.#liveIn(this.#byFile, `file_version/${fileId}`)
+			.map((r) => this.#toVersion(r))
+			.sort((a, b) => b.number - a.number || (a.at < b.at ? 1 : -1));
+	}
+
+	/** The tasks and pages that link to a file and are not deleted. */
+	fileLinks(fileId: string): { kind: 'task' | 'page'; id: string; linkId: string }[] {
+		const out: { kind: 'task' | 'page'; id: string; linkId: string }[] = [];
+		for (const r of this.#liveIn(this.#byFile, `task_file/${fileId}`)) {
+			const id = r.values.task_id as string;
+			if (this.task(id)) out.push({ kind: 'task', id, linkId: r.id });
+		}
+		for (const r of this.#liveIn(this.#byFile, `page_file/${fileId}`)) {
+			const id = r.values.page_id as string;
+			const page = this.page(id);
+			if (page && !page.deletedAt) out.push({ kind: 'page', id, linkId: r.id });
+		}
+		return out;
+	}
+
+	/** The files a task or a page links to, by name; a file deleted is left out. */
+	linkedFiles(kind: 'task' | 'page', id: string): StoredFile[] {
+		const rows =
+			kind === 'task'
+				? this.#children('task_file', id)
+				: this.#liveIn(this.#byPage, `page_file/${id}`);
+		const out: StoredFile[] = [];
+		for (const r of rows) {
+			const f = this.file(r.values.file_id as string);
+			if (f && !f.deletedAt) out.push(f);
+		}
+		return out.sort(byName);
 	}
 
 	/** How many live drawings a page has. */

@@ -582,6 +582,7 @@ export function fileMenu(ws: string, a: Attachment): MenuSpec {
 				}
 			},
 			{ id: 'link', label: 'Copy link', run: () => copyLink(url) },
+			{ id: 'save', label: 'Save to Files', run: () => void saveToFilesOf(ws, a) },
 			sep,
 			{
 				id: 'delete',
@@ -591,6 +592,25 @@ export function fileMenu(ws: string, a: Attachment): MenuSpec {
 			}
 		]
 	};
+}
+
+/**
+ * Save to Files: a copy of a task's attachment in its project's files (or
+ * Workspace Files, for the Inbox's), sharing its bytes. The attachment stays.
+ */
+async function saveToFilesOf(ws: string, a: Attachment) {
+	const task = engine.replica(ws)?.task(a.taskId);
+	const projectId = task?.projectId ?? null;
+	const { saveToFiles, FilesError } = await import('./sync/files');
+	try {
+		await saveToFiles(ws, a.id, { projectId, folderId: null });
+		const where = projectId
+			? `${engine.replica(ws)?.project(projectId)?.name ?? 'the project'}'s files`
+			: 'Workspace Files';
+		toasts.show(`Saved ${a.filename} to ${where}`);
+	} catch (err) {
+		toasts.error(err instanceof FilesError ? err.message : 'Saving to Files failed.');
+	}
 }
 
 /** A label's menu, on a task's row. */
