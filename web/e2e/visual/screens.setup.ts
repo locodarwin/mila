@@ -175,6 +175,10 @@ setup('make the workspace the screens show', async ({ page }) => {
 		sort_key: 'a0'
 	});
 
+	// The project's files: folders only, which show no dates that would change by the day.
+	for (const name of ['Price lists', 'Photos', 'Contracts'])
+		await make('folders', { project_id: project, name });
+
 	await page.goto(`/?ws=${ws}`);
 	await expect(page.locator('.sync.synced').first()).toBeAttached();
 	writeFileSync(SEED, JSON.stringify({ ws, project, task: samples }));

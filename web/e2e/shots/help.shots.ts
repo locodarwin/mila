@@ -57,6 +57,7 @@ const SHOTS: Shot[] = [
 	{ name: 'timeline', take: screen((s) => project(s, 'tab=tasks&view=timeline')) },
 	{ name: 'upcoming', height: 640, take: screen(() => '/upcoming') },
 	{ name: 'wiki', take: screen((s) => `/wiki?page=${s.pages['Roast profiles']}`) },
+	{ name: 'files', viewport: WIDE, height: 520, take: screen(() => '/files') },
 	{ name: 'task-boxes', height: 560, preferences: { taskPanel: 'boxes' }, take: panel },
 	{ name: 'task-summary', height: 560, preferences: { taskPanel: 'summary' }, take: panel },
 	{

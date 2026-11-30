@@ -29,7 +29,7 @@ Some things need the server, and wait for a connection:
 - the Security, Notifications, Calendar, Email to task, API tokens, Webhooks and Admin settings
 - an automation's recent runs
 - a task's history and a wiki page's history
-- adding a file or uploading an image
+- adding a file, uploading an image, or uploading to or saving in [Files](files.md)
 - changing your picture
 
 Importing a CSV file works offline, like any other edit.

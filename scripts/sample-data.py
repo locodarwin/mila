@@ -199,6 +199,8 @@ class Workspace:
         self.activity: list[dict] = []
         self.versions: list[dict] = []
         self.files: dict[str, tuple[str, bytes]] = {}
+        # Files' versions, written under files/ in the zip.
+        self.stored: dict[str, tuple[str, bytes]] = {}
         self.keys: dict[object, int] = {}
         self.project_statuses: dict[str, dict[str, str]] = {}
         self.status_category: dict[str, str] = {}
@@ -364,6 +366,30 @@ class Workspace:
         self.files[aid] = (filename, data)
         self.file_names[filename] = aid
         return aid
+
+    def folder(self, name: str, *, project: str | None = None, parent: str | None = None, days: float = 40) -> str:
+        """A folder in Files: a project's, or with no project, Workspace Files'."""
+        return self.row("folder", self.id(), at=self.ago(days), project_id=project, parent_id=parent, name=name,
+                        made_by=EXPORTER, deleted_at=None)
+
+    def stored_file(self, name: str, mime: str, versions: list[tuple[bytes, float, str | None]], *,
+                    project: str | None = None, folder: str | None = None, deleted_days: float | None = None) -> str:
+        """A file in Files with its versions, oldest first: (bytes, days ago, who uploaded it)."""
+        fid = self.row("file", self.id(), at=self.ago(versions[0][1]), project_id=project, folder_id=folder, name=name,
+                       uploaded_by=self.who(versions[0][2]),
+                       deleted_at=iso(self.ago(deleted_days)) if deleted_days is not None else None)
+        for n, (data, days, person) in enumerate(versions, 1):
+            vid = self.row("file_version", self.id(), at=self.ago(days), file_id=fid, number=n, mime=mime, size=len(data),
+                           storage_key="sample", uploaded_by=self.who(person), deleted_at=None)
+            self.stored[vid] = (name, data)
+        self.file_names[name] = fid
+        return fid
+
+    def link_file(self, file: str, *, task: str | None = None, page: str | None = None) -> str:
+        """A task or page linking to a file in Files."""
+        if task:
+            return self.row("task_file", pair_id(task, file), task_id=task, file_id=file, added_by=EXPORTER, deleted_at=None)
+        return self.row("page_file", pair_id(page, file), page_id=page, file_id=file, added_by=EXPORTER, deleted_at=None)
 
     def task(self, title: str, *, project: str | None = None, status: str | None = None,
              parent: str | None = None, notes: str = "", priority: str = "none",
@@ -655,6 +681,8 @@ class Workspace:
             z.writestr("workspace.json", json.dumps(content, ensure_ascii=False))
             for aid, (filename, data) in self.files.items():
                 z.writestr(f"attachments/{aid}/{filename}", data)
+            for vid, (filename, data) in self.stored.items():
+                z.writestr(f"files/{vid}/{filename}", data)
         return counts
 
 
@@ -1538,6 +1566,23 @@ New accounts prepay for three months, then Net 15. Hotels and grocers get Net 30
     bmain = w.main_page(books, name="Bookkeeping wiki", body="For Lena, and for whoever covers for Lena.")
     w.page("Month-end close", bmain, project=books, body="1. Import the bank feeds\n2. Match invoices to the Orders project\n3. Count inventory\n4. Post accruals\n5. Owner review\n\n> [!NOTE]\n> The close should be done by the 8th.")
     w.page("Chart of accounts", bmain, project=books, body="| Code | Name |\n| --- | --- |\n| 4000 | Sales |\n| 5000 | Green coffee |\n| 6100 | Payroll |\n| 6200 | Freight |\n| 6300 | Rent |")
+
+    # Files: the workspace's own, and the Roastery's, with versions and links.
+    brand = w.folder("Brand", days=120)
+    w.stored_file("logo.png", "image/png", [(png(240, 160, (247, 241, 232), [(40, 40, 160, 80, (160, 90, 50))]), 120, "Tomasz")], folder=brand)
+    w.stored_file("Brand colors.md", "text/markdown", [(b"# Brand colors\n\n- Anvil brown\n- Cream\n", 90, "Tomasz"),
+                                                      (b"# Brand colors\n\n- Anvil brown, the logo and headings\n- Cream, the bags\n- Copper, sparingly\n", 30, "Beth")], folder=brand)
+    w.stored_file("Wholesale price list.csv", "text/csv", [(csv_file("blend,per_kg,over_100kg", "Foundry House,17.20,16.40", "Daybreak,17.90,17.10", "Night Shift,18.10,17.30")[1], 20, "Beth")])
+    w.stored_file("Supplier agreement.pdf", "application/pdf", [(pdf("Supplier agreement, Bright Anvil Coffee Roasters"), 60, None),
+                                                                 (pdf("Supplier agreement, signed"), 12, None)])
+    w.stored_file("Old menu.txt", "text/plain", [(b"Retired.\n", 200, None)], deleted_days=5)
+    specs = w.folder("Specs", project=ops, days=60)
+    manual = w.stored_file("Afterburner service checklist.md", "text/markdown",
+                           [(b"# Afterburner service\n\n- [ ] Cool down overnight\n- [ ] Clean the burner tube\n- [ ] Check the thermocouple\n", 45, "Tomasz")],
+                           project=ops, folder=specs)
+    w.stored_file("roast-log.csv", "text/csv", [(csv_file("batch,coffee,drop_temp", "1041,Foundry House,214", "1042,Night Shift,217")[1], 3, "Arjun")], project=ops)
+    w.stored_file("Floor plan.png", "image/png", [(bars([3, 5, 2, 4], (90, 120, 160)), 50, "Imani")], project=ops)
+    w.link_file(manual, task=w.task_names["Service the afterburner"])
     return w
 
 

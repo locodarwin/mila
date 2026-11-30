@@ -107,6 +107,7 @@ What comes across:
 - Tasks come with their subtasks, checklists, comments, files, dependencies, repeats, reminders, dates and time logged; pages with their comments, files and drawings.
 - What someone wrote stays theirs if they are in both workspaces, and becomes yours if not. Their assignments and time stay behind.
 - Each copy has a new ID and starts its history afresh. Links from elsewhere still go to the originals.
+- A project brings its files, with their folders and versions; copying everything brings Workspace Files too. Single tasks and pages bring none of the files in Files they link to.
 - Automations and saved views stay where they are.
 
 The copy runs in the background, and a notification says when it is done.

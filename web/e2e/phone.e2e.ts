@@ -311,6 +311,8 @@ test('controls are big enough to tap', async ({ page }) => {
 		['templates', () => page.goto('/settings/templates')],
 		['time', () => page.goto('/time')],
 		['reports', () => page.goto('/reports')],
+		['files', () => page.goto('/files')],
+		['project files', () => page.goto(url + '?tab=files')],
 		['project wiki', () => page.goto(url + '?tab=wiki')],
 		['project time', () => page.goto(url + '?tab=time')],
 		['wiki', () => page.goto('/wiki')],

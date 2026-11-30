@@ -82,6 +82,7 @@ export const COMMANDS = [
 	{ id: 'go.upcoming', name: 'Go to Upcoming', scope: 'anywhere', keys: ['g u'] },
 	{ id: 'go.projects', name: 'Go to Projects', scope: 'anywhere', keys: ['g p'] },
 	{ id: 'go.wiki', name: 'Go to the Workspace Wiki', scope: 'anywhere', keys: ['g w'] },
+	{ id: 'go.files', name: 'Go to Workspace Files', scope: 'anywhere', keys: ['g f'] },
 	{ id: 'go.time', name: 'Go to Time', scope: 'anywhere', keys: ['g l'] },
 	{ id: 'go.reports', name: 'Go to Reports', scope: 'anywhere', keys: ['g r'] },
 	{

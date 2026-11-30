@@ -632,6 +632,63 @@ export const HELP: Topic[] = [
 		related: ['writing', 'offline-and-sync', 'views-and-filters']
 	},
 	{
+		slug: 'files',
+		title: 'Files',
+		summary:
+			"Documents, pictures and other files in folders: the workspace's and each project's, with versions and viewers.",
+		keywords: [
+			'files',
+			'folders',
+			'documents',
+			'upload',
+			'pdf',
+			'word',
+			'excel',
+			'pictures',
+			'repository'
+		],
+		sections: [
+			{
+				id: 'where',
+				title: "Workspace Files and each project's",
+				keywords: ['tab', 'projects', 'guest']
+			},
+			{
+				id: 'uploading',
+				title: 'Uploading',
+				keywords: ['drop', 'drag', 'folder', 'photo', 'taken', 'name']
+			},
+			{
+				id: 'folders',
+				title: 'Folders, moving and deleting',
+				keywords: ['new folder', 'rename', 'move', 'delete', 'trash', 'select']
+			},
+			{
+				id: 'viewing',
+				title: 'Opening a file',
+				keywords: ['pdf', 'word', 'excel', 'powerpoint', 'image', 'video', 'viewer']
+			},
+			{
+				id: 'editing',
+				title: 'Editing and versions',
+				keywords: ['edit', 'markdown', 'text', 'version', 'replace']
+			},
+			{
+				id: 'attaching',
+				title: 'Attaching files to tasks and pages',
+				keywords: ['attach', 'link', 'used in', 'save to files']
+			},
+			{ id: 'finding', title: 'Finding a file', keywords: ['search', 'name'] },
+			{ id: 'offline', title: 'Offline', keywords: ['offline', 'device', 'cache'] },
+			{
+				id: 'room',
+				title: 'Room for files',
+				keywords: ['limit', 'storage', 'quota', 'admin', 'export', 'copy']
+			}
+		],
+		related: ['wiki', 'task-panel', 'offline-and-sync']
+	},
+	{
 		slug: 'my-day-and-upcoming',
 		title: 'My Day and Upcoming',
 		summary: 'Pick what you will do today, and see what is coming up.',
@@ -891,7 +948,7 @@ export const HELP_GROUPS: HelpGroup[] = [
 			'reports'
 		]
 	},
-	{ id: 'writing', title: 'Writing', topics: ['writing', 'wiki'] },
+	{ id: 'writing', title: 'Writing', topics: ['writing', 'wiki', 'files'] },
 	{
 		id: 'step',
 		title: 'Staying in step',

@@ -33,6 +33,7 @@ In the projects shared with you, you can work on tasks much as a member does:
 - add tasks, edit them, complete them, delete them, and move them between your shared projects
 - write notes and wiki pages, and add wiki pages
 - add subtasks, checklists, files and comments
+- use the files of the projects shared with you, on their Files tabs: upload, move, attach and delete them
 - set assignees, labels already made, dependencies between tasks you can see, and custom field values
 - log time and run a timer
 - pick tasks for My Day and set reminders, which are yours alone

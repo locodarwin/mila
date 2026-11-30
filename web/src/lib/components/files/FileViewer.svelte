@@ -33,7 +33,7 @@
 	interface Props {
 		ws: string;
 		file: StoredFile;
-		heading?: 'h1' | 'h2';
+		heading?: 'h1' | 'h2' | 'h3';
 		/** Where the file is, in words. */
 		where: string;
 		back: () => void;
@@ -193,6 +193,9 @@
 							app.
 						</p>
 					{:else if kind === 'powerpoint'}
+						<!-- Drawn in the browser, PowerPoint downloads only. A converter on the server
+						     (an option whoever runs the Mila may turn on later) would give a deck a PDF
+						     to show here through the PDF viewer instead. -->
 						<strong>Mila doesn't show PowerPoint decks yet</strong>
 						<p>Download it to open it in PowerPoint, Keynote or LibreOffice Impress.</p>
 					{:else}
@@ -265,6 +268,10 @@
 		</section>
 
 		<aside class="side" aria-label="About this file">
+			<div class="phone-actions">
+				<Button onclick={download} disabled={!version}><Download size={16} />Download</Button>
+				<Button onclick={() => onattach(file)}><Link size={16} />Attach…</Button>
+			</div>
 			<h2 class="label">Details</h2>
 			<dl>
 				<dt>Type</dt>
@@ -543,6 +550,9 @@
 	.danger-zone {
 		margin-top: var(--space-4);
 	}
+	.phone-actions {
+		display: none;
+	}
 	@media (max-width: 900px) {
 		.actions :global(.about-button) {
 			display: inline-flex;
@@ -572,6 +582,12 @@
 		}
 		.actions :global(.button:not(.about-button)) {
 			display: none;
+		}
+		.phone-actions {
+			display: flex;
+			flex-wrap: wrap;
+			gap: var(--space-2);
+			margin-bottom: var(--space-3);
 		}
 	}
 </style>

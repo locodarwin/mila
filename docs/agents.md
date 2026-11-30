@@ -241,6 +241,10 @@ A diagram is a fenced code block in the language `mermaid` (```` ```mermaid ````
 
 A drawing in a page is `<!-- mila:drawing <id> -->` with a picture of it after; its shapes are `drawing_shape` rows, which the REST endpoints read and write. Keep the marker and picture as they are when you change a page's text.
 
+## Files
+
+Files are `folder`, `file` and `file_version` rows: a project's with `project_id`, Workspace Files' without. Upload a file with `POST /workspaces/{workspaceId}/file-uploads` (multipart: `project_id`, `folder_id` and `path`, then `file` last; `path` such as `Notes/plan.md` makes or finds the folders on the way), and a new version of one with `POST .../files/{fileId}/versions`. Read a version's bytes from `.../file-versions/{fileVersionId}/file`. Rename, move or delete a file or folder with the REST rows; moving a folder to another project means setting `project_id` on everything in it too, the folder first. Link a file to a task or page with a `task_file` or `page_file` row, named by the pair. A token that can write may upload; any token may read.
+
 ## Rules for agents
 
 - **Never make up an ID.** Leave `id` out of a POST and use the one the answer gives. The spec lets a client choose a new row's ID (the app does, to work offline), but an agent gains nothing by it, and some IDs Mila works out for itself and refuses one it wouldn't have made.

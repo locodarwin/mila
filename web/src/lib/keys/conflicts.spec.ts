@@ -84,7 +84,7 @@ describe('conflicts', () => {
 	it('finds a key that starts a sequence, and a sequence a key starts', () => {
 		const [c] = conflicts(map, 'go.trash', 'g');
 		expect(c.kind).toBe('prefix');
-		expect(c.message).toBe('G starts “Go to Inbox” (G then I) and 7 more.');
+		expect(c.message).toBe('G starts “Go to Inbox” (G then I) and 8 more.');
 		expect(kinds('go.trash', 'q t')).toEqual(['prefix']);
 		expect(kinds('go.trash', 'g t')).toEqual([]);
 	});

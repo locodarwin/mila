@@ -578,6 +578,8 @@ async function everyScreen(browser: Browser, character: string) {
 		['project wiki', url + '?tab=wiki'],
 		['project time', url + '?tab=time'],
 		['wiki', '/wiki'],
+		['files', '/files'],
+		['project files', url + '?tab=files'],
 		['open task', `${url}?task=${taskId}`],
 		['trash', '/trash'],
 		['settings', '/settings'],

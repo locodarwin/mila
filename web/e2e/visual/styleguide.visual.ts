@@ -49,6 +49,10 @@ for (const character of characters) {
 			await expect(page.locator('.diagram .drawing > svg')).toHaveCount(11, { timeout: 20_000 });
 			// And the drawings, made in the sample workspace (DrawingsDemo.svelte).
 			await expect(page.locator('figure.drawing svg.art')).toHaveCount(2);
+			// Files, on the sample workspace (FilesDemo.svelte).
+			await expect(
+				page.getByRole('heading', { name: 'Files', exact: true, level: 2 })
+			).toBeVisible();
 			// The wiki toolbar loads with its sample page's editor (ToolbarDemo.svelte).
 			await expect(page.getByRole('toolbar', { name: 'Format and insert' })).toHaveCount(2);
 			await expect(page.locator('html')).toHaveAttribute('data-theme', character);

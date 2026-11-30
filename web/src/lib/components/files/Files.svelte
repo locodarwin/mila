@@ -60,7 +60,7 @@
 		folder: string | null;
 		/** The file open, from the address. */
 		file: string | null;
-		heading?: 'h1' | 'h2';
+		heading?: 'h1' | 'h2' | 'h3';
 		go: (to: { folder?: string | null; file?: string | null }) => void;
 	}
 
@@ -583,6 +583,7 @@
 						</div>
 						<input
 							bind:this={filesInput}
+							title="Choose files to upload"
 							class="visually-hidden"
 							type="file"
 							multiple
@@ -592,6 +593,7 @@
 						/>
 						<input
 							bind:this={folderInput}
+							title="Choose a folder to upload"
 							class="visually-hidden"
 							type="file"
 							webkitdirectory
@@ -601,6 +603,7 @@
 						/>
 						<input
 							bind:this={photoInput}
+							title="Take a photo to upload"
 							class="visually-hidden"
 							type="file"
 							accept="image/*"

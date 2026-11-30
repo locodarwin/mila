@@ -46,35 +46,39 @@ Read it from start to finish, or go straight to what you need. Each page stands 
 21. [The wiki](wiki.md): pages, the tree, comments on a page, page templates, history
 22. [Writing in notes and pages](writing.md): the editor, links, images, Markdown
 
+### Files
+
+23. [Files](files.md): Workspace Files and each project's, uploads, versions, the viewers, attaching files to tasks and pages
+
 ### Working together
 
-23. [People and roles](people-and-roles.md): inviting, roles and what each can do
-24. [If you are a guest](guests.md): what a guest sees and can do
-25. [Notifications](notifications.md): the bell, email, the daily digest and weekly report, phone push
+24. [People and roles](people-and-roles.md): inviting, roles and what each can do
+25. [If you are a guest](guests.md): what a guest sees and can do
+26. [Notifications](notifications.md): the bell, email, the daily digest and weekly report, phone push
 
 ### Routine work
 
-26. [Automations](automations.md): rules that change tasks when something happens to them
-27. [Email to task](email-to-task.md): turning email into tasks from your own private addresses
+27. [Automations](automations.md): rules that change tasks when something happens to them
+28. [Email to task](email-to-task.md): turning email into tasks from your own private addresses
 
 ### Making it yours
 
-28. [Preferences](preferences.md): appearance, dates, lists, the sidebar
-29. [Keyboard shortcuts](keyboard.md): the default keys, and changing them
-30. [Themes](themes.md): built-in, your own, and a workspace's
-31. [Templates](templates.md): starting projects, tasks and wiki pages from a copy
+29. [Preferences](preferences.md): appearance, dates, lists, the sidebar
+30. [Keyboard shortcuts](keyboard.md): the default keys, and changing them
+31. [Themes](themes.md): built-in, your own, and a workspace's
+32. [Templates](templates.md): starting projects, tasks and wiki pages from a copy
 
 ### Your data
 
-32. [Exports and imports](exports-and-imports.md): JSON, CSV and Markdown
-33. [The trash and the archive](trash-and-archive.md)
-34. [Calendar feeds](calendar-feeds.md)
-35. [API tokens and webhooks](api-and-webhooks.md)
-36. [Your account and backups](account-and-backups.md): deleting your account, and what backups mean for you
+33. [Exports and imports](exports-and-imports.md): JSON, CSV and Markdown
+34. [The trash and the archive](trash-and-archive.md)
+35. [Calendar feeds](calendar-feeds.md)
+36. [API tokens and webhooks](api-and-webhooks.md)
+37. [Your account and backups](account-and-backups.md): deleting your account, and what backups mean for you
 
 ### Running Mila
 
-37. [Running Mila](running-mila.md): what it involves, in brief
+38. [Running Mila](running-mila.md): what it involves, in brief
 
 Scripts and other programs can use Mila's API. The reference is in the app at `/api/docs`, on your own Mila's address, and it is readable without signing in.
 

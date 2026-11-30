@@ -51,7 +51,7 @@ If the machine already runs Nginx Proxy Manager, Traefik, nginx or a Caddy of it
 4. Point the proxy at it:
    - Forward the domain to `http://127.0.0.1:8080` (or wherever `MILA_BIND` and `MILA_PORT` put it).
    - Turn WebSockets on. Mila keeps every open app up to date over one, at `/api/v1/sync/ws`.
-   - Let request bodies through up to 256 MB, the largest import. Attachments are up to 25 MB.
+   - Let request bodies through up to 256 MB, the largest import. Attachments are up to 25 MB. A file uploaded to Files can be as large as you let through: with no limit set in Settings, Admin, Files, the proxy's is the one that holds.
    - Pass `X-Forwarded-For`, as proxies do by default.
 
 5. Open the setup link from Mila's log (see [The first account](#the-first-account)).
@@ -238,7 +238,7 @@ This follows the usual way of running apps on a UGREEN NAS: each app is a Projec
 4. In Nginx Proxy Manager, Hosts, Proxy Hosts, Add Proxy Host:
    - Details: Domain Names `mila.example.com`; Scheme `http`; Forward Hostname `mila`; Forward Port `8080`; Block Common Exploits on; **Websockets Support on**, since Mila keeps every open page in step through a WebSocket.
    - SSL: your certificate, such as a wildcard for the domain; Force SSL and HTTP/2 Support on. HSTS can stay off: Mila sends its own.
-   - Advanced: `client_max_body_size 260m;`, so a workspace import of up to 256 MB gets through.
+   - Advanced: `client_max_body_size 260m;`, so a workspace import of up to 256 MB gets through. Files uploaded to Files get through up to the same size; raise it if you want larger ones.
 5. The setup link is in the project's log: the Docker app, Project, `mila`, the container's log.
 6. If you didn't set `MILA_TRUSTED_PROXIES` in step 3, open Mila through `https://mila.example.com` once. The log then names Nginx Proxy Manager's address on the `proxy` network (`proxy=172.20.0.2`, say): set `MILA_TRUSTED_PROXIES` to it in the compose text, as above, and deploy again. Without published ports, Mila is reached only over that network. Should Nginx Proxy Manager be made again and get another address, the log names the new one.
 

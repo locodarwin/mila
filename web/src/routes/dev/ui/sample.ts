@@ -421,6 +421,51 @@ export function sampleRows(): Row[] {
 			task_id: 't-compost',
 			field_id: 'f-link',
 			value: 'https://seeds.example.com/compost'
+		}),
+		// The Garden's files: a folder, and files with their versions.
+		row('folder', 'fo-photos', { project_id: SAMPLE_PROJECT, name: 'Photos', made_by: SAMPLE_ME }),
+		...sampleFile('fi-plan', 'Bed plan.pdf', 'application/pdf', 184_320, 2, null),
+		...sampleFile(
+			'fi-seeds',
+			'Seed order.xlsx',
+			'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+			21_504,
+			1,
+			null
+		),
+		...sampleFile('fi-notes', 'Notes.md', 'text/markdown', 2_048, 3, null),
+		...sampleFile('fi-beds', 'beds.png', 'image/png', 412_000, 1, 'fo-photos'),
+		row('task_file', pairId('t-seeds', 'fi-seeds'), {
+			task_id: 't-seeds',
+			file_id: 'fi-seeds',
+			added_by: SAMPLE_ME
 		})
 	];
+}
+
+/** A file in the Garden's files with its versions, the last one changed a day ago. */
+function sampleFile(
+	id: string,
+	name: string,
+	mime: string,
+	size: number,
+	versions: number,
+	folder: string | null
+): Row[] {
+	const out = [
+		row('file', id, { project_id: SAMPLE_PROJECT, folder_id: folder, name, uploaded_by: SAMPLE_ME })
+	];
+	for (let n = 1; n <= versions; n++) {
+		const hlc = `${String(Date.parse(at(n - versions - 1))).padStart(13, '0')}-0000-sample`;
+		const v = row('file_version', `${id}-v${n}`, {
+			file_id: id,
+			number: n,
+			mime,
+			size: size + n * 100,
+			storage_key: 'sample',
+			uploaded_by: SAMPLE_ME
+		});
+		out.push({ ...v, clocks: { storage_key: hlc, file_id: hlc } });
+	}
+	return out;
 }

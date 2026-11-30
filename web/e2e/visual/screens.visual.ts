@@ -26,9 +26,10 @@ const SCREENS: Record<string, (s: ReturnType<typeof seed>) => string> = {
 	timeline: (s) => `/projects/${s.project}?tab=tasks&view=timeline`,
 	task: (s) => `/projects/${s.project}?tab=tasks&task=${s.task}`,
 	wiki: (s) => `/projects/${s.project}?tab=wiki`,
+	files: (s) => `/projects/${s.project}?tab=files`,
 	reports: () => '/reports?tab=status'
 };
-const PHONE = ['inbox', 'board', 'task', 'wiki'];
+const PHONE = ['inbox', 'board', 'task', 'wiki', 'files'];
 
 async function wear(page: Page, theme: string, scheme: string) {
 	await page.goto('/');

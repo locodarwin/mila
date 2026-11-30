@@ -158,6 +158,8 @@ Images in PNG, JPEG, GIF, WebP or SVG open in the browser. Other files download.
 
 An image in the notes is a file attached to the task. See [Images](writing.md#images).
 
+From Files links a file from [Files](files.md) to the task: it shows the file's newest version, and the X takes it off the task without deleting it. Save to Files, in a task's own file's menu, puts a copy of it in the project's files.
+
 ## History
 
 History lists who changed what, newest first. In the labeled boxes layout, choose Show history at the end of the panel. In summary lines, it is the last line.

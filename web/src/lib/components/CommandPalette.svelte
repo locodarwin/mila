@@ -14,6 +14,7 @@
 	import CircleQuestionMark from '@lucide/svelte/icons/circle-question-mark';
 	import Flag from '@lucide/svelte/icons/flag';
 	import BookOpen from '@lucide/svelte/icons/book-open';
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import FolderKanban from '@lucide/svelte/icons/folder-kanban';
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import Keyboard from '@lucide/svelte/icons/keyboard';
@@ -107,6 +108,7 @@
 		registry('go.upcoming', CalendarDays),
 		registry('go.projects', FolderKanban),
 		registry('go.wiki', BookOpen),
+		registry('go.files', FolderOpen),
 		registry('go.time', Clock),
 		registry('go.reports', ChartColumn),
 		registry('go.trash', Trash2),

@@ -19,6 +19,7 @@ export const ACTIONS: Partial<Record<CommandId, () => unknown>> = {
 	'go.upcoming': () => goto(resolve('/(app)/upcoming')),
 	'go.projects': () => goto(resolve('/(app)/projects')),
 	'go.wiki': () => goto(resolve('/(app)/wiki')),
+	'go.files': () => goto(resolve('/(app)/files')),
 	'go.time': () => goto(resolve('/(app)/time')),
 	'go.reports': () => goto(resolve('/(app)/reports')),
 	'go.help': () => goto(resolve('/(app)/help')),

@@ -447,6 +447,9 @@
 	{#await import('./WikiDemo.svelte') then { default: WikiDemo }}
 		<WikiDemo />
 	{/await}
+	{#await import('./FilesDemo.svelte') then { default: FilesDemo }}
+		<FilesDemo />
+	{/await}
 
 	{#await import('./FormattingDemo.svelte') then { default: FormattingDemo }}
 		<FormattingDemo />

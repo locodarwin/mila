@@ -1,0 +1,118 @@
+<script lang="ts">
+	import Shot from '../../components/help/Shot.svelte';
+	import Keys from '../../components/help/Keys.svelte';
+</script>
+
+<h2 id="where" tabindex="-1">Workspace Files and each project's</h2>
+<p>
+	Files keeps the documents, pictures and other files your work needs, in folders. The workspace's
+	are under Workspace Files in the sidebar<Keys
+		id="go.files"
+		lead=" or with "
+		trail=","
+		otherwise=","
+	/> and each project's are on its Files tab, beside its tasks and its wiki.
+</p>
+<Shot
+	name="files"
+	alt="Workspace Files: the folders on the left, and a folder's files with what they are used in, when they changed and their size."
+/>
+<p>
+	It is one tree. Under Workspace Files, Projects holds a folder for each project, made with the
+	project, and that folder is the project's Files tab: a file put in one is in the other. Guests see
+	the folders of the projects shared with them, and never the workspace's own.
+</p>
+
+<h2 id="uploading" tabindex="-1">Uploading</h2>
+<p>
+	Drop files or whole folders anywhere on a folder's page, or choose Upload for files or a folder
+	from your computer. A folder keeps everything in it, folders and all. On a phone, Upload can also
+	take a photo.
+</p>
+<p>
+	Uploads go two at a time, in a list in the corner showing how far each has gone. Hide puts the
+	list away until the next upload.
+</p>
+<p>
+	When a file of the same name is already there, Mila asks: make it the new version of that file,
+	keep both (the new one gets a number after its name), or skip it. Do this for the other files with
+	taken names answers once for the rest of the upload.
+</p>
+
+<h2 id="folders" tabindex="-1">Folders, moving and deleting</h2>
+<p>
+	New folder makes a folder where you are. Each folder and file has a menu (right-click it, or a
+	long press on a phone) to open, rename, move or delete it, and a file's to download it, copy a
+	link to it, or attach it to a task or page.
+</p>
+<p>
+	Tick the boxes beside several files and folders to act on them together: download, move, attach,
+	copy links or delete. Moving a folder to another project's files moves everything in it, and the
+	people who see that project see it.
+</p>
+<p>
+	Deleting a folder takes what it holds with it. Deleted folders and files wait in the trash for 30
+	days, where Restore brings a folder back with everything it held. A file that a task or page uses
+	asks first, since they will show it as deleted.
+</p>
+
+<h2 id="viewing" tabindex="-1">Opening a file</h2>
+<p>
+	A file opens in Mila, with its details, where it is used and its versions beside it (on a phone,
+	behind About this file). Mila shows PDFs page by page, Word documents and Excel workbooks as they
+	were last saved, pictures, Markdown, text and code with line numbers, spreadsheets saved as CSV as
+	a table, and audio and video in the browser's own player.
+</p>
+<p>
+	Word and Excel files are read only, and drawn as closely as a browser can: fonts and some layouts
+	may differ from the app that made them. Mila doesn't show PowerPoint decks yet: download one to
+	open it. Anything else shows its details and Download.
+</p>
+
+<h2 id="editing" tabindex="-1">Editing and versions</h2>
+<p>
+	Text and Markdown files can be changed in Mila: choose Edit, and Save as a new version when you
+	are done. Markdown is edited the way the wiki is, text as text.
+</p>
+<p>
+	Each upload of a taken name and each save makes a new version, which the file shows from then on.
+	Older versions stay under Versions, where Open shows one and Delete removes it. Upload a new
+	version there to replace a file from your computer.
+</p>
+
+<h2 id="attaching" tabindex="-1">Attaching files to tasks and pages</h2>
+<p>
+	Attach to a task or page, in a file's menu, links the file to a task or a wiki page by name. From
+	Files, in a task's Files section, and Attach from Files, in a page's menu, do the same from the
+	other side. A linked file always shows its newest version, and its Used in list names every task
+	and page that uses it.
+</p>
+<p>
+	A task's own attachments stay with the task. Save to Files, in an attachment's menu, puts a copy
+	in the task's project's files (or Workspace Files, for the Inbox).
+</p>
+
+<h2 id="finding" tabindex="-1">Finding a file</h2>
+<p>
+	Search files, above the list, finds files and folders by name, in every folder you can see from
+	there, and shows where each one is.
+</p>
+
+<h2 id="offline" tabindex="-1">Offline</h2>
+<p>
+	The folders and the lists of files are on your device, so they show offline. A file's contents are
+	kept once you have opened it, and open offline after that; one you have never opened needs a
+	connection.
+</p>
+
+<h2 id="room" tabindex="-1">Room for files</h2>
+<p>
+	Whoever runs your Mila can limit how much each workspace's files hold and how large one file can
+	be, in Settings, Admin. Old versions count toward a workspace's room until they are deleted, and
+	deleted files until the trash lets them go. Where there is a limit, the room used shows under the
+	folders.
+</p>
+<p>
+	Exports in JSON keep every folder, file and version, and an import brings them back. Copying a
+	project to another workspace takes its files along.
+</p>

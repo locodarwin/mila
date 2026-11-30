@@ -51,6 +51,18 @@ const SHOTS: Shot[] = [
 	},
 	{ name: 'saved-view', take: whole((s) => `/views/${s.views['Pipeline']}`) },
 	{ name: 'wiki', take: whole((s) => `/wiki?page=${s.pages['Roast profiles']}`) },
+	{ name: 'files', take: whole(() => '/files') },
+	{ name: 'project-files', take: whole((s) => project(s, 'tab=files')) },
+	{
+		name: 'file-viewer',
+		take: async (page) => {
+			await at(page, '/files');
+			await page.getByRole('button', { name: 'Supplier agreement.pdf' }).click();
+			await expect(page.locator('canvas').first()).toBeVisible();
+			await page.waitForTimeout(500);
+			return body(page);
+		}
+	},
 	{
 		name: 'comments',
 		take: async (page, s) => {
