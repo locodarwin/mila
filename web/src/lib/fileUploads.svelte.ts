@@ -32,6 +32,8 @@ export interface UploadJob {
 	message: string;
 	/** The file it became a version of, or was made as. */
 	fileId?: string;
+	/** A new version of this file, asked for by name (its menu's Upload a new version). */
+	versionOf?: string;
 }
 
 /** A name taken, waiting for an answer. */
@@ -79,6 +81,26 @@ class Uploads {
 				fileId: undefined
 			});
 		}
+		void this.#pump();
+	}
+
+	/** Puts a new version of a file on the queue: the file keeps its name. */
+	addVersion(ws: string, of: StoredFile, file: File) {
+		if (!this.pending) this.#always = null;
+		this.hidden = false;
+		this.jobs.push({
+			id: next++,
+			ws,
+			place: { projectId: of.projectId, folderId: of.folderId },
+			file,
+			dirs: [],
+			name: of.name,
+			state: 'waiting',
+			progress: 0,
+			message: '',
+			fileId: undefined,
+			versionOf: of.id
+		});
 		void this.#pump();
 	}
 
@@ -187,6 +209,14 @@ class Uploads {
 			const usage = await filesUsage(job.ws);
 			if (usage?.file_limit && job.file.size > usage.file_limit) {
 				this.#set(job, 'failed', `Over the ${sizeWords(usage.file_limit)} for one file`);
+				return;
+			}
+			if (job.versionOf) {
+				await uploadVersion(job.ws, job.versionOf, job.file, job.name, progress, controller.signal);
+				const j = this.jobs.find((x) => x.id === job.id);
+				if (j) j.fileId = job.versionOf;
+				this.#set(job, 'done', 'New version');
+				this.#pulled = true;
 				return;
 			}
 			const existing = this.#taken(job);

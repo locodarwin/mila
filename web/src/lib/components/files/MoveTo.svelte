@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Where to move folders and files: Workspace Files and its folders, and
-	// each project's files and theirs. A folder can't go inside itself.
+	// each project's files and theirs; on a project's Files tab, that
+	// project's alone. A folder can't go inside itself.
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import type { FilesPlace, Item } from '../../sync/files';
@@ -11,7 +12,7 @@
 	interface Props {
 		ws: string;
 		items: Item[];
-		/** The project whose Files tab this is, whose files come first. */
+		/** The project whose Files tab this is: moves there stay in it. */
 		projectId: string | null;
 		onclose: () => void;
 		onmove: (to: FilesPlace) => void;
@@ -59,7 +60,10 @@
 			walk(id, null, depth + 1);
 		};
 		const own = projectId ? r.project(projectId) : undefined;
-		if (own) project(own.id, own.name, 0);
+		if (own) {
+			project(own.id, own.name, 0);
+			return out;
+		}
 		if (!guest) {
 			out.push({
 				key: 'top',

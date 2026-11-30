@@ -210,7 +210,7 @@ export interface Place {
 }
 
 /** The folders from the top to a folder, given a way to read one; it stops at a loop. */
-export function pathTo<F extends { id: string; parentId: string | null; name: string }>(
+export function pathTo<F extends { id: string; parentId: string | null }>(
 	folderId: string | null,
 	folderOf: (id: string) => F | undefined
 ): F[] {
@@ -243,6 +243,38 @@ export function foldersUnder<F extends { id: string }>(
 		}
 	}
 	return out;
+}
+
+/** A folder or file being moved, and where to: a project's files (or null) and a folder there. */
+export interface MoveItem {
+	kind: 'folder' | 'file';
+	id: string;
+}
+export interface MoveTarget {
+	projectId: string | null;
+	folderId: string | null;
+}
+
+/**
+ * Why folders and files can't go to a place, or '' when they can. In a
+ * project's Files tab (scope) they stay in that project; guests never
+ * reach Workspace Files; and a folder can't go inside itself.
+ */
+export function moveProblem<F extends { id: string; parentId: string | null }>(
+	items: MoveItem[],
+	to: MoveTarget,
+	where: { scope: string | null; guest: boolean },
+	folderOf: (id: string) => F | undefined
+): string {
+	if (where.scope && to.projectId !== where.scope)
+		return 'On a project’s Files tab, things move within the project. Use Workspace Files to move them elsewhere.';
+	if (where.guest && !to.projectId) return 'Workspace Files are for the workspace’s members.';
+	if (to.folderId) {
+		const above = new Set(pathTo(to.folderId, folderOf).map((f) => f.id));
+		if (items.some((i) => i.kind === 'folder' && above.has(i.id)))
+			return 'A folder can’t go inside itself.';
+	}
+	return '';
 }
 
 /** Whether a name holds every word searched for, any case. */

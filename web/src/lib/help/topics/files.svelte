@@ -39,21 +39,51 @@
 	taken names answers once for the rest of the upload.
 </p>
 
-<h2 id="folders" tabindex="-1">Folders, moving and deleting</h2>
+<h2 id="folders" tabindex="-1">Folders, menus and deleting</h2>
 <p>
-	New folder makes a folder where you are. Each folder and file has a menu (right-click it, or a
-	long press on a phone) to open, rename, move or delete it, and a file's to download it, copy a
-	link to it, or attach it to a task or page.
+	New folder makes a folder where you are. Each folder and file has a menu: right-click it<Keys
+		id="menu.context"
+		lead=", press "
+		trail=" with it focused,"
+		otherwise=","
+	/> or hold a finger on it on a phone. The folders on the left have the same menu as the list.
 </p>
 <p>
-	Tick the boxes beside several files and folders to act on them together: download, move, attach,
-	copy links or delete. Moving a folder to another project's files moves everything in it, and the
-	people who see that project see it.
+	A file's menu opens, downloads, copies a link to, attaches, renames, moves or deletes it, and
+	Upload a new version replaces it from your computer. A folder's menu opens it, makes a folder
+	inside it, uploads into it, renames, moves or deletes it. Right-click the empty space around the
+	list for New folder and Upload where you are.
+</p>
+<p>
+	Tick the boxes beside several files and folders to act on them together, from the bar above the
+	list or the menu of any of them: download, move, attach, copy links or delete.
 </p>
 <p>
 	Deleting a folder takes what it holds with it. Deleted folders and files wait in the trash for 30
 	days, where Restore brings a folder back with everything it held. A file that a task or page uses
 	asks first, since they will show it as deleted.
+</p>
+
+<h2 id="moving" tabindex="-1">Moving files and folders</h2>
+<p>
+	Drag files and folders onto a folder, in the list, in the folders on the left, or in the path
+	above the list. Drag one that is ticked to take all the ticked ones along. The folder they will go
+	in is outlined, and a note beside the pointer says where, or why they can't go there. A closed
+	folder on the left opens when you hold them over it. Escape stops the drag.
+</p>
+<p>
+	Move to, in the menu or the bar, does the same from a list of folders, and works with the keyboard
+	and on a phone. A folder takes everything in it along, and can't go inside itself. Each move has
+	Undo.
+</p>
+<p>
+	From Workspace Files, anything can go anywhere, into a project's folders too, and the people who
+	see that project then see it. On a project's Files tab, moves stay within that project: Move to
+	lists only its folders. Guests move things among the projects shared with them.
+</p>
+<p>
+	A name already taken where things go gets a number after it, as an upload's Keep both does. Tasks
+	and pages that use a file keep it wherever it goes, and links to it still open it.
 </p>
 
 <h2 id="viewing" tabindex="-1">Opening a file</h2>

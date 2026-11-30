@@ -6,7 +6,7 @@
 
 import { session } from '../session.svelte';
 import { uuid } from '../uuid';
-import { foldersUnder } from '../files';
+import { foldersUnder, freeName } from '../files';
 import { pairId, type Folder, type StoredFile } from './entities';
 import { engine } from './engine.svelte';
 import type { Replica } from './replica.svelte';
@@ -75,34 +75,81 @@ function filesIn(replica: Replica, folders: Set<string>): StoredFile[] {
 /** A folder or a file, as the browser's selection and menus name them. */
 export type Item = { kind: 'folder' | 'file'; id: string };
 
+/** Whether a folder or file is in a place already, so moving it there does nothing. */
+export function isThere(ws: string, item: Item, to: FilesPlace): boolean {
+	const replica = replicaOf(ws);
+	const f = item.kind === 'file' ? replica.file(item.id) : replica.folder(item.id);
+	if (!f) return true;
+	const folder = 'folderId' in f ? f.folderId : f.parentId;
+	return f.projectId === to.projectId && folder === to.folderId;
+}
+
 /**
  * Moves folders and files to a place. A move to another project's files
- * takes everything inside along, the folder first, so each write finds its
- * folder in the project it names (the server's rule). A folder never goes
- * inside itself. One undo puts it all back.
+ * takes everything inside along, in an order where each write finds its
+ * folder in the project it names (the server's rule), and an undo too. A folder never goes
+ * inside itself. A name taken there gets a number, as "Plan (2).docx" (an
+ * upload's Keep both). One undo puts it all back. Says how many it renamed.
  */
-export function moveItems(ws: string, items: Item[], to: FilesPlace) {
+export async function moveItems(ws: string, items: Item[], to: FilesPlace): Promise<number> {
 	const replica = replicaOf(ws);
-	return engine.group(async () => {
+	const folderNames = replica.folders(to.projectId, to.folderId).map((f) => f.name);
+	const fileNames = replica.files(to.projectId, to.folderId).map((f) => f.name);
+	let renamed = 0;
+	const named = (name: string, taken: string[]) => {
+		const free = freeName(name, taken);
+		taken.push(free);
+		if (free === name) return {};
+		renamed++;
+		return { name: free };
+	};
+	await engine.group(async () => {
 		for (const item of items) {
+			if (isThere(ws, item, to)) continue;
 			if (item.kind === 'file') {
 				const f = replica.file(item.id);
-				if (!f || (f.folderId === to.folderId && f.projectId === to.projectId)) continue;
-				await engine.mutate(ws, 'file', f.id, { project_id: to.projectId, folder_id: to.folderId });
+				if (!f) continue;
+				await engine.mutate(ws, 'file', f.id, {
+					project_id: to.projectId,
+					folder_id: to.folderId,
+					...named(f.name, fileNames)
+				});
 				continue;
 			}
 			const f = replica.folder(item.id);
 			if (!f || f.id === to.folderId) continue;
 			const under = allUnder(replica, f.id, true);
 			if (to.folderId && under.some((u) => u.id === to.folderId)) continue;
-			await engine.mutate(ws, 'folder', f.id, { project_id: to.projectId, parent_id: to.folderId });
-			if (f.projectId === to.projectId) continue;
-			for (const u of under) await engine.mutate(ws, 'folder', u.id, { project_id: to.projectId });
-			const ids = new Set([f.id, ...under.map((u) => u.id)]);
-			for (const file of filesIn(replica, ids))
-				await engine.mutate(ws, 'file', file.id, { project_id: to.projectId });
+			const moveFolder = () =>
+				engine.mutate(ws, 'folder', f.id, {
+					project_id: to.projectId,
+					parent_id: to.folderId,
+					...named(f.name, folderNames)
+				});
+			if (f.projectId === to.projectId) {
+				await moveFolder();
+				continue;
+			}
+			// To another project's files, with everything in it. Each write must
+			// find its folder in the project it names, going and coming back (an
+			// undo makes the writes again backward): so what is inside waits at
+			// the top of the new project, deepest first, while the folder moves,
+			// and then goes back into its folder.
+			const files = filesIn(replica, new Set([f.id, ...under.map((u) => u.id)]));
+			const parents = new Map(under.map((u) => [u.id, u.parentId]));
+			const folders = new Map(files.map((file) => [file.id, file.folderId]));
+			for (const file of files)
+				await engine.mutate(ws, 'file', file.id, { project_id: to.projectId, folder_id: null });
+			for (const u of [...under].reverse())
+				await engine.mutate(ws, 'folder', u.id, { project_id: to.projectId, parent_id: null });
+			await moveFolder();
+			for (const u of under)
+				await engine.mutate(ws, 'folder', u.id, { parent_id: parents.get(u.id) ?? null });
+			for (const file of files)
+				await engine.mutate(ws, 'file', file.id, { folder_id: folders.get(file.id) ?? null });
 		}
 	});
+	return renamed;
 }
 
 /** Sends folders (with what they hold) and files to the trash, as one undo. */

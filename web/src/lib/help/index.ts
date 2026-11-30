@@ -660,8 +660,13 @@ export const HELP: Topic[] = [
 			},
 			{
 				id: 'folders',
-				title: 'Folders, moving and deleting',
-				keywords: ['new folder', 'rename', 'move', 'delete', 'trash', 'select']
+				title: 'Folders, menus and deleting',
+				keywords: ['new folder', 'rename', 'delete', 'trash', 'select', 'right-click', 'menu']
+			},
+			{
+				id: 'moving',
+				title: 'Moving files and folders',
+				keywords: ['move', 'drag', 'drop', 'move to', 'project', 'guest']
 			},
 			{
 				id: 'viewing',

@@ -3,9 +3,13 @@
 	// folder per project and theirs. A folder opens its list; its arrow shows
 	// or hides the folders inside. Under it, the room used, where a limit is
 	// set. Guests see Projects alone, with the projects shared with them.
+	// Each folder has its menu (menuOf), and takes folders and files dragged
+	// onto it (Files works out the drag; drop says where it is now, and a
+	// closed folder held under the pointer opens).
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { menu, type MenuSource } from '../../contextMenu.svelte';
 	import { pathTo, sizeWords } from '../../files';
 	import { engine } from '../../sync/engine.svelte';
 	import type { Usage } from '../../sync/files';
@@ -18,9 +22,13 @@
 		guest: boolean;
 		usage: Usage | null;
 		onpick: (param: string | null) => void;
+		/** A folder's menu, by its place (as current names it). */
+		menuOf?: (param: string | null) => MenuSource;
+		/** What is dragged over: a folder's key ('top', 'projects', 'p.<project>' or its ID), and whether it can go there. */
+		drop?: { key: string; ok: boolean } | null;
 	}
 
-	let { ws, current, guest, usage, onpick }: Props = $props();
+	let { ws, current, guest, usage, onpick, menuOf, drop = null }: Props = $props();
 	const replica = $derived(engine.replica(ws));
 
 	interface Node {
@@ -99,6 +107,14 @@
 		else open.add(key);
 	}
 
+	// A closed folder held under a drag opens, so a drag can reach the folders in it.
+	$effect(() => {
+		const key = drop?.key;
+		if (!key || open.has(key)) return;
+		const t = setTimeout(() => open.add(key), 700);
+		return () => clearTimeout(t);
+	});
+
 	const isCurrent = (n: Node) => (n.param ?? null) === (current ?? null);
 	const percent = $derived(
 		usage && usage.workspace_limit > 0
@@ -112,7 +128,14 @@
 		{#each nodes as n (n.key)}
 			{@const kids = n.children()}
 			<li>
-				<div class="row" style:--depth={n.depth}>
+				<div
+					class="row"
+					class:target={drop?.key === n.key && drop.ok}
+					class:refused={drop?.key === n.key && !drop.ok}
+					style:--depth={n.depth}
+					data-drop={n.key}
+					use:menu={menuOf?.(n.param) ?? (() => null)}
+				>
 					{#if kids.length}
 						<button
 							type="button"
@@ -191,6 +214,14 @@
 		display: flex;
 		align-items: center;
 		padding-left: calc(var(--depth) * 14px);
+	}
+	.row.target .pick {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
+		background: var(--accent-soft);
+	}
+	.row.refused .pick {
+		cursor: not-allowed;
 	}
 	.flip {
 		display: grid;

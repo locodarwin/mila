@@ -12,7 +12,8 @@
 </p>
 <p>
 	The same goes for a wiki page in the tree, a board column's heading when the board is by status, a
-	comment, a file on a task, and a label on a task's row.
+	comment, a file on a task, a label on a task's row, and files, folders and the space around them
+	in Files.
 </p>
 <Tip
 	>Everything in a menu is somewhere else too, so a menu is a shortcut and never the only way.</Tip

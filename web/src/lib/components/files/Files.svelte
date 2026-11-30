@@ -5,7 +5,11 @@
 	// which the page keeps (folder and file); go() changes them. Uploads by
 	// dropping files or folders anywhere on it, or by browsing; folders made,
 	// renamed, moved and deleted to the trash; search by name; a file opens
-	// in its viewer (FileViewer), which loads only what its kind needs.
+	// in its viewer (FileViewer), which loads only what its kind needs. Rows,
+	// the tree's folders and the empty space around them have menus; rows (or
+	// the selection) are dragged onto a folder in the list, the tree or the
+	// path to move them, by pointer events, so a drag inside Mila never meets
+	// the drop of files from the computer, which is HTML's.
 	import { resolve } from '$app/paths';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -20,6 +24,7 @@
 		downloadUrl,
 		dropWords,
 		matches,
+		moveProblem,
 		pathTo,
 		pickedFolder,
 		readDropped,
@@ -35,6 +40,7 @@
 	import {
 		deleteItems,
 		filesUsage,
+		isThere,
 		moveItems,
 		newFolder,
 		renameFile,
@@ -295,8 +301,7 @@
 	let attaching = $state<StoredFile[] | null>(null);
 	let deleting = $state<{ items: Item[]; used: string } | null>(null);
 
-	function askNewFolder() {
-		const at = place;
+	function askNewFolder(at: FilesPlace | null = place) {
 		if (!at) return;
 		const taken = replica?.folders(at.projectId, at.folderId).map((f) => f.name) ?? [];
 		let name = 'New folder';
@@ -390,37 +395,249 @@
 		if (await copyText(text)) toasts.show(files.length === 1 ? 'Link copied' : 'Links copied');
 	}
 
-	function rowMenu(e: Entry): MenuSpec | null {
-		if (e.kind === 'folder' && !e.folder) {
-			return {
-				name: e.name,
-				kind: 'folder actions',
-				items: [{ id: 'open', label: 'Open', run: () => open(e) }]
-			};
-		}
-		const items: MenuItem[] = [{ id: 'open', label: 'Open', run: () => open(e) }];
-		if (e.kind === 'file') {
+	/** The place a folder's key names: 'top', 'p.<project>', a folder's ID; none for Projects. */
+	function placeOf(key: string): FilesPlace | null {
+		if (key === 'projects') return null;
+		if (key === 'top') return guest ? null : { projectId: null, folderId: null };
+		if (key.startsWith('p.')) return { projectId: key.slice(2), folderId: null };
+		const f = replica?.folder(key);
+		return f && !f.deletedAt ? { projectId: f.projectId, folderId: f.id } : null;
+	}
+	/** What a place is called: its folder's name, Files in its own tab, its project's, or Workspace Files. */
+	function placeName(at: FilesPlace): string {
+		if (at.folderId) return replica?.folder(at.folderId)?.name ?? 'the folder';
+		if (at.projectId) return at.projectId === projectId ? 'Files' : projectName(at.projectId);
+		return 'Workspace Files';
+	}
+
+	/** Upload, a list one step in: files or a folder from the computer, or a photo on a phone. */
+	const uploadChoices = (at: FilesPlace): MenuItem[] => [
+		{ id: 'files', label: 'Files…', run: () => choose(filesInput, at) },
+		{ id: 'folder', label: 'A folder…', run: () => choose(folderInput, at) },
+		...(coarse ? [{ id: 'photo', label: 'Take a photo', run: () => choose(photoInput, at) }] : [])
+	];
+	/** Making things in a place: a folder, and uploads. */
+	const makeItems = (at: FilesPlace, inside: boolean): MenuItem[] => [
+		{
+			id: 'new-folder',
+			label: inside ? 'New folder inside…' : 'New folder…',
+			run: () => askNewFolder(at)
+		},
+		{ id: 'upload', label: inside ? 'Upload here' : 'Upload', sub: () => uploadChoices(at) }
+	];
+
+	/** A folder's menu, in the list or the tree: by its key, with the entry when the list has one. */
+	function folderMenu(key: string, name: string, openIt: () => void): MenuSpec {
+		const at = placeOf(key);
+		const items: MenuItem[] = [{ id: 'open', label: 'Open', run: openIt }];
+		if (at) items.push(...makeItems(at, true));
+		const f = at?.folderId ? replica?.folder(at.folderId) : undefined;
+		if (f) {
+			const e = folderEntry(f);
 			items.push(
-				{ id: 'download', label: 'Download', run: () => download([e.file]) },
-				{ id: 'attach', label: 'Attach to a task or page…', run: () => (attaching = [e.file]) },
-				{ id: 'link', label: 'Copy link', run: () => void copyLinks([e.file]) }
+				'separator',
+				{ id: 'rename', label: 'Rename…', run: () => askRename(e) },
+				{ id: 'move', label: 'Move to…', run: () => (moving = itemsOf([e])) },
+				'separator',
+				{ id: 'delete', label: 'Delete', danger: true, run: () => askDelete([e]) }
 			);
 		}
-		items.push(
-			'separator',
-			{ id: 'rename', label: 'Rename…', run: () => askRename(e) },
-			{ id: 'move', label: 'Move to…', run: () => (moving = itemsOf([e])) },
-			'separator',
-			{ id: 'delete', label: 'Delete', danger: true, run: () => askDelete([e]) }
-		);
-		return { name: e.name, kind: e.kind === 'file' ? 'file actions' : 'folder actions', items };
+		return { name, kind: 'folder actions', items };
 	}
+
+	/** What several picked can do together, from the menu of any of them. */
+	function manyMenu(list: Entry[]): MenuSpec {
+		const files = list.flatMap((e) => (e.kind === 'file' ? [e.file] : []));
+		const items: MenuItem[] = [];
+		if (files.length)
+			items.push(
+				{ id: 'download', label: 'Download', run: () => download(files) },
+				{ id: 'link', label: 'Copy links', run: () => void copyLinks(files) },
+				{ id: 'attach', label: 'Attach to a task or page…', run: () => (attaching = files) },
+				'separator'
+			);
+		items.push(
+			{ id: 'move', label: 'Move to…', run: () => (moving = itemsOf(list)) },
+			'separator',
+			{ id: 'delete', label: 'Delete', danger: true, run: () => askDelete(list) }
+		);
+		return { name: `${list.length} selected`, kind: 'selection actions', items };
+	}
+
+	function rowMenu(e: Entry): MenuSpec | null {
+		// A row picked with others acts on all of them.
+		if (picked.has(keyOf(e)) && chosen.length > 1) return manyMenu(chosen);
+		if (e.kind === 'folder') return folderMenu(e.param, e.name, () => open(e));
+		return {
+			name: e.name,
+			kind: 'file actions',
+			items: [
+				{ id: 'open', label: 'Open', run: () => open(e) },
+				{ id: 'download', label: 'Download', run: () => download([e.file]) },
+				{ id: 'link', label: 'Copy link', run: () => void copyLinks([e.file]) },
+				'separator',
+				{ id: 'attach', label: 'Attach to a task or page…', run: () => (attaching = [e.file]) },
+				{ id: 'version', label: 'Upload a new version…', run: () => askVersion(e.file) },
+				'separator',
+				{ id: 'rename', label: 'Rename…', run: () => askRename(e) },
+				{ id: 'move', label: 'Move to…', run: () => (moving = itemsOf([e])) },
+				'separator',
+				{ id: 'delete', label: 'Delete', danger: true, run: () => askDelete([e]) }
+			]
+		};
+	}
+
+	/** The tree's folders: by their place, as the tree names them. */
+	function treeMenu(param: string | null): MenuSpec | null {
+		const key = param ?? 'top';
+		const name =
+			key === 'top'
+				? 'Workspace Files'
+				: key === 'projects'
+					? 'Projects'
+					: key.startsWith('p.')
+						? projectName(key.slice(2))
+						: (replica?.folder(key)?.name ?? 'Folder');
+		return folderMenu(key, name, () => go({ folder: param, file: null }));
+	}
+
+	/** The empty space around the list: making things where you are. */
+	function hereMenu(): MenuSpec | null {
+		if (!place) return null;
+		return { name: title, kind: 'folder actions', items: makeItems(place, false) };
+	}
+
+	// A new version of a file, from its menu: the computer's file chooser, then the uploads.
+	let versionInput = $state<HTMLInputElement>();
+	let versionOf: StoredFile | null = null;
+	function askVersion(f: StoredFile) {
+		versionOf = f;
+		versionInput?.click();
+	}
+	function versionPicked(e: Event & { currentTarget: HTMLInputElement }) {
+		const file = e.currentTarget.files?.[0];
+		e.currentTarget.value = '';
+		if (!file || !versionOf) return;
+		uploads.addVersion(ws, versionOf, file);
+		announce(`Uploading a new version of ${versionOf.name}`);
+		versionOf = null;
+	}
+
+	/** Moves folders and files, from Move to or a drop, as one undo, and says where. */
+	async function move(items: Item[], to: FilesPlace) {
+		const going = items.filter((i) => !isThere(ws, i, to));
+		picked = new Set();
+		if (!going.length) return;
+		const what = going.length === 1 ? nameOf(going[0]) : `${going.length} items`;
+		const { done, undo } = engine.track(() => moveItems(ws, going, to));
+		const renamed = (await done) as number;
+		const also = renamed
+			? renamed === 1
+				? ', with a number after its name, which was taken there'
+				: `, ${renamed} with a number after their names`
+			: '';
+		toasts.show(`Moved ${what} to ${placeName(to)}${also}`, { onundo: () => void undo() });
+	}
+
+	// Dragging rows, or the picked ones, onto a folder: in the list, the tree or the path.
+	// Mouse and pen only; on a phone a held finger opens the menu, with Move to.
+	let drag = $state<{ items: Item[]; what: string; x: number; y: number } | null>(null);
+	let target = $state<{ key: string; to: FilesPlace | null; problem: string } | null>(null);
+	let root = $state<HTMLElement>();
+
+	/** The folder under the pointer that takes a drop, and whether these can go there. */
+	function targetAt(x: number, y: number, items: Item[]) {
+		const el = document
+			.elementsFromPoint(x, y)
+			.map((n) => n.closest<HTMLElement>('[data-drop]'))
+			.find((n) => n && root?.contains(n));
+		const key = el?.dataset.drop;
+		if (!key) return null;
+		const to = placeOf(key);
+		const problem = !to
+			? key === 'projects'
+				? 'Projects holds a folder for each project: drop on one of those.'
+				: 'Things can’t go there.'
+			: moveProblem(items, to, { scope: projectId, guest }, (id) => replica?.folder(id));
+		return { key, to, problem };
+	}
+
+	function startDrag(ev: PointerEvent, e: Entry) {
+		if (ev.button !== 0 || ev.pointerType === 'touch' || !selectable(e)) return;
+		if ((ev.target as Element | null)?.closest('input')) return;
+		const list = picked.has(keyOf(e)) && chosen.length > 1 ? chosen : [e];
+		const items = itemsOf(list);
+		const from = { x: ev.clientX, y: ev.clientY };
+		let moved = false;
+		const onmove = (m: PointerEvent) => {
+			if (!moved && Math.hypot(m.clientX - from.x, m.clientY - from.y) < 6) return;
+			if (!moved) {
+				moved = true;
+				drag = {
+					items,
+					what: list.length === 1 ? list[0].name : `${list.length} items`,
+					x: m.clientX,
+					y: m.clientY
+				};
+			}
+			m.preventDefault();
+			if (drag) {
+				drag.x = m.clientX;
+				drag.y = m.clientY;
+			}
+			target = targetAt(m.clientX, m.clientY, items);
+		};
+		const finish = (drop: boolean) => {
+			removeEventListener('pointermove', onmove);
+			removeEventListener('pointerup', onup);
+			removeEventListener('pointercancel', oncancel);
+			removeEventListener('keydown', onkey, true);
+			const at = target;
+			drag = null;
+			target = null;
+			if (!moved) return;
+			// The button let go over is no click.
+			const swallow = (c: Event) => {
+				c.preventDefault();
+				c.stopPropagation();
+			};
+			// The click comes with the pointer's release, before any timer.
+			addEventListener('click', swallow, { capture: true, once: true });
+			setTimeout(() => removeEventListener('click', swallow, { capture: true }));
+			if (!drop || !at) return;
+			if (at.problem || !at.to) {
+				toasts.error(at.problem);
+				return;
+			}
+			void move(items, at.to);
+		};
+		const onup = () => finish(true);
+		const oncancel = () => finish(false);
+		const onkey = (k: KeyboardEvent) => {
+			if (k.key !== 'Escape' || !moved) return;
+			k.preventDefault();
+			k.stopPropagation();
+			finish(false);
+			announce('Move canceled');
+		};
+		addEventListener('pointermove', onmove);
+		addEventListener('pointerup', onup);
+		addEventListener('pointercancel', oncancel);
+		addEventListener('keydown', onkey, true);
+	}
+
+	/** A drop target's state, for a row or a step of the path. */
+	const dropState = (key: string) =>
+		target?.key === key ? (target.problem ? 'refused' : 'target') : null;
 
 	// Uploading: the Upload button's choices, and dropping on the page.
 	let uploadOpen = $state(false);
 	let uploadMenu = $state<HTMLElement>();
-	function choose(input: HTMLInputElement | undefined) {
+	/** Where the next files picked go: a folder's, from its menu, or else the place shown. */
+	let uploadAt: FilesPlace | null = null;
+	function choose(input: HTMLInputElement | undefined, at: FilesPlace | null = place) {
 		uploadMenu?.hidePopover();
+		uploadAt = at;
 		input?.click();
 	}
 	let filesInput = $state<HTMLInputElement>();
@@ -428,9 +645,9 @@
 	let photoInput = $state<HTMLInputElement>();
 	const coarse = matchMedia('(pointer: coarse)').matches;
 
-	function send(list: Picked[]) {
-		if (!place || !list.length) return;
-		uploads.add(ws, place, list);
+	function send(list: Picked[], at: FilesPlace | null = place) {
+		if (!at || !list.length) return;
+		uploads.add(ws, at, list);
 		announce(`Uploading ${dropWords(list.length, 0)}`);
 	}
 	function picked_(e: Event & { currentTarget: HTMLInputElement }, folders: boolean) {
@@ -441,7 +658,9 @@
 				: Array.from(input.files).map((file) => ({ file, dirs: [] }))
 			: [];
 		input.value = '';
-		send(list);
+		const at = uploadAt ?? place;
+		uploadAt = null;
+		send(list, at);
 	}
 
 	let over = $state(0);
@@ -512,8 +731,10 @@
 	{/if}
 {:else}
 	<div
+		bind:this={root}
 		class="files"
 		class:with-tree={!projectId}
+		class:moving={!!drag}
 		role="region"
 		aria-labelledby={headingId}
 		ondragenter={dragenter}
@@ -534,9 +755,11 @@
 				{guest}
 				{usage}
 				onpick={(param) => go({ folder: param, file: null })}
+				menuOf={(param) => () => treeMenu(param)}
+				drop={target ? { key: target.key, ok: !target.problem } : null}
 			/>
 		{/if}
-		<div class="main">
+		<div class="main" use:menu={hereMenu}>
 			<div class="head">
 				<svelte:element
 					this={Heading}
@@ -550,7 +773,7 @@
 					<input type="search" placeholder="Search files" bind:value={query} />
 				</label>
 				{#if place}
-					<Button onclick={askNewFolder}><FolderPlus size={16} />New folder</Button>
+					<Button onclick={() => askNewFolder()}><FolderPlus size={16} />New folder</Button>
 					<div class="upload">
 						<Button
 							variant="primary"
@@ -590,6 +813,7 @@
 							tabindex="-1"
 							aria-hidden="true"
 							onchange={(e) => picked_(e, false)}
+							oncancel={() => (uploadAt = null)}
 						/>
 						<input
 							bind:this={folderInput}
@@ -600,6 +824,7 @@
 							tabindex="-1"
 							aria-hidden="true"
 							onchange={(e) => picked_(e, true)}
+							oncancel={() => (uploadAt = null)}
 						/>
 						<input
 							bind:this={photoInput}
@@ -611,18 +836,23 @@
 							tabindex="-1"
 							aria-hidden="true"
 							onchange={(e) => picked_(e, false)}
+							oncancel={() => (uploadAt = null)}
 						/>
 					</div>
 				{/if}
 			</div>
 			<nav class="crumbs" aria-label="Where in Files">
 				{#each crumbs as c, i (i)}
+					{@const key = c.param ?? (projectId ? `p.${projectId}` : 'top')}
 					{#if i > 0}<span aria-hidden="true">›</span>{/if}
 					{#if i === crumbs.length - 1 && !searching}
-						<span aria-current="page">{c.label}</span>
+						<span aria-current="page" data-drop={key} class={dropState(key)}>{c.label}</span>
 					{:else}
-						<button type="button" onclick={() => go({ folder: c.param, file: null })}
-							>{c.label}</button
+						<button
+							type="button"
+							data-drop={key}
+							class={dropState(key)}
+							onclick={() => go({ folder: c.param, file: null })}>{c.label}</button
 						>
 					{/if}
 				{/each}
@@ -705,7 +935,15 @@
 						</thead>
 						<tbody>
 							{#each entries.slice(0, growing.limit) as e (keyOf(e))}
-								<tr use:menu={() => rowMenu(e)} class:on={picked.has(keyOf(e))}>
+								<tr
+									use:menu={() => rowMenu(e)}
+									class:on={picked.has(keyOf(e))}
+									class:lifted={!!drag && picked.has(keyOf(e)) && drag.items.length > 1}
+									data-drop={e.kind === 'folder' ? e.param : undefined}
+									class:target={e.kind === 'folder' && dropState(e.param) === 'target'}
+									class:refused={e.kind === 'folder' && dropState(e.param) === 'refused'}
+									onpointerdown={(ev) => startDrag(ev, e)}
+								>
 									<td class="pick">
 										{#if selectable(e)}
 											<input
@@ -767,6 +1005,30 @@
 				</p>
 			{/if}
 		</div>
+		<input
+			bind:this={versionInput}
+			title="Choose a file for the new version"
+			class="visually-hidden"
+			type="file"
+			tabindex="-1"
+			aria-hidden="true"
+			onchange={versionPicked}
+		/>
+		{#if drag}
+			<div
+				class="drag-note"
+				style:left="{drag.x + 14}px"
+				style:top="{drag.y + 14}px"
+				aria-hidden="true"
+			>
+				<strong>{drag.what}</strong>
+				{#if target}
+					<span class:problem={!!target.problem}
+						>{target.problem || (target.to ? `Move to ${placeName(target.to)}` : '')}</span
+					>
+				{/if}
+			</div>
+		{/if}
 		{#if dragging}
 			<div class="drop" aria-hidden="true">
 				<strong>Drop to upload to {title}</strong>
@@ -802,11 +1064,7 @@
 			onmove={(to) => {
 				const items = moving ?? [];
 				moving = null;
-				picked = new Set();
-				void tracked(
-					items.length === 1 ? `Moved ${nameOf(items[0])}` : `Moved ${items.length} items`,
-					() => moveItems(ws, items, to)
-				);
+				void move(items, to);
 			}}
 		/>
 	{/await}
@@ -971,6 +1229,57 @@
 	tbody tr:hover,
 	tbody tr.on {
 		background: var(--surface-1);
+	}
+	/* Dragging: a name, not text, under the pointer; the folder it would go in, outlined. */
+	tbody tr {
+		user-select: none;
+	}
+	.moving,
+	.moving :global(button) {
+		cursor: grabbing;
+	}
+	tbody tr.target,
+	.crumbs .target {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
+		background: var(--accent-soft);
+	}
+	.crumbs .target {
+		border-radius: var(--radius-sm);
+	}
+	tbody tr.lifted {
+		opacity: 0.6;
+	}
+	.moving .refused,
+	.moving .refused :global(button) {
+		cursor: not-allowed;
+	}
+	.drag-note {
+		position: fixed;
+		z-index: 50;
+		display: grid;
+		gap: 2px;
+		max-width: 320px;
+		padding: var(--space-1) var(--space-3);
+		border: var(--border-width) solid var(--menu-border);
+		border-radius: var(--menu-radius);
+		background: var(--menu-bg);
+		box-shadow: var(--shadow-lg);
+		color: var(--text-primary);
+		font-size: var(--text-sm);
+		pointer-events: none;
+	}
+	.drag-note strong {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.drag-note span {
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
+	}
+	.drag-note .problem {
+		color: var(--danger);
 	}
 	.pick {
 		width: 36px;
