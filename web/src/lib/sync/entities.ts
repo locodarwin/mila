@@ -31,6 +31,11 @@ export type Entity =
 	| 'page_update'
 	| 'attachment'
 	| 'page_attachment'
+	| 'folder'
+	| 'file'
+	| 'file_version'
+	| 'task_file'
+	| 'page_file'
 	| 'page_drawing'
 	| 'drawing_shape'
 	| 'page_thread'
@@ -188,6 +193,22 @@ export const DEFAULTS: Record<Entity, Values> = {
 		uploaded_by: '',
 		deleted_at: null
 	},
+	// Files (lib/files.ts): folders and files of the workspace (project_id
+	// null) and of each project, a file's bytes in its versions, and the
+	// links tasks and pages make to files.
+	folder: { project_id: null, parent_id: null, name: '', made_by: '', deleted_at: null },
+	file: { project_id: null, folder_id: null, name: '', uploaded_by: '', deleted_at: null },
+	file_version: {
+		file_id: '',
+		number: 1,
+		mime: '',
+		size: 0,
+		storage_key: '',
+		uploaded_by: '',
+		deleted_at: null
+	},
+	task_file: { task_id: '', file_id: '', added_by: '', deleted_at: null },
+	page_file: { page_id: '', file_id: '', added_by: '', deleted_at: null },
 	page_drawing: {
 		page_id: '',
 		name: '',
@@ -447,6 +468,39 @@ export interface Attachment {
 	uploadedBy: string;
 }
 
+/** A folder in Files: a project's (projectId) or Workspace Files' (null). */
+export interface Folder {
+	id: string;
+	projectId: string | null;
+	parentId: string | null;
+	name: string;
+	madeBy: string;
+	deletedAt: string | null;
+}
+
+/** One upload of a file's bytes; the newest live one is the file's. */
+export interface FileVersion {
+	id: string;
+	fileId: string;
+	number: number;
+	mime: string;
+	size: number;
+	uploadedBy: string;
+	/** When it was uploaded, from the server's clock. */
+	at: string;
+}
+
+/** A file in Files, with its current version (null if none came in). */
+export interface StoredFile {
+	id: string;
+	projectId: string | null;
+	folderId: string | null;
+	name: string;
+	uploadedBy: string;
+	deletedAt: string | null;
+	current: FileVersion | null;
+}
+
 export type FieldType =
 	'text' | 'number' | 'date' | 'select' | 'multi_select' | 'checkbox' | 'url' | 'user';
 
@@ -698,5 +752,7 @@ export const PAIRS: Partial<Record<Entity, readonly [string, string]>> = {
 	task_assignee: ['task_id', 'user_id'],
 	task_dependency: ['task_id', 'blocker_id'],
 	my_day_entry: ['task_id', 'user_id'],
-	custom_field_value: ['task_id', 'field_id']
+	custom_field_value: ['task_id', 'field_id'],
+	task_file: ['task_id', 'file_id'],
+	page_file: ['page_id', 'file_id']
 };

@@ -241,8 +241,19 @@ func (s *Service) writeJSON(ctx context.Context, z *zip.Writer, e sqlitedb.Expor
 	if err := writeJSONFile(z, "workspace.json", Content{Rows: dump.Rows, Activity: dump.Activity, Versions: dump.Versions, People: people}); err != nil {
 		return err
 	}
+	fileNames := map[string]string{}
 	for _, r := range dump.Rows {
-		if r.Entity != "attachment" && r.Entity != "page_attachment" {
+		if r.Entity == "file" {
+			fileNames[r.ID], _ = r.Fields["name"].(string)
+		}
+	}
+	for _, r := range dump.Rows {
+		dir := "attachments"
+		switch r.Entity {
+		case "attachment", "page_attachment":
+		case "file_version":
+			dir = "files"
+		default:
 			continue
 		}
 		// Each file is a copy, kept for a week: the disk is checked before
@@ -252,6 +263,10 @@ func (s *Service) writeJSON(ctx context.Context, z *zip.Writer, e sqlitedb.Expor
 		}
 		key, _ := r.Fields["storage_key"].(string)
 		name, _ := r.Fields["filename"].(string)
+		if dir == "files" {
+			id, _ := r.Fields["file_id"].(string)
+			name = fileNames[id]
+		}
 		f, err := s.files.Open(key)
 		if errors.Is(err, os.ErrNotExist) {
 			continue // swept already; the row says what it was
@@ -259,7 +274,7 @@ func (s *Service) writeJSON(ctx context.Context, z *zip.Writer, e sqlitedb.Expor
 		if err != nil {
 			return err
 		}
-		w, err := z.CreateHeader(&zip.FileHeader{Name: path.Join("attachments", r.ID, safeName(name, "file")), Method: zip.Store, Modified: s.now()})
+		w, err := z.CreateHeader(&zip.FileHeader{Name: path.Join(dir, r.ID, safeName(name, "file")), Method: zip.Store, Modified: s.now()})
 		if err == nil {
 			_, err = io.Copy(w, f)
 		}
@@ -278,7 +293,8 @@ workspace.json holds every project, task, label, field, view, comment,
 checklist item and wiki page the exporter could see, with deleted ones still
 in the trash, the history of each task and each page, and the people they
 name. Task notes and pages are Markdown. attachments/ holds the files, a
-task's or a page's, one folder per attachment.
+task's or a page's, one folder per attachment, and files/ the versions of
+the files in Files, one folder per version.
 
 Any Mila can import it into a new workspace: Settings, Import and export, Import.
 `

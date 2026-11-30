@@ -267,6 +267,47 @@ type Export struct {
 	ExpiresAt   time.Time
 }
 
+type File struct {
+	ID          string
+	WorkspaceID string
+	ProjectID   sql.NullString
+	FolderID    sql.NullString
+	Name        string
+	UploadedBy  string
+	DeletedAt   sql.NullTime
+	Clocks      string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type FileVersion struct {
+	ID          string
+	WorkspaceID string
+	FileID      string
+	Number      int64
+	Mime        string
+	Size        int64
+	StorageKey  string
+	UploadedBy  string
+	DeletedAt   sql.NullTime
+	Clocks      string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type Folder struct {
+	ID          string
+	WorkspaceID string
+	ProjectID   sql.NullString
+	ParentID    sql.NullString
+	Name        string
+	MadeBy      string
+	DeletedAt   sql.NullTime
+	Clocks      string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type IcalToken struct {
 	ID          string
 	UserID      string
@@ -494,6 +535,18 @@ type PageDrawing struct {
 	UpdatedAt   time.Time
 }
 
+type PageFile struct {
+	ID          string
+	WorkspaceID string
+	PageID      string
+	FileID      string
+	AddedBy     string
+	DeletedAt   sql.NullTime
+	Clocks      string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type PageThread struct {
 	ID          string
 	WorkspaceID string
@@ -712,6 +765,18 @@ type TaskDependency struct {
 	WorkspaceID string
 	TaskID      string
 	BlockerID   string
+	DeletedAt   sql.NullTime
+	Clocks      string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type TaskFile struct {
+	ID          string
+	WorkspaceID string
+	TaskID      string
+	FileID      string
+	AddedBy     string
 	DeletedAt   sql.NullTime
 	Clocks      string
 	CreatedAt   time.Time

@@ -105,19 +105,19 @@ func (e AdminStatusEmailInAuth) Valid() bool {
 
 // Defines values for AdminStatusEmailMode.
 const (
-	File AdminStatusEmailMode = "file"
-	Log  AdminStatusEmailMode = "log"
-	Smtp AdminStatusEmailMode = "smtp"
+	AdminStatusEmailModeFile AdminStatusEmailMode = "file"
+	AdminStatusEmailModeLog  AdminStatusEmailMode = "log"
+	AdminStatusEmailModeSmtp AdminStatusEmailMode = "smtp"
 )
 
 // Valid indicates whether the value is a known member of the AdminStatusEmailMode enum.
 func (e AdminStatusEmailMode) Valid() bool {
 	switch e {
-	case File:
+	case AdminStatusEmailModeFile:
 		return true
-	case Log:
+	case AdminStatusEmailModeLog:
 		return true
-	case Smtp:
+	case AdminStatusEmailModeSmtp:
 		return true
 	default:
 		return false
@@ -4055,6 +4055,160 @@ type Export struct {
 // ExportFormat json (complete, with attachments, and importable), csv (a file per project) or markdown (a folder per project, a file per task).
 type ExportFormat string
 
+// File A file in Files, in a folder or at the top of a project's files or Workspace Files. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /workspaces/{workspaceId}/file-uploads and a new version with POST /workspaces/{workspaceId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together.
+type File struct {
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at"`
+
+	// FolderId The folder it is in, in the same project, or null for the top.
+	FolderId *string `json:"folder_id"`
+	Id       *string `json:"id,omitempty"`
+	Name     string  `json:"name"`
+
+	// ProjectId The project whose Files tab holds the file, or null for Workspace Files.
+	ProjectId *string    `json:"project_id"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+
+	// UploadedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	UploadedBy string `json:"uploaded_by"`
+}
+
+// FileLimits defines model for FileLimits.
+type FileLimits struct {
+	// File The largest one file may be, in bytes; 0 is no limit.
+	File int64 `json:"file"`
+
+	// Workspace What one workspace's Files may hold in all, in bytes; 0 is no limit.
+	Workspace int64 `json:"workspace"`
+}
+
+// FilePage defines model for FilePage.
+type FilePage struct {
+	Items []File `json:"items"`
+
+	// Next Pass as after for the next page; absent when this page came back short.
+	Next *string `json:"next,omitempty"`
+}
+
+// FilePatch defines model for FilePatch.
+type FilePatch struct {
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// FolderId The folder it is in, in the same project, or null for the top.
+	FolderId *string `json:"folder_id,omitempty"`
+	Name     *string `json:"name,omitempty"`
+
+	// ProjectId The project whose Files tab holds the file, or null for Workspace Files.
+	ProjectId *string `json:"project_id,omitempty"`
+}
+
+// FileUpload defines model for FileUpload.
+type FileUpload struct {
+	File    SyncRow `json:"file"`
+	Version SyncRow `json:"version"`
+}
+
+// FileVersion One upload of a file's bytes. Fetch them from /workspaces/{workspaceId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one.
+type FileVersion struct {
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at"`
+
+	// FileId The ID of a file in this workspace. Set when the row is made; it never changes.
+	FileId string  `json:"file_id"`
+	Id     *string `json:"id,omitempty"`
+	Mime   *string `json:"mime,omitempty"`
+
+	// Number 1 for the first upload, one more for each version after it.
+	Number     *int64     `json:"number,omitempty"`
+	Size       *int64     `json:"size,omitempty"`
+	StorageKey *string    `json:"storage_key,omitempty"`
+	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
+
+	// UploadedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	UploadedBy string `json:"uploaded_by"`
+}
+
+// FileVersionPage defines model for FileVersionPage.
+type FileVersionPage struct {
+	Items []FileVersion `json:"items"`
+
+	// Next Pass as after for the next page; absent when this page came back short.
+	Next *string `json:"next,omitempty"`
+}
+
+// FileVersionPatch defines model for FileVersionPatch.
+type FileVersionPatch struct {
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+}
+
+// FilesUsage defines model for FilesUsage.
+type FilesUsage struct {
+	// FileLimit The largest one file may be; 0 is no limit.
+	FileLimit int64 `json:"file_limit"`
+
+	// Used Bytes the workspace's Files hold.
+	Used int64 `json:"used"`
+
+	// WorkspaceLimit What they may hold in all; 0 is no limit.
+	WorkspaceLimit int64 `json:"workspace_limit"`
+}
+
+// Folder A folder in Files: with project_id, in that project's files (its Files tab); without, in Workspace Files, which guests do not see. Deleting a folder does not delete what it holds: delete that too.
+type Folder struct {
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at"`
+	Id        *string    `json:"id,omitempty"`
+
+	// MadeBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	MadeBy string `json:"made_by"`
+	Name   string `json:"name"`
+
+	// ParentId The folder it is in, in the same project, or null for the top of its project's files or of Workspace Files.
+	ParentId *string `json:"parent_id"`
+
+	// ProjectId The project whose Files tab holds the folder, or null for Workspace Files. Moving a folder to another project moves what it holds too: set theirs as well, the folder first.
+	ProjectId *string    `json:"project_id"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
+// FolderCreate defines model for FolderCreate.
+type FolderCreate struct {
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shapes Mila works IDs out in (version 8, or another variant) is refused unless it is the one Mila would work out for the row.
+	Id *string `json:"id,omitempty"`
+
+	// MadeBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	MadeBy *string `json:"made_by,omitempty"`
+	Name   string  `json:"name"`
+
+	// ParentId The folder it is in, in the same project, or null for the top of its project's files or of Workspace Files.
+	ParentId *string `json:"parent_id,omitempty"`
+
+	// ProjectId The project whose Files tab holds the folder, or null for Workspace Files. Moving a folder to another project moves what it holds too: set theirs as well, the folder first.
+	ProjectId *string `json:"project_id,omitempty"`
+}
+
+// FolderPage defines model for FolderPage.
+type FolderPage struct {
+	Items []Folder `json:"items"`
+
+	// Next Pass as after for the next page; absent when this page came back short.
+	Next *string `json:"next,omitempty"`
+}
+
+// FolderPatch defines model for FolderPatch.
+type FolderPatch struct {
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+	Name      *string    `json:"name,omitempty"`
+
+	// ParentId The folder it is in, in the same project, or null for the top of its project's files or of Workspace Files.
+	ParentId *string `json:"parent_id,omitempty"`
+
+	// ProjectId The project whose Files tab holds the folder, or null for Workspace Files. Moving a folder to another project moves what it holds too: set theirs as well, the folder first.
+	ProjectId *string `json:"project_id,omitempty"`
+}
+
 // FormerMember defines model for FormerMember.
 type FormerMember struct {
 	// Deleted True for a deleted account.
@@ -4660,6 +4814,46 @@ type PageDrawingPatch struct {
 
 	// Snap Whether shapes snap to the grid and to each other as they move.
 	Snap *bool `json:"snap,omitempty"`
+}
+
+// PageFile A file in Files that a wiki page links to; the page shows the file's newest version. Its ID is made from the pair, as a label's on a task is.
+type PageFile struct {
+	// AddedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	AddedBy   string     `json:"added_by"`
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at"`
+
+	// FileId The ID of a file in this workspace. Set when the row is made; it never changes.
+	FileId string  `json:"file_id"`
+	Id     *string `json:"id,omitempty"`
+
+	// PageId The ID of a page in this workspace. Set when the row is made; it never changes.
+	PageId    string     `json:"page_id"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
+// PageFileCreate defines model for PageFileCreate.
+type PageFileCreate struct {
+	// AddedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	AddedBy   *string    `json:"added_by,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// FileId The ID of a file in this workspace. Set when the row is made; it never changes.
+	FileId string `json:"file_id"`
+
+	// Id Made from page_id and file_id; leave it out.
+	Id *string `json:"id,omitempty"`
+
+	// PageId The ID of a page in this workspace. Set when the row is made; it never changes.
+	PageId string `json:"page_id"`
+}
+
+// PageFilePage defines model for PageFilePage.
+type PageFilePage struct {
+	Items []PageFile `json:"items"`
+
+	// Next Pass as after for the next page; absent when this page came back short.
+	Next *string `json:"next,omitempty"`
 }
 
 // PagePage defines model for PagePage.
@@ -5691,6 +5885,46 @@ type TaskDependencyPage struct {
 	Next *string `json:"next,omitempty"`
 }
 
+// TaskFile A file in Files that a task links to; the task shows the file's newest version. Its ID is made from the pair, as a label's on a task is.
+type TaskFile struct {
+	// AddedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	AddedBy   string     `json:"added_by"`
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at"`
+
+	// FileId The ID of a file in this workspace. Set when the row is made; it never changes.
+	FileId string  `json:"file_id"`
+	Id     *string `json:"id,omitempty"`
+
+	// TaskId The ID of a task in this workspace. Set when the row is made; it never changes.
+	TaskId    string     `json:"task_id"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
+// TaskFileCreate defines model for TaskFileCreate.
+type TaskFileCreate struct {
+	// AddedBy The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
+	AddedBy   *string    `json:"added_by,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+
+	// FileId The ID of a file in this workspace. Set when the row is made; it never changes.
+	FileId string `json:"file_id"`
+
+	// Id Made from task_id and file_id; leave it out.
+	Id *string `json:"id,omitempty"`
+
+	// TaskId The ID of a task in this workspace. Set when the row is made; it never changes.
+	TaskId string `json:"task_id"`
+}
+
+// TaskFilePage defines model for TaskFilePage.
+type TaskFilePage struct {
+	Items []TaskFile `json:"items"`
+
+	// Next Pass as after for the next page; absent when this page came back short.
+	Next *string `json:"next,omitempty"`
+}
+
 // TaskLabel A label on a task. Its ID is made from the pair, so adding the same label again brings back the same row.
 type TaskLabel struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
@@ -6396,6 +6630,15 @@ type ExportId = string
 // FeedId defines model for FeedId.
 type FeedId = string
 
+// FileId defines model for FileId.
+type FileId = string
+
+// FileVersionId defines model for FileVersionId.
+type FileVersionId = string
+
+// FolderId defines model for FolderId.
+type FolderId = string
+
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
 
@@ -6438,6 +6681,9 @@ type PageCommentId = string
 // PageDrawingId defines model for PageDrawingId.
 type PageDrawingId = string
 
+// PageFileId defines model for PageFileId.
+type PageFileId = string
+
 // PageId defines model for PageId.
 type PageId = string
 
@@ -6473,6 +6719,9 @@ type TaskAssigneeId = string
 
 // TaskDependencyId defines model for TaskDependencyId.
 type TaskDependencyId = string
+
+// TaskFileId defines model for TaskFileId.
+type TaskFileId = string
 
 // TaskId defines model for TaskId.
 type TaskId = string
@@ -7169,6 +7418,152 @@ type StartExportJSONBody struct {
 	Format ExportFormat `json:"format"`
 }
 
+// SaveToFilesJSONBody defines parameters for SaveToFiles.
+type SaveToFilesJSONBody struct {
+	AttachmentId string  `json:"attachment_id"`
+	FolderId     *string `json:"folder_id,omitempty"`
+	ProjectId    *string `json:"project_id,omitempty"`
+}
+
+// UploadFileMultipartBody defines parameters for UploadFile.
+type UploadFileMultipartBody struct {
+	// File Sent last, after the other fields.
+	File      openapi_types.File `json:"file"`
+	FolderId  *string            `json:"folder_id,omitempty"`
+	Path      *string            `json:"path,omitempty"`
+	ProjectId *string            `json:"project_id,omitempty"`
+}
+
+// ListFileVersionsParams defines parameters for ListFileVersions.
+type ListFileVersionsParams struct {
+	// After The ID of the last row of the page before; the next field of that page.
+	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
+
+	// Limit How many rows, from 1 to 500.
+	Limit *ListLimit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// IncludeDeleted true to list deleted rows too, which the trash still holds.
+	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
+
+	// FileId Only rows whose file_id is this.
+	FileId *string `form:"file_id,omitempty" json:"file_id,omitempty"`
+
+	// UploadedBy Only rows whose uploaded_by is this.
+	UploadedBy *string `form:"uploaded_by,omitempty" json:"uploaded_by,omitempty"`
+}
+
+// DeleteFileVersionParams defines parameters for DeleteFileVersion.
+type DeleteFileVersionParams struct {
+	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// GetFileVersionParams defines parameters for GetFileVersion.
+type GetFileVersionParams struct {
+	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
+// UpdateFileVersionParams defines parameters for UpdateFileVersion.
+type UpdateFileVersionParams struct {
+	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// DownloadFileVersionParams defines parameters for DownloadFileVersion.
+type DownloadFileVersionParams struct {
+	Download *bool `form:"download,omitempty" json:"download,omitempty"`
+}
+
+// ListFilesParams defines parameters for ListFiles.
+type ListFilesParams struct {
+	// After The ID of the last row of the page before; the next field of that page.
+	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
+
+	// Limit How many rows, from 1 to 500.
+	Limit *ListLimit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// IncludeDeleted true to list deleted rows too, which the trash still holds.
+	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
+
+	// ProjectId Only rows whose project_id is this; empty for none.
+	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+
+	// FolderId Only rows whose folder_id is this; empty for none.
+	FolderId *string `form:"folder_id,omitempty" json:"folder_id,omitempty"`
+
+	// UploadedBy Only rows whose uploaded_by is this.
+	UploadedBy *string `form:"uploaded_by,omitempty" json:"uploaded_by,omitempty"`
+}
+
+// DeleteFileParams defines parameters for DeleteFile.
+type DeleteFileParams struct {
+	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// GetFileParams defines parameters for GetFile.
+type GetFileParams struct {
+	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
+// UpdateFileParams defines parameters for UpdateFile.
+type UpdateFileParams struct {
+	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// UploadFileVersionMultipartBody defines parameters for UploadFileVersion.
+type UploadFileVersionMultipartBody struct {
+	File openapi_types.File `json:"file"`
+}
+
+// ListFoldersParams defines parameters for ListFolders.
+type ListFoldersParams struct {
+	// After The ID of the last row of the page before; the next field of that page.
+	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
+
+	// Limit How many rows, from 1 to 500.
+	Limit *ListLimit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// IncludeDeleted true to list deleted rows too, which the trash still holds.
+	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
+
+	// ProjectId Only rows whose project_id is this; empty for none.
+	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+
+	// ParentId Only rows whose parent_id is this; empty for none.
+	ParentId *string `form:"parent_id,omitempty" json:"parent_id,omitempty"`
+
+	// MadeBy Only rows whose made_by is this.
+	MadeBy *string `form:"made_by,omitempty" json:"made_by,omitempty"`
+}
+
+// CreateFolderParams defines parameters for CreateFolder.
+type CreateFolderParams struct {
+	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// DeleteFolderParams defines parameters for DeleteFolder.
+type DeleteFolderParams struct {
+	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// GetFolderParams defines parameters for GetFolder.
+type GetFolderParams struct {
+	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
+// UpdateFolderParams defines parameters for UpdateFolder.
+type UpdateFolderParams struct {
+	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
 // CreateInviteJSONBody defines parameters for CreateInvite.
 type CreateInviteJSONBody struct {
 	Email string `json:"email"`
@@ -7391,6 +7786,45 @@ type GetPageDrawingParams struct {
 type UpdatePageDrawingParams struct {
 	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// ListPageFilesParams defines parameters for ListPageFiles.
+type ListPageFilesParams struct {
+	// After The ID of the last row of the page before; the next field of that page.
+	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
+
+	// Limit How many rows, from 1 to 500.
+	Limit *ListLimit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// IncludeDeleted true to list deleted rows too, which the trash still holds.
+	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
+
+	// PageId Only rows whose page_id is this.
+	PageId *string `form:"page_id,omitempty" json:"page_id,omitempty"`
+
+	// FileId Only rows whose file_id is this.
+	FileId *string `form:"file_id,omitempty" json:"file_id,omitempty"`
+
+	// AddedBy Only rows whose added_by is this.
+	AddedBy *string `form:"added_by,omitempty" json:"added_by,omitempty"`
+}
+
+// CreatePageFileParams defines parameters for CreatePageFile.
+type CreatePageFileParams struct {
+	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// DeletePageFileParams defines parameters for DeletePageFile.
+type DeletePageFileParams struct {
+	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// GetPageFileParams defines parameters for GetPageFile.
+type GetPageFileParams struct {
+	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
 // ListPageThreadsParams defines parameters for ListPageThreads.
@@ -7797,6 +8231,45 @@ type GetTaskDependencyParams struct {
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
+// ListTaskFilesParams defines parameters for ListTaskFiles.
+type ListTaskFilesParams struct {
+	// After The ID of the last row of the page before; the next field of that page.
+	After *ListAfter `form:"after,omitempty" json:"after,omitempty"`
+
+	// Limit How many rows, from 1 to 500.
+	Limit *ListLimit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// IncludeDeleted true to list deleted rows too, which the trash still holds.
+	IncludeDeleted *IncludeDeleted `form:"include_deleted,omitempty" json:"include_deleted,omitempty"`
+
+	// TaskId Only rows whose task_id is this.
+	TaskId *string `form:"task_id,omitempty" json:"task_id,omitempty"`
+
+	// FileId Only rows whose file_id is this.
+	FileId *string `form:"file_id,omitempty" json:"file_id,omitempty"`
+
+	// AddedBy Only rows whose added_by is this.
+	AddedBy *string `form:"added_by,omitempty" json:"added_by,omitempty"`
+}
+
+// CreateTaskFileParams defines parameters for CreateTaskFile.
+type CreateTaskFileParams struct {
+	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// DeleteTaskFileParams defines parameters for DeleteTaskFile.
+type DeleteTaskFileParams struct {
+	// IfMatch An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412.
+	IfMatch *IfMatch `json:"If-Match,omitempty"`
+}
+
+// GetTaskFileParams defines parameters for GetTaskFile.
+type GetTaskFileParams struct {
+	// IfNoneMatch An ETag you hold: answers 304 if the row is unchanged.
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
 // ListTaskLabelsParams defines parameters for ListTaskLabels.
 type ListTaskLabelsParams struct {
 	// After The ID of the last row of the page before; the next field of that page.
@@ -8048,6 +8521,9 @@ type UpdateWorkspaceThemeParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// SetFileLimitsJSONRequestBody defines body for SetFileLimits for application/json ContentType.
+type SetFileLimitsJSONRequestBody = FileLimits
+
 // UpdateAdminUserJSONRequestBody defines body for UpdateAdminUser for application/json ContentType.
 type UpdateAdminUserJSONRequestBody UpdateAdminUserJSONBody
 
@@ -8228,6 +8704,27 @@ type UpdateEmailAddressJSONRequestBody UpdateEmailAddressJSONBody
 // StartExportJSONRequestBody defines body for StartExport for application/json ContentType.
 type StartExportJSONRequestBody StartExportJSONBody
 
+// SaveToFilesJSONRequestBody defines body for SaveToFiles for application/json ContentType.
+type SaveToFilesJSONRequestBody SaveToFilesJSONBody
+
+// UploadFileMultipartRequestBody defines body for UploadFile for multipart/form-data ContentType.
+type UploadFileMultipartRequestBody UploadFileMultipartBody
+
+// UpdateFileVersionJSONRequestBody defines body for UpdateFileVersion for application/json ContentType.
+type UpdateFileVersionJSONRequestBody = FileVersionPatch
+
+// UpdateFileJSONRequestBody defines body for UpdateFile for application/json ContentType.
+type UpdateFileJSONRequestBody = FilePatch
+
+// UploadFileVersionMultipartRequestBody defines body for UploadFileVersion for multipart/form-data ContentType.
+type UploadFileVersionMultipartRequestBody UploadFileVersionMultipartBody
+
+// CreateFolderJSONRequestBody defines body for CreateFolder for application/json ContentType.
+type CreateFolderJSONRequestBody = FolderCreate
+
+// UpdateFolderJSONRequestBody defines body for UpdateFolder for application/json ContentType.
+type UpdateFolderJSONRequestBody = FolderPatch
+
 // CreateInviteJSONRequestBody defines body for CreateInvite for application/json ContentType.
 type CreateInviteJSONRequestBody CreateInviteJSONBody
 
@@ -8260,6 +8757,9 @@ type CreatePageDrawingJSONRequestBody = PageDrawingCreate
 
 // UpdatePageDrawingJSONRequestBody defines body for UpdatePageDrawing for application/json ContentType.
 type UpdatePageDrawingJSONRequestBody = PageDrawingPatch
+
+// CreatePageFileJSONRequestBody defines body for CreatePageFile for application/json ContentType.
+type CreatePageFileJSONRequestBody = PageFileCreate
 
 // CreatePageThreadJSONRequestBody defines body for CreatePageThread for application/json ContentType.
 type CreatePageThreadJSONRequestBody = PageThreadCreate
@@ -8314,6 +8814,9 @@ type CreateTaskAssigneeJSONRequestBody = TaskAssigneeCreate
 
 // CreateTaskDependencyJSONRequestBody defines body for CreateTaskDependency for application/json ContentType.
 type CreateTaskDependencyJSONRequestBody = TaskDependencyCreate
+
+// CreateTaskFileJSONRequestBody defines body for CreateTaskFile for application/json ContentType.
+type CreateTaskFileJSONRequestBody = TaskFileCreate
 
 // CreateTaskLabelJSONRequestBody defines body for CreateTaskLabel for application/json ContentType.
 type CreateTaskLabelJSONRequestBody = TaskLabelCreate
@@ -8969,6 +9472,12 @@ type ServerInterface interface {
 	// (POST /admin/backups)
 	RequestBackup(w http.ResponseWriter, r *http.Request)
 
+	// (GET /admin/files)
+	GetFileLimits(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /admin/files)
+	SetFileLimits(w http.ResponseWriter, r *http.Request)
+
 	// (GET /admin/invites)
 	ListAdminInvites(w http.ResponseWriter, r *http.Request)
 
@@ -9374,6 +9883,60 @@ type ServerInterface interface {
 	// (POST /workspaces/{workspaceId}/exports)
 	StartExport(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
 
+	// (POST /workspaces/{workspaceId}/file-saves)
+	SaveToFiles(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
+
+	// (POST /workspaces/{workspaceId}/file-uploads)
+	UploadFile(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
+	// ListFileVersions List file versions
+	// (GET /workspaces/{workspaceId}/file-versions)
+	ListFileVersions(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListFileVersionsParams)
+	// DeleteFileVersion Delete a file version
+	// (DELETE /workspaces/{workspaceId}/file-versions/{fileVersionId})
+	DeleteFileVersion(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, fileVersionId FileVersionId, params DeleteFileVersionParams)
+	// GetFileVersion Get a file version
+	// (GET /workspaces/{workspaceId}/file-versions/{fileVersionId})
+	GetFileVersion(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, fileVersionId FileVersionId, params GetFileVersionParams)
+	// UpdateFileVersion Change a file version
+	// (PATCH /workspaces/{workspaceId}/file-versions/{fileVersionId})
+	UpdateFileVersion(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, fileVersionId FileVersionId, params UpdateFileVersionParams)
+
+	// (GET /workspaces/{workspaceId}/file-versions/{fileVersionId}/file)
+	DownloadFileVersion(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, fileVersionId FileVersionId, params DownloadFileVersionParams)
+	// ListFiles List files
+	// (GET /workspaces/{workspaceId}/files)
+	ListFiles(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListFilesParams)
+
+	// (GET /workspaces/{workspaceId}/files-usage)
+	GetFilesUsage(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
+	// DeleteFile Delete a file
+	// (DELETE /workspaces/{workspaceId}/files/{fileId})
+	DeleteFile(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, fileId FileId, params DeleteFileParams)
+	// GetFile Get a file
+	// (GET /workspaces/{workspaceId}/files/{fileId})
+	GetFile(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, fileId FileId, params GetFileParams)
+	// UpdateFile Change a file
+	// (PATCH /workspaces/{workspaceId}/files/{fileId})
+	UpdateFile(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, fileId FileId, params UpdateFileParams)
+
+	// (POST /workspaces/{workspaceId}/files/{fileId}/versions)
+	UploadFileVersion(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, fileId FileId)
+	// ListFolders List folders
+	// (GET /workspaces/{workspaceId}/folders)
+	ListFolders(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListFoldersParams)
+	// CreateFolder Make a folder
+	// (POST /workspaces/{workspaceId}/folders)
+	CreateFolder(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params CreateFolderParams)
+	// DeleteFolder Delete a folder
+	// (DELETE /workspaces/{workspaceId}/folders/{folderId})
+	DeleteFolder(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, folderId FolderId, params DeleteFolderParams)
+	// GetFolder Get a folder
+	// (GET /workspaces/{workspaceId}/folders/{folderId})
+	GetFolder(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, folderId FolderId, params GetFolderParams)
+	// UpdateFolder Change a folder
+	// (PATCH /workspaces/{workspaceId}/folders/{folderId})
+	UpdateFolder(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, folderId FolderId, params UpdateFolderParams)
+
 	// (GET /workspaces/{workspaceId}/former-members)
 	ListFormerMembers(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId)
 
@@ -9466,6 +10029,18 @@ type ServerInterface interface {
 	// UpdatePageDrawing Change a page drawing
 	// (PATCH /workspaces/{workspaceId}/page-drawings/{pageDrawingId})
 	UpdatePageDrawing(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, pageDrawingId PageDrawingId, params UpdatePageDrawingParams)
+	// ListPageFiles List page files
+	// (GET /workspaces/{workspaceId}/page-files)
+	ListPageFiles(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListPageFilesParams)
+	// CreatePageFile Make a page file
+	// (POST /workspaces/{workspaceId}/page-files)
+	CreatePageFile(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params CreatePageFileParams)
+	// DeletePageFile Delete a page file
+	// (DELETE /workspaces/{workspaceId}/page-files/{pageFileId})
+	DeletePageFile(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, pageFileId PageFileId, params DeletePageFileParams)
+	// GetPageFile Get a page file
+	// (GET /workspaces/{workspaceId}/page-files/{pageFileId})
+	GetPageFile(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, pageFileId PageFileId, params GetPageFileParams)
 	// ListPageThreads List page threads
 	// (GET /workspaces/{workspaceId}/page-threads)
 	ListPageThreads(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListPageThreadsParams)
@@ -9622,6 +10197,18 @@ type ServerInterface interface {
 	// GetTaskDependency Get a task dependency
 	// (GET /workspaces/{workspaceId}/task-dependencies/{taskDependencyId})
 	GetTaskDependency(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, taskDependencyId TaskDependencyId, params GetTaskDependencyParams)
+	// ListTaskFiles List task files
+	// (GET /workspaces/{workspaceId}/task-files)
+	ListTaskFiles(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListTaskFilesParams)
+	// CreateTaskFile Make a task file
+	// (POST /workspaces/{workspaceId}/task-files)
+	CreateTaskFile(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params CreateTaskFileParams)
+	// DeleteTaskFile Delete a task file
+	// (DELETE /workspaces/{workspaceId}/task-files/{taskFileId})
+	DeleteTaskFile(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, taskFileId TaskFileId, params DeleteTaskFileParams)
+	// GetTaskFile Get a task file
+	// (GET /workspaces/{workspaceId}/task-files/{taskFileId})
+	GetTaskFile(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, taskFileId TaskFileId, params GetTaskFileParams)
 	// ListTaskLabels List task labels
 	// (GET /workspaces/{workspaceId}/task-labels)
 	ListTaskLabels(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListTaskLabelsParams)
@@ -9746,6 +10333,34 @@ func (siw *ServerInterfaceWrapper) RequestBackup(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RequestBackup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFileLimits operation middleware
+func (siw *ServerInterfaceWrapper) GetFileLimits(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFileLimits(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetFileLimits operation middleware
+func (siw *ServerInterfaceWrapper) SetFileLimits(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetFileLimits(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14828,6 +15443,1059 @@ func (siw *ServerInterfaceWrapper) StartExport(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// SaveToFiles operation middleware
+func (siw *ServerInterfaceWrapper) SaveToFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveToFiles(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadFile operation middleware
+func (siw *ServerInterfaceWrapper) UploadFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadFile(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFileVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListFileVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFileVersionsParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "file_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "file_id", r.URL.Query(), &params.FileId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "file_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "file_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "uploaded_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "uploaded_by", r.URL.Query(), &params.UploadedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "uploaded_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "uploaded_by", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFileVersions(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteFileVersion operation middleware
+func (siw *ServerInterfaceWrapper) DeleteFileVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileVersionId" -------------
+	var fileVersionId FileVersionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileVersionId", r.PathValue("fileVersionId"), &fileVersionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileVersionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteFileVersionParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteFileVersion(w, r, workspaceId, fileVersionId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFileVersion operation middleware
+func (siw *ServerInterfaceWrapper) GetFileVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileVersionId" -------------
+	var fileVersionId FileVersionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileVersionId", r.PathValue("fileVersionId"), &fileVersionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileVersionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFileVersionParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFileVersion(w, r, workspaceId, fileVersionId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateFileVersion operation middleware
+func (siw *ServerInterfaceWrapper) UpdateFileVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileVersionId" -------------
+	var fileVersionId FileVersionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileVersionId", r.PathValue("fileVersionId"), &fileVersionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileVersionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateFileVersionParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateFileVersion(w, r, workspaceId, fileVersionId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadFileVersion operation middleware
+func (siw *ServerInterfaceWrapper) DownloadFileVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileVersionId" -------------
+	var fileVersionId FileVersionId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileVersionId", r.PathValue("fileVersionId"), &fileVersionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileVersionId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DownloadFileVersionParams
+
+	// ------------- Optional query parameter "download" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "download", r.URL.Query(), &params.Download, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "download"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "download", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadFileVersion(w, r, workspaceId, fileVersionId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFiles operation middleware
+func (siw *ServerInterfaceWrapper) ListFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFilesParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "project_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "folder_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "folder_id", r.URL.Query(), &params.FolderId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "folder_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folder_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "uploaded_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "uploaded_by", r.URL.Query(), &params.UploadedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "uploaded_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "uploaded_by", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFiles(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFilesUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetFilesUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFilesUsage(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteFile operation middleware
+func (siw *ServerInterfaceWrapper) DeleteFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteFileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteFile(w, r, workspaceId, fileId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFile operation middleware
+func (siw *ServerInterfaceWrapper) GetFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFile(w, r, workspaceId, fileId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateFile operation middleware
+func (siw *ServerInterfaceWrapper) UpdateFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateFileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateFile(w, r, workspaceId, fileId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadFileVersion operation middleware
+func (siw *ServerInterfaceWrapper) UploadFileVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadFileVersion(w, r, workspaceId, fileId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFolders operation middleware
+func (siw *ServerInterfaceWrapper) ListFolders(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFoldersParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "project_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "parent_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "parent_id", r.URL.Query(), &params.ParentId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "parent_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "parent_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "made_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "made_by", r.URL.Query(), &params.MadeBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "made_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "made_by", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFolders(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateFolder operation middleware
+func (siw *ServerInterfaceWrapper) CreateFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateFolderParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateFolder(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteFolder operation middleware
+func (siw *ServerInterfaceWrapper) DeleteFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "folderId" -------------
+	var folderId FolderId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "folderId", r.PathValue("folderId"), &folderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folderId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteFolderParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteFolder(w, r, workspaceId, folderId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFolder operation middleware
+func (siw *ServerInterfaceWrapper) GetFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "folderId" -------------
+	var folderId FolderId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "folderId", r.PathValue("folderId"), &folderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folderId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetFolderParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFolder(w, r, workspaceId, folderId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateFolder operation middleware
+func (siw *ServerInterfaceWrapper) UpdateFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "folderId" -------------
+	var folderId FolderId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "folderId", r.PathValue("folderId"), &folderId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folderId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateFolderParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateFolder(w, r, workspaceId, folderId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListFormerMembers operation middleware
 func (siw *ServerInterfaceWrapper) ListFormerMembers(w http.ResponseWriter, r *http.Request) {
 
@@ -16622,6 +18290,281 @@ func (siw *ServerInterfaceWrapper) UpdatePageDrawing(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdatePageDrawing(w, r, workspaceId, pageDrawingId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPageFiles operation middleware
+func (siw *ServerInterfaceWrapper) ListPageFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPageFilesParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_id", r.URL.Query(), &params.PageId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "file_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "file_id", r.URL.Query(), &params.FileId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "file_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "file_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "added_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "added_by", r.URL.Query(), &params.AddedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "added_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "added_by", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPageFiles(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreatePageFile operation middleware
+func (siw *ServerInterfaceWrapper) CreatePageFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreatePageFileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePageFile(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePageFile operation middleware
+func (siw *ServerInterfaceWrapper) DeletePageFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "pageFileId" -------------
+	var pageFileId PageFileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageFileId", r.PathValue("pageFileId"), &pageFileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageFileId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeletePageFileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePageFile(w, r, workspaceId, pageFileId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPageFile operation middleware
+func (siw *ServerInterfaceWrapper) GetPageFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "pageFileId" -------------
+	var pageFileId PageFileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageFileId", r.PathValue("pageFileId"), &pageFileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageFileId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPageFileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPageFile(w, r, workspaceId, pageFileId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19783,6 +21726,281 @@ func (siw *ServerInterfaceWrapper) GetTaskDependency(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListTaskFiles operation middleware
+func (siw *ServerInterfaceWrapper) ListTaskFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTaskFilesParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_deleted", r.URL.Query(), &params.IncludeDeleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_deleted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "task_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "task_id", r.URL.Query(), &params.TaskId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "task_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "task_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "file_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "file_id", r.URL.Query(), &params.FileId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "file_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "file_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "added_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "added_by", r.URL.Query(), &params.AddedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "added_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "added_by", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTaskFiles(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateTaskFile operation middleware
+func (siw *ServerInterfaceWrapper) CreateTaskFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateTaskFileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateTaskFile(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteTaskFile operation middleware
+func (siw *ServerInterfaceWrapper) DeleteTaskFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "taskFileId" -------------
+	var taskFileId TaskFileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "taskFileId", r.PathValue("taskFileId"), &taskFileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "taskFileId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteTaskFileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteTaskFile(w, r, workspaceId, taskFileId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTaskFile operation middleware
+func (siw *ServerInterfaceWrapper) GetTaskFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "taskFileId" -------------
+	var taskFileId TaskFileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "taskFileId", r.PathValue("taskFileId"), &taskFileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "taskFileId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTaskFileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch IfNoneMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTaskFile(w, r, workspaceId, taskFileId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTaskLabels operation middleware
 func (siw *ServerInterfaceWrapper) ListTaskLabels(w http.ResponseWriter, r *http.Request) {
 
@@ -22029,6 +24247,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/pages/{pageId}/versions", wrapper.ListPageVersions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/pages/{pageId}/attachments", wrapper.UploadPageAttachment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/attachments/{attachmentId}/file", wrapper.DownloadAttachment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/file-uploads", wrapper.UploadFile)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/files/{fileId}/versions", wrapper.UploadFileVersion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/file-versions/{fileVersionId}/file", wrapper.DownloadFileVersion)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/file-saves", wrapper.SaveToFiles)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/files-usage", wrapper.GetFilesUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/tokens", wrapper.ListApiTokens)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/tokens", wrapper.CreateApiToken)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/oauth/consent", wrapper.OauthConsentRequest)
@@ -22053,6 +24276,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invites/preview", wrapper.PreviewInvite)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/invites/accept", wrapper.AcceptInvite)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/status", wrapper.GetAdminStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/files", wrapper.GetFileLimits)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/files", wrapper.SetFileLimits)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/backups", wrapper.RequestBackup)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/mailbox/microsoft", wrapper.DisconnectMicrosoftMailbox)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/mailbox/microsoft", wrapper.ConnectMicrosoftMailbox)
@@ -22148,6 +24373,27 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/drawing-shapes/{drawingShapeId}", wrapper.DeleteDrawingShape)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/drawing-shapes/{drawingShapeId}", wrapper.GetDrawingShape)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/drawing-shapes/{drawingShapeId}", wrapper.UpdateDrawingShape)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/folders", wrapper.ListFolders)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/folders", wrapper.CreateFolder)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/folders/{folderId}", wrapper.DeleteFolder)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/folders/{folderId}", wrapper.GetFolder)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/folders/{folderId}", wrapper.UpdateFolder)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/files", wrapper.ListFiles)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/files/{fileId}", wrapper.DeleteFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/files/{fileId}", wrapper.GetFile)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/files/{fileId}", wrapper.UpdateFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/file-versions", wrapper.ListFileVersions)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/file-versions/{fileVersionId}", wrapper.DeleteFileVersion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/file-versions/{fileVersionId}", wrapper.GetFileVersion)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/file-versions/{fileVersionId}", wrapper.UpdateFileVersion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/task-files", wrapper.ListTaskFiles)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/task-files", wrapper.CreateTaskFile)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/task-files/{taskFileId}", wrapper.DeleteTaskFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/task-files/{taskFileId}", wrapper.GetTaskFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/page-files", wrapper.ListPageFiles)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/page-files", wrapper.CreatePageFile)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/page-files/{pageFileId}", wrapper.DeletePageFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/page-files/{pageFileId}", wrapper.GetPageFile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/my-day-entries", wrapper.ListMyDayEntries)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/my-day-entries", wrapper.CreateMyDayEntry)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/my-day-entries/{myDayEntryId}", wrapper.DeleteMyDayEntry)

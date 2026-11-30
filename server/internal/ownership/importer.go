@@ -601,34 +601,58 @@ func (s *Service) runImport(ctx context.Context, im sqlitedb.Import, named strin
 		return wsID, name, apperr.New(apperr.Invalid, "The export's workspace.json is missing or damaged.")
 	}
 
-	// Attachment files come in first, under new keys; an attachment whose
-	// file is not in the zip is left out.
+	// Attachment files and Files' versions come in first, under new keys;
+	// one whose bytes are not in the zip is left out, and so is a file
+	// with no version left.
 	entries := map[string]*zip.File{}
 	for _, f := range z.File {
-		if strings.HasPrefix(f.Name, "attachments/") && !f.FileInfo().IsDir() {
-			parts := strings.SplitN(strings.TrimPrefix(f.Name, "attachments/"), "/", 2)
-			if len(parts) == 2 && entries[parts[0]] == nil {
-				entries[parts[0]] = f
+		for _, dir := range []string{"attachments/", "files/"} {
+			if strings.HasPrefix(f.Name, dir) && !f.FileInfo().IsDir() {
+				parts := strings.SplitN(strings.TrimPrefix(f.Name, dir), "/", 2)
+				if len(parts) == 2 && entries[parts[0]] == nil {
+					entries[parts[0]] = f
+				}
 			}
 		}
 	}
+	limits, err := s.sync.FileLimits(ctx)
+	if err != nil {
+		return wsID, name, err
+	}
 	// Files together may take twice what the upload does, which an export
 	// of Mila's own (files stored, not compressed) never needs; a zip of
-	// files that compress to nothing writes no more than that. The disk is
-	// checked before each one, as an upload's is.
+	// files that compress to nothing writes no more than that. Files'
+	// versions also keep to this Mila's limits. The disk is checked before
+	// each one, as an upload's is.
 	budget := size * attachmentRatio
+	room := int64(-1)
+	if limits.Workspace > 0 {
+		room = limits.Workspace
+	}
+	versioned := map[string]bool{}
 	rows := content.Rows[:0]
 	for _, row := range content.Rows {
-		if row.Entity == "attachment" || row.Entity == "page_attachment" {
+		stored := row.Entity == "attachment" || row.Entity == "page_attachment" || row.Entity == "file_version"
+		if stored {
 			f := entries[row.ID]
-			if f == nil || int64(f.UncompressedSize64) > maxAttachment || int64(f.UncompressedSize64) > budget {
+			largest := int64(maxAttachment)
+			if row.Entity == "file_version" {
+				largest = budget
+				if limits.File > 0 {
+					largest = min(largest, limits.File)
+				}
+				if room >= 0 {
+					largest = min(largest, room)
+				}
+			}
+			if f == nil || int64(f.UncompressedSize64) > largest || int64(f.UncompressedSize64) > budget {
 				rep.MissingFiles++
 				continue
 			}
 			if err := s.files.Room(); err != nil {
 				return wsID, name, err
 			}
-			key, size, err := s.saveFile(f)
+			key, size, err := s.saveFile(f, largest)
 			if errors.Is(err, files.ErrTooLarge) || errors.Is(err, zip.ErrChecksum) || errors.Is(err, zip.ErrAlgorithm) || errors.Is(err, zip.ErrFormat) {
 				rep.MissingFiles++
 				continue
@@ -637,6 +661,14 @@ func (s *Service) runImport(ctx context.Context, im sqlitedb.Import, named strin
 				return wsID, name, err
 			}
 			budget -= size
+			if row.Entity == "file_version" {
+				if room >= 0 {
+					room -= size
+				}
+				if id, ok := row.Fields["file_id"].(string); ok {
+					versioned[id] = true
+				}
+			}
 			fields := map[string]any{}
 			for k, v := range row.Fields {
 				fields[k] = v
@@ -647,6 +679,15 @@ func (s *Service) runImport(ctx context.Context, im sqlitedb.Import, named strin
 		}
 		rows = append(rows, row)
 	}
+	kept := rows[:0]
+	for _, row := range rows {
+		if row.Entity == "file" && !versioned[row.ID] {
+			rep.MissingFiles++
+			continue
+		}
+		kept = append(kept, row)
+	}
+	rows = kept
 
 	restored, err := s.sync.Restore(ctx, wsID, rows, content.Activity, syncer.RestoreOptions{
 		FreshIDs: !im.KeepIds, Owner: im.UserID, Exporter: m.ExportedBy.ID,
@@ -669,13 +710,13 @@ func (s *Service) runImport(ctx context.Context, im sqlitedb.Import, named strin
 }
 
 // saveFile copies one file out of the zip into the attachment store.
-func (s *Service) saveFile(f *zip.File) (string, int64, error) {
+func (s *Service) saveFile(f *zip.File, largest int64) (string, int64, error) {
 	r, err := f.Open()
 	if err != nil {
 		return "", 0, err
 	}
 	defer func() { _ = r.Close() }()
-	key, size, _, err := s.files.Save(r, maxAttachment)
+	key, size, _, err := s.files.Save(r, largest)
 	return key, size, err
 }
 

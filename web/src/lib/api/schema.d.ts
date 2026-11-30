@@ -1542,6 +1542,91 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/workspaces/{workspaceId}/file-uploads': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Uploads a file to Files: to a project's files with project_id, else to Workspace Files (members only), in folder_id there or at the top. path, when given, is where the file goes below that, as a dropped folder holds it ("Screens/Board.png"): each folder named on the way is found by its name (any case) or made, and its last part is the file's name; without it the file keeps the name it was sent with. Names taken already are not checked: choose another, or upload a new version of the file there instead. Refused past this Mila's limits (413). The new rows also arrive by sync. */
+		post: operations['uploadFile'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/workspaces/{workspaceId}/files/{fileId}/versions': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Uploads a new version of a file in Files, which becomes the one it shows; the old ones stay until deleted. Refused past this Mila's limits (413). The new row also arrives by sync. */
+		post: operations['uploadFileVersion'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/workspaces/{workspaceId}/file-versions/{fileVersionId}/file': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description The bytes of one version of a file in Files. Images, PDFs, audio and video display in the browser (with nothing allowed to run); everything else downloads, as does any of them with download=true. A version's bytes never change, so they may be kept. */
+		get: operations['downloadFileVersion'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/workspaces/{workspaceId}/file-saves': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Save to Files: puts a copy of a task's or a page's attachment in Files, where project_id and folder_id say, as uploadFile would. The two share the stored bytes; the attachment stays where it is. */
+		post: operations['saveToFiles'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/workspaces/{workspaceId}/files-usage': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description How much the workspace's Files hold (every version not deleted, of files in the trash too until they are purged), and this Mila's limits; 0 is no limit. */
+		get: operations['getFilesUsage'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/me/tokens': {
 		parameters: {
 			query?: never;
@@ -1860,6 +1945,24 @@ export interface paths {
 		/** @description The instance at a glance, for its admins. */
 		get: operations['getAdminStatus'];
 		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/files': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description The limits on Files, in bytes; 0 is no limit, which is how a new Mila starts. */
+		get: operations['getFileLimits'];
+		/** @description Sets the limits on Files: what one workspace's Files may hold in all, old versions included, and the largest one file may be, in bytes; 0 is no limit. Files there already stay; only new uploads are held to them. */
+		put: operations['setFileLimits'];
 		post?: never;
 		delete?: never;
 		options?: never;
@@ -2936,6 +3039,250 @@ export interface paths {
 		patch: operations['updateDrawingShape'];
 		trace?: never;
 	};
+	'/workspaces/{workspaceId}/folders': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * List folders
+		 * @description The folders you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
+		 */
+		get: operations['listFolders'];
+		put?: never;
+		/**
+		 * Make a folder
+		 * @description Makes a folder through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other folder. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.
+		 */
+		post: operations['createFolder'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/workspaces/{workspaceId}/folders/{folderId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Get a folder
+		 * @description One folder. A deleted one comes back with deleted_at set until it is purged.
+		 */
+		get: operations['getFolder'];
+		put?: never;
+		post?: never;
+		/**
+		 * Delete a folder
+		 * @description Sets deleted_at. Deleting what is deleted already changes nothing.
+		 */
+		delete: operations['deleteFolder'];
+		options?: never;
+		head?: never;
+		/**
+		 * Change a folder
+		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
+		 */
+		patch: operations['updateFolder'];
+		trace?: never;
+	};
+	'/workspaces/{workspaceId}/files': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * List files
+		 * @description The files you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.
+		 */
+		get: operations['listFiles'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/workspaces/{workspaceId}/files/{fileId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Get a file
+		 * @description One file. A deleted one comes back with deleted_at set until it is purged.
+		 */
+		get: operations['getFile'];
+		put?: never;
+		post?: never;
+		/**
+		 * Delete a file
+		 * @description Sets deleted_at. Deleting what is deleted already changes nothing.
+		 */
+		delete: operations['deleteFile'];
+		options?: never;
+		head?: never;
+		/**
+		 * Change a file
+		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
+		 */
+		patch: operations['updateFile'];
+		trace?: never;
+	};
+	'/workspaces/{workspaceId}/file-versions': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * List file versions
+		 * @description The file versions you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted task are left out with it.
+		 */
+		get: operations['listFileVersions'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/workspaces/{workspaceId}/file-versions/{fileVersionId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Get a file version
+		 * @description One file version. A deleted one comes back with deleted_at set until it is purged.
+		 */
+		get: operations['getFileVersion'];
+		put?: never;
+		post?: never;
+		/**
+		 * Delete a file version
+		 * @description Sets deleted_at. Deleting what is deleted already changes nothing.
+		 */
+		delete: operations['deleteFileVersion'];
+		options?: never;
+		head?: never;
+		/**
+		 * Change a file version
+		 * @description Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.
+		 */
+		patch: operations['updateFileVersion'];
+		trace?: never;
+	};
+	'/workspaces/{workspaceId}/task-files': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * List task files
+		 * @description The task files you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted task are left out with it.
+		 */
+		get: operations['listTaskFiles'];
+		put?: never;
+		/**
+		 * Make a task file
+		 * @description Adds a task file. Its ID is made from task_id and file_id, so adding the same pair again answers 200 with the row it has, brought back if it was deleted.
+		 */
+		post: operations['createTaskFile'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/workspaces/{workspaceId}/task-files/{taskFileId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Get a task file
+		 * @description One task file. A deleted one comes back with deleted_at set until it is purged.
+		 */
+		get: operations['getTaskFile'];
+		put?: never;
+		post?: never;
+		/**
+		 * Delete a task file
+		 * @description Sets deleted_at. Deleting what is deleted already changes nothing.
+		 */
+		delete: operations['deleteTaskFile'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/workspaces/{workspaceId}/page-files': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * List page files
+		 * @description The page files you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted task are left out with it.
+		 */
+		get: operations['listPageFiles'];
+		put?: never;
+		/**
+		 * Make a page file
+		 * @description Adds a page file. Its ID is made from page_id and file_id, so adding the same pair again answers 200 with the row it has, brought back if it was deleted.
+		 */
+		post: operations['createPageFile'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/workspaces/{workspaceId}/page-files/{pageFileId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Get a page file
+		 * @description One page file. A deleted one comes back with deleted_at set until it is purged.
+		 */
+		get: operations['getPageFile'];
+		put?: never;
+		post?: never;
+		/**
+		 * Delete a page file
+		 * @description Sets deleted_at. Deleting what is deleted already changes nothing.
+		 */
+		delete: operations['deletePageFile'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/workspaces/{workspaceId}/my-day-entries': {
 		parameters: {
 			query?: never;
@@ -3922,6 +4269,39 @@ export interface components {
 				fields?: string[];
 				why: string;
 			}[];
+		};
+		FileUpload: {
+			file: components['schemas']['SyncRow'];
+			version: components['schemas']['SyncRow'];
+		};
+		FilesUsage: {
+			/**
+			 * Format: int64
+			 * @description Bytes the workspace's Files hold.
+			 */
+			used: number;
+			/**
+			 * Format: int64
+			 * @description What they may hold in all; 0 is no limit.
+			 */
+			workspace_limit: number;
+			/**
+			 * Format: int64
+			 * @description The largest one file may be; 0 is no limit.
+			 */
+			file_limit: number;
+		};
+		FileLimits: {
+			/**
+			 * Format: int64
+			 * @description What one workspace's Files may hold in all, in bytes; 0 is no limit.
+			 */
+			workspace: number;
+			/**
+			 * Format: int64
+			 * @description The largest one file may be, in bytes; 0 is no limit.
+			 */
+			file: number;
 		};
 		SyncRow: {
 			/** @enum {string} */
@@ -5988,6 +6368,194 @@ export interface components {
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
+		/** @description A folder in Files: with project_id, in that project's files (its Files tab); without, in Workspace Files, which guests do not see. Deleting a folder does not delete what it holds: delete that too. */
+		Folder: {
+			readonly id: string;
+			/** @description The project whose Files tab holds the folder, or null for Workspace Files. Moving a folder to another project moves what it holds too: set theirs as well, the folder first. */
+			project_id: string | null;
+			/** @description The folder it is in, in the same project, or null for the top of its project's files or of Workspace Files. */
+			parent_id: string | null;
+			name: string;
+			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
+			made_by: string;
+			/** Format: date-time */
+			deleted_at: string | null;
+			/** Format: date-time */
+			readonly created_at: string;
+			/** Format: date-time */
+			readonly updated_at: string;
+		};
+		FolderPage: {
+			items: components['schemas']['Folder'][];
+			/** @description Pass as after for the next page; absent when this page came back short. */
+			next?: string;
+		};
+		FolderCreate: {
+			/** @description A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shapes Mila works IDs out in (version 8, or another variant) is refused unless it is the one Mila would work out for the row. */
+			id?: string;
+			/**
+			 * @description The project whose Files tab holds the folder, or null for Workspace Files. Moving a folder to another project moves what it holds too: set theirs as well, the folder first.
+			 * @default null
+			 */
+			project_id: string | null;
+			/**
+			 * @description The folder it is in, in the same project, or null for the top of its project's files or of Workspace Files.
+			 * @default null
+			 */
+			parent_id: string | null;
+			name: string;
+			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
+			made_by?: string;
+			/**
+			 * Format: date-time
+			 * @default null
+			 */
+			deleted_at: string | null;
+		};
+		FolderPatch: {
+			/** @description The project whose Files tab holds the folder, or null for Workspace Files. Moving a folder to another project moves what it holds too: set theirs as well, the folder first. */
+			project_id?: string | null;
+			/** @description The folder it is in, in the same project, or null for the top of its project's files or of Workspace Files. */
+			parent_id?: string | null;
+			name?: string;
+			/** Format: date-time */
+			deleted_at?: string | null;
+		};
+		/** @description A file in Files, in a folder or at the top of a project's files or Workspace Files. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /workspaces/{workspaceId}/file-uploads and a new version with POST /workspaces/{workspaceId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. */
+		File: {
+			readonly id: string;
+			/** @description The project whose Files tab holds the file, or null for Workspace Files. */
+			project_id: string | null;
+			/** @description The folder it is in, in the same project, or null for the top. */
+			folder_id: string | null;
+			name: string;
+			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
+			uploaded_by: string;
+			/** Format: date-time */
+			deleted_at: string | null;
+			/** Format: date-time */
+			readonly created_at: string;
+			/** Format: date-time */
+			readonly updated_at: string;
+		};
+		FilePage: {
+			items: components['schemas']['File'][];
+			/** @description Pass as after for the next page; absent when this page came back short. */
+			next?: string;
+		};
+		FilePatch: {
+			/** @description The project whose Files tab holds the file, or null for Workspace Files. */
+			project_id?: string | null;
+			/** @description The folder it is in, in the same project, or null for the top. */
+			folder_id?: string | null;
+			name?: string;
+			/** Format: date-time */
+			deleted_at?: string | null;
+		};
+		/** @description One upload of a file's bytes. Fetch them from /workspaces/{workspaceId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one. */
+		FileVersion: {
+			readonly id: string;
+			/** @description The ID of a file in this workspace. Set when the row is made; it never changes. */
+			file_id: string;
+			/**
+			 * Format: int64
+			 * @description 1 for the first upload, one more for each version after it.
+			 */
+			readonly number: number;
+			readonly mime: string;
+			/** Format: int64 */
+			readonly size: number;
+			readonly storage_key: string;
+			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
+			uploaded_by: string;
+			/** Format: date-time */
+			deleted_at: string | null;
+			/** Format: date-time */
+			readonly created_at: string;
+			/** Format: date-time */
+			readonly updated_at: string;
+		};
+		FileVersionPage: {
+			items: components['schemas']['FileVersion'][];
+			/** @description Pass as after for the next page; absent when this page came back short. */
+			next?: string;
+		};
+		FileVersionPatch: {
+			/** Format: date-time */
+			deleted_at?: string | null;
+		};
+		/** @description A file in Files that a task links to; the task shows the file's newest version. Its ID is made from the pair, as a label's on a task is. */
+		TaskFile: {
+			readonly id: string;
+			/** @description The ID of a task in this workspace. Set when the row is made; it never changes. */
+			task_id: string;
+			/** @description The ID of a file in this workspace. Set when the row is made; it never changes. */
+			file_id: string;
+			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
+			added_by: string;
+			/** Format: date-time */
+			deleted_at: string | null;
+			/** Format: date-time */
+			readonly created_at: string;
+			/** Format: date-time */
+			readonly updated_at: string;
+		};
+		TaskFilePage: {
+			items: components['schemas']['TaskFile'][];
+			/** @description Pass as after for the next page; absent when this page came back short. */
+			next?: string;
+		};
+		TaskFileCreate: {
+			/** @description Made from task_id and file_id; leave it out. */
+			id?: string;
+			/** @description The ID of a task in this workspace. Set when the row is made; it never changes. */
+			task_id: string;
+			/** @description The ID of a file in this workspace. Set when the row is made; it never changes. */
+			file_id: string;
+			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
+			added_by?: string;
+			/**
+			 * Format: date-time
+			 * @default null
+			 */
+			deleted_at: string | null;
+		};
+		/** @description A file in Files that a wiki page links to; the page shows the file's newest version. Its ID is made from the pair, as a label's on a task is. */
+		PageFile: {
+			readonly id: string;
+			/** @description The ID of a page in this workspace. Set when the row is made; it never changes. */
+			page_id: string;
+			/** @description The ID of a file in this workspace. Set when the row is made; it never changes. */
+			file_id: string;
+			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
+			added_by: string;
+			/** Format: date-time */
+			deleted_at: string | null;
+			/** Format: date-time */
+			readonly created_at: string;
+			/** Format: date-time */
+			readonly updated_at: string;
+		};
+		PageFilePage: {
+			items: components['schemas']['PageFile'][];
+			/** @description Pass as after for the next page; absent when this page came back short. */
+			next?: string;
+		};
+		PageFileCreate: {
+			/** @description Made from page_id and file_id; leave it out. */
+			id?: string;
+			/** @description The ID of a page in this workspace. Set when the row is made; it never changes. */
+			page_id: string;
+			/** @description The ID of a file in this workspace. Set when the row is made; it never changes. */
+			file_id: string;
+			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
+			added_by?: string;
+			/**
+			 * Format: date-time
+			 * @default null
+			 */
+			deleted_at: string | null;
+		};
 		/** @description A task in the user's My Day, which only they see. Its ID is made from the task and the user. */
 		MyDayEntry: {
 			readonly id: string;
@@ -6692,6 +7260,11 @@ export interface components {
 		PageAttachmentId: string;
 		PageDrawingId: string;
 		DrawingShapeId: string;
+		FolderId: string;
+		FileId: string;
+		FileVersionId: string;
+		TaskFileId: string;
+		PageFileId: string;
 		MyDayEntryId: string;
 		ReminderId: string;
 		CustomFieldValueId: string;
@@ -9117,6 +9690,153 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
+	uploadFile: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'multipart/form-data': {
+					project_id?: string;
+					folder_id?: string;
+					path?: string;
+					/**
+					 * Format: binary
+					 * @description Sent last, after the other fields.
+					 */
+					file: string;
+				};
+			};
+		};
+		responses: {
+			/** @description Added. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['FileUpload'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	uploadFileVersion: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				fileId: components['parameters']['FileId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'multipart/form-data': {
+					/** Format: binary */
+					file: string;
+				};
+			};
+		};
+		responses: {
+			/** @description Added. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['FileUpload'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	downloadFileVersion: {
+		parameters: {
+			query?: {
+				download?: boolean;
+			};
+			header?: never;
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				fileVersionId: components['parameters']['FileVersionId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The file's bytes. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/octet-stream': string;
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	saveToFiles: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					attachment_id: string;
+					project_id?: string | null;
+					folder_id?: string | null;
+				};
+			};
+		};
+		responses: {
+			/** @description Saved. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['FileUpload'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getFilesUsage: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['FilesUsage'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
 	listApiTokens: {
 		parameters: {
 			query?: never;
@@ -9747,6 +10467,52 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['AdminStatus'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getFileLimits: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['FileLimits'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	setFileLimits: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['FileLimits'];
+			};
+		};
+		responses: {
+			/** @description The limits as they are now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['FileLimits'];
 				};
 			};
 			default: components['responses']['Error'];
@@ -12835,6 +13601,706 @@ export interface operations {
 				content: {
 					'application/json': components['schemas']['DrawingShape'];
 				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listFolders: {
+		parameters: {
+			query?: {
+				/** @description The ID of the last row of the page before; the next field of that page. */
+				after?: components['parameters']['ListAfter'];
+				/** @description How many rows, from 1 to 500. */
+				limit?: components['parameters']['ListLimit'];
+				/** @description true to list deleted rows too, which the trash still holds. */
+				include_deleted?: components['parameters']['IncludeDeleted'];
+				/** @description Only rows whose project_id is this; empty for none. */
+				project_id?: string;
+				/** @description Only rows whose parent_id is this; empty for none. */
+				parent_id?: string;
+				/** @description Only rows whose made_by is this. */
+				made_by?: string;
+			};
+			header?: never;
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description A page of folders. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['FolderPage'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	createFolder: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
+				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['FolderCreate'];
+			};
+		};
+		responses: {
+			/** @description The row was there already (a pair, or a retry with the same Idempotency-Key). */
+			200: {
+				headers: {
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Folder'];
+				};
+			};
+			/** @description Made. */
+			201: {
+				headers: {
+					Location?: string;
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Folder'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getFolder: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag you hold: answers 304 if the row is unchanged. */
+				'If-None-Match'?: components['parameters']['IfNoneMatch'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				folderId: components['parameters']['FolderId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Folder'];
+				};
+			};
+			/** @description Not modified since the ETag given in If-None-Match. */
+			304: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	deleteFolder: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
+				'If-Match'?: components['parameters']['IfMatch'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				folderId: components['parameters']['FolderId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Deleted. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	updateFolder: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
+				'If-Match'?: components['parameters']['IfMatch'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				folderId: components['parameters']['FolderId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['FolderPatch'];
+			};
+		};
+		responses: {
+			/** @description The row as it stands now. */
+			200: {
+				headers: {
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Folder'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listFiles: {
+		parameters: {
+			query?: {
+				/** @description The ID of the last row of the page before; the next field of that page. */
+				after?: components['parameters']['ListAfter'];
+				/** @description How many rows, from 1 to 500. */
+				limit?: components['parameters']['ListLimit'];
+				/** @description true to list deleted rows too, which the trash still holds. */
+				include_deleted?: components['parameters']['IncludeDeleted'];
+				/** @description Only rows whose project_id is this; empty for none. */
+				project_id?: string;
+				/** @description Only rows whose folder_id is this; empty for none. */
+				folder_id?: string;
+				/** @description Only rows whose uploaded_by is this. */
+				uploaded_by?: string;
+			};
+			header?: never;
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description A page of files. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['FilePage'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getFile: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag you hold: answers 304 if the row is unchanged. */
+				'If-None-Match'?: components['parameters']['IfNoneMatch'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				fileId: components['parameters']['FileId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['File'];
+				};
+			};
+			/** @description Not modified since the ETag given in If-None-Match. */
+			304: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	deleteFile: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
+				'If-Match'?: components['parameters']['IfMatch'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				fileId: components['parameters']['FileId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Deleted. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	updateFile: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
+				'If-Match'?: components['parameters']['IfMatch'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				fileId: components['parameters']['FileId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['FilePatch'];
+			};
+		};
+		responses: {
+			/** @description The row as it stands now. */
+			200: {
+				headers: {
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['File'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listFileVersions: {
+		parameters: {
+			query?: {
+				/** @description The ID of the last row of the page before; the next field of that page. */
+				after?: components['parameters']['ListAfter'];
+				/** @description How many rows, from 1 to 500. */
+				limit?: components['parameters']['ListLimit'];
+				/** @description true to list deleted rows too, which the trash still holds. */
+				include_deleted?: components['parameters']['IncludeDeleted'];
+				/** @description Only rows whose file_id is this. */
+				file_id?: string;
+				/** @description Only rows whose uploaded_by is this. */
+				uploaded_by?: string;
+			};
+			header?: never;
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description A page of file versions. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['FileVersionPage'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getFileVersion: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag you hold: answers 304 if the row is unchanged. */
+				'If-None-Match'?: components['parameters']['IfNoneMatch'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				fileVersionId: components['parameters']['FileVersionId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['FileVersion'];
+				};
+			};
+			/** @description Not modified since the ETag given in If-None-Match. */
+			304: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	deleteFileVersion: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
+				'If-Match'?: components['parameters']['IfMatch'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				fileVersionId: components['parameters']['FileVersionId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Deleted. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	updateFileVersion: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
+				'If-Match'?: components['parameters']['IfMatch'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				fileVersionId: components['parameters']['FileVersionId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['FileVersionPatch'];
+			};
+		};
+		responses: {
+			/** @description The row as it stands now. */
+			200: {
+				headers: {
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['FileVersion'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listTaskFiles: {
+		parameters: {
+			query?: {
+				/** @description The ID of the last row of the page before; the next field of that page. */
+				after?: components['parameters']['ListAfter'];
+				/** @description How many rows, from 1 to 500. */
+				limit?: components['parameters']['ListLimit'];
+				/** @description true to list deleted rows too, which the trash still holds. */
+				include_deleted?: components['parameters']['IncludeDeleted'];
+				/** @description Only rows whose task_id is this. */
+				task_id?: string;
+				/** @description Only rows whose file_id is this. */
+				file_id?: string;
+				/** @description Only rows whose added_by is this. */
+				added_by?: string;
+			};
+			header?: never;
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description A page of task files. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['TaskFilePage'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	createTaskFile: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
+				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['TaskFileCreate'];
+			};
+		};
+		responses: {
+			/** @description The row was there already (a pair, or a retry with the same Idempotency-Key). */
+			200: {
+				headers: {
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['TaskFile'];
+				};
+			};
+			/** @description Made. */
+			201: {
+				headers: {
+					Location?: string;
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['TaskFile'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getTaskFile: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag you hold: answers 304 if the row is unchanged. */
+				'If-None-Match'?: components['parameters']['IfNoneMatch'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				taskFileId: components['parameters']['TaskFileId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['TaskFile'];
+				};
+			};
+			/** @description Not modified since the ETag given in If-None-Match. */
+			304: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	deleteTaskFile: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
+				'If-Match'?: components['parameters']['IfMatch'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				taskFileId: components['parameters']['TaskFileId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Deleted. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listPageFiles: {
+		parameters: {
+			query?: {
+				/** @description The ID of the last row of the page before; the next field of that page. */
+				after?: components['parameters']['ListAfter'];
+				/** @description How many rows, from 1 to 500. */
+				limit?: components['parameters']['ListLimit'];
+				/** @description true to list deleted rows too, which the trash still holds. */
+				include_deleted?: components['parameters']['IncludeDeleted'];
+				/** @description Only rows whose page_id is this. */
+				page_id?: string;
+				/** @description Only rows whose file_id is this. */
+				file_id?: string;
+				/** @description Only rows whose added_by is this. */
+				added_by?: string;
+			};
+			header?: never;
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description A page of page files. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['PageFilePage'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	createPageFile: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
+				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['PageFileCreate'];
+			};
+		};
+		responses: {
+			/** @description The row was there already (a pair, or a retry with the same Idempotency-Key). */
+			200: {
+				headers: {
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['PageFile'];
+				};
+			};
+			/** @description Made. */
+			201: {
+				headers: {
+					Location?: string;
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['PageFile'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getPageFile: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag you hold: answers 304 if the row is unchanged. */
+				'If-None-Match'?: components['parameters']['IfNoneMatch'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				pageFileId: components['parameters']['PageFileId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					ETag?: string;
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['PageFile'];
+				};
+			};
+			/** @description Not modified since the ETag given in If-None-Match. */
+			304: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	deletePageFile: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description An ETag from a GET, POST or PATCH: change the row only if it is unchanged since. A mismatch answers 412. */
+				'If-Match'?: components['parameters']['IfMatch'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				pageFileId: components['parameters']['PageFileId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Deleted. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
 			};
 			default: components['responses']['Error'];
 		};

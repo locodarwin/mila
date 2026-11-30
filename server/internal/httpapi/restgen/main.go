@@ -183,10 +183,11 @@ func patchable(e syncer.EntityInfo) []syncer.FieldInfo {
 }
 
 // hasPatch says whether an entity gets PATCH: not when deleted_at is all
-// it could change (a pair's label or assignee is added and removed).
+// a pair could change (a pair's label or assignee is added and removed).
+// Any other row needs it to come back from the trash (a file's version).
 func hasPatch(e syncer.EntityInfo) bool {
 	p := patchable(e)
-	return len(p) != 1 || p[0].Name != "deleted_at"
+	return len(p) != 1 || p[0].Name != "deleted_at" || len(e.Pair) != 2
 }
 
 func ref(kind, name string) string {

@@ -248,6 +248,29 @@ func (s *testServer) uploadTo(t *testing.T, c *client, path string) string {
 	return out["id"].(string)
 }
 
+// uploadFile uploads a file to Files with the form fields given (sent
+// first) and returns the answer: the file's row and its version's, or the
+// error and its status.
+func (s *testServer) uploadFile(t *testing.T, c *client, path string, fields map[string]string, name, content string) (int, map[string]any) {
+	t.Helper()
+	var buf bytes.Buffer
+	for k, v := range fields {
+		buf.WriteString("--x\r\nContent-Disposition: form-data; name=\"" + k + "\"\r\n\r\n" + v + "\r\n")
+	}
+	buf.WriteString("--x\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + name + "\"\r\nContent-Type: application/octet-stream\r\n\r\n" + content + "\r\n--x--\r\n")
+	req, _ := http.NewRequest("POST", c.base+path, &buf)
+	req.Header.Set("Content-Type", "multipart/form-data; boundary=x")
+	req.Header.Set("Origin", c.origin)
+	resp, err := c.http.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var out map[string]any
+	_ = json.NewDecoder(resp.Body).Decode(&out)
+	return resp.StatusCode, out
+}
+
 func TestRowsRoundTrip(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		s := newServerOn(t, d)
@@ -268,9 +291,19 @@ func TestRowsRoundTrip(t *testing.T) {
 				if resp, _ := c.request("POST", coll, map[string]any{"task_id": made["task"], "page_id": made["page"]}); resp.StatusCode == 201 || resp.StatusCode == 200 {
 					t.Fatalf("POST %s = %d; it is made only by an upload", coll, resp.StatusCode)
 				}
-				if e.Name == "page_attachment" {
+				switch e.Name {
+				case "page_attachment":
 					id = s.uploadTo(t, c, base+"pages/"+made["page"]+"/attachments")
-				} else {
+				case "file":
+					code, out := s.uploadFile(t, c, base+"file-uploads", map[string]string{"project_id": made["project"], "folder_id": made["folder"]}, "notes.txt", "hello")
+					if code != 201 {
+						t.Fatalf("upload to Files = %d %v", code, out)
+					}
+					id = out["file"].(map[string]any)["id"].(string)
+					made["file_version"] = out["version"].(map[string]any)["id"].(string)
+				case "file_version":
+					id = made["file_version"]
+				default:
 					id = s.upload(t, c, ws, made["task"])
 				}
 			} else {
@@ -389,7 +422,7 @@ func TestRowsRoundTrip(t *testing.T) {
 				if resp, raw := c.request("PATCH", coll+"/"+id, map[string]any{f.Name: changed(t, f)}, "If-Match", etag); resp.StatusCode != 412 || !strings.Contains(string(raw), "precondition_failed") {
 					t.Fatalf("PATCH with a stale If-Match = %d %s", resp.StatusCode, raw)
 				}
-			} else if resp, _ := c.request("PATCH", coll+"/"+id, map[string]any{"deleted_at": nil}); resp.StatusCode == 200 {
+			} else if resp, _ := c.request("PATCH", coll+"/"+id, map[string]any{"deleted_at": nil}); resp.StatusCode == 200 && len(e.Pair) == 2 {
 				t.Fatalf("PATCH %s answered; a pair is added and removed", e.Name)
 			}
 		}

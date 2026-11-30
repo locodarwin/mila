@@ -178,6 +178,9 @@ func New(d Deps) (http.Handler, error) {
 		inviteLimit: ratelimit.NewPerHour(invites, max(20, 10*invites)),
 		// Thirty at once, then a hundred an hour.
 		uploadLimit: ratelimit.NewPerHour(100, 30),
+		// Files take whole folders at once: three hundred, then a thousand
+		// an hour, with each workspace's limit and the disk's room behind it.
+		fileUploadLimit: ratelimit.NewPerHour(1000, 300),
 		// Ten at once, then ten an hour.
 		exportLimit: ratelimit.NewPerHour(10, 10),
 		writeBytes:  ratelimit.NewPerHour(writeBudget, writeBudget),

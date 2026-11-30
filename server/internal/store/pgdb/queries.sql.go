@@ -5388,6 +5388,7 @@ func (q *Queries) ListSessionActivity(ctx context.Context) ([]ListSessionActivit
 const listStorageKeys = `-- name: ListStorageKeys :many
 SELECT storage_key FROM attachments
 UNION SELECT storage_key FROM page_attachments
+UNION SELECT storage_key FROM file_versions
 UNION SELECT avatar FROM users WHERE avatar IS NOT NULL
 `
 

@@ -436,6 +436,7 @@ LIMIT CAST(sqlc.arg(max_rows) AS BIGINT);
 -- name: ListStorageKeys :many
 SELECT storage_key FROM attachments
 UNION SELECT storage_key FROM page_attachments
+UNION SELECT storage_key FROM file_versions
 UNION SELECT avatar FROM users WHERE avatar IS NOT NULL;
 
 -- Jobs: work done outside a request, claimed by the runner.

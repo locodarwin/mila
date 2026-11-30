@@ -169,6 +169,8 @@ var pairs = map[string][2]string{
 	"task_dependency":    {"task_id", "blocker_id"},
 	"my_day_entry":       {"task_id", "user_id"},
 	"custom_field_value": {"task_id", "field_id"},
+	"task_file":          {"task_id", "file_id"},
+	"page_file":          {"page_id", "file_id"},
 }
 
 // Forget takes someone who is leaving Mila out of a workspace they leave

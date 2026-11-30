@@ -68,6 +68,7 @@ var collections = map[string]string{
 	"my_day_entry": "my-day-entries", "reminder": "reminders", "custom_field_value": "custom-field-values",
 	"automation": "automations", "page": "pages", "page_attachment": "page-attachments", "page_thread": "page-threads", "page_comment": "page-comments", "page_drawing": "page-drawings", "drawing_shape": "drawing-shapes", "template": "templates",
 	"time_entry": "time-entries", "project_time_entry": "project-time-entries", "workspace_theme": "workspace-themes",
+	"folder": "folders", "file": "files", "file_version": "file-versions", "task_file": "task-files", "page_file": "page-files",
 }
 
 // entityDocs say what each entity is, for the API reference.
@@ -99,6 +100,11 @@ var entityDocs = map[string]string{
 	"page_comment":       "A comment in a thread on a wiki page. Only its author changes it; admins may delete it.",
 	"page_drawing":       "A drawing in a wiki page, which the page's body names with <!-- mila:drawing <id> --> and a picture of it. Its shapes are drawing_shape rows. A page holds 50 drawings at most.",
 	"drawing_shape":      "A shape of a drawing: a box, ellipse, diamond, cylinder, text, sticky note, line, arrow, pen stroke or picture, with its place, words and look. A line or arrow on shapes names them in from_id and to_id and follows them. Shapes are drawn in sort_key order. A drawing holds 2,000 shapes at most.",
+	"folder":             "A folder in Files: with project_id, in that project's files (its Files tab); without, in Workspace Files, which guests do not see. Deleting a folder does not delete what it holds: delete that too.",
+	"file":               "A file in Files, in a folder or at the top of a project's files or Workspace Files. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /workspaces/{workspaceId}/file-uploads and a new version with POST /workspaces/{workspaceId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together.",
+	"file_version":       "One upload of a file's bytes. Fetch them from /workspaces/{workspaceId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one.",
+	"task_file":          "A file in Files that a task links to; the task shows the file's newest version. Its ID is made from the pair, as a label's on a task is.",
+	"page_file":          "A file in Files that a wiki page links to; the page shows the file's newest version. Its ID is made from the pair, as a label's on a task is.",
 	"page_attachment":    "A file on a wiki page, as an attachment is on a task. Upload one with POST /workspaces/{workspaceId}/pages/{pageId}/attachments, and fetch its bytes from /workspaces/{workspaceId}/attachments/{attachmentId}/file, as a task's.",
 }
 

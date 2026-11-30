@@ -187,8 +187,10 @@ var fingerprints = map[int]string{
 	6: "b35e3604732a8f76",
 	// 7: page_drawing and drawing_shape, drawings in wiki pages, and the
 	// block that names one in a page, which an app of 6 would drop from a
-	// page it edited.
-	7: "94247c651e775815",
+	// page it edited. Then folder, file, file_version, task_file and
+	// page_file, Files, which apps of 7 from before them never send and
+	// keep without reading.
+	7: "b92e7d12142a091f",
 }
 
 func TestSchemaFingerprint(t *testing.T) {

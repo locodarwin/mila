@@ -104,6 +104,16 @@ func tokenRefuses(method, path string, t *sqlitedb.ApiToken) string {
 			return ""
 		}
 		return closed
+	case collection == "file-uploads" || collection == "file-saves" || collection == "files-usage":
+		// Files: uploads and Save to Files with a token that can write,
+		// the room left with any.
+		if len(parts) != 3 {
+			return closed
+		}
+		if !read && !t.CanWrite {
+			return readOnly
+		}
+		return ""
 	case collection == "actions":
 		// The app's actions, for scripts and agents: reads with any token,
 		// the rest with one that can write.
@@ -130,7 +140,7 @@ func tokenRefuses(method, path string, t *sqlitedb.ApiToken) string {
 
 var tokenSubpaths = map[string]bool{
 	"tasks/activity": true, "tasks/attachments": true, "pages/versions": true,
-	"pages/attachments": true, "attachments/file": true,
+	"pages/attachments": true, "attachments/file": true, "files/versions": true, "file-versions/file": true,
 }
 
 func tokenJSON(t sqlitedb.ApiToken) api.ApiToken {

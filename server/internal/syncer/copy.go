@@ -66,7 +66,8 @@ type CopyReport struct {
 	Views       int `json:"views"`
 	Automations int `json:"automations"`
 	// Moved counts what goes to the trash of the workspace copied from:
-	// projects, tasks and pages, each with what is under it.
+	// projects, tasks, pages and Workspace Files' folders and files, each
+	// with what is under it.
 	Moved int `json:"moved"`
 }
 
@@ -80,7 +81,8 @@ func copyID(seed, what string) string {
 // copyNames are the entities a copy reads from the workspace copied from.
 var copyNames = []string{"project", "status", "label", "custom_field", "saved_view", "task", "task_label", "task_dependency",
 	"task_assignee", "checklist_item", "comment", "page", "page_thread", "page_comment", "attachment", "page_attachment",
-	"page_drawing", "drawing_shape", "my_day_entry", "reminder", "custom_field_value", "time_entry", "project_time_entry", "automation"}
+	"page_drawing", "drawing_shape", "folder", "file", "file_version", "task_file", "page_file", "my_day_entry", "reminder",
+	"custom_field_value", "time_entry", "project_time_entry", "automation"}
 
 // fold is a name as a copy matches it: trimmed, any case.
 func fold(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
@@ -132,6 +134,9 @@ type copying struct {
 	valueOK map[string]bool
 
 	members map[string]bool
+	// bytes are the files' versions copied, which the workspace copied to
+	// must have room for.
+	bytes int64
 }
 
 // Copy copies projects, the Inbox, the wiki, or single tasks and pages from
@@ -262,6 +267,19 @@ func (s *Service) Copy(ctx context.Context, userID string, req CopyRequest, seed
 	}
 	if len(ordered) > MaxCopyRows {
 		return rep, apperr.New(apperr.Invalid, "That is more than one copy takes (%d rows). Copy a project at a time.", MaxCopyRows)
+	}
+	if c.bytes > 0 {
+		limits, err := s.FileLimits(ctx)
+		if err != nil {
+			return rep, err
+		}
+		used, err := s.FilesUsed(ctx, req.To)
+		if err != nil {
+			return rep, err
+		}
+		if limits.Workspace > 0 && used+c.bytes > limits.Workspace {
+			return rep, apperr.New(apperr.Invalid, "The files that would come take more room than the workspace copied to has left for files.")
+		}
 	}
 	moves := c.moves()
 	if dry {
@@ -755,7 +773,7 @@ func matchOptions(here, there *row, fresh func(id string) string) (map[string]st
 // the views and rules that stay behind.
 func (c *copying) attached() {
 	for _, name := range []string{"task_label", "task_dependency", "task_assignee", "checklist_item", "comment", "attachment",
-		"my_day_entry", "reminder", "custom_field_value", "time_entry"} {
+		"task_file", "my_day_entry", "reminder", "custom_field_value", "time_entry"} {
 		for _, r := range c.rows[name] {
 			if !c.taskSel[strOf(r, "task_id")] || (name == "custom_field_value" && !c.valueOK[r.id]) {
 				continue
@@ -768,11 +786,28 @@ func (c *copying) attached() {
 			c.include["page"] = append(c.include["page"], pg)
 		}
 	}
-	for _, name := range []string{"page_thread", "page_comment", "page_attachment", "page_drawing", "drawing_shape"} {
+	for _, name := range []string{"page_thread", "page_comment", "page_attachment", "page_drawing", "drawing_shape", "page_file"} {
 		for _, r := range c.rows[name] {
 			if c.pageSel[strOf(r, "page_id")] {
 				c.include[name] = append(c.include[name], r)
 			}
+		}
+	}
+	// A project's files come with it, and with everything Workspace
+	// Files too; the versions share the bytes stored here.
+	files := map[string]bool{}
+	for _, name := range []string{"folder", "file"} {
+		for _, r := range c.rows[name] {
+			if c.filesSel(strOf(r, "project_id")) {
+				c.include[name] = append(c.include[name], r)
+				files[r.id] = name == "file"
+			}
+		}
+	}
+	for _, r := range c.rows["file_version"] {
+		if files[strOf(r, "file_id")] {
+			c.include["file_version"] = append(c.include["file_version"], r)
+			c.bytes += r.values["size"].(int64)
 		}
 	}
 	for _, r := range c.rows["project_time_entry"] {
@@ -790,6 +825,19 @@ func (c *copying) attached() {
 			c.rep.Automations++
 		}
 	}
+}
+
+// filesSel says whether the files of a project, or with "" Workspace
+// Files, come: a project's with it, and Workspace Files with everything.
+// Single tasks and pages bring none, so their links stay behind.
+func (c *copying) filesSel(project string) bool {
+	if c.items {
+		return false
+	}
+	if project == "" {
+		return c.req.Everything
+	}
+	return c.projectSel[project]
 }
 
 // member says whether someone is in the workspace copied to.
@@ -1106,6 +1154,17 @@ func (c *copying) moves() []move {
 		for _, t := range c.rows["task"] {
 			if c.taskSel[t.id] && strOf(t, "project_id") == "" && strOf(t, "parent_id") == "" {
 				out = append(out, move{"task", t.id, true})
+			}
+		}
+	}
+	if c.req.Everything {
+		for _, name := range []string{"folder", "file"} {
+			parent := map[string]string{"folder": "parent_id", "file": "folder_id"}[name]
+			for _, r := range c.rows[name] {
+				// Each goes, as deleting a folder in the app takes what it holds.
+				if strOf(r, "project_id") == "" {
+					out = append(out, move{name, r.id, strOf(r, parent) == ""})
+				}
 			}
 		}
 	}

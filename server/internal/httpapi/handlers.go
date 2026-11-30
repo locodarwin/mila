@@ -93,6 +93,8 @@ type handlers struct {
 	// uploadLimit is attachments uploaded, per person, which with
 	// files.MinFree keeps one person from filling the disk.
 	uploadLimit *ratelimit.Limiter
+	// fileUploadLimit is uploads to Files, per person.
+	fileUploadLimit *ratelimit.Limiter
 	// exportLimit is exports started, per person: each reads a whole
 	// workspace and copies its files, and deleting one makes room for
 	// another under ownership's cap on those kept.

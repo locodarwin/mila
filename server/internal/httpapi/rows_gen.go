@@ -385,6 +385,100 @@ func (h *handlers) DeleteDrawingShape(w http.ResponseWriter, r *http.Request, ws
 	h.deleteRow(w, r, "drawing_shape", ws, id)
 }
 
+// Folders
+
+func (h *handlers) ListFolders(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, _ api.ListFoldersParams) {
+	h.listRows(w, r, "folder", ws)
+}
+
+func (h *handlers) CreateFolder(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, _ api.CreateFolderParams) {
+	h.createRow(w, r, "folder", ws, syncer.Create)
+}
+
+func (h *handlers) GetFolder(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, id api.FolderId, _ api.GetFolderParams) {
+	h.getRow(w, r, "folder", ws, id)
+}
+
+func (h *handlers) UpdateFolder(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, id api.FolderId, _ api.UpdateFolderParams) {
+	h.patchRow(w, r, "folder", ws, id)
+}
+
+func (h *handlers) DeleteFolder(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, id api.FolderId, _ api.DeleteFolderParams) {
+	h.deleteRow(w, r, "folder", ws, id)
+}
+
+// Files
+
+func (h *handlers) ListFiles(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, _ api.ListFilesParams) {
+	h.listRows(w, r, "file", ws)
+}
+
+func (h *handlers) GetFile(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, id api.FileId, _ api.GetFileParams) {
+	h.getRow(w, r, "file", ws, id)
+}
+
+func (h *handlers) UpdateFile(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, id api.FileId, _ api.UpdateFileParams) {
+	h.patchRow(w, r, "file", ws, id)
+}
+
+func (h *handlers) DeleteFile(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, id api.FileId, _ api.DeleteFileParams) {
+	h.deleteRow(w, r, "file", ws, id)
+}
+
+// FileVersions
+
+func (h *handlers) ListFileVersions(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, _ api.ListFileVersionsParams) {
+	h.listRows(w, r, "file_version", ws)
+}
+
+func (h *handlers) GetFileVersion(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, id api.FileVersionId, _ api.GetFileVersionParams) {
+	h.getRow(w, r, "file_version", ws, id)
+}
+
+func (h *handlers) UpdateFileVersion(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, id api.FileVersionId, _ api.UpdateFileVersionParams) {
+	h.patchRow(w, r, "file_version", ws, id)
+}
+
+func (h *handlers) DeleteFileVersion(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, id api.FileVersionId, _ api.DeleteFileVersionParams) {
+	h.deleteRow(w, r, "file_version", ws, id)
+}
+
+// TaskFiles
+
+func (h *handlers) ListTaskFiles(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, _ api.ListTaskFilesParams) {
+	h.listRows(w, r, "task_file", ws)
+}
+
+func (h *handlers) CreateTaskFile(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, _ api.CreateTaskFileParams) {
+	h.createRow(w, r, "task_file", ws, syncer.Upsert)
+}
+
+func (h *handlers) GetTaskFile(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, id api.TaskFileId, _ api.GetTaskFileParams) {
+	h.getRow(w, r, "task_file", ws, id)
+}
+
+func (h *handlers) DeleteTaskFile(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, id api.TaskFileId, _ api.DeleteTaskFileParams) {
+	h.deleteRow(w, r, "task_file", ws, id)
+}
+
+// PageFiles
+
+func (h *handlers) ListPageFiles(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, _ api.ListPageFilesParams) {
+	h.listRows(w, r, "page_file", ws)
+}
+
+func (h *handlers) CreatePageFile(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, _ api.CreatePageFileParams) {
+	h.createRow(w, r, "page_file", ws, syncer.Upsert)
+}
+
+func (h *handlers) GetPageFile(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, id api.PageFileId, _ api.GetPageFileParams) {
+	h.getRow(w, r, "page_file", ws, id)
+}
+
+func (h *handlers) DeletePageFile(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, id api.PageFileId, _ api.DeletePageFileParams) {
+	h.deleteRow(w, r, "page_file", ws, id)
+}
+
 // MyDayEntries
 
 func (h *handlers) ListMyDayEntries(w http.ResponseWriter, r *http.Request, ws api.WorkspaceId, _ api.ListMyDayEntriesParams) {

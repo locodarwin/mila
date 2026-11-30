@@ -362,6 +362,64 @@ var entities = map[string]*entity{
 			{name: "deleted_at", kind: kTime, nullable: true},
 		},
 	},
+	// Files (files.go): a workspace's folders and files and each project's,
+	// in one tree. project_id null is Workspace Files, which guests never
+	// see; a project's are its Files tab. A folder's parent and a file's
+	// folder are in the same project.
+	"folder": {
+		name: "folder", table: "folders", projectOf: "project_id", guestWritable: true,
+		fields: []field{
+			{name: "project_id", kind: kRef, ref: "project", nullable: true,
+				doc: "The project whose Files tab holds the folder, or null for Workspace Files. Moving a folder to another project moves what it holds too: set theirs as well, the folder first."},
+			{name: "parent_id", kind: kRef, ref: "folder", nullable: true, doc: "The folder it is in, in the same project, or null for the top of its project's files or of Workspace Files."},
+			{name: "name", kind: kString, required: true, min: 1, max: 255, check: checkFileName},
+			{name: "made_by", kind: kSelf, required: true, immutable: true},
+			{name: "deleted_at", kind: kTime, nullable: true},
+		},
+	},
+	"file": {
+		name: "file", table: "files", projectOf: "project_id", guestWritable: true, serverCreated: true,
+		fields: []field{
+			{name: "project_id", kind: kRef, ref: "project", nullable: true, doc: "The project whose Files tab holds the file, or null for Workspace Files."},
+			{name: "folder_id", kind: kRef, ref: "folder", nullable: true, doc: "The folder it is in, in the same project, or null for the top."},
+			{name: "name", kind: kString, required: true, min: 1, max: 255, check: checkFileName},
+			{name: "uploaded_by", kind: kSelf, required: true, immutable: true},
+			{name: "deleted_at", kind: kTime, nullable: true},
+		},
+	},
+	// A file's bytes as uploaded once. The newest live version is the
+	// file's current one.
+	"file_version": {
+		name: "file_version", table: "file_versions", parent: "file_id", parentEntity: "file", guestWritable: true, serverCreated: true,
+		fields: []field{
+			{name: "file_id", kind: kRef, ref: "file", required: true, immutable: true},
+			{name: "number", kind: kInt, required: true, serverSet: true, doc: "1 for the first upload, one more for each version after it."},
+			{name: "mime", kind: kString, required: true, serverSet: true, min: 1, max: 255},
+			{name: "size", kind: kInt, required: true, serverSet: true},
+			{name: "storage_key", kind: kString, required: true, serverSet: true, min: 1, max: 255},
+			{name: "uploaded_by", kind: kSelf, required: true, immutable: true},
+			{name: "deleted_at", kind: kTime, nullable: true},
+		},
+	},
+	// A file a task or a page links to, which shows its newest version.
+	"task_file": {
+		name: "task_file", table: "task_files", parent: "task_id", guestWritable: true,
+		fields: []field{
+			{name: "task_id", kind: kRef, ref: "task", required: true, immutable: true},
+			{name: "file_id", kind: kRef, ref: "file", required: true, immutable: true},
+			{name: "added_by", kind: kSelf, required: true, immutable: true},
+			{name: "deleted_at", kind: kTime, nullable: true},
+		},
+	},
+	"page_file": {
+		name: "page_file", table: "page_files", parent: "page_id", parentEntity: "page", guestWritable: true,
+		fields: []field{
+			{name: "page_id", kind: kRef, ref: "page", required: true, immutable: true},
+			{name: "file_id", kind: kRef, ref: "file", required: true, immutable: true},
+			{name: "added_by", kind: kSelf, required: true, immutable: true},
+			{name: "deleted_at", kind: kTime, nullable: true},
+		},
+	},
 	// A file on a wiki page, as an attachment is on a task.
 	"page_attachment": {
 		name: "page_attachment", table: "page_attachments", parent: "page_id", parentEntity: "page", guestWritable: true, serverCreated: true,
@@ -590,7 +648,7 @@ const displayDoc = `How the view lays out what its filter shows, or null for the
 What the app cannot use (a deleted field, a rule from a newer app) it shows as not available and otherwise ignores.`
 
 // syncOrder is the order bootstrap reads entities in: parents first.
-var syncOrder = []string{"project", "status", "label", "custom_field", "saved_view", "task", "task_label", "task_dependency", "task_assignee", "checklist_item", "comment", "doc_update", "page", "page_update", "page_thread", "page_comment", "attachment", "page_attachment", "page_drawing", "drawing_shape", "my_day_entry", "reminder", "custom_field_value", "template", "time_entry", "project_time_entry", "workspace_theme", "automation"}
+var syncOrder = []string{"project", "status", "label", "custom_field", "saved_view", "task", "task_label", "task_dependency", "task_assignee", "checklist_item", "comment", "doc_update", "page", "page_update", "page_thread", "page_comment", "attachment", "page_attachment", "page_drawing", "drawing_shape", "folder", "file", "file_version", "task_file", "page_file", "my_day_entry", "reminder", "custom_field_value", "template", "time_entry", "project_time_entry", "workspace_theme", "automation"}
 
 func validID(s string) error {
 	if !idPattern.MatchString(s) {

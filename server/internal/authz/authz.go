@@ -149,10 +149,13 @@ const (
 	// ConnectMailbox is signing Mila in to, or out of, a Microsoft mailbox
 	// for email to task.
 	ConnectMailbox InstanceAction = "instance.mailbox"
+	// LimitFiles is setting the limits on Files: what a workspace's may
+	// hold, and how large one file may be.
+	LimitFiles InstanceAction = "instance.files"
 )
 
 var instanceActions = map[InstanceAction]bool{
-	ViewInstance: true, ManageUsers: true, ManageInvites: true, BackUpInstance: true, ConnectMailbox: true,
+	ViewInstance: true, ManageUsers: true, ManageInvites: true, BackUpInstance: true, ConnectMailbox: true, LimitFiles: true,
 }
 
 // CanInstance reports whether someone may perform an instance action:

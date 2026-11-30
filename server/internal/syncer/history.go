@@ -185,7 +185,7 @@ func (s *Service) Activity(ctx context.Context, userID, workspaceID, taskID stri
 	return out, nil
 }
 
-// Trash returns the projects, tasks, pages and templates deleted in the last TrashDays days
+// Trash returns the projects, tasks, pages, templates, folders and files deleted in the last TrashDays days
 // that the user may see, newest deletion first. Restoring one is an
 // ordinary op setting deleted_at back to null.
 func (s *Service) Trash(ctx context.Context, userID, workspaceID string) ([]Row, error) {
@@ -196,7 +196,7 @@ func (s *Service) Trash(ctx context.Context, userID, workspaceID string) ([]Row,
 	d := s.st.DB()
 	since := s.now().Add(-TrashDays * 24 * time.Hour)
 	out := []Row{}
-	for _, name := range []string{"project", "task", "page", "template"} {
+	for _, name := range []string{"project", "task", "page", "template", "folder", "file"} {
 		e := entities[name]
 		rows, err := listDeleted(ctx, d, d.Dialect, e, workspaceID, since)
 		if err != nil {

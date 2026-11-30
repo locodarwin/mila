@@ -121,6 +121,26 @@
       "description": "A shape of a drawing: a box, ellipse, diamond, cylinder, text, sticky note, line, arrow, pen stroke or picture, with its place, words and look. A line or arrow on shapes names them in from_id and to_id and follows them. Shapes are drawn in sort_key order. A drawing holds 2,000 shapes at most."
     },
     {
+      "name": "folders",
+      "description": "A folder in Files: with project_id, in that project's files (its Files tab); without, in Workspace Files, which guests do not see. Deleting a folder does not delete what it holds: delete that too."
+    },
+    {
+      "name": "files",
+      "description": "A file in Files, in a folder or at the top of a project's files or Workspace Files. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /workspaces/{workspaceId}/file-uploads and a new version with POST /workspaces/{workspaceId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together."
+    },
+    {
+      "name": "file-versions",
+      "description": "One upload of a file's bytes. Fetch them from /workspaces/{workspaceId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one."
+    },
+    {
+      "name": "task-files",
+      "description": "A file in Files that a task links to; the task shows the file's newest version. Its ID is made from the pair, as a label's on a task is."
+    },
+    {
+      "name": "page-files",
+      "description": "A file in Files that a wiki page links to; the page shows the file's newest version. Its ID is made from the pair, as a label's on a task is."
+    },
+    {
       "name": "my-day-entries",
       "description": "A task in the user's My Day, which only they see. Its ID is made from the task and the user."
     },
@@ -3554,6 +3574,239 @@
         }
       }
     },
+    "/workspaces/{workspaceId}/file-uploads": {
+      "post": {
+        "tags": [
+          "sync"
+        ],
+        "operationId": "uploadFile",
+        "description": "Uploads a file to Files: to a project's files with project_id, else to Workspace Files (members only), in folder_id there or at the top. path, when given, is where the file goes below that, as a dropped folder holds it (\"Screens/Board.png\"): each folder named on the way is found by its name (any case) or made, and its last part is the file's name; without it the file keeps the name it was sent with. Names taken already are not checked: choose another, or upload a new version of the file there instead. Refused past this Mila's limits (413). The new rows also arrive by sync.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "project_id": {
+                    "type": "string"
+                  },
+                  "folder_id": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Sent last, after the other fields."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileUpload"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspaceId}/files/{fileId}/versions": {
+      "post": {
+        "tags": [
+          "sync"
+        ],
+        "operationId": "uploadFileVersion",
+        "description": "Uploads a new version of a file in Files, which becomes the one it shows; the old ones stay until deleted. Refused past this Mila's limits (413). The new row also arrives by sync.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FileId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileUpload"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspaceId}/file-versions/{fileVersionId}/file": {
+      "get": {
+        "tags": [
+          "sync"
+        ],
+        "operationId": "downloadFileVersion",
+        "description": "The bytes of one version of a file in Files. Images, PDFs, audio and video display in the browser (with nothing allowed to run); everything else downloads, as does any of them with download=true. A version's bytes never change, so they may be kept.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FileVersionId"
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file's bytes.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspaceId}/file-saves": {
+      "post": {
+        "tags": [
+          "sync"
+        ],
+        "operationId": "saveToFiles",
+        "description": "Save to Files: puts a copy of a task's or a page's attachment in Files, where project_id and folder_id say, as uploadFile would. The two share the stored bytes; the attachment stays where it is.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "attachment_id"
+                ],
+                "properties": {
+                  "attachment_id": {
+                    "type": "string"
+                  },
+                  "project_id": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "folder_id": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Saved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileUpload"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspaceId}/files-usage": {
+      "get": {
+        "tags": [
+          "sync"
+        ],
+        "operationId": "getFilesUsage",
+        "description": "How much the workspace's Files hold (every version not deleted, of files in the trash too until they are purged), and this Mila's limits; 0 is no limit.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilesUsage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/me/tokens": {
       "get": {
         "tags": [
@@ -4530,6 +4783,62 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AdminStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/files": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "getFileLimits",
+        "description": "The limits on Files, in bytes; 0 is no limit, which is how a new Mila starts.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileLimits"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "setFileLimits",
+        "description": "Sets the limits on Files: what one workspace's Files may hold in all, old versions included, and the largest one file may be, in bytes; 0 is no limit. Files there already stay; only new uploads are held to them.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileLimits"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The limits as they are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileLimits"
                 }
               }
             }
@@ -9087,6 +9396,1041 @@
         }
       }
     },
+    "/workspaces/{workspaceId}/folders": {
+      "get": {
+        "tags": [
+          "folders"
+        ],
+        "operationId": "listFolders",
+        "summary": "List folders",
+        "description": "The folders you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ListAfter"
+          },
+          {
+            "$ref": "#/components/parameters/ListLimit"
+          },
+          {
+            "$ref": "#/components/parameters/IncludeDeleted"
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "description": "Only rows whose project_id is this; empty for none.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "parent_id",
+            "in": "query",
+            "description": "Only rows whose parent_id is this; empty for none.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "made_by",
+            "in": "query",
+            "description": "Only rows whose made_by is this.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of folders.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "folders"
+        ],
+        "operationId": "createFolder",
+        "summary": "Make a folder",
+        "description": "Makes a folder through the same merge as sync, so every device gets it. Fields left out take their defaults; sort_key, left out, puts it after every other folder. With an Idempotency-Key and no id, a retry names the same row and answers 200 with it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The row was there already (a pair, or a retry with the same Idempotency-Key).",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Folder"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Made.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Folder"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspaceId}/folders/{folderId}": {
+      "get": {
+        "tags": [
+          "folders"
+        ],
+        "operationId": "getFolder",
+        "summary": "Get a folder",
+        "description": "One folder. A deleted one comes back with deleted_at set until it is purged.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FolderId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Folder"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified since the ETag given in If-None-Match."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "folders"
+        ],
+        "operationId": "updateFolder",
+        "summary": "Change a folder",
+        "description": "Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FolderId"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FolderPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The row as it stands now.",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Folder"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "folders"
+        ],
+        "operationId": "deleteFolder",
+        "summary": "Delete a folder",
+        "description": "Sets deleted_at. Deleting what is deleted already changes nothing.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FolderId"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspaceId}/files": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "operationId": "listFiles",
+        "summary": "List files",
+        "description": "The files you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ListAfter"
+          },
+          {
+            "$ref": "#/components/parameters/ListLimit"
+          },
+          {
+            "$ref": "#/components/parameters/IncludeDeleted"
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "description": "Only rows whose project_id is this; empty for none.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "folder_id",
+            "in": "query",
+            "description": "Only rows whose folder_id is this; empty for none.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "uploaded_by",
+            "in": "query",
+            "description": "Only rows whose uploaded_by is this.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of files.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspaceId}/files/{fileId}": {
+      "get": {
+        "tags": [
+          "files"
+        ],
+        "operationId": "getFile",
+        "summary": "Get a file",
+        "description": "One file. A deleted one comes back with deleted_at set until it is purged.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FileId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/File"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified since the ETag given in If-None-Match."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "files"
+        ],
+        "operationId": "updateFile",
+        "summary": "Change a file",
+        "description": "Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FileId"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The row as it stands now.",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/File"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "files"
+        ],
+        "operationId": "deleteFile",
+        "summary": "Delete a file",
+        "description": "Sets deleted_at. Deleting what is deleted already changes nothing.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FileId"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspaceId}/file-versions": {
+      "get": {
+        "tags": [
+          "file-versions"
+        ],
+        "operationId": "listFileVersions",
+        "summary": "List file versions",
+        "description": "The file versions you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted task are left out with it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ListAfter"
+          },
+          {
+            "$ref": "#/components/parameters/ListLimit"
+          },
+          {
+            "$ref": "#/components/parameters/IncludeDeleted"
+          },
+          {
+            "name": "file_id",
+            "in": "query",
+            "description": "Only rows whose file_id is this.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "uploaded_by",
+            "in": "query",
+            "description": "Only rows whose uploaded_by is this.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of file versions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileVersionPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspaceId}/file-versions/{fileVersionId}": {
+      "get": {
+        "tags": [
+          "file-versions"
+        ],
+        "operationId": "getFileVersion",
+        "summary": "Get a file version",
+        "description": "One file version. A deleted one comes back with deleted_at set until it is purged.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FileVersionId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileVersion"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified since the ETag given in If-None-Match."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "file-versions"
+        ],
+        "operationId": "updateFileVersion",
+        "summary": "Change a file version",
+        "description": "Sets the fields given and leaves the rest. Each field is last writer wins, as on every device; send If-Match with the ETag you read to change the row only if no one has since. deleted_at: null brings a deleted one back.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FileVersionId"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileVersionPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The row as it stands now.",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileVersion"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "file-versions"
+        ],
+        "operationId": "deleteFileVersion",
+        "summary": "Delete a file version",
+        "description": "Sets deleted_at. Deleting what is deleted already changes nothing.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/FileVersionId"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspaceId}/task-files": {
+      "get": {
+        "tags": [
+          "task-files"
+        ],
+        "operationId": "listTaskFiles",
+        "summary": "List task files",
+        "description": "The task files you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted task are left out with it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ListAfter"
+          },
+          {
+            "$ref": "#/components/parameters/ListLimit"
+          },
+          {
+            "$ref": "#/components/parameters/IncludeDeleted"
+          },
+          {
+            "name": "task_id",
+            "in": "query",
+            "description": "Only rows whose task_id is this.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "query",
+            "description": "Only rows whose file_id is this.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "added_by",
+            "in": "query",
+            "description": "Only rows whose added_by is this.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of task files.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskFilePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "task-files"
+        ],
+        "operationId": "createTaskFile",
+        "summary": "Make a task file",
+        "description": "Adds a task file. Its ID is made from task_id and file_id, so adding the same pair again answers 200 with the row it has, brought back if it was deleted.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskFileCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The row was there already (a pair, or a retry with the same Idempotency-Key).",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskFile"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Made.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskFile"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspaceId}/task-files/{taskFileId}": {
+      "get": {
+        "tags": [
+          "task-files"
+        ],
+        "operationId": "getTaskFile",
+        "summary": "Get a task file",
+        "description": "One task file. A deleted one comes back with deleted_at set until it is purged.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/TaskFileId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskFile"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified since the ETag given in If-None-Match."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "task-files"
+        ],
+        "operationId": "deleteTaskFile",
+        "summary": "Delete a task file",
+        "description": "Sets deleted_at. Deleting what is deleted already changes nothing.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/TaskFileId"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspaceId}/page-files": {
+      "get": {
+        "tags": [
+          "page-files"
+        ],
+        "operationId": "listPageFiles",
+        "summary": "List page files",
+        "description": "The page files you can see, a page at a time in ID order (not the order they were made: IDs are random). Sort by sort_key, compared byte by byte, or by created_at yourself. Filters match a field exactly; an empty value matches null. Without include_deleted, rows hanging off a deleted task are left out with it.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/ListAfter"
+          },
+          {
+            "$ref": "#/components/parameters/ListLimit"
+          },
+          {
+            "$ref": "#/components/parameters/IncludeDeleted"
+          },
+          {
+            "name": "page_id",
+            "in": "query",
+            "description": "Only rows whose page_id is this.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "query",
+            "description": "Only rows whose file_id is this.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "added_by",
+            "in": "query",
+            "description": "Only rows whose added_by is this.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of page files.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageFilePage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "page-files"
+        ],
+        "operationId": "createPageFile",
+        "summary": "Make a page file",
+        "description": "Adds a page file. Its ID is made from page_id and file_id, so adding the same pair again answers 200 with the row it has, brought back if it was deleted.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageFileCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The row was there already (a pair, or a retry with the same Idempotency-Key).",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageFile"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Made.",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageFile"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspaceId}/page-files/{pageFileId}": {
+      "get": {
+        "tags": [
+          "page-files"
+        ],
+        "operationId": "getPageFile",
+        "summary": "Get a page file",
+        "description": "One page file. A deleted one comes back with deleted_at set until it is purged.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/PageFileId"
+          },
+          {
+            "$ref": "#/components/parameters/IfNoneMatch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageFile"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified since the ETag given in If-None-Match."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "page-files"
+        ],
+        "operationId": "deletePageFile",
+        "summary": "Delete a page file",
+        "description": "Sets deleted_at. Deleting what is deleted already changes nothing.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/PageFileId"
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/workspaces/{workspaceId}/my-day-entries": {
       "get": {
         "tags": [
@@ -11435,6 +12779,46 @@
           "type": "string"
         }
       },
+      "FolderId": {
+        "name": "folderId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "FileId": {
+        "name": "fileId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "FileVersionId": {
+        "name": "fileVersionId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "TaskFileId": {
+        "name": "taskFileId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "PageFileId": {
+        "name": "pageFileId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
       "MyDayEntryId": {
         "name": "myDayEntryId",
         "in": "path",
@@ -13229,6 +14613,67 @@
                 }
               }
             }
+          }
+        }
+      },
+      "FileUpload": {
+        "type": "object",
+        "required": [
+          "file",
+          "version"
+        ],
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/SyncRow"
+          },
+          "version": {
+            "$ref": "#/components/schemas/SyncRow"
+          }
+        }
+      },
+      "FilesUsage": {
+        "type": "object",
+        "required": [
+          "used",
+          "workspace_limit",
+          "file_limit"
+        ],
+        "properties": {
+          "used": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes the workspace's Files hold."
+          },
+          "workspace_limit": {
+            "type": "integer",
+            "format": "int64",
+            "description": "What they may hold in all; 0 is no limit."
+          },
+          "file_limit": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The largest one file may be; 0 is no limit."
+          }
+        }
+      },
+      "FileLimits": {
+        "type": "object",
+        "required": [
+          "workspace",
+          "file"
+        ],
+        "properties": {
+          "workspace": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "What one workspace's Files may hold in all, in bytes; 0 is no limit."
+          },
+          "file": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "The largest one file may be, in bytes; 0 is no limit."
           }
         }
       },
@@ -18432,6 +19877,536 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          }
+        }
+      },
+      "Folder": {
+        "description": "A folder in Files: with project_id, in that project's files (its Files tab); without, in Workspace Files, which guests do not see. Deleting a folder does not delete what it holds: delete that too.",
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "parent_id",
+          "name",
+          "made_by",
+          "deleted_at",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "readOnly": true
+          },
+          "project_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The project whose Files tab holds the folder, or null for Workspace Files. Moving a folder to another project moves what it holds too: set theirs as well, the folder first."
+          },
+          "parent_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The folder it is in, in the same project, or null for the top of its project's files or of Workspace Files."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "made_by": {
+            "type": "string",
+            "description": "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          }
+        }
+      },
+      "FolderPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Folder"
+            }
+          },
+          "next": {
+            "type": "string",
+            "description": "Pass as after for the next page; absent when this page came back short."
+          }
+        }
+      },
+      "FolderCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shapes Mila works IDs out in (version 8, or another variant) is refused unless it is the one Mila would work out for the row."
+          },
+          "project_id": {
+            "type": "string",
+            "nullable": true,
+            "default": null,
+            "description": "The project whose Files tab holds the folder, or null for Workspace Files. Moving a folder to another project moves what it holds too: set theirs as well, the folder first."
+          },
+          "parent_id": {
+            "type": "string",
+            "nullable": true,
+            "default": null,
+            "description": "The folder it is in, in the same project, or null for the top of its project's files or of Workspace Files."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "made_by": {
+            "type": "string",
+            "description": "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "default": null
+          }
+        }
+      },
+      "FolderPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The project whose Files tab holds the folder, or null for Workspace Files. Moving a folder to another project moves what it holds too: set theirs as well, the folder first."
+          },
+          "parent_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The folder it is in, in the same project, or null for the top of its project's files or of Workspace Files."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "File": {
+        "description": "A file in Files, in a folder or at the top of a project's files or Workspace Files. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /workspaces/{workspaceId}/file-uploads and a new version with POST /workspaces/{workspaceId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together.",
+        "type": "object",
+        "required": [
+          "id",
+          "project_id",
+          "folder_id",
+          "name",
+          "uploaded_by",
+          "deleted_at",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "readOnly": true
+          },
+          "project_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The project whose Files tab holds the file, or null for Workspace Files."
+          },
+          "folder_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The folder it is in, in the same project, or null for the top."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "uploaded_by": {
+            "type": "string",
+            "description": "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          }
+        }
+      },
+      "FilePage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/File"
+            }
+          },
+          "next": {
+            "type": "string",
+            "description": "Pass as after for the next page; absent when this page came back short."
+          }
+        }
+      },
+      "FilePatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The project whose Files tab holds the file, or null for Workspace Files."
+          },
+          "folder_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The folder it is in, in the same project, or null for the top."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "FileVersion": {
+        "description": "One upload of a file's bytes. Fetch them from /workspaces/{workspaceId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one.",
+        "type": "object",
+        "required": [
+          "id",
+          "file_id",
+          "number",
+          "mime",
+          "size",
+          "storage_key",
+          "uploaded_by",
+          "deleted_at",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "readOnly": true
+          },
+          "file_id": {
+            "type": "string",
+            "description": "The ID of a file in this workspace. Set when the row is made; it never changes."
+          },
+          "number": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "readOnly": true,
+            "description": "1 for the first upload, one more for each version after it."
+          },
+          "mime": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "readOnly": true
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "readOnly": true
+          },
+          "storage_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "readOnly": true
+          },
+          "uploaded_by": {
+            "type": "string",
+            "description": "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          }
+        }
+      },
+      "FileVersionPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileVersion"
+            }
+          },
+          "next": {
+            "type": "string",
+            "description": "Pass as after for the next page; absent when this page came back short."
+          }
+        }
+      },
+      "FileVersionPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "TaskFile": {
+        "description": "A file in Files that a task links to; the task shows the file's newest version. Its ID is made from the pair, as a label's on a task is.",
+        "type": "object",
+        "required": [
+          "id",
+          "task_id",
+          "file_id",
+          "added_by",
+          "deleted_at",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "readOnly": true
+          },
+          "task_id": {
+            "type": "string",
+            "description": "The ID of a task in this workspace. Set when the row is made; it never changes."
+          },
+          "file_id": {
+            "type": "string",
+            "description": "The ID of a file in this workspace. Set when the row is made; it never changes."
+          },
+          "added_by": {
+            "type": "string",
+            "description": "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          }
+        }
+      },
+      "TaskFilePage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskFile"
+            }
+          },
+          "next": {
+            "type": "string",
+            "description": "Pass as after for the next page; absent when this page came back short."
+          }
+        }
+      },
+      "TaskFileCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "file_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Made from task_id and file_id; leave it out."
+          },
+          "task_id": {
+            "type": "string",
+            "description": "The ID of a task in this workspace. Set when the row is made; it never changes."
+          },
+          "file_id": {
+            "type": "string",
+            "description": "The ID of a file in this workspace. Set when the row is made; it never changes."
+          },
+          "added_by": {
+            "type": "string",
+            "description": "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "default": null
+          }
+        }
+      },
+      "PageFile": {
+        "description": "A file in Files that a wiki page links to; the page shows the file's newest version. Its ID is made from the pair, as a label's on a task is.",
+        "type": "object",
+        "required": [
+          "id",
+          "page_id",
+          "file_id",
+          "added_by",
+          "deleted_at",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "readOnly": true
+          },
+          "page_id": {
+            "type": "string",
+            "description": "The ID of a page in this workspace. Set when the row is made; it never changes."
+          },
+          "file_id": {
+            "type": "string",
+            "description": "The ID of a file in this workspace. Set when the row is made; it never changes."
+          },
+          "added_by": {
+            "type": "string",
+            "description": "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "readOnly": true
+          }
+        }
+      },
+      "PageFilePage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PageFile"
+            }
+          },
+          "next": {
+            "type": "string",
+            "description": "Pass as after for the next page; absent when this page came back short."
+          }
+        }
+      },
+      "PageFileCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "page_id",
+          "file_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Made from page_id and file_id; leave it out."
+          },
+          "page_id": {
+            "type": "string",
+            "description": "The ID of a page in this workspace. Set when the row is made; it never changes."
+          },
+          "file_id": {
+            "type": "string",
+            "description": "The ID of a file in this workspace. Set when the row is made; it never changes."
+          },
+          "added_by": {
+            "type": "string",
+            "description": "The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes."
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "default": null
           }
         }
       },

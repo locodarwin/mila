@@ -30,3 +30,17 @@ func humanBytes(n uint64) string {
 
 // Room is CheckRoom for the store's own disk.
 func (s *Store) Room() error { return CheckRoom(s.dir) }
+
+// Spare is how many bytes one upload may take before the disk would be
+// below MinFree: the most a file can be when nothing else limits it. A
+// disk whose space cannot be read gives no limit.
+func (s *Store) Spare() int64 {
+	free, err := freeBytes(s.dir)
+	if err != nil {
+		return 1 << 62
+	}
+	if free <= MinFree {
+		return 0
+	}
+	return int64(min(free-MinFree, 1<<62))
+}

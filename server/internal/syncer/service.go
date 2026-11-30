@@ -449,7 +449,7 @@ func (s *Service) visible(ctx context.Context, v *viewer, workspaceID string, na
 	d := s.st.DB()
 	// The projects of tasks and pages, filled as they are read, before
 	// the rows that hang off them.
-	parentProject := map[string]map[string]any{"task": {}, "page": {}}
+	parentProject := map[string]map[string]any{"task": {}, "page": {}, "file": {}}
 	for _, name := range names {
 		e := entities[name]
 		list := listRows
@@ -1101,6 +1101,16 @@ func (s *Service) checkRefs(ctx context.Context, q store.Queries, tx *sql.Tx, v 
 	}
 	if e.name == "page" {
 		if err := s.checkPage(ctx, tx, r, accepted, workspaceID); err != nil {
+			return err
+		}
+	}
+	if e.name == "folder" {
+		if err := s.checkFolder(ctx, tx, r, accepted, workspaceID); err != nil {
+			return err
+		}
+	}
+	if e.name == "file" {
+		if err := s.checkFileFolder(ctx, tx, r, accepted); err != nil {
 			return err
 		}
 	}

@@ -823,6 +823,7 @@ func (s *Service) checkFree(ctx context.Context, byEntity map[string][]*restorin
 // one's view of the row, and otherwise the row is left out. A task's
 // status must be its project's, and a subtask must sit in its parent's
 // project, under no loop; parents are written before their subtasks.
+// Folders are held to the same, and a file to its folder's project.
 func settle(byEntity map[string][]*restoring, drop func(string)) ([]*restoring, error) {
 	have := map[string]map[string]*restoring{}
 	var out []*restoring
@@ -854,12 +855,20 @@ func settle(byEntity map[string][]*restoring, drop func(string)) ([]*restoring, 
 					r.values["status_id"] = nil
 				}
 			}
+			if name == "file" {
+				// Folders are settled already: a file stays in its project, at the top if need be.
+				if f, ok := r.values["folder_id"].(string); ok && have["folder"][f].values["project_id"] != r.values["project_id"] {
+					r.values["folder_id"] = nil
+				}
+			}
 			have[name][r.id] = r
 			kept = append(kept, r)
 		}
 		switch name {
 		case "task":
 			kept = parentsFirst(kept, have["task"])
+		case "folder":
+			kept = parentsFirst(kept, have["folder"])
 		case "page":
 			kept = pagesInWikis(kept, have["page"], drop)
 		}
