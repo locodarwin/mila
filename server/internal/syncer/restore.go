@@ -393,6 +393,10 @@ type restoring struct {
 	given []string
 	// paired is true for a row named by its pair, as the app names it.
 	paired bool
+	// existing marks a row already in the workspace written to (a copy's
+	// project joined by name): settle counts it as there, and never
+	// writes it.
+	existing bool
 }
 
 // checkRow reads one exported row, checking each field as an op's field
@@ -461,13 +465,21 @@ type idMap struct {
 	memo      map[string]string
 	derive    map[string]func() string
 	busy      map[string]bool
+	// gen makes a fresh ID for an old one; random unless set.
+	gen func(old string) string
 }
 
 func newIDMap(fresh bool, byEntity map[string][]*restoring) *idMap {
 	m := &idMap{fresh: fresh, people: map[string]string{}, memo: map[string]string{}, derive: map[string]func() string{}, busy: map[string]bool{}}
-	if !fresh {
-		return m
+	if fresh {
+		m.deriveFrom(byEntity)
 	}
+	return m
+}
+
+// deriveFrom notes the IDs the rows work out from others, so each gets
+// one worked out the same way from the new IDs.
+func (m *idMap) deriveFrom(byEntity map[string][]*restoring) {
 	for _, t := range byEntity["task"] {
 		prev := t.id
 		m.derive[recur.NextTaskID(prev)] = func() string { return recur.NextTaskID(m.of(prev)) }
@@ -481,7 +493,6 @@ func newIDMap(fresh bool, byEntity map[string][]*restoring) *idMap {
 			m.derive[recur.HashID(next+"/"+from)] = func() string { return recur.HashID(m.of(next) + "/" + m.of(from)) }
 		}
 	}
-	return m
 }
 
 // unexplained gives a fresh ID, where rows keep theirs, to each row whose ID
@@ -542,6 +553,9 @@ func (m *idMap) of(old string) string {
 		m.busy[old] = true
 		id = f()
 		delete(m.busy, old)
+	}
+	if id == "" && m.gen != nil {
+		id = m.gen(old)
 	}
 	if id == "" {
 		id = uuid.NewString()
@@ -704,7 +718,11 @@ func settle(byEntity map[string][]*restoring, drop func(string)) ([]*restoring, 
 		case "page":
 			kept = pagesInWikis(kept, have["page"], drop)
 		}
-		out = append(out, kept...)
+		for _, r := range kept {
+			if !r.existing {
+				out = append(out, r)
+			}
+		}
 	}
 	return out, nil
 }

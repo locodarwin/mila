@@ -71,6 +71,9 @@ type Op struct {
 	// serverID says the server chose the row's ID (a REST create that
 	// names none), rather than whoever sent the op.
 	serverID bool
+	// copied ops make a copy of rows from another workspace (copy.go):
+	// nobody is told of them and no rule starts for them.
+	copied bool
 	// Bulk marks one of many rows made at once: a template's or an import's.
 	Bulk bool `json:"bulk,omitempty"`
 	// Batch names one change to many tasks (selecting several in the app):
@@ -1023,7 +1026,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		if err := s.watch.Applied(ctx, q, Applied{
 			Entity: e.name, ID: r.id, WorkspaceID: workspaceID, ActorID: v.userID, Created: !r.exists,
 			Accepted: news, Values: maps.Clone(r.values), Before: previous, At: now, Clock: hlcTime(op.HLC),
-			Via: viaOf(ctx), Emailed: isEmailed(ctx), FromDoc: op.derived, Automated: isAutomated(ctx), Bulk: op.Bulk,
+			Via: viaOf(ctx), Emailed: isEmailed(ctx), FromDoc: op.derived, Automated: isAutomated(ctx), Bulk: op.Bulk, Copied: op.copied,
 			Batch:  batchOf(op, v.userID, workspaceID, now),
 			Fields: func() map[string]any { return r.snapshot(e).Fields },
 		}); err != nil {

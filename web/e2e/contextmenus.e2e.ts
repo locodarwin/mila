@@ -89,12 +89,12 @@ test.describe('right-click menus', () => {
 
 		// Move to opens its own list, and Left comes back from it.
 		await page.keyboard.press('Shift+F10');
-		const moveTo = actions.getByRole('menuitem', { name: 'Move to' });
+		const moveTo = actions.getByRole('menuitem', { name: 'Move to', exact: true });
 		await moveTo.focus();
 		await page.keyboard.press('ArrowRight');
 		await expect(actions.getByRole('menuitemcheckbox', { name: 'House' })).toBeVisible();
 		await page.keyboard.press('ArrowLeft');
-		await expect(actions.getByRole('menuitem', { name: 'Move to' })).toBeFocused();
+		await expect(actions.getByRole('menuitem', { name: 'Move to', exact: true })).toBeFocused();
 		await page.keyboard.press('Escape');
 	});
 

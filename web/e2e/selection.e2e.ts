@@ -149,7 +149,7 @@ test.describe('selecting several tasks', () => {
 			.click({ button: 'right' });
 		const actions = page.getByRole('menu', { name: /^2 tasks, selection actions/ });
 		await expect(actions).toBeVisible();
-		await actions.getByRole('menuitem', { name: 'Move to' }).click();
+		await actions.getByRole('menuitem', { name: 'Move to', exact: true }).click();
 		await actions.getByRole('menuitemcheckbox', { name: 'House' }).click();
 		await expect
 			.poll(async () => (await tasks(page, ws)).filter((t) => t.project_id === house).length)

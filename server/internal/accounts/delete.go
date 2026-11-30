@@ -176,7 +176,7 @@ func (s *Service) DeleteAccount(ctx context.Context, userID, typedEmail string) 
 		for _, del := range []func(context.Context, string) error{
 			q.DeleteUserMemberships, q.DeleteUserProjectAccess, q.DeleteUserNotifications, q.DeleteUserDigest, q.DeleteUserWeeklyReports,
 			q.DeleteUserDueNotices, q.DeleteUserIcalTokens, q.DeleteUserApiTokens, q.DeleteUserOAuthCodes, q.DeleteUserDesktopCodes, q.DeleteUserInboundAddresses, q.DeleteUserInboundMail, q.DeleteUserPushSubscriptions, q.DeleteUserExports,
-			q.DeleteUserImports, q.DeleteUserPasskeys, q.DeleteUserSessions, q.DeleteUserSecurityEvents,
+			q.DeleteUserImports, q.DeleteUserCopies, q.DeleteUserPasskeys, q.DeleteUserSessions, q.DeleteUserSecurityEvents,
 			q.DeleteUserKnownDevices, q.DeleteUserThemes, q.DeleteUserEmailChanges,
 		} {
 			if err := del(ctx, userID); err != nil {

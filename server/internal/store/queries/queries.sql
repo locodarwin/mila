@@ -817,6 +817,44 @@ DELETE FROM imports WHERE finished_at IS NOT NULL AND finished_at < sqlc.arg(bef
 -- name: ListImportIDs :many
 SELECT id FROM imports WHERE status IN ('queued', 'running');
 
+-- Copies between workspaces
+
+-- name: InsertCopy :exec
+INSERT INTO copies (id, user_id, from_workspace_id, to_workspace_id, from_name, to_name, request, status, created_at)
+VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(from_workspace_id), sqlc.arg(to_workspace_id), sqlc.arg(from_name), sqlc.arg(to_name),
+    sqlc.arg(request), 'queued', sqlc.arg(now));
+
+-- name: GetCopy :one
+SELECT * FROM copies WHERE id = sqlc.arg(id);
+
+-- name: ListCopies :many
+-- A user's copies, newest first, under the workspaces' names now where
+-- they are still there.
+SELECT c.*, COALESCE(f.name, c.from_name) AS from_now, COALESCE(t.name, c.to_name) AS to_now
+FROM copies c LEFT JOIN workspaces f ON f.id = c.from_workspace_id LEFT JOIN workspaces t ON t.id = c.to_workspace_id
+WHERE c.user_id = sqlc.arg(user_id)
+ORDER BY c.created_at DESC, c.id DESC;
+
+-- name: CountUnfinishedCopies :one
+SELECT COUNT(*) FROM copies WHERE user_id = sqlc.arg(user_id) AND status IN ('queued', 'running');
+
+-- name: StartCopy :exec
+UPDATE copies SET status = 'running' WHERE id = sqlc.arg(id);
+
+-- name: RequeueCopy :exec
+-- A copy the server stopped under, queued again for its retry.
+UPDATE copies SET status = 'queued' WHERE id = sqlc.arg(id) AND status = 'running';
+
+-- name: FinishCopy :exec
+UPDATE copies SET status = 'ready', report = sqlc.arg(report), error = NULL, finished_at = sqlc.arg(now) WHERE id = sqlc.arg(id);
+
+-- name: FailCopy :exec
+UPDATE copies SET status = 'failed', report = sqlc.arg(report), error = sqlc.arg(error), finished_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id);
+
+-- name: DeleteOldCopies :execrows
+DELETE FROM copies WHERE finished_at IS NOT NULL AND finished_at < sqlc.arg(before);
+
 -- name: ShowWorkspace :exec
 -- Brings an imported workspace into sight once it is complete.
 UPDATE workspaces SET deleted_at = NULL, updated_at = sqlc.arg(now) WHERE id = sqlc.arg(id);
@@ -928,6 +966,9 @@ DELETE FROM exports WHERE user_id = sqlc.arg(user_id);
 
 -- name: DeleteUserImports :exec
 DELETE FROM imports WHERE user_id = sqlc.arg(user_id);
+
+-- name: DeleteUserCopies :exec
+DELETE FROM copies WHERE user_id = sqlc.arg(user_id);
 
 -- name: DeleteUserSecurityEvents :exec
 DELETE FROM security_events WHERE user_id = sqlc.arg(user_id);

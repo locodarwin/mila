@@ -71,6 +71,27 @@ Dates are read in the form `2026-11-03`.
 
 If it was not what you wanted, Move them to the trash appears once it finishes, and takes all the imported tasks out in one go.
 
+## Copying between your workspaces
+
+Copy between your workspaces copies work from one workspace you're in to another on the same Mila, without a file in between: for moving a project into Personal, say. You need to be a member of both, not a guest, and a connection, since the server does the copying.
+
+1. Choose the workspace to copy from, and what: everything, the Inbox, any of the projects, the archived ones, or the workspace wiki.
+2. Choose the workspace to copy into.
+3. Choose Keep the originals, or Move them, which puts the originals in the trash once the copy is complete.
+4. Choose Check the copy, read what would come and what wouldn't, then choose Copy.
+
+To copy single tasks or pages, choose Copy or move to workspace in a task's or a page's menu, or in the menu of several selected tasks. Each comes with its subtasks or subpages, and goes where it is now (a project of the same name, the Inbox or the workspace wiki), to the Inbox, or to a project you pick.
+
+What comes across:
+
+- Each project joins one of the same name, or comes new with its wiki. Statuses, labels, fields and their choices are matched by name, and made where missing.
+- Tasks come with their subtasks, checklists, comments, files, dependencies, repeats, reminders, dates and time logged; pages with their comments, files and drawings.
+- What someone wrote stays theirs if they are in both workspaces, and becomes yours if not. Their assignments and time stay behind.
+- Each copy has a new ID and starts its history afresh. Links from elsewhere still go to the originals.
+- Automations and saved views stay where they are.
+
+The copy runs in the background, and a notification says when it is done.
+
 ## The API
 
 Scripts and other apps can read and change your workspaces through Mila's API, as you, with the same rules as the app. The reference, at `/api/docs` on your Mila, lists every endpoint and lets you try them.

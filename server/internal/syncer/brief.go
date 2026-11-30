@@ -39,6 +39,9 @@ type Applied struct {
 	// at once (a template's rows). Neither starts a rule.
 	Automated bool
 	Bulk      bool
+	// Copied says it is part of a copy from another workspace: the work is
+	// not new, so nobody is told and no rule starts.
+	Copied bool
 	// Batch names the change to many tasks this is part of, if any (Op.Batch).
 	Batch string
 	// Fields is the row as REST shows it, worked out only if asked for.

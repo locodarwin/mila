@@ -12,6 +12,7 @@ import (
 
 	"github.com/locodarwin/mila/server/internal/httpapi/api"
 	"github.com/locodarwin/mila/server/internal/ownership"
+	"github.com/locodarwin/mila/server/internal/syncer"
 )
 
 // Settings, Import and export (exports, imports) and Profile (deleting an account).
@@ -257,3 +258,91 @@ func (h *handlers) GetThemeUse(w http.ResponseWriter, r *http.Request, workspace
 }
 
 func mib(n int64) string { return strconv.FormatInt(n>>20, 10) + " MB" }
+
+func copyRequest(b api.CopyRequest) syncer.CopyRequest {
+	list := func(p *[]string) []string {
+		if p == nil {
+			return nil
+		}
+		return *p
+	}
+	yes := func(p *bool) bool { return p != nil && *p }
+	req := syncer.CopyRequest{From: b.From, To: b.To, Everything: yes(b.Everything), Inbox: yes(b.Inbox), Wiki: yes(b.Wiki),
+		Projects: list(b.Projects), Tasks: list(b.Tasks), Pages: list(b.Pages), Move: yes(b.Move)}
+	if b.Into != nil {
+		req.Into = *b.Into
+	}
+	return req
+}
+
+func copyReportJSON(r syncer.CopyReport) api.CopyReport {
+	return api.CopyReport{Copied: r.Copied, Left: r.Left, Credited: r.Credited, Joined: r.Joined, Made: r.Made,
+		Views: r.Views, Automations: r.Automations, Moved: r.Moved}
+}
+
+func copyJSON(c ownership.Copy) api.Copy {
+	var req syncer.CopyRequest
+	_ = json.Unmarshal([]byte(c.Request), &req)
+	body := api.CopyRequest{From: req.From, To: req.To, Everything: &req.Everything, Inbox: &req.Inbox, Wiki: &req.Wiki,
+		Projects: &req.Projects, Tasks: &req.Tasks, Pages: &req.Pages, Into: &req.Into, Move: &req.Move}
+	out := api.Copy{Id: c.ID, FromName: c.FromNow, ToName: c.ToNow, Request: body, Status: api.JobStatus(c.Status), CreatedAt: c.CreatedAt}
+	if c.FromWorkspaceID.Valid {
+		out.FromWorkspaceId = &c.FromWorkspaceID.String
+	}
+	if c.ToWorkspaceID.Valid {
+		out.ToWorkspaceId = &c.ToWorkspaceID.String
+	}
+	var rep syncer.CopyReport
+	if c.FinishedAt.Valid && json.Unmarshal([]byte(c.Report), &rep) == nil && rep.Copied != nil {
+		r := copyReportJSON(rep)
+		out.Report = &r
+	}
+	if c.Error.Valid {
+		out.Error = &c.Error.String
+	}
+	if c.FinishedAt.Valid {
+		out.FinishedAt = &c.FinishedAt.Time
+	}
+	return out
+}
+
+func (h *handlers) StartCopy(w http.ResponseWriter, r *http.Request) {
+	a := h.requireUser(w, r)
+	var body api.CopyRequest
+	if a == nil || !h.decode(w, r, &body) {
+		return
+	}
+	req := copyRequest(body)
+	if body.Check != nil && *body.Check {
+		rep, err := h.data.CheckCopy(r.Context(), a.User.ID, req)
+		if err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, copyReportJSON(rep))
+		return
+	}
+	c, err := h.data.StartCopy(r.Context(), a.User.ID, req)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, copyJSON(c))
+}
+
+func (h *handlers) ListCopies(w http.ResponseWriter, r *http.Request) {
+	a := h.requireUser(w, r)
+	if a == nil {
+		return
+	}
+	list, err := h.data.Copies(r.Context(), a.User.ID)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out := make([]api.Copy, len(list))
+	for i, c := range list {
+		out[i] = copyJSON(c)
+	}
+	writeJSON(w, http.StatusOK, out)
+}

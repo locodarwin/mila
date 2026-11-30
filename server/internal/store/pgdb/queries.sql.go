@@ -551,6 +551,17 @@ func (q *Queries) CountSharedWorkspaces(ctx context.Context, arg CountSharedWork
 	return count, err
 }
 
+const countUnfinishedCopies = `-- name: CountUnfinishedCopies :one
+SELECT COUNT(*) FROM copies WHERE user_id = $1 AND status IN ('queued', 'running')
+`
+
+func (q *Queries) CountUnfinishedCopies(ctx context.Context, userID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUnfinishedCopies, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUnfinishedExports = `-- name: CountUnfinishedExports :one
 SELECT COUNT(*) FROM exports WHERE user_id = $1 AND status IN ('queued', 'running')
 `
@@ -1160,6 +1171,18 @@ func (q *Queries) DeleteOldBatchChanges(ctx context.Context, before time.Time) (
 	return result.RowsAffected()
 }
 
+const deleteOldCopies = `-- name: DeleteOldCopies :execrows
+DELETE FROM copies WHERE finished_at IS NOT NULL AND finished_at < $1
+`
+
+func (q *Queries) DeleteOldCopies(ctx context.Context, before sql.NullTime) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteOldCopies, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteOldEmailChanges = `-- name: DeleteOldEmailChanges :execrows
 DELETE FROM email_changes WHERE expires_at < $1
 `
@@ -1326,6 +1349,15 @@ DELETE FROM webauthn_challenges WHERE user_id = $1
 
 func (q *Queries) DeleteUserChallenges(ctx context.Context, userID sql.NullString) error {
 	_, err := q.db.ExecContext(ctx, deleteUserChallenges, userID)
+	return err
+}
+
+const deleteUserCopies = `-- name: DeleteUserCopies :exec
+DELETE FROM copies WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserCopies(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deleteUserCopies, userID)
 	return err
 }
 
@@ -1613,6 +1645,28 @@ func (q *Queries) EndMagicLinks(ctx context.Context, arg EndMagicLinksParams) er
 	return err
 }
 
+const failCopy = `-- name: FailCopy :exec
+UPDATE copies SET status = 'failed', report = $1, error = $2, finished_at = $3
+WHERE id = $4
+`
+
+type FailCopyParams struct {
+	Report string
+	Error  sql.NullString
+	Now    sql.NullTime
+	ID     string
+}
+
+func (q *Queries) FailCopy(ctx context.Context, arg FailCopyParams) error {
+	_, err := q.db.ExecContext(ctx, failCopy,
+		arg.Report,
+		arg.Error,
+		arg.Now,
+		arg.ID,
+	)
+	return err
+}
+
 const failExport = `-- name: FailExport :exec
 UPDATE exports SET status = 'failed', error = $1, finished_at = $2 WHERE id = $3
 `
@@ -1647,6 +1701,21 @@ func (q *Queries) FailImport(ctx context.Context, arg FailImportParams) error {
 		arg.Now,
 		arg.ID,
 	)
+	return err
+}
+
+const finishCopy = `-- name: FinishCopy :exec
+UPDATE copies SET status = 'ready', report = $1, error = NULL, finished_at = $2 WHERE id = $3
+`
+
+type FinishCopyParams struct {
+	Report string
+	Now    sql.NullTime
+	ID     string
+}
+
+func (q *Queries) FinishCopy(ctx context.Context, arg FinishCopyParams) error {
+	_, err := q.db.ExecContext(ctx, finishCopy, arg.Report, arg.Now, arg.ID)
 	return err
 }
 
@@ -1794,6 +1863,30 @@ func (q *Queries) GetChangeSeq(ctx context.Context, id string) (int64, error) {
 	var change_seq int64
 	err := row.Scan(&change_seq)
 	return change_seq, err
+}
+
+const getCopy = `-- name: GetCopy :one
+SELECT id, user_id, from_workspace_id, to_workspace_id, from_name, to_name, request, status, report, error, created_at, finished_at FROM copies WHERE id = $1
+`
+
+func (q *Queries) GetCopy(ctx context.Context, id string) (Copy, error) {
+	row := q.db.QueryRowContext(ctx, getCopy, id)
+	var i Copy
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.FromWorkspaceID,
+		&i.ToWorkspaceID,
+		&i.FromName,
+		&i.ToName,
+		&i.Request,
+		&i.Status,
+		&i.Report,
+		&i.Error,
+		&i.CreatedAt,
+		&i.FinishedAt,
+	)
+	return i, err
 }
 
 const getDigest = `-- name: GetDigest :one
@@ -2570,6 +2663,39 @@ func (q *Queries) InsertChange(ctx context.Context, arg InsertChangeParams) erro
 		arg.ProjectID,
 		arg.Data,
 		arg.ActorID,
+		arg.Now,
+	)
+	return err
+}
+
+const insertCopy = `-- name: InsertCopy :exec
+
+INSERT INTO copies (id, user_id, from_workspace_id, to_workspace_id, from_name, to_name, request, status, created_at)
+VALUES ($1, $2, $3, $4, $5, $6,
+    $7, 'queued', $8)
+`
+
+type InsertCopyParams struct {
+	ID              string
+	UserID          string
+	FromWorkspaceID sql.NullString
+	ToWorkspaceID   sql.NullString
+	FromName        string
+	ToName          string
+	Request         string
+	Now             time.Time
+}
+
+// Copies between workspaces
+func (q *Queries) InsertCopy(ctx context.Context, arg InsertCopyParams) error {
+	_, err := q.db.ExecContext(ctx, insertCopy,
+		arg.ID,
+		arg.UserID,
+		arg.FromWorkspaceID,
+		arg.ToWorkspaceID,
+		arg.FromName,
+		arg.ToName,
+		arg.Request,
 		arg.Now,
 	)
 	return err
@@ -3757,6 +3883,70 @@ func (q *Queries) ListCoMemberIDs(ctx context.Context, userID string) ([]string,
 			return nil, err
 		}
 		items = append(items, user_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCopies = `-- name: ListCopies :many
+SELECT c.id, c.user_id, c.from_workspace_id, c.to_workspace_id, c.from_name, c.to_name, c.request, c.status, c.report, c.error, c.created_at, c.finished_at, COALESCE(f.name, c.from_name) AS from_now, COALESCE(t.name, c.to_name) AS to_now
+FROM copies c LEFT JOIN workspaces f ON f.id = c.from_workspace_id LEFT JOIN workspaces t ON t.id = c.to_workspace_id
+WHERE c.user_id = $1
+ORDER BY c.created_at DESC, c.id DESC
+`
+
+type ListCopiesRow struct {
+	ID              string
+	UserID          string
+	FromWorkspaceID sql.NullString
+	ToWorkspaceID   sql.NullString
+	FromName        string
+	ToName          string
+	Request         string
+	Status          string
+	Report          string
+	Error           sql.NullString
+	CreatedAt       time.Time
+	FinishedAt      sql.NullTime
+	FromNow         string
+	ToNow           string
+}
+
+// A user's copies, newest first, under the workspaces' names now where
+// they are still there.
+func (q *Queries) ListCopies(ctx context.Context, userID string) ([]ListCopiesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listCopies, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCopiesRow
+	for rows.Next() {
+		var i ListCopiesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.FromWorkspaceID,
+			&i.ToWorkspaceID,
+			&i.FromName,
+			&i.ToName,
+			&i.Request,
+			&i.Status,
+			&i.Report,
+			&i.Error,
+			&i.CreatedAt,
+			&i.FinishedAt,
+			&i.FromNow,
+			&i.ToNow,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -5983,6 +6173,16 @@ func (q *Queries) ReplaceInstanceSetting(ctx context.Context, arg ReplaceInstanc
 	return result.RowsAffected()
 }
 
+const requeueCopy = `-- name: RequeueCopy :exec
+UPDATE copies SET status = 'queued' WHERE id = $1 AND status = 'running'
+`
+
+// A copy the server stopped under, queued again for its retry.
+func (q *Queries) RequeueCopy(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, requeueCopy, id)
+	return err
+}
+
 const requeueImport = `-- name: RequeueImport :exec
 UPDATE imports SET status = 'queued' WHERE id = $1 AND status = 'running'
 `
@@ -6462,6 +6662,15 @@ type ShowWorkspaceParams struct {
 // Brings an imported workspace into sight once it is complete.
 func (q *Queries) ShowWorkspace(ctx context.Context, arg ShowWorkspaceParams) error {
 	_, err := q.db.ExecContext(ctx, showWorkspace, arg.Now, arg.ID)
+	return err
+}
+
+const startCopy = `-- name: StartCopy :exec
+UPDATE copies SET status = 'running' WHERE id = $1
+`
+
+func (q *Queries) StartCopy(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, startCopy, id)
 	return err
 }
 

@@ -1,10 +1,10 @@
 // Package ownership lets people take their data with them and bring it
 // back: exports of a workspace as JSON (complete, with attachments, and
-// restorable), CSV and Markdown, and imports of a JSON export into a new
-// workspace. Both are slow jobs (jobs.SlowLane), so a large one never
-// delays a reminder; the export zips and the uploads waiting to be
-// imported live in folders of their own beside the attachments, and
-// expire.
+// restorable), CSV and Markdown, imports of a JSON export into a new
+// workspace, and copies from one workspace into another. All are slow
+// jobs (jobs.SlowLane), so a large one never delays a reminder; the export
+// zips and the uploads waiting to be imported live in folders of their own
+// beside the attachments, and expire.
 package ownership
 
 import (
@@ -44,7 +44,7 @@ var Formats = []string{JSON, CSV, Markdown}
 const (
 	// ExportLifetime is how long a finished export can be downloaded.
 	ExportLifetime = 7 * 24 * time.Hour
-	// keepImports is how long the record of a finished import stays.
+	// keepImports is how long the record of a finished import or copy stays.
 	keepImports = 30 * 24 * time.Hour
 	// maxUnfinished is how many exports (or imports) one person may have
 	// waiting or running at once.
@@ -108,6 +108,7 @@ func New(st *store.Store, log *slog.Logger, sync *syncer.Service, attachments *f
 	}
 	runner.HandleSlow(jobExport, s.handleExport)
 	runner.HandleSlow(jobImport, s.handleImport)
+	runner.HandleSlow(jobCopy, s.handleCopy)
 	runner.Every("exports", time.Hour, s.Tidy)
 	return s, nil
 }
@@ -245,6 +246,9 @@ func (s *Service) Tidy(ctx context.Context) error {
 		return err
 	}
 	if _, err := s.st.DeleteOldImports(ctx, sql.NullTime{Time: now.Add(-keepImports), Valid: true}); err != nil {
+		return err
+	}
+	if _, err := s.st.DeleteOldCopies(ctx, sql.NullTime{Time: now.Add(-keepImports), Valid: true}); err != nil {
 		return err
 	}
 	exports, err := s.st.ListExportIDs(ctx)

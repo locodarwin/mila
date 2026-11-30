@@ -143,6 +143,21 @@ type Comment struct {
 	UpdatedAt   time.Time
 }
 
+type Copy struct {
+	ID              string
+	UserID          string
+	FromWorkspaceID sql.NullString
+	ToWorkspaceID   sql.NullString
+	FromName        string
+	ToName          string
+	Request         string
+	Status          string
+	Report          string
+	Error           sql.NullString
+	CreatedAt       time.Time
+	FinishedAt      sql.NullTime
+}
+
 type CustomField struct {
 	ID          string
 	WorkspaceID string

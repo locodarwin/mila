@@ -4,7 +4,9 @@
 // (engine.batch). Someone who can't do a thing to every selected task isn't
 // offered it. Loaded once something is selected.
 import { announce } from './announce.svelte';
+import { goto } from '$app/navigation';
 import { copyText } from './clipboard';
+import { canCopyFrom, COPY_LABEL, copyHref } from './copyTo';
 import type { MenuItem, MenuSpec } from './contextMenu.svelte';
 import type { CommandId } from './keys/commands';
 import { canOrganize } from './roles';
@@ -328,6 +330,16 @@ export function listOf(ws: string, which: ListId): MenuItem[] {
 					run: () => myDayMany(ws, tasks)
 				},
 				{ id: 'links', label: 'Copy links', run: () => copyLinks(tasks) },
+				...(canCopyFrom(ws)
+					? [
+							{
+								id: 'copy-to',
+								label: COPY_LABEL,
+								// eslint-disable-next-line svelte/no-navigation-without-resolve -- copyHref resolves
+								run: () => goto(copyHref(ws, { tasks: tasks.map((t) => t.id) }))
+							}
+						]
+					: []),
 				sep,
 				{
 					id: 'delete',

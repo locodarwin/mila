@@ -467,6 +467,47 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/me/copies': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description The caller's copies between workspaces, newest first. */
+		get: operations['listCopies'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/copies': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * @description Copies projects, the Inbox, the workspace's wiki, or single tasks and
+		 *     pages from one workspace the caller is a member of (not a guest) into
+		 *     another, in the background. Projects join one of the same name or
+		 *     come new; statuses, labels and fields are matched by name and made
+		 *     where missing. With check, nothing is written: the answer (200) is
+		 *     what the copy would bring. Otherwise it is queued (202).
+		 */
+		post: operations['startCopy'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/me/timezone': {
 		parameters: {
 			query?: never;
@@ -4311,6 +4352,66 @@ export interface components {
 			/** @description Attachments left out because the zip had no usable file for them. */
 			missingFiles: number;
 		};
+		CopyRequest: {
+			/** @description The workspace to copy from. */
+			from: string;
+			/** @description The workspace to copy into. */
+			to: string;
+			/** @description Every project (archived ones too), the Inbox and the workspace's wiki. */
+			everything?: boolean;
+			inbox?: boolean;
+			/** @description The workspace's own wiki. */
+			wiki?: boolean;
+			projects?: string[];
+			/** @description Single tasks, each with its subtasks. */
+			tasks?: string[];
+			/** @description Single wiki pages, each with its subpages. */
+			pages?: string[];
+			/** @description Where single tasks or pages go: empty for where they are now (a project of the same name, joined or made, the Inbox or the workspace's wiki), inbox, wiki, or the ID of a project in the workspace copied into. */
+			into?: string;
+			/** @description Send the originals to the trash once the copy is complete. */
+			move?: boolean;
+			/** @description Only say what the copy would bring. */
+			check?: boolean;
+		};
+		CopyReport: {
+			/** @description Rows made in the workspace copied into, by entity. */
+			copied: {
+				[key: string]: number;
+			};
+			/** @description Rows left out, by entity: assignments and time of people who are not in the workspace copied into, dependencies on tasks that do not come, rows that do not fit. */
+			left: {
+				[key: string]: number;
+			};
+			/** @description Rows by people who are not in the workspace copied into, credited to the caller. */
+			credited: number;
+			/** @description Projects joined by name. */
+			joined: string[];
+			/** @description Projects made. */
+			made: string[];
+			/** @description Saved views of what is copied */
+			views: number;
+			/** @description Automations of what is copied */
+			automations: number;
+			/** @description Originals sent to the trash: projects, tasks and pages, each with what is under it. */
+			moved: number;
+		};
+		Copy: {
+			id: string;
+			fromWorkspaceId?: string;
+			fromName: string;
+			toWorkspaceId?: string;
+			toName: string;
+			request: components['schemas']['CopyRequest'];
+			status: components['schemas']['JobStatus'];
+			report?: components['schemas']['CopyReport'];
+			/** @description Why it failed. */
+			error?: string;
+			/** Format: date-time */
+			createdAt: string;
+			/** Format: date-time */
+			finishedAt?: string;
+		};
 		/** @enum {string} */
 		SecurityEventKind:
 			| 'sign_in'
@@ -7208,6 +7309,61 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['Import'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listCopies: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Copy'][];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	startCopy: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['CopyRequest'];
+			};
+		};
+		responses: {
+			/** @description The check. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['CopyReport'];
+				};
+			};
+			/** @description Queued. */
+			202: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Copy'];
 				};
 			};
 			default: components['responses']['Error'];

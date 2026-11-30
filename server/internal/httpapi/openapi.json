@@ -996,6 +996,77 @@
         }
       }
     },
+    "/me/copies": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "operationId": "listCopies",
+        "description": "The caller's copies between workspaces, newest first.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Copy"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/copies": {
+      "post": {
+        "tags": [
+          "data"
+        ],
+        "operationId": "startCopy",
+        "description": "Copies projects, the Inbox, the workspace's wiki, or single tasks and\npages from one workspace the caller is a member of (not a guest) into\nanother, in the background. Projects join one of the same name or\ncome new; statuses, labels and fields are matched by name and made\nwhere missing. With check, nothing is written: the answer (200) is\nwhat the copy would bring. Otherwise it is queued (202).\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The check.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyReport"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Queued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Copy"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/me/timezone": {
       "put": {
         "tags": [
@@ -14332,6 +14403,176 @@
           "missingFiles": {
             "type": "integer",
             "description": "Attachments left out because the zip had no usable file for them."
+          }
+        }
+      },
+      "CopyRequest": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The workspace to copy from."
+          },
+          "to": {
+            "type": "string",
+            "description": "The workspace to copy into."
+          },
+          "everything": {
+            "type": "boolean",
+            "description": "Every project (archived ones too), the Inbox and the workspace's wiki."
+          },
+          "inbox": {
+            "type": "boolean"
+          },
+          "wiki": {
+            "type": "boolean",
+            "description": "The workspace's own wiki."
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Single tasks, each with its subtasks."
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Single wiki pages, each with its subpages."
+          },
+          "into": {
+            "type": "string",
+            "description": "Where single tasks or pages go: empty for where they are now (a project of the same name, joined or made, the Inbox or the workspace's wiki), inbox, wiki, or the ID of a project in the workspace copied into."
+          },
+          "move": {
+            "type": "boolean",
+            "description": "Send the originals to the trash once the copy is complete."
+          },
+          "check": {
+            "type": "boolean",
+            "description": "Only say what the copy would bring."
+          }
+        }
+      },
+      "CopyReport": {
+        "type": "object",
+        "required": [
+          "copied",
+          "left",
+          "credited",
+          "joined",
+          "made",
+          "views",
+          "automations",
+          "moved"
+        ],
+        "properties": {
+          "copied": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Rows made in the workspace copied into, by entity."
+          },
+          "left": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Rows left out, by entity: assignments and time of people who are not in the workspace copied into, dependencies on tasks that do not come, rows that do not fit."
+          },
+          "credited": {
+            "type": "integer",
+            "description": "Rows by people who are not in the workspace copied into, credited to the caller."
+          },
+          "joined": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Projects joined by name."
+          },
+          "made": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Projects made."
+          },
+          "views": {
+            "type": "integer",
+            "description": "Saved views of what is copied",
+            "which stay behind.": null
+          },
+          "automations": {
+            "type": "integer",
+            "description": "Automations of what is copied",
+            "which stay behind.": null
+          },
+          "moved": {
+            "type": "integer",
+            "description": "Originals sent to the trash: projects, tasks and pages, each with what is under it."
+          }
+        }
+      },
+      "Copy": {
+        "type": "object",
+        "required": [
+          "id",
+          "fromName",
+          "toName",
+          "request",
+          "status",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "fromWorkspaceId": {
+            "type": "string"
+          },
+          "fromName": {
+            "type": "string"
+          },
+          "toWorkspaceId": {
+            "type": "string"
+          },
+          "toName": {
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/CopyRequest"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "report": {
+            "$ref": "#/components/schemas/CopyReport"
+          },
+          "error": {
+            "type": "string",
+            "description": "Why it failed."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

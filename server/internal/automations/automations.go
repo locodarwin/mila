@@ -154,7 +154,7 @@ func eventsOf(a syncer.Applied) []event {
 
 // Applied queues the rules a change starts, in the change's transaction.
 func (s *Service) Applied(ctx context.Context, q store.Queries, a syncer.Applied) error {
-	if a.Automated || a.Bulk || a.FromDoc {
+	if a.Automated || a.Bulk || a.Copied || a.FromDoc {
 		return nil
 	}
 	events := eventsOf(a)

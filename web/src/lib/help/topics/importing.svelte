@@ -236,3 +236,33 @@
 	so add them in Mila afterwards. Links keep going where they went, links to Confluence pages
 	included.
 </p>
+
+<h2 id="copying" tabindex="-1">Copying between your workspaces</h2>
+<p>
+	Settings, Import and export, Copy between your workspaces copies work from one workspace you're in
+	to another, on the same Mila, with nothing going through a file. You need to be a member of both,
+	not a guest, and a connection: the server does the copying.
+</p>
+<p>
+	Choose what to copy: everything, the Inbox, any of the projects, the archived ones, or the
+	workspace wiki. Each project joins one of the same name in the other workspace, or comes new, with
+	its wiki. Statuses, labels, fields and their choices are matched by name and made where missing.
+</p>
+<p>
+	To copy single tasks or wiki pages, choose Copy or move to workspace in a task's or a page's menu,
+	or in the menu of several selected tasks. Each comes with its subtasks or subpages, to where it is
+	now (a project of the same name, the Inbox or the workspace wiki), the Inbox, or a project you
+	pick.
+</p>
+<p>
+	Tasks come with their subtasks, checklists, comments, files, dependencies, repeats, reminders,
+	dates and time logged, and pages with their comments, files and drawings. What someone wrote stays
+	theirs if they are in both workspaces, and becomes yours if not; their assignments and time stay
+	behind. Each copy starts its history afresh, under a new ID, so links from elsewhere still go to
+	the original. Automations and saved views stay where they are.
+</p>
+<p>
+	Check the copy counts what would come and what wouldn't before anything changes. Keep the
+	originals makes a copy; Move them puts the originals in the trash once the copy is complete, where
+	they wait 30 days. The copy runs on the server, and a notification says when it's done.
+</p>

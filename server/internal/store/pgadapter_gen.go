@@ -146,6 +146,10 @@ func (p pgQueries) CountSharedWorkspaces(ctx context.Context, arg sqlitedb.Count
 	return p.q.CountSharedWorkspaces(ctx, pgdb.CountSharedWorkspacesParams(arg))
 }
 
+func (p pgQueries) CountUnfinishedCopies(ctx context.Context, userID string) (int64, error) {
+	return p.q.CountUnfinishedCopies(ctx, userID)
+}
+
 func (p pgQueries) CountUnfinishedExports(ctx context.Context, userID string) (int64, error) {
 	return p.q.CountUnfinishedExports(ctx, userID)
 }
@@ -290,6 +294,10 @@ func (p pgQueries) DeleteOldBatchChanges(ctx context.Context, before time.Time) 
 	return p.q.DeleteOldBatchChanges(ctx, before)
 }
 
+func (p pgQueries) DeleteOldCopies(ctx context.Context, before sql.NullTime) (int64, error) {
+	return p.q.DeleteOldCopies(ctx, before)
+}
+
 func (p pgQueries) DeleteOldEmailChanges(ctx context.Context, before time.Time) (int64, error) {
 	return p.q.DeleteOldEmailChanges(ctx, before)
 }
@@ -344,6 +352,10 @@ func (p pgQueries) DeleteUserApiTokens(ctx context.Context, userID string) error
 
 func (p pgQueries) DeleteUserChallenges(ctx context.Context, userID sql.NullString) error {
 	return p.q.DeleteUserChallenges(ctx, userID)
+}
+
+func (p pgQueries) DeleteUserCopies(ctx context.Context, userID string) error {
+	return p.q.DeleteUserCopies(ctx, userID)
 }
 
 func (p pgQueries) DeleteUserDesktopCodes(ctx context.Context, userID string) error {
@@ -454,12 +466,20 @@ func (p pgQueries) EndMagicLinks(ctx context.Context, arg sqlitedb.EndMagicLinks
 	return p.q.EndMagicLinks(ctx, pgdb.EndMagicLinksParams(arg))
 }
 
+func (p pgQueries) FailCopy(ctx context.Context, arg sqlitedb.FailCopyParams) error {
+	return p.q.FailCopy(ctx, pgdb.FailCopyParams(arg))
+}
+
 func (p pgQueries) FailExport(ctx context.Context, arg sqlitedb.FailExportParams) error {
 	return p.q.FailExport(ctx, pgdb.FailExportParams(arg))
 }
 
 func (p pgQueries) FailImport(ctx context.Context, arg sqlitedb.FailImportParams) error {
 	return p.q.FailImport(ctx, pgdb.FailImportParams(arg))
+}
+
+func (p pgQueries) FinishCopy(ctx context.Context, arg sqlitedb.FinishCopyParams) error {
+	return p.q.FinishCopy(ctx, pgdb.FinishCopyParams(arg))
 }
 
 func (p pgQueries) FinishExport(ctx context.Context, arg sqlitedb.FinishExportParams) error {
@@ -495,6 +515,11 @@ func (p pgQueries) GetAvatarOwner(ctx context.Context, avatar sql.NullString) (s
 
 func (p pgQueries) GetChangeSeq(ctx context.Context, id string) (int64, error) {
 	return p.q.GetChangeSeq(ctx, id)
+}
+
+func (p pgQueries) GetCopy(ctx context.Context, id string) (sqlitedb.Copy, error) {
+	v, err := p.q.GetCopy(ctx, id)
+	return sqlitedb.Copy(v), err
 }
 
 func (p pgQueries) GetDigest(ctx context.Context, userID string) (sqlitedb.Digest, error) {
@@ -650,6 +675,10 @@ func (p pgQueries) InsertBatchChange(ctx context.Context, arg sqlitedb.InsertBat
 
 func (p pgQueries) InsertChange(ctx context.Context, arg sqlitedb.InsertChangeParams) error {
 	return p.q.InsertChange(ctx, pgdb.InsertChangeParams(arg))
+}
+
+func (p pgQueries) InsertCopy(ctx context.Context, arg sqlitedb.InsertCopyParams) error {
+	return p.q.InsertCopy(ctx, pgdb.InsertCopyParams(arg))
 }
 
 func (p pgQueries) InsertDesktopCode(ctx context.Context, arg sqlitedb.InsertDesktopCodeParams) error {
@@ -839,6 +868,15 @@ func (p pgQueries) ListChanges(ctx context.Context, arg sqlitedb.ListChangesPara
 
 func (p pgQueries) ListCoMemberIDs(ctx context.Context, userID string) ([]string, error) {
 	return p.q.ListCoMemberIDs(ctx, userID)
+}
+
+func (p pgQueries) ListCopies(ctx context.Context, userID string) ([]sqlitedb.ListCopiesRow, error) {
+	v, err := p.q.ListCopies(ctx, userID)
+	out := make([]sqlitedb.ListCopiesRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListCopiesRow(v[i])
+	}
+	return out, err
 }
 
 func (p pgQueries) ListDueJobs(ctx context.Context, arg sqlitedb.ListDueJobsParams) ([]sqlitedb.ListDueJobsRow, error) {
@@ -1271,6 +1309,10 @@ func (p pgQueries) ReplaceInstanceSetting(ctx context.Context, arg sqlitedb.Repl
 	return p.q.ReplaceInstanceSetting(ctx, pgdb.ReplaceInstanceSettingParams(arg))
 }
 
+func (p pgQueries) RequeueCopy(ctx context.Context, id string) error {
+	return p.q.RequeueCopy(ctx, id)
+}
+
 func (p pgQueries) RequeueImport(ctx context.Context, id string) error {
 	return p.q.RequeueImport(ctx, id)
 }
@@ -1381,6 +1423,10 @@ func (p pgQueries) SetWebhookSecret(ctx context.Context, arg sqlitedb.SetWebhook
 
 func (p pgQueries) ShowWorkspace(ctx context.Context, arg sqlitedb.ShowWorkspaceParams) error {
 	return p.q.ShowWorkspace(ctx, pgdb.ShowWorkspaceParams(arg))
+}
+
+func (p pgQueries) StartCopy(ctx context.Context, id string) error {
+	return p.q.StartCopy(ctx, id)
 }
 
 func (p pgQueries) StartExport(ctx context.Context, id string) error {

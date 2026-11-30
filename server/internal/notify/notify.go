@@ -419,6 +419,9 @@ type change struct {
 // inside the op's transaction and only writes a job, so delivering never
 // slows or fails a push.
 func (s *Service) Applied(ctx context.Context, q store.Queries, a syncer.Applied) error {
+	if a.Copied {
+		return nil
+	}
 	str := func(m map[string]any, k string) string { v, _ := m[k].(string); return v }
 	c := change{WorkspaceID: a.WorkspaceID, ActorID: a.ActorID, TaskID: str(a.Values, "task_id")}
 	// Removed or restored: what people's lists show about it has changed.

@@ -370,7 +370,7 @@ export const HELP: Topic[] = [
 		slug: 'importing',
 		title: 'Importing',
 		summary:
-			'Bring tasks and pages in from a CSV file or from another app, such as GitHub Issues, ClickUp, Asana, Todoist, monday.com, Notion or Confluence.',
+			'Bring tasks and pages in from a CSV file or from another app, such as GitHub Issues, ClickUp, Asana, Todoist, monday.com, Notion or Confluence, or copy them between your workspaces.',
 		keywords: [
 			'import',
 			'csv',
@@ -442,6 +442,11 @@ export const HELP: Topic[] = [
 				id: 'confluence',
 				title: 'Confluence',
 				keywords: ['confluence', 'atlassian', 'pages', 'wiki', 'markdown', 'space']
+			},
+			{
+				id: 'copying',
+				title: 'Copying between your workspaces',
+				keywords: ['copy', 'move', 'workspace', 'transfer', 'personal', 'duplicate', 'between']
 			}
 		],
 		related: ['templates', 'offline-and-sync']

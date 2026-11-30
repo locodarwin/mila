@@ -6,6 +6,7 @@ import { goto } from '$app/navigation';
 import { tick } from 'svelte';
 import { resolve } from '$app/paths';
 import { copyText } from './clipboard';
+import { canCopyFrom, COPY_LABEL, copyHref } from './copyTo';
 import type { MenuItem, MenuSpec } from './contextMenu.svelte';
 import { referencesToDisplay, toDisplay } from './mentions';
 import { intents } from './intents.svelte';
@@ -224,6 +225,13 @@ export function taskMenu(ws: string, taskId: string, anchor: HTMLElement | null)
 		run: async () => (await import('./templateActions')).duplicateTask(ws, task.id)
 	});
 	items.push({ id: 'link', label: 'Copy link', run: () => copyLink(`/?task=${task.id}`) });
+	if (canCopyFrom(ws))
+		items.push({
+			id: 'copy-to',
+			label: COPY_LABEL,
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- copyHref resolves
+			run: () => goto(copyHref(ws, { tasks: [task.id] }))
+		});
 	if (may(canUseTemplates))
 		items.push({
 			id: 'template',
@@ -634,6 +642,13 @@ export function pageMenu(
 		{ id: 'history', label: 'History', run: p.history }
 	);
 	if (p.templates) items.push({ id: 'template', label: 'Save as a template', run: p.template });
+	if (canCopyFrom(ws))
+		items.push({
+			id: 'copy-to',
+			label: COPY_LABEL,
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- copyHref resolves
+			run: () => goto(copyHref(ws, { pages: [p.id] }))
+		});
 	if (!p.main) items.push(sep, { id: 'delete', label: 'Delete', danger: true, run: p.remove });
 	return { name: p.title, kind: 'page actions', items };
 }

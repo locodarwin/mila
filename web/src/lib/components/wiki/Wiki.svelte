@@ -17,6 +17,7 @@
 	import Type from '@lucide/svelte/icons/type';
 	import LayoutTemplate from '@lucide/svelte/icons/layout-template';
 	import MessageSquare from '@lucide/svelte/icons/message-square';
+	import CopyIcon from '@lucide/svelte/icons/copy';
 	import Link from '@lucide/svelte/icons/link';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
 	import PanelRight from '@lucide/svelte/icons/panel-right';
@@ -25,6 +26,7 @@
 	import X from '@lucide/svelte/icons/x';
 	import { tick, untrack } from 'svelte';
 	import { copyText } from '../../clipboard';
+	import { canCopyFrom, COPY_LABEL, copyHref } from '../../copyTo';
 	import { CommentPins } from '../../docs/commentPins.svelte';
 	import { revealInFolds } from '../../docs/folds';
 	import { keymap } from '../../keys/keymap.svelte';
@@ -839,6 +841,18 @@
 				menu?.hidePopover();
 				savingTemplate = true;
 			}}><LayoutTemplate size={15} />Save as a template</button
+		>
+	{/if}
+	{#if canCopyFrom(ws)}
+		<button
+			type="button"
+			class="option"
+			title="Copy this page and its subpages to another workspace, or move them there"
+			onclick={() => {
+				menu?.hidePopover();
+				// eslint-disable-next-line svelte/no-navigation-without-resolve -- copyHref resolves
+				void goto(copyHref(ws, { pages: [currentId] }));
+			}}><CopyIcon size={15} />{COPY_LABEL}</button
 		>
 	{/if}
 	<button

@@ -64,6 +64,7 @@ type Querier interface {
 	// How many live workspaces two people are both members of. Skipping
 	// deleted workspaces also skips an import that is still hidden.
 	CountSharedWorkspaces(ctx context.Context, arg CountSharedWorkspacesParams) (int64, error)
+	CountUnfinishedCopies(ctx context.Context, userID string) (int64, error)
 	CountUnfinishedExports(ctx context.Context, userID string) (int64, error)
 	CountUnfinishedImports(ctx context.Context, userID string) (int64, error)
 	CountUnreadNotifications(ctx context.Context, userID string) (int64, error)
@@ -119,6 +120,7 @@ type Querier interface {
 	DeleteOAuthClient(ctx context.Context, id string) (int64, error)
 	DeleteOldAppliedOps(ctx context.Context, before time.Time) (int64, error)
 	DeleteOldBatchChanges(ctx context.Context, before time.Time) (int64, error)
+	DeleteOldCopies(ctx context.Context, before sql.NullTime) (int64, error)
 	DeleteOldEmailChanges(ctx context.Context, before time.Time) (int64, error)
 	DeleteOldImports(ctx context.Context, before sql.NullTime) (int64, error)
 	DeleteOldJobs(ctx context.Context, arg DeleteOldJobsParams) (int64, error)
@@ -135,6 +137,7 @@ type Querier interface {
 	DeleteUnusedOAuthClients(ctx context.Context, arg DeleteUnusedOAuthClientsParams) error
 	DeleteUserApiTokens(ctx context.Context, userID string) error
 	DeleteUserChallenges(ctx context.Context, userID sql.NullString) error
+	DeleteUserCopies(ctx context.Context, userID string) error
 	DeleteUserDesktopCodes(ctx context.Context, userID string) error
 	DeleteUserDigest(ctx context.Context, userID string) error
 	DeleteUserDueNotices(ctx context.Context, userID string) error
@@ -165,8 +168,10 @@ type Querier interface {
 	// Ends the unused sign-in links to an address, keeping their rows for the
 	// hourly count.
 	EndMagicLinks(ctx context.Context, arg EndMagicLinksParams) error
+	FailCopy(ctx context.Context, arg FailCopyParams) error
 	FailExport(ctx context.Context, arg FailExportParams) error
 	FailImport(ctx context.Context, arg FailImportParams) error
+	FinishCopy(ctx context.Context, arg FinishCopyParams) error
 	FinishExport(ctx context.Context, arg FinishExportParams) error
 	FinishImport(ctx context.Context, arg FinishImportParams) error
 	FinishJob(ctx context.Context, arg FinishJobParams) error
@@ -176,6 +181,7 @@ type Querier interface {
 	GetApiTokenByHash(ctx context.Context, tokenHash string) (ApiToken, error)
 	GetAvatarOwner(ctx context.Context, avatar sql.NullString) (string, error)
 	GetChangeSeq(ctx context.Context, id string) (int64, error)
+	GetCopy(ctx context.Context, id string) (Copy, error)
 	GetDigest(ctx context.Context, userID string) (Digest, error)
 	GetExport(ctx context.Context, id string) (Export, error)
 	GetIcalTokenByHash(ctx context.Context, tokenHash string) (IcalToken, error)
@@ -217,6 +223,8 @@ type Querier interface {
 	InsertAutomationRun(ctx context.Context, arg InsertAutomationRunParams) error
 	InsertBatchChange(ctx context.Context, arg InsertBatchChangeParams) error
 	InsertChange(ctx context.Context, arg InsertChangeParams) error
+	// Copies between workspaces
+	InsertCopy(ctx context.Context, arg InsertCopyParams) error
 	// Signing in to the desktop app
 	InsertDesktopCode(ctx context.Context, arg InsertDesktopCodeParams) error
 	// Exports
@@ -278,6 +286,9 @@ type Querier interface {
 	ListChanges(ctx context.Context, arg ListChangesParams) ([]ChangeLog, error)
 	// Everyone who shares a workspace with a user, the user included.
 	ListCoMemberIDs(ctx context.Context, userID string) ([]string, error)
+	// A user's copies, newest first, under the workspaces' names now where
+	// they are still there.
+	ListCopies(ctx context.Context, userID string) ([]ListCopiesRow, error)
 	// A page of due jobs after the one at (after_run_at, after_id), so a pass
 	// can walk past jobs it leaves to others.
 	ListDueJobs(ctx context.Context, arg ListDueJobsParams) ([]ListDueJobsRow, error)
@@ -395,6 +406,8 @@ type Querier interface {
 	// ReplaceInstanceSetting changes a setting only if it still holds what was
 	// read, and says whether it did: a write made from a stale read loses.
 	ReplaceInstanceSetting(ctx context.Context, arg ReplaceInstanceSettingParams) (int64, error)
+	// A copy the server stopped under, queued again for its retry.
+	RequeueCopy(ctx context.Context, id string) error
 	// An import the server stopped under, queued again for its retry.
 	RequeueImport(ctx context.Context, id string) error
 	RetryJob(ctx context.Context, arg RetryJobParams) error
@@ -436,6 +449,7 @@ type Querier interface {
 	SetWebhookSecret(ctx context.Context, arg SetWebhookSecretParams) error
 	// Brings an imported workspace into sight once it is complete.
 	ShowWorkspace(ctx context.Context, arg ShowWorkspaceParams) error
+	StartCopy(ctx context.Context, id string) error
 	StartExport(ctx context.Context, id string) error
 	StartImport(ctx context.Context, arg StartImportParams) error
 	// How much an address has taken in lately, for its daily limit.

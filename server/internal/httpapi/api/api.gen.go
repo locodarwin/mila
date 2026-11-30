@@ -3387,6 +3387,82 @@ type CommentPatch struct {
 	EditedAt  *time.Time `json:"edited_at,omitempty"`
 }
 
+// Copy defines model for Copy.
+type Copy struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Error Why it failed.
+	Error           *string     `json:"error,omitempty"`
+	FinishedAt      *time.Time  `json:"finishedAt,omitempty"`
+	FromName        string      `json:"fromName"`
+	FromWorkspaceId *string     `json:"fromWorkspaceId,omitempty"`
+	Id              string      `json:"id"`
+	Report          *CopyReport `json:"report,omitempty"`
+	Request         CopyRequest `json:"request"`
+	Status          JobStatus   `json:"status"`
+	ToName          string      `json:"toName"`
+	ToWorkspaceId   *string     `json:"toWorkspaceId,omitempty"`
+}
+
+// CopyReport defines model for CopyReport.
+type CopyReport struct {
+	// Automations Automations of what is copied
+	Automations int `json:"automations"`
+
+	// Copied Rows made in the workspace copied into, by entity.
+	Copied map[string]int `json:"copied"`
+
+	// Credited Rows by people who are not in the workspace copied into, credited to the caller.
+	Credited int `json:"credited"`
+
+	// Joined Projects joined by name.
+	Joined []string `json:"joined"`
+
+	// Left Rows left out, by entity: assignments and time of people who are not in the workspace copied into, dependencies on tasks that do not come, rows that do not fit.
+	Left map[string]int `json:"left"`
+
+	// Made Projects made.
+	Made []string `json:"made"`
+
+	// Moved Originals sent to the trash: projects, tasks and pages, each with what is under it.
+	Moved int `json:"moved"`
+
+	// Views Saved views of what is copied
+	Views int `json:"views"`
+}
+
+// CopyRequest defines model for CopyRequest.
+type CopyRequest struct {
+	// Check Only say what the copy would bring.
+	Check *bool `json:"check,omitempty"`
+
+	// Everything Every project (archived ones too), the Inbox and the workspace's wiki.
+	Everything *bool `json:"everything,omitempty"`
+
+	// From The workspace to copy from.
+	From  string `json:"from"`
+	Inbox *bool  `json:"inbox,omitempty"`
+
+	// Into Where single tasks or pages go: empty for where they are now (a project of the same name, joined or made, the Inbox or the workspace's wiki), inbox, wiki, or the ID of a project in the workspace copied into.
+	Into *string `json:"into,omitempty"`
+
+	// Move Send the originals to the trash once the copy is complete.
+	Move *bool `json:"move,omitempty"`
+
+	// Pages Single wiki pages, each with its subpages.
+	Pages    *[]string `json:"pages,omitempty"`
+	Projects *[]string `json:"projects,omitempty"`
+
+	// Tasks Single tasks, each with its subtasks.
+	Tasks *[]string `json:"tasks,omitempty"`
+
+	// To The workspace to copy into.
+	To string `json:"to"`
+
+	// Wiki The workspace's own wiki.
+	Wiki *bool `json:"wiki,omitempty"`
+}
+
 // CreateProjectAction defines model for CreateProjectAction.
 type CreateProjectAction struct {
 	Name string `json:"name"`
@@ -7996,6 +8072,9 @@ type FinishPasskeySignInJSONRequestBody = CeremonyResponse
 // CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
 type CompleteSetupJSONRequestBody = SetupRequest
 
+// StartCopyJSONRequestBody defines body for StartCopy for application/json ContentType.
+type StartCopyJSONRequestBody = CopyRequest
+
 // StartImportMultipartRequestBody defines body for StartImport for multipart/form-data ContentType.
 type StartImportMultipartRequestBody StartImportMultipartBody
 
@@ -8956,6 +9035,9 @@ type ServerInterface interface {
 	// (GET /avatars/{avatarKey})
 	GetAvatar(w http.ResponseWriter, r *http.Request, avatarKey AvatarKey)
 
+	// (POST /copies)
+	StartCopy(w http.ResponseWriter, r *http.Request)
+
 	// (DELETE /exports/{exportId})
 	DeleteExport(w http.ResponseWriter, r *http.Request, exportId ExportId)
 
@@ -8988,6 +9070,9 @@ type ServerInterface interface {
 
 	// (PUT /me/avatar)
 	SetAvatar(w http.ResponseWriter, r *http.Request)
+
+	// (GET /me/copies)
+	ListCopies(w http.ResponseWriter, r *http.Request)
 
 	// (POST /me/delete)
 	DeleteAccount(w http.ResponseWriter, r *http.Request)
@@ -10068,6 +10153,20 @@ func (siw *ServerInterfaceWrapper) GetAvatar(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// StartCopy operation middleware
+func (siw *ServerInterfaceWrapper) StartCopy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartCopy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteExport operation middleware
 func (siw *ServerInterfaceWrapper) DeleteExport(w http.ResponseWriter, r *http.Request) {
 
@@ -10281,6 +10380,20 @@ func (siw *ServerInterfaceWrapper) SetAvatar(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetAvatar(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCopies operation middleware
+func (siw *ServerInterfaceWrapper) ListCopies(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCopies(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -21844,6 +21957,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/exports/{exportId}/download", wrapper.DownloadExport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/imports", wrapper.ListImports)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/imports", wrapper.StartImport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/copies", wrapper.ListCopies)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/copies", wrapper.StartCopy)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/timezone", wrapper.SetTimezone)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me/settings/preferences", wrapper.UpdatePreferences)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/themes", wrapper.ListThemes)
