@@ -37,6 +37,28 @@ export function linkTarget(
 	return null;
 }
 
+/**
+ * Where a web address of this Mila goes in the app: its path, query and
+ * fragment, or null for an address of anywhere else. A task's own address
+ * (`/?task=<id>`) says `task`, since it opens over whatever page is showing.
+ */
+export function appAddress(
+	href: string,
+	here: string = appOrigin()
+): { path: string; task: string | null } | null {
+	if (!/^https?:\/\//i.test(href)) return null;
+	let u: URL;
+	try {
+		u = new URL(href);
+	} catch {
+		return null;
+	}
+	if (u.origin !== here) return null;
+	const target = linkTarget(href, here);
+	const task = target?.kind === 'task' && u.pathname === '/' ? target.id : null;
+	return { path: u.pathname + u.search + u.hash, task };
+}
+
 /** The IDs of the pages and tasks a document's Markdown links to. */
 export function linksIn(markdown: string): string[] {
 	const out = new Set<string>();

@@ -49,7 +49,10 @@
 	title if the task or page is renamed. Someone who cannot open what you referred to sees that it is
 	a task or a page, and not its name.
 </p>
-<p>A web address you type or paste becomes a link when the comment shows.</p>
+<p>
+	A web address you type or paste becomes a link when the comment shows. An address of this Mila,
+	such as a project, a page or a task, opens here in the app; any other opens in a new tab.
+</p>
 
 <h2 id="help" tabindex="-1">The question marks</h2>
 <p>

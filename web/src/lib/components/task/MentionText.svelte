@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { appAddress } from '../../links';
 	import { commentParts, SECTION_MARK } from '../../mentions';
 	import { openTask } from '../../taskLink';
 
@@ -18,16 +20,33 @@
 		const section = href.includes('#') ? label.split(SECTION_MARK).pop() : undefined;
 		return section ? title + SECTION_MARK + section : title;
 	}
+
+	/**
+	 * An address of this Mila opens in the app, in this tab: a task's own over
+	 * the page, anything else by going there. A click that asks for a new tab
+	 * or window gets one, as for any link.
+	 */
+	function follow(e: MouseEvent, to: { path: string; task: string | null }) {
+		if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		if (to.task) void openTask(to.task);
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- an address of this Mila, from its own origin
+		else void goto(to.path);
+	}
 </script>
 
 <!-- One line of markup: the text keeps its own white space. -->
-<!-- eslint-disable svelte/no-navigation-without-resolve -- a reference's address is the app's own, made by pageHref or taskHref; a web address is someone else's -->
+<!-- eslint-disable svelte/no-navigation-without-resolve -- a reference's address is the app's own, made by pageHref or taskHref; a web address is this Mila's own or someone else's -->
 {#each parts as part, i (i)}{#if 'userId' in part}<span class="mention"
 			>@{nameOf(part.userId) ?? part.name}</span
-		>{:else if 'url' in part}<a href={part.url} target="_blank" rel="noopener noreferrer nofollow"
-			>{part.url}</a
-		>{:else if 'target' in part}{@const title = titleOf(part.target)}{#if title === undefined}<span
-				class="unknown">{part.target.kind === 'task' ? 'a task' : 'a page'}</span
+		>{:else if 'url' in part}{@const own = appAddress(part.url)}{#if own}<a
+				href={part.url}
+				onclick={(e) => follow(e, own)}>{part.url}</a
+			>{:else}<a href={part.url} target="_blank" rel="noopener noreferrer nofollow">{part.url}</a
+			>{/if}{:else if 'target' in part}{@const title = titleOf(
+			part.target
+		)}{#if title === undefined}<span class="unknown"
+				>{part.target.kind === 'task' ? 'a task' : 'a page'}</span
 			>{:else if part.target.kind === 'task'}{@const id = part.target.id}<a
 				href={part.href}
 				onclick={(e) => {

@@ -114,6 +114,20 @@ test.describe('comments pinned to text', () => {
 		await expect(card(page, 'for wholesale')).toContainText('The text this was on was removed.');
 	});
 
+	test('an address of this Mila in a comment opens in the app', async ({ page }) => {
+		await seed(page);
+		const origin = new URL(page.url()).origin;
+		await comment(page, 'Tuesdays and Fridays', `Listed at ${origin}/projects`);
+		const link = card(page, 'Tuesdays and Fridays').getByRole('link', {
+			name: `${origin}/projects`
+		});
+		await expect(link).not.toHaveAttribute('target');
+		await link.click();
+		await expect(page).toHaveURL(`${origin}/projects`);
+		await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible();
+		expect(page.context().pages()).toHaveLength(1);
+	});
+
 	test('with no room beside the page, comments open over its edge', async ({ page }) => {
 		await seed(page, 1100);
 		await page.getByRole('button', { name: /^Comments on this page/ }).click();

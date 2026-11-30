@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linksIn, linkTarget, taskHref } from './links';
+import { appAddress, linksIn, linkTarget, taskHref } from './links';
 
 const id = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 
@@ -44,5 +44,33 @@ describe('links', () => {
 				`See [a](/wiki?page=${id}), [b](/wiki?page=${id}) and [c](/?task=${other}), not [d](https://example.com) or ?task=${other} as text.`
 			)
 		).toEqual([id, other]);
+	});
+
+	it('says where an address of this Mila goes in the app, and nothing for anywhere else', () => {
+		const here = 'https://mila.example.com';
+		const page = '8d981fe1-07bd-4ed6-9de7-3b3bbff1cc24';
+		expect(appAddress(`${here}/projects/${id}?tab=wiki&page=${page}`, here)).toEqual({
+			path: `/projects/${id}?tab=wiki&page=${page}`,
+			task: null
+		});
+		expect(appAddress(`${here}/wiki?page=${page}#soil`, here)).toEqual({
+			path: `/wiki?page=${page}#soil`,
+			task: null
+		});
+		expect(appAddress(`${here}/today`, here)).toEqual({ path: '/today', task: null });
+		expect(appAddress(here, here)).toEqual({ path: '/', task: null });
+		// A task's own address opens over the page; one under a project goes there.
+		expect(appAddress(`${here}/?task=${id}`, here)).toEqual({ path: `/?task=${id}`, task: id });
+		expect(appAddress(`${here}/projects/${page}?task=${id}`, here)?.task).toBeNull();
+		for (const href of [
+			`https://evil.example/wiki?page=${id}`,
+			`http://mila.example.com/today`,
+			`https://mila.example.com:8443/today`,
+			`https://mila.example.com.evil.example/today`,
+			`/today`,
+			`javascript:alert(1)`
+		]) {
+			expect(appAddress(href, here), href).toBeNull();
+		}
 	});
 });

@@ -166,6 +166,55 @@ test('a pasted address becomes a link, and punctuation stays out of it', async (
 	await expect(comments.getByRole('link', { name: /javascript|ftp/ })).toHaveCount(0);
 });
 
+test('an address of this Mila opens in the app, in the same tab', async ({ page }) => {
+	await page.goto('/');
+	const ws = (await apiCall(page, 'POST', '/workspaces', { name: `Links ${Date.now()}` })).body
+		.id as string;
+	const make = async (entity: string, body: unknown) =>
+		(await apiCall(page, 'POST', `/workspaces/${ws}/${entity}`, body)).body.id as string;
+	const project = await make('projects', { name: 'Orchard' });
+	const status = await make('statuses', { project_id: project, name: 'To do', category: 'todo' });
+	const task = await make('tasks', { project_id: project, status_id: status, title: 'Prune' });
+	const other = await make('tasks', { project_id: project, status_id: status, title: 'Graft' });
+	// Opening the project's wiki makes its main page.
+	await page.goto(`/projects/${project}?ws=${ws}&tab=wiki`);
+	let main = '';
+	await expect
+		.poll(async () => {
+			const pages = await apiCall(page, 'GET', `/workspaces/${ws}/pages?project_id=${project}`);
+			main = pages.body?.items?.[0]?.id ?? '';
+			return main;
+		})
+		.not.toBe('');
+
+	// Pasted as it was copied from the address bar.
+	const origin = new URL(page.url()).origin;
+	const wikiAddress = `${origin}/projects/${project}?tab=wiki&page=${main}`;
+	await page.goto(`/projects/${project}?ws=${ws}&task=${task}`);
+	await box(page).fill(`The plan: ${wikiAddress}`);
+	await send(page).click();
+	await box(page).fill(`Then ${origin}/?task=${other}.`);
+	await send(page).click();
+
+	const comments = panel(page).getByRole('list', { name: 'Comments' });
+	const toTask = comments.getByRole('link', { name: `${origin}/?task=${other}` });
+	await expect(toTask).not.toHaveAttribute('target');
+	// A task's own address opens it over the page.
+	await toTask.click();
+	await expect(panel(page).getByLabel('Task title')).toHaveValue('Graft');
+	await expect(page).toHaveURL(new RegExp(`/projects/${project}\\?.*task=${other}`));
+	expect(page.context().pages()).toHaveLength(1);
+
+	await page.goto(`/projects/${project}?ws=${ws}&task=${task}`);
+	const toWiki = comments.getByRole('link', { name: wikiAddress });
+	await expect(toWiki).toHaveAttribute('href', wikiAddress);
+	await expect(toWiki).not.toHaveAttribute('target');
+	await toWiki.click();
+	await expect(page).toHaveURL(wikiAddress);
+	await expect(page.getByRole('tab', { name: 'Wiki' })).toHaveAttribute('aria-selected', 'true');
+	expect(page.context().pages()).toHaveLength(1);
+});
+
 test('/task refers to a task, follows its title, and opens it', async ({ page, browser }) => {
 	const { ws, url, second, mo } = await team(page, browser);
 	await mo.goto(url);

@@ -43,6 +43,8 @@ To link a page from notes or another page, use `[[` instead. See [Links to pages
 
 An address starting with `http://` or `https://` becomes a link when the comment shows. Nothing else in a comment becomes a link.
 
+An address of this Mila, such as a project, a wiki page or a task copied from the address bar, opens right here in the app. Any other address opens in a new tab.
+
 ## Comments on wiki pages
 
 In a wiki page, select some words and choose Comment in the formatting bar, or press `Ctrl+Alt+M`. The comment goes in the Comments tab beside the page, and the words are highlighted. Anyone who can read the page can comment, guests included.
