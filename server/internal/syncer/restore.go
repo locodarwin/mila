@@ -175,7 +175,9 @@ func (s *Service) Restore(ctx context.Context, workspaceID string, rows []Row, h
 	ids := newIDMap(opts.FreshIDs, byEntity)
 	ids.mains, ids.workspace = mains, workspaceID
 	if !opts.FreshIDs {
-		ids.unexplained(byEntity)
+		if err := s.unexplained(ctx, ids, byEntity); err != nil {
+			return rep, err
+		}
 	}
 	if opts.Exporter != "" && opts.Exporter != opts.Owner {
 		ids.people[opts.Exporter] = opts.Owner
@@ -496,12 +498,28 @@ func (m *idMap) deriveFrom(byEntity map[string][]*restoring) {
 }
 
 // unexplained gives a fresh ID, where rows keep theirs, to each row whose ID
-// has the shape of one Mila works out but which nothing in the export
-// works out: an export can be anyone's making, and a row under the ID of
-// another workspace's next task or main page would stand in its way for
-// good (checkChosenID holds pushes to the same). A row from a REST create
-// that named a key, say, merely gets another.
-func (m *idMap) unexplained(byEntity map[string][]*restoring) {
+// has a shape Mila works IDs out in and may be one it works out for another
+// row: an export can be anyone's making, and a row under the ID of another
+// workspace's next task or main page would stand in its way for good
+// (checkChosenID holds pushes to the same).
+//
+// A hashed ID (version 8) stays when the export works it out itself (a
+// repeating task's next one, the copies of its checklist and reminders), or
+// when no row on this instance works it out (workedOutHere). Most hashed IDs
+// are a REST create's that named an Idempotency-Key (Write), which is how
+// agents and scripts make nearly everything, and moving their workspace keeps
+// them. Tasks, checklist items and reminders get hashed IDs worked out from
+// rows already here, and are checked against them. Projects, statuses, pages
+// and the rest never do (main pages' IDs are odd, not hashed), but for the
+// comments a rule makes, which workedOutHere says why it leaves alone, so
+// their hashed IDs stay when free. A pair's row is named by its pair (paired),
+// so one under any other hashed ID gets a fresh one, as before.
+//
+// An odd ID is a main page's, named after its scope here whatever it was (of),
+// or an old pair's (paired). Nothing else is ever given one, so any other was
+// made up, and might be the main page of a project or workspace here: it gets a
+// fresh one, which costs nothing, since links that name it are rewritten too.
+func (s *Service) unexplained(ctx context.Context, m *idMap, byEntity map[string][]*restoring) error {
 	worked := map[string]bool{}
 	for _, t := range byEntity["task"] {
 		worked[recur.NextTaskID(t.id)] = true
@@ -512,21 +530,148 @@ func (m *idMap) unexplained(byEntity map[string][]*restoring) {
 			worked[recur.HashID(recur.NextTaskID(task)+"/"+item.id)] = true
 		}
 	}
+	want := map[string]map[string]bool{}
 	for _, name := range syncOrder {
+		_, pair := pairs[name]
 		for _, r := range byEntity[name] {
 			if _, main := m.mains[r.id]; r.paired || main {
 				continue
 			}
 			switch ids.ShapeOf(r.id) {
 			case ids.Hashed:
-				if !worked[r.id] {
+				switch {
+				case worked[r.id]:
+				case pair:
 					m.memo[r.id] = uuid.NewString()
+				case name == "task" || name == "checklist_item" || name == "reminder":
+					if want[name] == nil {
+						want[name] = map[string]bool{}
+					}
+					want[name][r.id] = true
 				}
 			case ids.Odd:
 				m.memo[r.id] = uuid.NewString()
 			}
 		}
 	}
+	here, err := s.workedOutHere(ctx, want)
+	if err != nil {
+		return err
+	}
+	for id := range here {
+		m.memo[id] = uuid.NewString()
+	}
+	return nil
+}
+
+// seriesLookahead is how many occurrences along a repeating task's series
+// workedOutHere follows: years of a daily task, decades of a weekly one.
+const seriesLookahead = 1000
+
+// workedOutHere says which of the hashed IDs wanted (an export's, by entity:
+// tasks, checklist items and reminders) the rows already on this instance work
+// out: a task's next one (recur.NextTaskID), and the copy of a task's
+// checklist item or reminder that its next one brings (recur.HashID of the
+// next task's ID and the item's). For an open repeating task it follows the
+// series seriesLookahead occurrences on (the next task's next, the copies of
+// the copies), so a row planted some occurrences ahead is found too; any other
+// task is followed one step, the one a repeat added later would make. A hash
+// can't be looked up backwards, so this reads every task's ID (and every
+// item's, when the export holds hashed ones) a row at a time and hashes it;
+// it only runs for an export that holds such IDs. A task made after the
+// import can't lead to a kept ID: nobody could know its ID beforehand.
+//
+// What it doesn't look for: a series further on than that, which nobody can
+// list; and the comments and tasks a rule makes (automations), whose IDs come
+// from its run's, drawn at random for a rule started by a change, and worked
+// out from the rule, its tasks and a day for one started by time or a finished
+// blocker. Rules are members only, so only a member could work those out, and
+// a member can switch the rule off anyway. A REST ID still to come is a hash
+// of its person, their workspace and an Idempotency-Key of their own, so only
+// someone who knows a key before it is sent could take one, and that create
+// would be refused as a conflict, not stood in for. IDs worked out in a drawn
+// shape (a copy's, copyID; a task from email, inbound) are anyone's to choose
+// in a push too.
+func (s *Service) workedOutHere(ctx context.Context, want map[string]map[string]bool) (map[string]bool, error) {
+	found := map[string]bool{}
+	if len(want) == 0 {
+		return found, nil
+	}
+	d := s.st.DB()
+	list, err := queryIDs(ctx, d, "SELECT id FROM tasks WHERE recurrence IS NOT NULL AND recurrence <> '' AND completed_at IS NULL")
+	if err != nil {
+		return nil, err
+	}
+	repeating := map[string]bool{}
+	for _, id := range list {
+		repeating[id] = true
+	}
+	steps := func(task string) int {
+		if repeating[task] {
+			return seriesLookahead
+		}
+		return 1
+	}
+	if tasks := want["task"]; len(tasks) > 0 {
+		err := eachRow(ctx, d, "SELECT id FROM tasks", func(cols []string) {
+			next := cols[0]
+			for range steps(cols[0]) {
+				next = recur.NextTaskID(next)
+				if tasks[next] {
+					found[next] = true
+				}
+			}
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	for _, name := range []string{"checklist_item", "reminder"} {
+		items := want[name]
+		if len(items) == 0 {
+			continue
+		}
+		err := eachRow(ctx, d, "SELECT id, task_id FROM "+entities[name].table+" WHERE task_id IS NOT NULL", func(cols []string) {
+			copied, next := cols[0], cols[1]
+			for range steps(cols[1]) {
+				next = recur.NextTaskID(next)
+				copied = recur.HashID(next + "/" + copied)
+				if items[copied] {
+					found[copied] = true
+				}
+			}
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return found, nil
+}
+
+// eachRow calls fn with each row a query reads, its columns as strings, one
+// row at a time, so a large table is never held whole.
+func eachRow(ctx context.Context, q querier, query string, fn func(cols []string)) error {
+	rows, err := q.QueryContext(ctx, query)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	cols, err := rows.Columns()
+	if err != nil {
+		return err
+	}
+	vals := make([]string, len(cols))
+	ptrs := make([]any, len(cols))
+	for i := range vals {
+		ptrs[i] = &vals[i]
+	}
+	for rows.Next() {
+		if err := rows.Scan(ptrs...); err != nil {
+			return err
+		}
+		fn(vals)
+	}
+	return rows.Err()
 }
 
 // of is the new ID for an old one; the same old ID always gets the same.
