@@ -56,8 +56,10 @@ test('Settings leaves out what needs other people or email', async () => {
 		await expect(page.getByRole('heading', { name, exact: true })).toHaveCount(0);
 	}
 	await expect(page.getByRole('columnheader', { name: 'Email' })).toHaveCount(0);
+	// Import and export is This Mila's, the one page there in this mode.
 	await page.goto('/settings/data');
-	await expect(page.getByRole('heading', { name: 'Export' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Export a workspace' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Copy between your workspaces' })).toBeVisible();
 });
 
 test('the rest is Mila as usual, and an export works without signing in again', async () => {
@@ -66,11 +68,9 @@ test('the rest is Mila as usual, and an export works without signing in again', 
 	const add = page.getByLabel('New task').first();
 	await add.fill('Renew the passport');
 	await add.press('Enter');
-	await page.goto('/settings/data');
-	await page
-		.getByRole('button', { name: /export/i })
-		.first()
-		.click();
+	await page.goto('/settings/data/export');
+	await page.getByRole('button', { name: /^Export / }).click();
+	await expect(page.getByText('Export started')).toBeVisible();
 	await expect(page.getByText(/sign in again|recent sign-in/i)).toHaveCount(0);
 });
 
@@ -78,8 +78,10 @@ test('its pages pass the accessibility checks', async () => {
 	for (const [path, lands] of [
 		['/settings/profile', /\/settings\/profile$/],
 		['/settings/notifications', /\/settings\/notifications$/],
+		['/settings/data', /\/settings\/data$/],
+		['/settings/data/export', /\/settings\/data\/export$/],
 		// An address from before Settings was grouped goes on to the workspace's page.
-		['/settings/data', /\/settings\/w\/[^/]+\/data$/]
+		['/settings/workspace', /\/settings\/w\/[^/]+\/general$/]
 	] as const) {
 		await page.goto(path);
 		await expect(page).toHaveURL(lands);
