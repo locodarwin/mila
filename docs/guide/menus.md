@@ -15,6 +15,7 @@ A menu offers only what you may do. A guest, for example, does not see Move to o
 | A board column | Its heading, when the board's columns are statuses |
 | A comment | On a task |
 | A file | In a task's Files section |
+| A file or folder in Files | In the list and the folders on the left, and the empty space around them |
 | A label | On a task's row |
 
 ## A task's menu
@@ -67,7 +68,8 @@ Color and icon lists the colors, then Choose an icon. An archived project has Un
 | A wiki page | Open, Open in a new tab, New page under it, Rename, Copy link, History, Save as a template, Delete. A wiki's main page has no Rename or Delete. See [The wiki](wiki.md) |
 | A board column | New task here, Rename the status, Its kind, Move left, Move right, Delete the status. Deleting a status moves its tasks to another, with Undo. See [Statuses](projects.md#statuses) |
 | A comment | Copy text, Copy link to the task, and on your own comments Edit and Delete. Admins and owners can delete others' comments. See [Comments](comments.md) |
-| A file | Open, Download, Copy link, Delete |
+| A file on a task | Open, Download, Copy link, Delete |
+| A file or folder in Files | A file's: Open, Download, Copy link, Attach to a task or page, Upload a new version, Rename, Move to, Delete. A folder's: Open, New folder inside, Upload here, Rename, Move to, Delete. See [Files](files.md#folders-menus-and-deleting) |
 | A label | Take it off this task, and Edit the label, which opens Settings, Labels and fields |
 
 ## From the keyboard

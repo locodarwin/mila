@@ -30,15 +30,40 @@ When a file of the same name is already there, Mila asks what to do with it:
 
 Do this for the other files with taken names answers once for the rest of the upload.
 
-## Folders, moving and deleting
+## Folders, menus and deleting
 
-New folder makes a folder where you are. Each folder and file has a menu: right-click it, press `Shift+F10` or the Menu key on it, or hold a finger on it. A folder's has Open, Rename, Move to and Delete. A file's adds Download, Attach to a task or page and Copy link, which gives an address that opens the file for anyone who can already see it. Mila has no public links to files.
+New folder makes a folder where you are. Each folder and file has a menu: right-click it, press `Shift+F10` or the Menu key on it, or hold a finger on it. The folders on the left have the same menu as the list.
 
-Tick the boxes beside files and folders to act on several at once, from the bar above the list: Download, Move to, Attach to a task or page, Copy link and Delete.
+![A file's right-click menu in Workspace Files: Open, Download, Copy link, Attach to a task or page, Upload a new version, Rename, Move to and Delete.](images/files-menu-light.webp)
 
-Move to lists every folder you can put things in: the workspace's and each project's. Moving a folder to another project's files moves everything in it, and the people who see that project see it.
+| Menu | Holds |
+|---|---|
+| A file | Open, Download, Copy link, Attach to a task or page, Upload a new version, Rename, Move to, Delete |
+| A folder | Open, New folder inside, Upload here (files or a folder), Rename, Move to, Delete |
+| A project's folder, under Projects | Open, New folder inside, Upload here. Its name is the project's, changed with the project |
+| The empty space around the list | New folder and Upload, where you are |
+
+Copy link gives an address that opens the file for anyone who can already see it. Mila has no public links to files. Upload a new version replaces the file from your computer, keeping its name; the tasks and pages that use it show the new version.
+
+Tick the boxes beside files and folders to act on several at once, from the bar above the list or the menu of any ticked one: Download, Move to, Attach to a task or page, Copy link and Delete.
 
 Deleting a folder takes what it holds with it, and a message offers Undo. Deleted folders and files wait in the trash for 30 days, where Restore brings a folder back with what it held. A file that a task or page uses asks first, since they will show it as deleted. See [The trash and the archive](trash-and-archive.md).
+
+## Moving files and folders
+
+Drag files and folders onto a folder: in the list, in the folders on the left, or in the path above the list to move them up. Drag one that is ticked to take all the ticked ones along. The folder they will go in is outlined, and a note beside the pointer says where they will go, or why they can't. Hold them over a closed folder on the left and it opens. Escape stops the drag.
+
+Move to, in the menu or the bar, does the same from a list of folders, from the keyboard and on a phone, where dragging scrolls instead. Each move has Undo, and moves made offline go up with your other changes when you are back online.
+
+| Where you are | Where things can go |
+|---|---|
+| Workspace Files | Anywhere: the workspace's folders, and each project's under Projects. The people who see that project see what you move there |
+| A project's Files tab | Only that project's folders. Move them from Workspace Files to take them out of the project |
+| A guest's Files | The folders of the projects shared with them |
+
+A folder takes everything in it along, and can't go inside itself or a folder in it. A name already taken where things go gets a number after it, as `Plan (2).docx`. Files dragged in from your computer upload, as ever; dragging inside Mila only moves.
+
+Tasks and pages link to a file, not to its place, so they keep it wherever it goes, and a link to it copied before still opens it.
 
 ## Opening a file
 

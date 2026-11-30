@@ -54,6 +54,18 @@ const SHOTS: Shot[] = [
 	{ name: 'files', take: whole(() => '/files') },
 	{ name: 'project-files', take: whole((s) => project(s, 'tab=files')) },
 	{
+		name: 'files-menu',
+		take: async (page) => {
+			await at(page, '/files');
+			await page
+				.getByRole('row')
+				.filter({ has: page.getByRole('button', { name: 'Supplier agreement.pdf' }) })
+				.click({ button: 'right' });
+			await expect(page.getByRole('menu').first()).toBeVisible();
+			return body(page);
+		}
+	},
+	{
 		name: 'file-viewer',
 		take: async (page) => {
 			await at(page, '/files');
