@@ -95,6 +95,8 @@ export interface Template {
 	sortKey: string;
 }
 
+const PRIORITIES: readonly Priority[] = ['none', 'low', 'medium', 'high', 'urgent'];
+
 /** A stored template's data as the app can read it, or null. */
 export function readTemplate(v: unknown): TemplateData | null {
 	if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
@@ -109,6 +111,11 @@ export function readTemplate(v: unknown): TemplateData | null {
 			...t,
 			parent: typeof t.parent === 'string' ? t.parent : null,
 			notes: typeof t.notes === 'string' ? t.notes : '',
+			// Templates written through the API may leave these out or null.
+			priority: PRIORITIES.includes(t.priority) ? t.priority : 'none',
+			due_time: typeof t.due_time === 'string' ? t.due_time : null,
+			recurrence: typeof t.recurrence === 'string' && t.recurrence ? t.recurrence : null,
+			recurrence_mode: t.recurrence_mode === 'completion' ? 'completion' : 'schedule',
 			labels: Array.isArray(t.labels) ? t.labels : [],
 			values: t.values && typeof t.values === 'object' ? t.values : {},
 			checklist: Array.isArray(t.checklist) ? t.checklist.filter((c) => typeof c === 'string') : [],

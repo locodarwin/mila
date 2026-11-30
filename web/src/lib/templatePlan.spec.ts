@@ -289,6 +289,50 @@ describe('templates', () => {
 		expect(late.data.tasks[0].due).toBe(0);
 	});
 
+	it('makes a task from a template written through the API with fields left null', () => {
+		const data = readTemplate({
+			v: 1,
+			tasks: [
+				{
+					id: 't1',
+					title: 'Bug: (one line)',
+					priority: null,
+					status: null,
+					due_time: null,
+					recurrence: null,
+					recurrence_mode: null,
+					labels: [],
+					checklist: ['Screenshot attached']
+				}
+			]
+		})!;
+		expect(data.tasks[0]).toMatchObject({
+			priority: 'none',
+			due_time: null,
+			recurrence: null,
+			recurrence_mode: 'schedule'
+		});
+		const statuses: Status[] = [
+			{ id: 's-todo', projectId: 'q', name: 'To do', category: 'todo', sortKey: 'a0' }
+		];
+		const plan = planTask(
+			data,
+			{ projectId: 'q', statuses, today: '2026-11-30', after: null, labelsAfter: null },
+			target()
+		);
+		expect(plan.rows.find((r) => r.id === plan.id)!.values).toMatchObject({
+			priority: 'none',
+			recurrence: null,
+			recurrence_mode: 'schedule',
+			status_id: 's-todo'
+		});
+		// A repeating task's mode is kept.
+		expect(
+			readTemplate({ v: 1, tasks: [{ id: 'x', title: 'x', recurrence_mode: 'completion' }] })!
+				.tasks[0].recurrence_mode
+		).toBe('completion');
+	});
+
 	it('says when a template is too large', () => {
 		const big = {
 			v: 1 as const,
