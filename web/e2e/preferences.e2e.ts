@@ -96,7 +96,7 @@ test('the sidebar can be rearranged and trimmed', async ({ browser, isMobile }) 
 	const { page: own } = await person(browser, 'Sage');
 	await own.goto('/settings/preferences');
 	const items = own.getByRole('list', { name: 'Sidebar items' });
-	await expect(items.getByRole('listitem')).toHaveCount(8);
+	await expect(items.getByRole('listitem')).toHaveCount(9);
 	await own.getByRole('checkbox', { name: 'Show Upcoming' }).uncheck({ force: true });
 	// From the keyboard: Alt+Up on a row's control moves it, and focus stays.
 	await own.getByRole('button', { name: 'Move Projects up' }).focus();
@@ -108,6 +108,7 @@ test('the sidebar can be rearranged and trimmed', async ({ browser, isMobile }) 
 	await own.keyboard.press('Enter');
 	await own.keyboard.press('Enter');
 	await own.keyboard.press('Enter');
+	await own.keyboard.press('Enter');
 	await expect(items.getByRole('listitem').first()).toContainText('Projects');
 	await saved(own, 'sidebarOrder', [
 		'projects',
@@ -115,6 +116,7 @@ test('the sidebar can be rearranged and trimmed', async ({ browser, isMobile }) 
 		'today',
 		'upcoming',
 		'wiki',
+		'files',
 		'time',
 		'reports',
 		'views'
