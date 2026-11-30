@@ -118,7 +118,15 @@ test('two devices stay in step, and an offline one catches up', async ({ page, b
 	await addTask(page, 'Added live');
 	await expect(taskRow(laptop, 'Added live')).toBeVisible();
 
-	// The laptop goes offline and keeps working.
+	// The laptop goes offline and keeps working, once its service worker
+	// holds the app: the task panel loads only when first opened, and on a
+	// slow machine the worker may still be fetching the app when the test
+	// gets here.
+	await laptop.evaluate(async () => {
+		await navigator.serviceWorker.ready;
+		if (!navigator.serviceWorker.controller)
+			await new Promise((ok) => navigator.serviceWorker.addEventListener('controllerchange', ok));
+	});
 	await other.setOffline(true);
 	await laptop.evaluate(() => window.dispatchEvent(new Event('offline')));
 	await addTask(laptop, 'Written offline');
