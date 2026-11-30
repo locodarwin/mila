@@ -55,6 +55,17 @@ textarea {
 	color: inherit;
 }
 
+/* A native list's choices read as text on a menu, whatever the select
+   around them looks like: one in quiet secondary text would grey them all. */
+option,
+optgroup {
+	background: var(--menu-bg);
+	color: var(--input-text);
+}
+option:disabled {
+	color: var(--input-placeholder);
+}
+
 a {
 	color: inherit;
 	text-decoration: none;

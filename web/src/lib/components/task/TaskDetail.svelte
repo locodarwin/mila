@@ -46,6 +46,7 @@
 	import Subtasks from './Subtasks.svelte';
 	import TimeSection from './TimeSection.svelte';
 	import SaveTemplate from '../templates/SaveTemplate.svelte';
+	import ProjectSelect from '../ProjectSelect.svelte';
 	import { canOrganize, canUseTemplates } from '../../roles';
 	import { formatDate } from '../../dates';
 	import { formatDuration } from '../../duration';
@@ -184,21 +185,15 @@
 					<ArrowUpLeft size={14} /><span class="crumb-text">{parent.title}</span>
 				</button>
 			{:else}
-				<label class="crumb">
-					<span class="visually-hidden">Project</span>
-					<select
-						aria-label="Project"
+				<div class="where">
+					<ProjectSelect
+						{ws}
 						value={task.projectId ?? ''}
-						onchange={(e) => void moveTask(ws, task, e.currentTarget.value || null)}
-					>
-						{#if !session.workspace || canOrganize(session.workspace.role)}
-							<option value="">Inbox</option>
-						{/if}
-						{#each replica?.projects() ?? [] as p (p.id)}
-							<option value={p.id}>{p.name}</option>
-						{/each}
-					</select>
-				</label>
+						inbox={!session.workspace || canOrganize(session.workspace.role)}
+						title="Move this task to another project"
+						onchange={(id) => void moveTask(ws, task, id || null)}
+					/>
+				</div>
 			{/if}
 			<span class="grow"></span>
 			{@render expand()}
@@ -688,14 +683,10 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.crumb select {
+	.where {
+		display: flex;
 		min-width: 0;
-		max-width: 100%;
-		text-overflow: ellipsis;
-		border: none;
-		background: none;
-		color: inherit;
-		font-size: var(--text-sm);
+		max-width: 70%;
 	}
 	.icon {
 		display: grid;

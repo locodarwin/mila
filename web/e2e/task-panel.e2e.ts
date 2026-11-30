@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { OWNER, saved, SIGNED_OUT, newPerson } from './helpers';
+import { apiCall, OWNER, saved, SIGNED_OUT, newPerson } from './helpers';
 
 // The task panel's two layouts (the taskPanel preference). Preferences belong
 // to a person, so each test signs up someone new.
@@ -151,4 +151,47 @@ test('the wide notes work in either layout', async ({ browser }) => {
 	await expect(panel.getByLabel('Status')).toBeHidden();
 	await panel.getByRole('button', { name: 'Show the notes with the rest' }).click();
 	await expect(panel.getByRole('button', { name: 'Checklist', exact: true })).toBeVisible();
+});
+
+test('the project reads as a control, with options in readable colors, and moves the task', async ({
+	browser
+}) => {
+	const { page: own, workspace } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Rowan');
+	const make = async (name: string, more = {}) =>
+		(await apiCall(own, 'POST', `/workspaces/${workspace.id}/projects`, { name, ...more })).body
+			.id as string;
+	const kitchen = await make('Kitchen', { color: 'green', icon: 'lucide:sprout' });
+	await make('Garage');
+	const panel = await openNewTask(own, 'Fix the drawer');
+
+	const select = panel.getByRole('combobox', { name: 'Project', exact: true });
+	await expect(panel.locator('label', { hasText: 'Project' })).toBeVisible();
+	await expect(select).toHaveValue('');
+	await expect(select.locator('option:checked')).toHaveText('Inbox');
+
+	// Every choice reads as text, none in the quiet color of a name or hint.
+	const colors = await select.evaluate((el: HTMLSelectElement) => {
+		const probe = document.createElement('span');
+		probe.style.color = 'var(--text-secondary)';
+		el.parentElement!.append(probe);
+		const quiet = getComputedStyle(probe).color;
+		probe.remove();
+		return { quiet, options: [...el.options].map((o) => getComputedStyle(o).color) };
+	});
+	expect(colors.options).toHaveLength(3);
+	for (const c of colors.options) expect(c).not.toBe(colors.quiet);
+
+	await select.selectOption({ label: 'Kitchen' });
+	await expect(select).toHaveValue(kitchen);
+	await expect
+		.poll(async () => {
+			const tasks = await apiCall(
+				own,
+				'GET',
+				`/workspaces/${workspace.id}/tasks?project_id=${kitchen}`
+			);
+			return (tasks.body.items as { title: string }[]).map((t) => t.title);
+		})
+		.toEqual(['Fix the drawer']);
+	await axe(own);
 });

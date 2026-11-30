@@ -33,6 +33,7 @@
 	import { keymap } from '#lib/keys/keymap.svelte.js';
 	import ProjectIcon from '#lib/components/ProjectIcon.svelte';
 	import ProjectStylePicker from '#lib/components/ProjectStylePicker.svelte';
+	import ProjectSelect from '#lib/components/ProjectSelect.svelte';
 	import SidebarEditor from '#lib/components/SidebarEditor.svelte';
 	import DatePreferences from '#lib/components/DatePreferences.svelte';
 	import { formatDate, formatTime } from '#lib/dates.js';
@@ -111,6 +112,8 @@
 	let demoSidebar = $state(200);
 	let demoExpanded = $state(false);
 	let demoProject = $state({ icon: 'lucide:sprout', color: 'green' });
+	let demoWhere = $state(SAMPLE_PROJECT);
+	let demoGuestWhere = $state('');
 	let demoOrder = $state<SidebarItem[]>(['inbox', 'today', 'upcoming', 'views', 'projects']);
 	let demoHidden = $state<SidebarItem[]>(['upcoming']);
 	let demoDates = $state<Pick<Preferences, 'weekStart' | 'dateFormat' | 'clock'>>({
@@ -348,6 +351,21 @@
 				onchange={(f) => (demoProject = { ...demoProject, ...f })}
 			/>
 			<span class="note">The picker, for a sample project</span>
+		</div>
+		<h3>ProjectSelect</h3>
+		<p class="note">
+			Where a task is or goes: the task panel's header and quick add. A native list, with the
+			project's icon and color; a guest has no Inbox, and chooses a project first.
+		</p>
+		<div class="wrap">
+			<ProjectSelect ws={SAMPLE_WS} value={demoWhere} onchange={(v) => (demoWhere = v)} />
+			<ProjectSelect
+				ws={SAMPLE_WS}
+				value={demoGuestWhere}
+				inbox={false}
+				label="Project for a guest"
+				onchange={(v) => (demoGuestWhere = v)}
+			/>
 		</div>
 		<h3>SidebarLink</h3>
 		<p class="note">
