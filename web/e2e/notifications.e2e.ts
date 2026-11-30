@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, request, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, emailTo, newMember, OWNER, SIGNED_OUT, newPerson } from './helpers';
+import { apiCall, emailTo, INVITER, newMember, OWNER, SIGNED_OUT, newPerson } from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -253,6 +253,65 @@ test('unread notifications go when what they are about is removed, and come back
 	// As with a workspace, for everyone in it.
 	expect((await apiCall(page, 'DELETE', `/workspaces/${ws}`)).status).toBeLessThan(300);
 	await expect(bell).not.toHaveAccessibleName(/unread/);
+});
+
+test('a long list scrolls under the panel heading, never over it', async ({ browser }) => {
+	const { page: dana, workspace } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana');
+	const baseURL = test.info().project.use.baseURL!;
+	// The workspace's owner, who comments on Dana's task, only ever through the API.
+	const owner = await request.newContext({
+		baseURL,
+		storageState: INVITER,
+		extraHTTPHeaders: { Origin: baseURL }
+	});
+	const created = await apiCall(dana, 'POST', `/workspaces/${workspace.id}/tasks`, {
+		// A title of one long word, as well as a comment of one.
+		title: `Scroll${'y'.repeat(250)} ${Date.now()}`
+	});
+	expect(created.status).toBe(201);
+	const long =
+		'Ask the joiner whether the oak boards for the stairs arrive before the plaster dries';
+	for (let i = 0; i < 14; i++) {
+		const body = i === 3 ? 'x'.repeat(400) : `${long}, note ${i}.`;
+		const said = await owner.post(`/api/v1/workspaces/${workspace.id}/comments`, {
+			data: { task_id: created.body.id, body }
+		});
+		expect(said.status()).toBe(201);
+	}
+	await owner.dispose();
+
+	await dana.getByRole('button', { name: 'Notifications, 14 unread' }).click();
+	const panel = dana.getByRole('dialog', { name: 'Notifications' });
+	await expect(panel.getByRole('link')).toHaveCount(14);
+	const header = panel.locator('header');
+	// Whatever is under the heading's middle and its corners belongs to it.
+	const onTop = () =>
+		header.evaluate((el) => {
+			const r = el.getBoundingClientRect();
+			return [
+				[r.left + r.width / 2, r.top + r.height / 2],
+				[r.left + 8, r.bottom - 4],
+				[r.right - 8, r.bottom - 4]
+			].every(([x, y]) => el.contains(document.elementFromPoint(x, y)));
+		});
+	for (const by of [40, 200, 10_000]) {
+		await panel.evaluate((el, y) => el.scrollTo(0, y), by);
+		expect(await onTop(), `scrolled ${by}px`).toBe(true);
+		// A row hovered still keeps under it.
+		await panel.getByRole('link').nth(4).hover();
+		expect(await onTop(), `scrolled ${by}px, a row hovered`).toBe(true);
+	}
+
+	// Nothing in a row runs past the panel's sides, however long its words.
+	const sides = await panel.evaluate((el) => {
+		const box = el.getBoundingClientRect();
+		return [...el.querySelectorAll('li, li *')].every((n) => {
+			const r = n.getBoundingClientRect();
+			return r.left >= box.left - 0.5 && r.right <= box.right + 0.5;
+		});
+	});
+	expect(sides).toBe(true);
+	expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test('notifications can be cleared, one at a time or all at once', async ({ page, browser }) => {

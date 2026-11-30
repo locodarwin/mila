@@ -205,9 +205,12 @@
 			);
 		}
 	}
+	/* Above the rows as they scroll under it: each row is positioned (for
+	   its Clear button), and would otherwise paint over the heading. */
 	header {
 		position: sticky;
 		top: 0;
+		z-index: 1;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
