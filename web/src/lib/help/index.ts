@@ -719,6 +719,11 @@ export const HELP: Topic[] = [
 				keywords: ['connection', 'airplane', 'picture', 'avatar']
 			},
 			{
+				id: 'workspaces',
+				title: 'Switching workspaces',
+				keywords: ['workspace', 'switch', 'menu', 'link']
+			},
+			{
 				id: 'conflicts',
 				title: 'When two people edit',
 				keywords: ['conflict', 'same task', 'notes', 'merge', 'together', 'live']

@@ -5,6 +5,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import { api, call, messageOf } from '../api/client';
 	import { layout } from '../layout.svelte';
+	import { switchWorkspace } from '../places.svelte';
 	import { session } from '../session.svelte';
 	import { toasts } from '../toasts.svelte';
 
@@ -24,8 +25,8 @@
 	const initial = $derived((session.workspace?.name ?? '?').slice(0, 1).toUpperCase());
 
 	function pick(id: string) {
-		session.select(id);
 		menu?.hidePopover();
+		void switchWorkspace(id);
 	}
 
 	async function create(e: SubmitEvent) {
@@ -33,10 +34,10 @@
 		try {
 			const ws = await call(api.POST('/workspaces', { body: { name } }));
 			await session.loadWorkspaces();
-			session.select(ws.id);
 			name = '';
 			creating = false;
 			menu?.hidePopover();
+			await switchWorkspace(ws.id);
 		} catch (err) {
 			toasts.error(messageOf(err));
 		}

@@ -40,6 +40,18 @@
 	minutes later, without you doing anything.
 </p>
 
+<h2 id="workspaces" tabindex="-1">Switching workspaces</h2>
+<p>
+	The menu at the top of the sidebar switches between your workspaces. Each device remembers where
+	you were in each one, and switching goes back there. A workspace you have not opened on this
+	device starts at its first project, or its first saved view, or else its Inbox (Projects for a
+	guest). Switching from Settings or Help stays on that page.
+</p>
+<p>
+	A link to a project, view or task in another of your workspaces switches to that workspace, and
+	says so. A task opens over its own project's page.
+</p>
+
 <h2 id="conflicts" tabindex="-1">When two people edit</h2>
 <p>
 	Changes are merged field by field. If you change a task's due date while someone else renames it,

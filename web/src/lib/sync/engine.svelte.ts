@@ -2,7 +2,7 @@
 // local edits from the outbox, pulls changes when the server pokes, and
 // carries on offline.
 import { uuid } from '../uuid';
-import { SvelteMap } from 'svelte/reactivity';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { api, ApiError, call } from '../api/client';
 import { local, type Pending } from './db';
 import * as journal from './journal';
@@ -79,6 +79,10 @@ class SyncEngine {
 		return this.#running;
 	}
 	#seq = new Map<string, number>();
+	// The workspaces with a copy from the server (see hasCopy), apart from
+	// #seq so that what waits for a copy hears when one arrives, and not
+	// at every pull.
+	#copies = new SvelteSet<string>();
 	// The sync epoch each workspace's copy came with (see pull).
 	#epoch = new Map<string, string>();
 	#onlineListener = () => this.#reconnect(0);
@@ -106,6 +110,7 @@ class SyncEngine {
 		this.replicas.clear();
 		this.#samples.clear();
 		this.#seq.clear();
+		this.#copies.clear();
 		this.#epoch.clear();
 		this.pending = 0;
 	}
@@ -121,6 +126,7 @@ class SyncEngine {
 			if (!ids.includes(ws) && !this.#samples.has(ws)) {
 				this.replicas.delete(ws);
 				this.#seq.delete(ws);
+				this.#copies.delete(ws);
 				this.#epoch.delete(ws);
 				await local.transaction('rw', local.rows, local.meta, local.outbox, async () => {
 					await local.rows.where('ws').equals(ws).delete();
@@ -143,7 +149,7 @@ class SyncEngine {
 	 * empty until then.
 	 */
 	hasCopy(ws: string): boolean {
-		return this.#seq.has(ws) || this.#samples.has(ws);
+		return this.#copies.has(ws) || this.#samples.has(ws);
 	}
 
 	// Sample workspaces, for the style guide: held in memory only, so the
@@ -172,6 +178,7 @@ class SyncEngine {
 		this.replicas.set(ws, replica);
 		if (meta) {
 			this.#seq.set(ws, meta.seq);
+			this.#copies.add(ws);
 			if (meta.epoch) this.#epoch.set(ws, meta.epoch);
 			void this.pull(ws);
 		} else {
@@ -590,6 +597,7 @@ class SyncEngine {
 				await local.meta.put({ ws, seq: snap.seq, epoch: snap.epoch });
 			});
 			this.#seq.set(ws, snap.seq);
+			this.#copies.add(ws);
 			this.#epoch.set(ws, snap.epoch);
 			this.#online = true;
 			markSynced(ws, snap.rows.length);

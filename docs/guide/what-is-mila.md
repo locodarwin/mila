@@ -12,6 +12,8 @@ The desktop app can also keep your work on your computer alone, with no server a
 
 A workspace holds everything: projects, tasks, wikis, labels, fields and the people who share them. You can belong to several, and the menu at the top of the sidebar switches between them. On a phone it sits in a bar above the page.
 
+Each device remembers where you were in each workspace, and switching goes back there. A workspace not yet opened on the device starts at its first project, or its first saved view, or else its Inbox (Projects for a guest). Switching from Settings or Help stays on that page. A link to a project, view or task in another of your workspaces switches to it.
+
 Every account starts with a workspace called Personal. It is yours alone. You can rename it, but you cannot delete it or invite anyone to it.
 
 To work with other people, choose New workspace in that menu. You become the new workspace's owner, and you can invite people from Settings, People. Anyone with an account can make one.

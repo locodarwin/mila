@@ -37,6 +37,7 @@
 	import { ACTIONS } from '#lib/keys/actions.js';
 	import { keymap } from '#lib/keys/keymap.svelte.js';
 	import { openTask } from '#lib/taskLink.js';
+	import { followElsewhere, notePlace } from '#lib/places.svelte.js';
 	import { appPath, isOpenMessage } from '#lib/pushNotice.js';
 	import { preferences } from '#lib/preferences.svelte.js';
 	import { session } from '#lib/session.svelte.js';
@@ -238,6 +239,11 @@
 		const ws = linkedWorkspace;
 		if (ws) untrack(() => void followWorkspaceLink(ws));
 	});
+
+	// Where the person is in each workspace, for switching back to it; and a
+	// link to another workspace's project, view or task switches to it.
+	$effect(() => notePlace(page.url));
+	$effect(() => followElsewhere(page.url));
 
 	async function followWorkspaceLink(ws: string) {
 		if (!session.workspaces.some((w) => w.id === ws)) {
