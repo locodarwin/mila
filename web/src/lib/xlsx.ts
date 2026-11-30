@@ -79,7 +79,7 @@ function why(err: unknown): never {
 	throw new XlsxError(UNREADABLE);
 }
 
-function zipOf(bytes: Uint8Array) {
+export function zipOf(bytes: Uint8Array) {
 	try {
 		return readZip(bytes);
 	} catch (err) {
@@ -87,7 +87,7 @@ function zipOf(bytes: Uint8Array) {
 	}
 }
 
-async function inflate(...args: Parameters<typeof inflateEntry>) {
+export async function inflate(...args: Parameters<typeof inflateEntry>) {
 	try {
 		return await inflateEntry(...args);
 	} catch (err) {
@@ -216,7 +216,7 @@ const CONTROLS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
  * (_x000D_) undone, line ends made \n, and other control characters taken
  * out.
  */
-function clean(s: string): string {
+export function clean(s: string): string {
 	return s
 		.replace(/_x([0-9A-Fa-f]{4})_/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
 		.replace(/\r\n?/g, '\n')
@@ -224,7 +224,7 @@ function clean(s: string): string {
 }
 
 /** A workbook's relations: each ID's type and the part it names, from the workbook's folder. */
-function relations(xml: string, base: string) {
+export function relations(xml: string, base: string) {
 	const out = new Map<string, { type: string; target: string }>();
 	walk(xml, {
 		open(name, a) {
@@ -246,7 +246,7 @@ function resolvePath(base: string, target: string): string {
 }
 
 /** The workbook's shared strings, in order: each <si>'s text, its runs joined. */
-function sharedStrings(xml: string): string[] {
+export function sharedStrings(xml: string): string[] {
 	const out: string[] = [];
 	let current: string | null = null;
 	let inText = false;
@@ -305,7 +305,7 @@ function dateStyles(xml: string): boolean[] {
 }
 
 /** A column's place from a cell's reference: B5 is 1. */
-function columnOf(ref: string): number {
+export function columnOf(ref: string): number {
 	let n = 0;
 	for (const c of ref) {
 		const code = c.toUpperCase().charCodeAt(0);

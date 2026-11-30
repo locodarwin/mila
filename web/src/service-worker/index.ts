@@ -11,9 +11,10 @@ import { FILES_CACHE, isFilePath, overLimit } from '#lib/fileCache.js';
 import { appPath, noticeOf, openApp, readPush } from '#lib/pushNotice.js';
 
 const SHELL = '/';
-// The kinds of diagram used less load the first time one is drawn, and are
-// kept from then on: Mermaid is megabytes in all. The build fills in their
-// files (scripts/diagram-chunks.mjs).
+// The kinds of diagram used less load the first time one is drawn, and Files'
+// viewers of PDFs, Word documents and Excel workbooks the first time one is
+// opened; each is kept from then on. Mermaid and pdf.js are megabytes. The
+// build fills in their files (scripts/later-chunks.mjs).
 const LATER = new Set('mila:later'.split(','));
 // Help's pictures load when a topic is read, so nobody downloads them all for offline use.
 const PRECACHE = [

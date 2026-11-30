@@ -92,6 +92,14 @@ export const INTERNAL: ReadonlySet<string> = new Set([
 	// A note, tip or warning box's color and its tint, from the palette (DocEditor).
 	'box',
 	'box-soft',
+	// The scale pdf.js lays a PDF page's text out by, over its picture (PdfView).
+	'total-scale-factor',
+	'scale-round-x',
+	'scale-round-y',
+	// And what it sets on each word: its height, turn and stretch.
+	'font-height',
+	'rotate',
+	'scale-x',
 	'demo-left',
 	'density',
 	'ui-scale',
