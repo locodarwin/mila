@@ -29,7 +29,7 @@ func TestResetSecondStepCommand(t *testing.T) {
 	if err := resetSecondStep(append([]string{"Shawn@example.com"}, flags...), &out); err != nil || !strings.Contains(out.String(), "Reset the second step of Shawn (shawn@example.com)") {
 		t.Fatalf("reset = %v, %q", err, out.String())
 	}
-	if !strings.Contains(out.String(), "Until they set up a new second step or add a passkey, an email link signs them in without one") {
+	if !strings.Contains(out.String(), "Until they set up a new second step or add a passkey, an email link signs them in without one, for their days to set one up if this Mila requires one (those begin now), otherwise for 14 days.") {
 		t.Fatalf("reset said %q", out.String())
 	}
 	// --remove-passkeys is the command's own, not a setting.

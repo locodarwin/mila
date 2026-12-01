@@ -168,8 +168,12 @@ func (s *Service) FinishPasskeyRegistration(ctx context.Context, user store.User
 		}); err != nil {
 			return err
 		}
-		ev, err = record(ctx, q, user.ID, EventPasskeyAdded, "", name, c, false, now)
-		return err
+		if ev, err = record(ctx, q, user.ID, EventPasskeyAdded, "", name, c, false, now); err != nil {
+			return err
+		}
+		// A new passkey ends what a reset left, as a new second step does:
+		// removing it again mustn't open the reset again.
+		return q.DeleteUserSecondStepReset(ctx, user.ID)
 	})
 	if err != nil {
 		return store.Passkey{}, err
@@ -303,7 +307,7 @@ func (s *Service) DeletePasskey(ctx context.Context, userID, id string, c Client
 			if err != nil {
 				return err
 			}
-			h, err := heldBy(ctx, q, userID)
+			h, err := s.heldBy(ctx, q, userID)
 			if err != nil {
 				return err
 			}

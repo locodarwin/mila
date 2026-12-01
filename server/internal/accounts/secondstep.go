@@ -167,12 +167,15 @@ func (s *Service) secondStepRule(ctx context.Context, q store.Queries) (SecondSt
 type held struct {
 	steps    []sqlitedb.SecondStep
 	passkeys []store.Passkey
-	// fresh are the passkeys that meet a rule: all of them, but after a
-	// reset only those added since. A reset is the way back in for a lost
-	// phone, so a passkey from before (on that phone, perhaps) mustn't be
-	// asked for at the email link; it still signs in on its own.
+	// fresh are the passkeys that meet a rule: all of them, but while a
+	// reset is open only those added since. A reset is the way back in for
+	// a lost phone, so a passkey from before (on that phone, perhaps)
+	// mustn't be asked for at the email link; it still signs in on its own.
 	fresh    []store.Passkey
 	recovery int
+	// reset says their second step was reset and the reset is still open
+	// (openReset).
+	reset bool
 }
 
 // any says whether they have set up a second step: an authenticator app or
@@ -180,10 +183,10 @@ type held struct {
 func (h held) any() bool { return len(h.steps) > 0 }
 
 // meets says whether they meet a rule that requires a second step; a
-// passkey meets it too, unless it is from before a reset.
+// passkey meets it too, unless it is from before a reset still open.
 func (h held) meets() bool { return h.any() || len(h.fresh) > 0 }
 
-func heldBy(ctx context.Context, q store.Queries, userID string) (held, error) {
+func (s *Service) heldBy(ctx context.Context, q store.Queries, userID string) (held, error) {
 	var h held
 	var err error
 	if h.steps, err = q.ListSecondSteps(ctx, userID); err != nil {
@@ -193,11 +196,12 @@ func heldBy(ctx context.Context, q store.Queries, userID string) (held, error) {
 		return h, err
 	}
 	h.fresh = h.passkeys
-	reset, err := q.GetSecondStepReset(ctx, userID)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	reset, open, err := s.openReset(ctx, q, userID)
+	if err != nil {
 		return h, err
 	}
-	if err == nil {
+	if open {
+		h.reset = true
 		h.fresh = nil
 		for _, k := range h.passkeys {
 			if k.CreatedAt.After(reset) {
@@ -208,6 +212,48 @@ func heldBy(ctx context.Context, q store.Queries, userID string) (held, error) {
 	codes, err := q.ListUnusedRecoveryCodes(ctx, userID)
 	h.recovery = len(codes)
 	return h, err
+}
+
+// resetOpenDays is how many days a reset stays open for someone this Mila
+// requires no second step of; for anyone it does, it is their days to set
+// one up, which the reset began again.
+const resetOpenDays = 14
+
+// resetDays is how many days a reset of someone's second step stays open.
+func (s *Service) resetDays(ctx context.Context, q store.Queries, user store.User) (int, error) {
+	rule, err := s.secondStepRule(ctx, q)
+	if err != nil {
+		return 0, err
+	}
+	if rule.appliesTo(user) {
+		return rule.Days, nil
+	}
+	return resetOpenDays, nil
+}
+
+// openReset says when someone's second step was last reset, and whether
+// that reset is still open: made within resetDays. After that it is as if
+// there had been none, so their passkeys from before count again and an
+// email link no longer lets them set one up: someone reading their mailbox
+// later can't add their own. A second step or passkey set up since ends a
+// reset at once (the record goes).
+func (s *Service) openReset(ctx context.Context, q store.Queries, userID string) (time.Time, bool, error) {
+	at, err := q.GetSecondStepReset(ctx, userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return at, false, nil
+	}
+	if err != nil {
+		return at, false, err
+	}
+	user, err := q.GetUser(ctx, userID)
+	if err != nil {
+		return at, false, err
+	}
+	days, err := s.resetDays(ctx, q, user)
+	if err != nil {
+		return at, false, err
+	}
+	return at, store.Now().Before(at.Add(time.Duration(days) * 24 * time.Hour)), nil
 }
 
 // methods is what a person may use at the second step: their kinds, the one
@@ -266,7 +312,7 @@ type stepNeed struct {
 // passkey if they have one (added since their last reset, if any),
 // reminded while their days to set one up run, and refused after.
 func (s *Service) secondStepNeeded(ctx context.Context, q store.Queries, user store.User) (stepNeed, error) {
-	h, err := heldBy(ctx, q, user.ID)
+	h, err := s.heldBy(ctx, q, user.ID)
 	if err != nil {
 		return stepNeed{}, err
 	}
@@ -372,7 +418,7 @@ func (s *Service) PendingSecondStep(ctx context.Context, token string) (*Pending
 	if err != nil {
 		return nil, err
 	}
-	h, err := heldBy(ctx, s.st, user.ID)
+	h, err := s.heldBy(ctx, s.st, user.ID)
 	if err != nil {
 		return nil, err
 	}

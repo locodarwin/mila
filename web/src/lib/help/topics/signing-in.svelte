@@ -77,6 +77,11 @@
 	without signing in with a passkey first.
 </p>
 <p>
+	That lasts for your days to set up a second step if your Mila requires one, or 14 days if it
+	doesn't. After that, your passkeys count as a second step again: sign in with one, or ask for
+	another reset.
+</p>
+<p>
 	Codes are tried a few at a time: after too many wrong ones, Mila asks you to wait, and refuses
 	more than 30 in a day. After 5 wrong codes in a row it emails you, since whoever is trying has
 	your email link.
@@ -111,7 +116,8 @@
 	recovery codes, for a lost phone, and gives them the days to set one up again. Their passkeys
 	stay, unless you check Remove their passkeys too, for a lost device that held one. Until they set
 	up a new second step or add a passkey, an email link signs them in without one and lets them set
-	one up. It goes in both of your security logs.
+	one up, for the days the rule gives them, or 14 days if it asks nothing of them. It goes in both
+	of your security logs.
 </p>
 <p>
 	Changing who must use a second step, and Reset, need a sign-in from the last 10 minutes. Every

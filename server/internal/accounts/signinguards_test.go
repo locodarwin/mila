@@ -2,14 +2,19 @@ package accounts_test
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"net/url"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/google/uuid"
 
 	"github.com/locodarwin/mila/server/internal/accounts"
@@ -500,7 +505,7 @@ func TestResetIsAWayBackPastPasskeys(t *testing.T) {
 		if err != nil || in.Step != nil || in.Due == nil || time.Until(*in.Due) < 2*24*time.Hour {
 			t.Fatalf("after the reset = %+v, %v", in, err)
 		}
-		if text := f.mail.sentTo(owner.Email, "was reset"); !strings.Contains(text, "Until you set up a new second step or add a passkey, an email link signs you in without one. Your passkeys still sign you in on their own.") {
+		if text := f.mail.sentTo(owner.Email, "was reset"); !strings.Contains(text, "For the next 3 days, or until you set up a new second step or add a passkey, an email link signs you in without one. Your passkeys still sign you in on their own.") {
 			t.Fatalf("email = %q", text)
 		}
 		if st, err := f.svc.SecondStepStatus(ctx, owner); err != nil || st.DueAt == nil {
@@ -542,6 +547,184 @@ func TestResetIsAWayBackPastPasskeys(t *testing.T) {
 			t.Fatalf("after the admin's reset = %+v, %v", in, err)
 		}
 	})
+}
+
+// A reset stays open only for its days: the days to set one up where this
+// Mila requires a second step of the person, otherwise 14. After that it is
+// as if there had been none: the passkey from before is asked for again at
+// the email link, and the link no longer lets them set one up, so someone
+// reading their mailbox later can't add their own.
+func TestAResetEndsAfterItsDays(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d)
+		owner := f.setup(t).User
+		exec := func(q string, args ...any) {
+			t.Helper()
+			if _, err := d.ExecContext(ctx, rebind(d, q), args...); err != nil {
+				t.Fatal(err)
+			}
+		}
+		exec("INSERT INTO passkeys (id, user_id, credential_id, credential, name, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+			uuid.NewString(), owner.ID, []byte("lost"), "{}", "Lost phone", time.Now().Add(-30*24*time.Hour).UTC())
+		resetAgo := func(days float64) {
+			t.Helper()
+			exec("UPDATE second_step_resets SET reset_at = ? WHERE user_id = ?",
+				time.Now().Add(-time.Duration(days*24*float64(time.Hour))).UTC(), owner.ID)
+		}
+		open := func(want bool, when string) {
+			t.Helper()
+			if got, err := f.svc.ResetOpen(ctx, owner.ID); err != nil || got != want {
+				t.Fatalf("%s: open = %v, %v; want %v", when, got, err, want)
+			}
+		}
+
+		// Nobody is required a second step: 14 days.
+		if _, _, err := f.svc.ResetSecondStepByEmail(ctx, owner.Email, false); err != nil {
+			t.Fatal(err)
+		}
+		if text := f.mail.sentTo(owner.Email, "was reset"); !strings.Contains(text, "For the next 14 days, or until you set up") {
+			t.Fatalf("email = %q", text)
+		}
+		open(true, "just reset")
+		resetAgo(13.9)
+		open(true, "after 13.9 days")
+		resetAgo(14.1)
+		open(false, "after 14.1 days")
+
+		// Admins are, with 3 days to set one up: 3 days.
+		if _, err := f.svc.SetSecondStepRule(ctx, owner.ID, accounts.SecondStepRule{Who: accounts.RequireAdmins, Days: 3}, accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.svc.ResetSecondStep(ctx, owner.ID, owner.ID, false, accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
+		if text := f.mail.sentTo(owner.Email, "was reset"); !strings.Contains(text, "For the next 3 days, or until you set up") {
+			t.Fatalf("email = %q", text)
+		}
+		resetAgo(2.9)
+		open(true, "after 2.9 days")
+		if in, err := linkFor(t, f, owner.Email); err != nil || in.Step != nil {
+			t.Fatalf("an email link while open = %+v, %v", in, err)
+		}
+		resetAgo(3.1)
+		open(false, "after 3.1 days")
+		if in, err := linkFor(t, f, owner.Email); err != nil || in.Step == nil || strings.Join(in.Step.Methods, ",") != "passkey" {
+			t.Fatalf("an email link once closed = %+v, %v", in, err)
+		}
+		// The admin's list says the same: the passkey stands for the step.
+		people, err := f.svc.SecondStepPeople(ctx, owner.ID)
+		if err != nil || len(people) != 1 || people[0].DueAt != nil || people[0].PastDue {
+			t.Fatalf("people = %+v, %v", people, err)
+		}
+	})
+}
+
+// A passkey added after a reset ends it, as a new second step does, so
+// removing that passkey doesn't open the reset again.
+func TestAPasskeyAddedEndsAReset(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d)
+		owner := f.setup(t).User
+		if _, err := d.ExecContext(ctx, rebind(d, "INSERT INTO passkeys (id, user_id, credential_id, credential, name, created_at) VALUES (?, ?, ?, ?, ?, ?)"),
+			uuid.NewString(), owner.ID, []byte("lost"), "{}", "Lost phone", time.Now().Add(-time.Hour).UTC()); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := f.svc.ResetSecondStepByEmail(ctx, owner.Email, false); err != nil {
+			t.Fatal(err)
+		}
+		if open, err := f.svc.ResetOpen(ctx, owner.ID); err != nil || !open {
+			t.Fatalf("after the reset, open = %v, %v", open, err)
+		}
+
+		added := registerPasskey(t, f, owner, "New phone")
+		if open, err := f.svc.ResetOpen(ctx, owner.ID); err != nil || open {
+			t.Fatalf("with a new passkey, open = %v, %v", open, err)
+		}
+		if _, err := f.st.GetSecondStepReset(ctx, owner.ID); err == nil {
+			t.Fatal("the reset is still recorded after a passkey was added")
+		}
+		if err := f.svc.DeletePasskey(ctx, owner.ID, added.ID, accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
+		if open, err := f.svc.ResetOpen(ctx, owner.ID); err != nil || open {
+			t.Fatalf("with the new passkey removed, open = %v, %v", open, err)
+		}
+	})
+}
+
+// registerPasskey adds a passkey the way a browser does, through the
+// registration ceremony, as a software authenticator with no attestation.
+func registerPasskey(t *testing.T, f *fixture, u store.User, name string) store.Passkey {
+	t.Helper()
+	ctx := context.Background()
+	c, err := f.svc.BeginPasskeyRegistration(ctx, u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	options, ok := c.Options.(*protocol.CredentialCreation)
+	if !ok {
+		t.Fatalf("options = %T", c.Options)
+	}
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, err := key.PublicKey.ECDH()
+	if err != nil {
+		t.Fatal(err)
+	}
+	point := pub.Bytes() // 0x04, X, Y
+	credID := []byte(uuid.NewString())[:16]
+
+	// CBOR, by hand: the COSE key (EC2, ES256, P-256, x, y), then the
+	// attestation object.
+	cose := []byte{0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21}
+	cose = append(append(cose, cborBytes(point[1:33])...), 0x22)
+	cose = append(cose, cborBytes(point[33:])...)
+	rp := sha256.Sum256([]byte(options.Response.RelyingParty.ID))
+	auth := append([]byte{}, rp[:]...)
+	auth = append(auth, 0x45, 0, 0, 0, 0)    // user present and verified, attested data; count 0
+	auth = append(auth, make([]byte, 16)...) // no AAGUID
+	auth = append(auth, 0, byte(len(credID)))
+	auth = append(append(auth, credID...), cose...)
+	att := []byte{0xa3, 0x63, 'f', 'm', 't', 0x64, 'n', 'o', 'n', 'e', 0x67, 'a', 't', 't', 'S', 't', 'm', 't', 0xa0,
+		0x68, 'a', 'u', 't', 'h', 'D', 'a', 't', 'a'}
+	att = append(att, cborBytes(auth)...)
+
+	client, err := json.Marshal(map[string]string{
+		"type":      "webauthn.create",
+		"challenge": base64.RawURLEncoding.EncodeToString(options.Response.Challenge),
+		"origin":    "http://localhost:8080",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b64 := base64.RawURLEncoding.EncodeToString
+	response, err := json.Marshal(map[string]any{
+		"id": b64(credID), "rawId": b64(credID), "type": "public-key",
+		"response": map[string]any{"clientDataJSON": b64(client), "attestationObject": b64(att), "transports": []string{"internal"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, err := f.svc.FinishPasskeyRegistration(ctx, u, c.ID, response, name, accounts.Client{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k
+}
+
+// cborBytes is a CBOR byte string of b.
+func cborBytes(b []byte) []byte {
+	switch {
+	case len(b) < 24:
+		return append([]byte{0x40 | byte(len(b))}, b...)
+	case len(b) < 256:
+		return append([]byte{0x58, byte(len(b))}, b...)
+	}
+	return append([]byte{0x59, byte(len(b) >> 8), byte(len(b))}, b...)
 }
 
 // The client secret goes only to a token endpoint on the issuer's host or

@@ -216,8 +216,8 @@
 		Reset removes someone's authenticator apps, security keys and recovery codes, for a lost phone.
 		Their passkeys stay, unless you choose Remove their passkeys too, and still sign in on their
 		own; until they set up a new second step or add a passkey, an email link signs them in without
-		one and lets them set one up. It's written to both of your security logs. Someone locked out of
-		every admin account can run
+		one and lets them set one up, for the days the rule gives them (14 if it asks nothing of them).
+		It's written to both of your security logs. Someone locked out of every admin account can run
 		<code>mila user reset-second-step</code> at the server.
 	</p>
 </section>

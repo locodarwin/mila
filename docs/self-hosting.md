@@ -272,7 +272,7 @@ docker compose exec mila mila user reset-second-step you@example.com
 docker compose exec mila mila user reset-second-step you@example.com --remove-passkeys
 ```
 
-That takes away their authenticator apps, security keys and recovery codes. Until they set up a new second step or add a passkey, an email link alone signs them in, even where a passkey stood for the second step, and lets them set up a new one or remove an old passkey without a passkey sign-in first. Settings, Admin, Sign-in's Reset has the same choice, Remove their passkeys too. Their passkeys stay and still sign in on their own; add `--remove-passkeys` when the lost device held one, and those go too. It works with Mila running, goes in their security log, and emails them. If this Mila requires a second step, their days to set one up begin again from the reset.
+That takes away their authenticator apps, security keys and recovery codes. Until they set up a new second step or add a passkey, an email link alone signs them in, even where a passkey stood for the second step, and lets them set up a new one or remove an old passkey without a passkey sign-in first. Settings, Admin, Sign-in's Reset has the same choice, Remove their passkeys too. Their passkeys stay and still sign in on their own; add `--remove-passkeys` when the lost device held one, and those go too. It works with Mila running, goes in their security log, and emails them. If this Mila requires a second step, their days to set one up begin again from the reset, and the email link works without a second step for those days; otherwise for 14 days. After that their passkeys count as a second step again.
 
 ## Signing in with your organization
 

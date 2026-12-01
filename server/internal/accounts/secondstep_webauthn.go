@@ -127,7 +127,7 @@ func (s *Service) FinishKeyRegistration(ctx context.Context, user store.User, ce
 	var codes []string
 	var ev SecurityEvent
 	err = s.st.InTx(ctx, func(q store.Queries) error {
-		h, err := heldBy(ctx, q, user.ID)
+		h, err := s.heldBy(ctx, q, user.ID)
 		if err != nil {
 			return err
 		}

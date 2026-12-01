@@ -35,7 +35,7 @@ func resetSecondStep(args []string, out io.Writer) error {
 		}
 		var b strings.Builder
 		fmt.Fprintf(&b, "Reset the second step of %s (%s): their authenticator apps, security keys and recovery codes are gone.", printable(u.Name), printable(u.Email))
-		b.WriteString(" Until they set up a new second step or add a passkey, an email link signs them in without one; if this Mila requires one, their days to set it up begin now.")
+		b.WriteString(" Until they set up a new second step or add a passkey, an email link signs them in without one, for their days to set one up if this Mila requires one (those begin now), otherwise for 14 days.")
 		switch {
 		case removePasskeys && keys == 1:
 			b.WriteString(" Their passkey was removed too.")

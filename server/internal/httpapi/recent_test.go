@@ -137,8 +137,8 @@ func TestRemovingAPasskeyNeedsARecentSignIn(t *testing.T) {
 
 // After a reset, a recent email link is enough to set up a second step or
 // a passkey, and to remove a passkey from before (the lost device's), while
-// the person has passkeys from before; nothing else it guards loosens.
-// Reset can take the passkeys too.
+// the person has passkeys from before, for the reset's days; nothing else
+// it guards loosens. Reset can take the passkeys too.
 func TestAResetLetsAnEmailLinkSetUp(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		s := newServerOn(t, d)
@@ -154,7 +154,7 @@ func TestAResetLetsAnEmailLinkSetUp(t *testing.T) {
 		addPasskey := func(id string) {
 			t.Helper()
 			exec("INSERT INTO passkeys (id, user_id, credential_id, credential, name, created_at) VALUES (?, ?, ?, '{}', 'Lost phone', ?)",
-				id, me["id"], []byte(id), time.Now().Add(-time.Hour).UTC())
+				id, me["id"], []byte(id), time.Now().Add(-30*24*time.Hour).UTC())
 		}
 		addPasskey("pk")
 		emailLink := func() {
@@ -200,6 +200,14 @@ func TestAResetLetsAnEmailLinkSetUp(t *testing.T) {
 				t.Errorf("after a reset, %s = %d %v", c.path, resp.StatusCode, body)
 			}
 		}
+		// Only for its days: 14, where no second step is required.
+		exec("UPDATE second_step_resets SET reset_at = ?", time.Now().Add(-15*24*time.Hour).UTC())
+		for _, c := range setup {
+			if resp, body := owner.do(c.method, c.path, nil); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
+				t.Errorf("15 days after a reset, %s = %d %v", c.path, resp.StatusCode, body)
+			}
+		}
+		exec("UPDATE second_step_resets SET reset_at = ?", time.Now().Add(-13*24*time.Hour).UTC())
 		if resp, body := owner.do("DELETE", "/me/passkeys/pk", nil); resp.StatusCode != 204 {
 			t.Fatalf("removing the lost phone's passkey = %d %v", resp.StatusCode, body)
 		}

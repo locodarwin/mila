@@ -36,7 +36,7 @@ type SecondStepStatus struct {
 
 // SecondStepStatus reads a person's second step.
 func (s *Service) SecondStepStatus(ctx context.Context, user store.User) (SecondStepStatus, error) {
-	h, err := heldBy(ctx, s.st, user.ID)
+	h, err := s.heldBy(ctx, s.st, user.ID)
 	if err != nil {
 		return SecondStepStatus{}, err
 	}
@@ -179,7 +179,7 @@ func (s *Service) FinishAppSetup(ctx context.Context, user store.User, setupID, 
 		} else if err != nil {
 			return err
 		}
-		h, err := heldBy(ctx, q, user.ID)
+		h, err := s.heldBy(ctx, q, user.ID)
 		if err != nil {
 			return err
 		}
@@ -275,7 +275,7 @@ func (s *Service) DeleteSecondStep(ctx context.Context, user store.User, id stri
 	var gone SecondStep
 	off := false
 	err := s.st.InTx(ctx, func(q store.Queries) error {
-		h, err := heldBy(ctx, q, user.ID)
+		h, err := s.heldBy(ctx, q, user.ID)
 		if err != nil {
 			return err
 		}
@@ -331,7 +331,7 @@ func (s *Service) DeleteSecondStep(ctx context.Context, user store.User, id stri
 func (s *Service) MakeRecoveryCodes(ctx context.Context, user store.User, c Client) ([]string, error) {
 	var codes []string
 	err := s.st.InTx(ctx, func(q store.Queries) error {
-		h, err := heldBy(ctx, q, user.ID)
+		h, err := s.heldBy(ctx, q, user.ID)
 		if err != nil {
 			return err
 		}

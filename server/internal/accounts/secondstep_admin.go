@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -73,7 +74,7 @@ func (s *Service) SetSecondStepRule(ctx context.Context, adminID string, rule Se
 				if !rule.appliesTo(u) || was.Who != RequireNobody && was.appliesTo(u) {
 					continue
 				}
-				h, err := heldBy(ctx, q, u.ID)
+				h, err := s.heldBy(ctx, q, u.ID)
 				if err != nil {
 					return err
 				}
@@ -185,7 +186,7 @@ func (s *Service) SecondStepPeople(ctx context.Context, adminID string) ([]Secon
 	for _, u := range users {
 		p := SecondStepPerson{User: u, Kinds: kinds[u.ID], RecoveryLeft: codes[u.ID], Required: rule.appliesTo(u),
 			Organization: atDomain(u.Email, rule.orgDomains)}
-		h, err := heldBy(ctx, s.st, u.ID)
+		h, err := s.heldBy(ctx, s.st, u.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -210,9 +211,10 @@ func (s *Service) SecondStepPeople(ctx context.Context, adminID string) ([]Secon
 // recovery codes, as an admin, for a lost phone: they sign in by email link
 // and set one up again, with their days to do it begun again if this Mila
 // requires one. Their passkeys stay, and still sign in on their own, but
-// until they set up a new second step or add a passkey, an email link asks
-// for none; with removePasskeys, for a lost device that held one, they go
-// too. It goes in both people's security logs, and they are emailed.
+// for the reset's days (resetDays), or until they set up a new second step
+// or add a passkey, an email link asks for none; with removePasskeys, for a
+// lost device that held one, they go too. It goes in both people's security
+// logs, and they are emailed.
 func (s *Service) ResetSecondStep(ctx context.Context, adminID, targetID string, removePasskeys bool, c Client) (store.User, error) {
 	var target store.User
 	var actor store.User
@@ -285,11 +287,11 @@ func liveUser(ctx context.Context, q store.Queries, id string) (store.User, erro
 
 // resetSecondStep takes away a person's second step and recovery codes, and
 // any stage between an email link and a second step they are at, noting
-// each in their log, and notes the time: until they set up a new second
-// step or add a passkey, an email link asks for none, so passkeys from
-// before (perhaps on the lost phone) can't hold them at the step. Their
-// days to set one up begin again. With removePasskeys their passkeys go
-// too. It says how many passkeys they have, or had.
+// each in their log, and notes the time: for the reset's days, or until
+// they set up a new second step or add a passkey, an email link asks for
+// none, so passkeys from before (perhaps on the lost phone) can't hold them
+// at the step. Their days to set one up begin again. With removePasskeys
+// their passkeys go too. It says how many passkeys they have, or had.
 func (s *Service) resetSecondStep(ctx context.Context, q store.Queries, target store.User, method, by string, c Client, removePasskeys bool) (int, error) {
 	steps, err := q.ListSecondSteps(ctx, target.ID)
 	if err != nil {
@@ -331,21 +333,17 @@ func (s *Service) resetSecondStep(ctx context.Context, q store.Queries, target s
 	return len(keys), err
 }
 
-// ResetOpen says whether someone's second step was reset and they have set
-// up nothing since: no second step, and no passkey added after it. Their
-// email link then counts as recent enough to set one up, or to remove a
-// passkey from the lost device, though they have passkeys from before.
+// ResetOpen says whether someone's second step was reset, within its days
+// (resetDays), and they have set up nothing since: no second step, and no
+// passkey added after it. Their email link then counts as recent enough to
+// set one up, or to remove a passkey from the lost device, though they have
+// passkeys from before.
 func (s *Service) ResetOpen(ctx context.Context, userID string) (bool, error) {
-	h, err := heldBy(ctx, s.st, userID)
+	h, err := s.heldBy(ctx, s.st, userID)
 	if err != nil {
 		return false, err
 	}
-	if _, err := s.st.GetSecondStepReset(ctx, userID); errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	} else if err != nil {
-		return false, err
-	}
-	return !h.meets(), nil
+	return h.reset && !h.meets(), nil
 }
 
 // tellReset emails someone that their second step was reset; removed is
@@ -360,10 +358,18 @@ func (s *Service) tellReset(ctx context.Context, u store.User, who string, remov
 	case removed == 0:
 		passkeys = ""
 	}
+	open := "Until you set up a new second step or add a passkey"
+	if days, err := s.resetDays(ctx, s.st, u); err != nil {
+		s.log.Warn("reading the second step rule for a reset's email", "err", err)
+	} else if days == 1 {
+		open = "For the next day, or until you set up a new second step or add a passkey"
+	} else {
+		open = fmt.Sprintf("For the next %d days, or until you set up a new second step or add a passkey", days)
+	}
 	s.tell(ctx, mailer.Message{
 		To:      u.Email,
 		Subject: "Your second step for Mila was reset",
-		Text: "Hi " + u.Name + ",\n\n" + who + " reset your second step: your authenticator apps, security keys and recovery codes no longer sign you in. Until you set up a new second step or add a passkey, an email link signs you in without one." + passkeys + "\n\n" +
+		Text: "Hi " + u.Name + ",\n\n" + who + " reset your second step: your authenticator apps, security keys and recovery codes no longer sign you in. " + open + ", an email link signs you in without one." + passkeys + "\n\n" +
 			"Set a second step up again in Settings, Security:\n\n" + s.cfg.BaseURL + "/settings/security\n\nIf you did not ask for this, tell an admin of your Mila.\n",
 	})
 }
@@ -406,7 +412,7 @@ func (s *Service) RemindSecondStep(ctx context.Context, adminID, targetID string
 		if err != nil {
 			return err
 		}
-		h, err := heldBy(ctx, q, target.ID)
+		h, err := s.heldBy(ctx, q, target.ID)
 		if err != nil {
 			return err
 		}

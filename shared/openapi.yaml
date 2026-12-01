@@ -3145,9 +3145,10 @@ paths:
         passkeys stay unless removePasskeys says to remove them too (for a
         lost device that held one); until they set up a new second step or
         add a passkey, an email link signs them in without one, and counts as
-        recent enough to set one up or remove a passkey. In both people's
-        security logs; the person is emailed. Needs a sign-in from the last
-        ten minutes (403 sign_in_again).
+        recent enough to set one up or remove a passkey, for their days to set
+        one up where a second step is required of them, otherwise for 14 days.
+        In both people's security logs; the person is emailed. Needs a
+        sign-in from the last ten minutes (403 sign_in_again).
       parameters:
         - { $ref: "#/components/parameters/UserId" }
       requestBody:
