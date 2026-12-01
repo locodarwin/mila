@@ -106,7 +106,7 @@ test-pg:
 	$(CONTAINER) rm -f $(PG_NAME) >/dev/null 2>&1 || true
 	$(CONTAINER) run -d --rm --name $(PG_NAME) -p 127.0.0.1:$(PG_PORT):5432 \
 		-e POSTGRES_USER=mila -e POSTGRES_PASSWORD=mila -e POSTGRES_DB=mila \
-		docker.io/library/postgres:17-alpine >/dev/null
+		docker.io/library/postgres:17-alpine -c max_locks_per_transaction=256 >/dev/null
 	@until $(CONTAINER) exec $(PG_NAME) pg_isready -U mila >/dev/null 2>&1; do sleep 0.5; done
 	cd server && MILA_TEST_REQUIRE_POSTGRES=1 MILA_TEST_POSTGRES_URL='$(PG_URL)' go test -count=1 ./...; \
 		status=$$?; $(CONTAINER) rm -f $(PG_NAME) >/dev/null; exit $$status
@@ -130,7 +130,7 @@ budgets-go:
 	$(CONTAINER) rm -f $(PG_NAME) >/dev/null 2>&1 || true
 	$(CONTAINER) run -d --rm --name $(PG_NAME) -p 127.0.0.1:$(PG_PORT):5432 \
 		-e POSTGRES_USER=mila -e POSTGRES_PASSWORD=mila -e POSTGRES_DB=mila \
-		docker.io/library/postgres:17-alpine >/dev/null
+		docker.io/library/postgres:17-alpine -c max_locks_per_transaction=256 >/dev/null
 	@until $(CONTAINER) exec $(PG_NAME) pg_isready -U mila >/dev/null 2>&1; do sleep 0.5; done
 	cd server && MILA_BUDGETS=1 MILA_TEST_REQUIRE_POSTGRES=1 MILA_TEST_POSTGRES_URL='$(PG_URL)' \
 		go test -count=1 -run TestBudgets -v ./internal/httpapi/; \
