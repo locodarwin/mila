@@ -74,6 +74,9 @@ const HAND: [string, string][] = [
 	['nested quote', '> outer\n>\n> > inner'],
 	['code block', '```js\nconst a = 1;\nconsole.log(a);\n```'],
 	['code block without a language', '```\nplain\n  indented\n```'],
+	// Only the first word of the info string, and only a plain name, is a language.
+	['code block with words after its language', '```js title="a.js" confetti\nx\n```'],
+	['code block with no plain language', '```x}{y\nx\n```'],
 	[
 		'diagram',
 		'```mermaid\nflowchart LR\n  accTitle: Request flow\n  A[Request] --> B{Approved?}\n  B -- Yes --> C[Start work]\n```'

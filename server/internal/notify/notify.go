@@ -46,6 +46,7 @@ const (
 type Tasks interface {
 	Task(ctx context.Context, taskID string) (syncer.TaskBrief, bool, error)
 	Thread(ctx context.Context, threadID string) (syncer.ThreadBrief, bool, error)
+	Page(ctx context.Context, pageID string) (syncer.PageBrief, bool, error)
 	ThreadPeople(ctx context.Context, threadID string) ([]string, error)
 	SeesProject(ctx context.Context, userID, workspaceID, projectID string) (bool, error)
 	DueTasks(ctx context.Context, userID, through string) ([]syncer.TaskBrief, error)
@@ -465,7 +466,7 @@ func (s *Service) Applied(ctx context.Context, q store.Queries, a syncer.Applied
 			c.Kind = "comment"
 		case slices.Contains(a.Accepted, "body"):
 			c.Kind, c.Previous = "comment_edited", str(a.Before, "body")
-			if len(newMentions(c.Body, c.Previous)) == 0 {
+			if len(newMentions(c.Body, c.Previous, a.Entity == "comment")) == 0 {
 				return nil
 			}
 		default:
@@ -540,11 +541,11 @@ func (s *Service) handleChange(ctx context.Context, payload []byte) error {
 		n.Batch = c.Batch
 		out = append(out, n)
 	case "comment", "comment_edited":
-		mentioned := newMentions(c.Body, c.Previous)
-		excerpt := Excerpt(c.Body, 200)
+		mentioned := newMentions(c.Body, c.Previous, true)
+		excerpt := s.excerpts(ctx, c.WorkspaceID, c.Body)
 		for _, id := range mentioned {
 			n := base
-			n.UserID, n.Kind, n.Title, n.Body = id, Mention, actor+" mentioned you in "+task.Title, excerpt
+			n.UserID, n.Kind, n.Title, n.Body = id, Mention, actor+" mentioned you in "+task.Title, excerpt(id)
 			out = append(out, n)
 		}
 		if c.Kind == "comment" {
@@ -556,7 +557,7 @@ func (s *Service) handleChange(ctx context.Context, payload []byte) error {
 				}
 				seen[id] = true
 				n := base
-				n.UserID, n.Kind, n.Title, n.Body = id, Comment, actor+" commented on "+task.Title, excerpt
+				n.UserID, n.Kind, n.Title, n.Body = id, Comment, actor+" commented on "+task.Title, excerpt(id)
 				out = append(out, n)
 			}
 		}
@@ -574,12 +575,12 @@ func (s *Service) threadChanged(ctx context.Context, c change) error {
 	}
 	actor := s.nameOf(ctx, c.ActorID)
 	base := Notice{WorkspaceID: c.WorkspaceID, Thread: &thread, ActorID: c.ActorID}
-	mentioned := newMentions(c.Body, c.Previous)
-	excerpt := Excerpt(c.Body, 200)
+	mentioned := newMentions(c.Body, c.Previous, false)
+	excerpt := s.excerpts(ctx, c.WorkspaceID, c.Body)
 	var out []Notice
 	for _, id := range mentioned {
 		n := base
-		n.UserID, n.Kind, n.Title, n.Body = id, Mention, actor+" mentioned you in "+thread.PageTitle, excerpt
+		n.UserID, n.Kind, n.Title, n.Body = id, Mention, actor+" mentioned you in "+thread.PageTitle, excerpt(id)
 		out = append(out, n)
 	}
 	if c.Kind == "comment" {
@@ -592,7 +593,7 @@ func (s *Service) threadChanged(ctx context.Context, c change) error {
 				continue
 			}
 			n := base
-			n.UserID, n.Kind, n.Title, n.Body = id, PageComment, actor+" commented on "+thread.PageTitle, excerpt
+			n.UserID, n.Kind, n.Title, n.Body = id, PageComment, actor+" commented on "+thread.PageTitle, excerpt(id)
 			out = append(out, n)
 		}
 	}
@@ -701,10 +702,14 @@ func (s *Service) InviteAccepted(ctx context.Context, workspaceID, inviterID, us
 var mentionPattern = regexp.MustCompile(`@\[([^\]\n]{1,100})\]\(user:([A-Za-z0-9-]{1,64})\)`)
 
 // referencePattern is how a comment stores a task or page it refers to: a
-// Markdown link to an address in the app (web/src/lib/mentions.ts).
-var referencePattern = regexp.MustCompile(`\[([^\]\n]{1,200})\]\(/[^)\s]*\)`)
+// Markdown link to an address in the app (web/src/lib/mentions.ts), its words
+// in group 1 and the address in group 2. A task's comment stores only "task"
+// or "page" for words; one from before, and a page's, the title it was sent with.
+var referencePattern = regexp.MustCompile(`\[([^\]\n]{1,200})\]\((/[^)\s]*)\)`)
 
-// Mentions lists the users a comment mentions, each once, in order.
+// Mentions lists the users a comment mentions, each once, in order. In a
+// task's comment, which is Markdown, a mention written inside code is words
+// and tells nobody (MarkdownMentions).
 func Mentions(body string) []string {
 	var ids []string
 	for _, m := range mentionPattern.FindAllStringSubmatch(body, -1) {
@@ -715,11 +720,23 @@ func Mentions(body string) []string {
 	return ids
 }
 
-// newMentions are the users body mentions that previous did not.
-func newMentions(body, previous string) []string {
-	before := Mentions(previous)
+// MarkdownMentions lists the users a task's comment mentions, each once, in
+// order, leaving out its code blocks and code spans, which show what is
+// written in them as it is.
+func MarkdownMentions(body string) []string {
+	return Mentions(withoutCode(body))
+}
+
+// newMentions are the users body mentions that previous did not; markdown
+// says the comment is a task's.
+func newMentions(body, previous string, markdown bool) []string {
+	mentions := Mentions
+	if markdown {
+		mentions = MarkdownMentions
+	}
+	before := mentions(previous)
 	var out []string
-	for _, id := range Mentions(body) {
+	for _, id := range mentions(body) {
 		if !slices.Contains(before, id) {
 			out = append(out, id)
 		}
@@ -727,12 +744,95 @@ func newMentions(body, previous string) []string {
 	return out
 }
 
+// codeFence is a line that opens or closes a code block: its quote marks,
+// the fence, and what follows it.
+var codeFence = regexp.MustCompile("^(?:[ \t]*>)*[ \t]*(`{3,}|~{3,})(.*)$")
+
+// withoutCode is a comment's Markdown with its fenced code blocks taken out,
+// as CommonMark closes them (the same mark, at least as long, nothing after
+// it), and its code spans (a run of backticks to the next run as long).
+func withoutCode(body string) string {
+	lines := strings.Split(body, "\n")
+	kept := make([]string, 0, len(lines))
+	open := ""
+	for _, line := range lines {
+		m := codeFence.FindStringSubmatch(line)
+		if open != "" {
+			if m != nil && m[1][0] == open[0] && len(m[1]) >= len(open) && strings.TrimSpace(m[2]) == "" {
+				open = ""
+			}
+			kept = append(kept, "")
+			continue
+		}
+		if m != nil && (m[1][0] != '`' || !strings.Contains(m[2], "`")) {
+			open = m[1]
+			kept = append(kept, "")
+			continue
+		}
+		kept = append(kept, line)
+	}
+	text := strings.Join(kept, "\n")
+	var b strings.Builder
+	for i := 0; i < len(text); {
+		if text[i] != '`' {
+			b.WriteByte(text[i])
+			i++
+			continue
+		}
+		n := 0
+		for i+n < len(text) && text[i+n] == '`' {
+			n++
+		}
+		// An escaped backtick, or a run with no run as long to close it, is words.
+		if i > 0 && text[i-1] == '\\' {
+			b.WriteString(text[i : i+n])
+			i += n
+			continue
+		}
+		end := closingRun(text, i+n, n)
+		if end < 0 {
+			b.WriteString(text[i : i+n])
+			i += n
+			continue
+		}
+		b.WriteByte(' ')
+		i = end + n
+	}
+	return b.String()
+}
+
+// closingRun is where the next run of exactly n backticks from i starts, or -1.
+func closingRun(text string, i, n int) int {
+	for i < len(text) {
+		if text[i] != '`' {
+			i++
+			continue
+		}
+		j := i
+		for j < len(text) && text[j] == '`' {
+			j++
+		}
+		if j-i == n {
+			return i
+		}
+		i = j
+	}
+	return -1
+}
+
 // Excerpt is a comment as one short line of plain words, for a notification
-// or its email: mentions as @Name, a reference as its words and a link as its
-// words and address, the Markdown's marks left out (see plainComment), white
-// space collapsed, cut at max characters.
+// or its email: mentions as @Name, a reference to a task or page as "a task"
+// or "a page" (the title only goes to those who may see it, Service.excerpts)
+// and a link as its words and address, the Markdown's marks left out (see
+// plainComment), white space collapsed, cut at max characters.
 func Excerpt(body string, max int) string {
-	text := strings.Join(strings.Fields(plainComment(body)), " ")
+	return excerpt(body, max, nil)
+}
+
+// excerpt is Excerpt with the words for each reference from title, given its
+// address; nil gives "a task" or "a page".
+func excerpt(body string, max int, title func(href string) string) string {
+	text := strings.Join(strings.Fields(plainComment(body, title)), " ")
 	if utf8.RuneCountInString(text) <= max {
 		return text
 	}
@@ -762,7 +862,7 @@ var (
 // blocks, bold, italic, struck and code words, links, escapes and entities)
 // without the marks that show it, a checklist's boxes as ☐ and ☑ and a
 // bullet as •. Line breaks stay; Excerpt collapses them.
-func plainComment(body string) string {
+func plainComment(body string, title func(href string) string) string {
 	lines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
 	out := make([]string, 0, len(lines))
 	fence := ""
@@ -798,7 +898,18 @@ func plainComment(body string) string {
 		}
 		line = hardBreakPattern.ReplaceAllString(line, "")
 		line = mentionPattern.ReplaceAllString(line, "@$1")
-		line = referencePattern.ReplaceAllString(line, "$1")
+		line = referencePattern.ReplaceAllStringFunc(line, func(s string) string {
+			m := referencePattern.FindStringSubmatch(s)
+			kind := referenceKind(m[2])
+			switch {
+			case kind == "":
+				return m[1] // a path of the app that is no task or page: its words
+			case title != nil:
+				return title(m[2])
+			default:
+				return "a " + kind
+			}
+		})
 		line = linkPattern.ReplaceAllStringFunc(line, func(s string) string {
 			m := linkPattern.FindStringSubmatch(s)
 			words, address := unescape(m[1]), m[2]
@@ -814,6 +925,56 @@ func plainComment(body string) string {
 		out = append(out, unescape(line))
 	}
 	return strings.Join(out, "\n")
+}
+
+// referenceKind is "task" or "page" for an address of one in the app, as a
+// reference stores it, and "" for any other.
+func referenceKind(href string) string {
+	if syncer.LinkTarget(href) == "" {
+		return ""
+	}
+	if u, err := url.Parse(href); err == nil && u.Query().Get("page") != "" &&
+		(u.Path == "/wiki" || strings.HasPrefix(u.Path, "/projects/")) {
+		return "page"
+	}
+	return "task"
+}
+
+// excerpts gives a comment's excerpt for each person told: a task or page it
+// refers to shows its title now to those who may see it, and as "a task" or
+// "a page" to anyone else, as the app shows it. Each is looked up once.
+func (s *Service) excerpts(ctx context.Context, workspaceID, body string) func(userID string) string {
+	type target struct {
+		title, projectID string
+		ok               bool
+	}
+	found := map[string]target{}
+	look := func(href string) target {
+		if t, seen := found[href]; seen {
+			return t
+		}
+		var t target
+		id := syncer.LinkTarget(href)
+		if referenceKind(href) == "page" {
+			if p, ok, err := s.tasks.Page(ctx, id); err == nil && ok && !p.Deleted && p.WorkspaceID == workspaceID {
+				t = target{p.Title, p.ProjectID, true}
+			}
+		} else if tb, ok, err := s.tasks.Task(ctx, id); err == nil && ok && !tb.Deleted && tb.WorkspaceID == workspaceID {
+			t = target{tb.Title, tb.ProjectID, true}
+		}
+		found[href] = t
+		return t
+	}
+	return func(userID string) string {
+		return excerpt(body, 200, func(href string) string {
+			if t := look(href); t.ok {
+				if sees, err := s.tasks.SeesProject(ctx, userID, workspaceID, t.projectID); err == nil && sees {
+					return t.title
+				}
+			}
+			return "a " + referenceKind(href)
+		})
+	}
 }
 
 // unescape takes out Markdown's backslashes and HTML's entities.

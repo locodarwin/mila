@@ -25,6 +25,10 @@
 		people: Person[];
 		/** What `/task` and `/wiki` find. */
 		references: ReferenceSource;
+		/** A task or page's title now, if this person can open it: what a reference shows. */
+		titleOf?: (target: { kind: 'page' | 'task'; id: string }) => string | undefined;
+		/** A page's heading now, by the slug a link to it ends with. */
+		sectionOf?: (pageId: string, slug: string) => string | undefined;
 		autofocus?: boolean;
 		/** Whether the box holds nothing, once it has drawn. */
 		empty?: boolean;
@@ -40,6 +44,8 @@
 		placeholder = '',
 		people,
 		references,
+		titleOf = () => undefined,
+		sectionOf,
 		autofocus = false,
 		// eslint-disable-next-line no-useless-assignment -- read by the parent, through bind:empty
 		empty = $bindable(true),
@@ -54,12 +60,32 @@
 	let tools = $state<DocToolsApi>();
 	let version = $state(0);
 	let focused = $state(false);
-	let serialize: ((doc: ReturnType<Editor['getJSON']>) => string) | null = null;
+	let lib: typeof import('../../docs/comments') | undefined;
+
+	/**
+	 * The box's document as a comment stores it: names typed out in full made
+	 * mentions, and references without their titles.
+	 */
+	function stored() {
+		if (!editor || editor.isDestroyed || editor.isEmpty || !lib) return null;
+		return lib.storeReferences(
+			lib.mentionTyped(
+				editor.getJSON(),
+				untrack(() => people)
+			)
+		);
+	}
 
 	/** The comment as Markdown, as it is stored; empty for an empty box. */
 	export function markdown(): string {
-		if (!editor || editor.isDestroyed || editor.isEmpty || !serialize) return '';
-		return serialize(editor.getJSON());
+		const doc = stored();
+		return doc && lib ? lib.serializeComment(doc) : '';
+	}
+
+	/** Whether the box says what a stored comment says, so that saving it would change nothing. */
+	export function unchanged(body: string): boolean {
+		const doc = stored();
+		return !!doc && !!lib && lib.sameComment(doc, lib.parseComment(body));
 	}
 
 	/** Empties the box, ready for the next comment. */
@@ -82,55 +108,59 @@
 			import('@tiptap/extensions'),
 			import('../../docs/comments'),
 			import('../doc/DocTools.svelte')
-		]).then(
-			([
-				{ Editor },
-				{ Markdown },
-				{ Placeholder },
-				{ commentExtensions, commentMarked, serializeComment },
-				{ default: DocTools }
-			]) => {
-				if (destroyed) return;
-				serialize = serializeComment;
-				made = editor = new Editor({
-					element: el,
-					extensions: [
-						...commentExtensions(),
-						Markdown.configure({ marked: commentMarked() }),
-						Placeholder.configure({ placeholder: untrack(() => placeholder) })
-					],
-					content: untrack(() => initial),
-					contentType: 'markdown',
-					editorProps: {
-						attributes: {
-							'aria-label': untrack(() => label),
-							role: 'textbox',
-							'aria-multiline': 'true',
-							class: 'comment-body doc-text comment-text'
-						},
-						handleKeyDown: (_view, e) => {
-							if (tools?.keydown(e)) return true;
-							if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
-								e.preventDefault();
-								onsend?.();
-								return true;
-							}
-							return false;
+		]).then(([{ Editor }, { Markdown }, { Placeholder }, comments, { default: DocTools }]) => {
+			if (destroyed) return;
+			lib = comments;
+			// Read as a comment shows (its words alone when it can't be read as
+			// Markdown), its references with the titles this person may see.
+			const shown = comments.labelReferences(
+				comments.parseComment(untrack(() => initial)),
+				(target, href, words) =>
+					comments.referenceWords(
+						target,
+						href,
+						words,
+						untrack(() => titleOf),
+						untrack(() => sectionOf)
+					) ?? (target.kind === 'task' ? 'a task' : 'a page')
+			);
+			made = editor = new Editor({
+				element: el,
+				extensions: [
+					...comments.commentExtensions(),
+					Markdown.configure({ marked: comments.commentMarked() }),
+					Placeholder.configure({ placeholder: untrack(() => placeholder) })
+				],
+				content: shown,
+				editorProps: {
+					attributes: {
+						'aria-label': untrack(() => label),
+						role: 'textbox',
+						'aria-multiline': 'true',
+						class: 'comment-body doc-text comment-text'
+					},
+					handleKeyDown: (_view, e) => {
+						if (tools?.keydown(e)) return true;
+						if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+							e.preventDefault();
+							onsend?.();
+							return true;
 						}
-					},
-					onTransaction: ({ editor: ed }) => {
-						version++;
-						empty = ed.isEmpty;
-					},
-					onFocus: () => (focused = true),
-					onBlur: () => (focused = false)
-				});
-				empty = made.isEmpty;
-				Tools = DocTools as never;
-				shownEditor = made;
-				if (untrack(() => autofocus)) made.commands.focus('end');
-			}
-		);
+						return false;
+					}
+				},
+				onTransaction: ({ editor: ed }) => {
+					version++;
+					empty = ed.isEmpty;
+				},
+				onFocus: () => (focused = true),
+				onBlur: () => (focused = false)
+			});
+			empty = made.isEmpty;
+			Tools = DocTools as never;
+			shownEditor = made;
+			if (untrack(() => autofocus)) made.commands.focus('end');
+		});
 		return () => {
 			destroyed = true;
 			if (editor === made) editor = undefined;

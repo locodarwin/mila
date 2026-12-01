@@ -146,7 +146,7 @@ test('a pasted address becomes a link, and punctuation stays out of it', async (
 	page,
 	browser
 }) => {
-	const { url, mo } = await team(page, browser);
+	const { ws, url, task, mo } = await team(page, browser);
 	await mo.goto(url);
 	await box(mo).fill('See https://example.com/a?b=1, or (http://example.org/x).');
 	await send(mo).click();
@@ -159,6 +159,15 @@ test('a pasted address becomes a link, and punctuation stays out of it', async (
 		'href',
 		'http://example.org/x'
 	);
+	// A path that the browser would take to another site goes there, in a new tab.
+	const away = await apiCall(mo, 'POST', `/workspaces/${ws}/comments`, {
+		task_id: task,
+		body: 'Not ours: [away](/\\evil.example/x)'
+	});
+	expect(away.status).toBeLessThan(300);
+	const off = comments.getByRole('link', { name: 'away' });
+	await expect(off).toHaveAttribute('href', 'http://evil.example/x');
+	await expect(off).toHaveAttribute('target', '_blank');
 	// Anything but a web address stays as words.
 	await box(mo).fill('Not a link: javascript:alert(1) or ftp://example.com');
 	await send(mo).click();
@@ -258,7 +267,8 @@ test('/task refers to a task, follows its title, and opens it', async ({ page, b
 				(c: { body: string }) => c.body
 			)
 		)
-		.toContain(`[Paint the shed](/?task=${second}) comes first`);
+		// Stored without the title, which only those who can open it see.
+		.toContain(`[task](/?task=${second}) comes first`);
 
 	// A renamed task shows its new title.
 	const renamed = await apiCall(page, 'PATCH', `/workspaces/${ws}/tasks/${second}`, {
@@ -486,4 +496,16 @@ test('only who may change a comment ticks its boxes, and old comments show as th
 	await expect(own.getByRole('checkbox', { name: 'water' })).toBeEnabled();
 	await own.getByRole('checkbox', { name: 'water' }).check();
 	await expect(comments.getByRole('checkbox', { name: 'water' })).toBeChecked();
+
+	// An old comment saved with nothing changed is not written again, nor marked edited.
+	const plain = own.locator(':scope > li').nth(1);
+	await plain.getByRole('button', { name: 'Edit' }).click();
+	await expect(panel(mo).getByLabel('Edit comment')).toContainText('not bold');
+	await plain.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(plain).toContainText('<b>not bold</b> and this');
+	await expect(plain.locator('.meta')).not.toContainText('edited');
+	const bodies = await apiCall(mo, 'GET', `/workspaces/${ws}/comments?task_id=${task}`);
+	expect(bodies.body.items.map((c: { body: string }) => c.body)).toContain(
+		'Line one\nLine two\n<b>not bold</b> and *this*'
+	);
 });

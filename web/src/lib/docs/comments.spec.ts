@@ -1,6 +1,31 @@
-import type { JSONContent } from '@tiptap/core';
+import { getSchema, type JSONContent } from '@tiptap/core';
+import type { DOMOutputSpec } from '@tiptap/pm/model';
 import { describe, expect, it } from 'vitest';
-import { checkCount, parseComment, serializeComment, setCheck } from './comments';
+import {
+	checkCount,
+	commentExtensions,
+	labelReferences,
+	MAX_EMPHASIS,
+	mentionTyped,
+	parseComment,
+	referenceWords,
+	sameComment,
+	serializeComment,
+	setCheck,
+	storeReferences
+} from './comments';
+
+const schema = getSchema(commentExtensions());
+/** How a comment's first block draws, as the schema says, without a page to draw in. */
+const drawn = (body: string): DOMOutputSpec => {
+	const node = schema.nodeFromJSON(parseComment(body)).firstChild!;
+	return node.type.spec.toDOM!(node);
+};
+/** The first inline node of a comment's first block, as drawn. */
+const drawnInline = (body: string): DOMOutputSpec => {
+	const node = schema.nodeFromJSON(parseComment(body)).firstChild!.firstChild!;
+	return node.type.spec.toDOM!(node);
+};
 
 /** The nodes of a comment, top level first, as type names. */
 const types = (body: string) => (parseComment(body).content ?? []).map((n) => n.type);
@@ -144,6 +169,154 @@ describe('comments as Markdown', () => {
 		// Starred lists, nested ones too; a numbered line with a box has none.
 		expect(setCheck('- [ ] a\n  * [ ] b', 1, true)).toBe('- [ ] a\n  * [x] b');
 		expect(checkCount('1. [ ] a')).toBe(0);
-		expect(setCheck('1. [ ] a', 0, true)).toBe('1. [ ] a');
+		expect(setCheck('1. [ ] a', 0, true)).toBeNull();
+	});
+
+	it('closes a code block as CommonMark does, so the right box ticks', () => {
+		const body = '````\n```\n- [ ] fake\n````\n- [ ] real';
+		expect(checkCount(body)).toBe(1);
+		expect(setCheck(body, 0, true)).toBe('````\n```\n- [ ] fake\n````\n- [x] real');
+		// A tilde fence is not closed by backticks, nor by a fence with words after it.
+		const tildes = '~~~\n```\n- [ ] fake\n~~~ not yet\n~~~\n- [ ] real';
+		expect(setCheck(tildes, 0, true)).toBe(tildes.replace('- [ ] real', '- [x] real'));
+	});
+
+	it('refuses a tick it cannot place, and never writes the comment anew', () => {
+		// The lines and the boxes disagree: a box in a numbered item nested in a
+		// bullet is a box to the reader, which the lines do not see as one.
+		const odd = '- a\n  1. [ ] b\n- [ ] c';
+		const n = checkCount(odd);
+		const lines = (odd.match(/^\s*[-*+]\s+\[[ xX]\]/gm) ?? []).length;
+		if (n !== lines) expect(setCheck(odd, 0, true)).toBeNull();
+		expect(setCheck('- [ ] a', 3, true)).toBeNull();
+		expect(setCheck('*a '.repeat(MAX_EMPHASIS + 1) + '\n- [ ] a', 0, true)).toBeNull();
+	});
+
+	it('knows a comment saved unchanged, so it is not written again', () => {
+		const old = 'Line one\nLine two with *words*\n\n- [ ] box';
+		const again = structuredClone(parseComment(old));
+		expect(sameComment(again, parseComment(old))).toBe(true);
+		const changed = structuredClone(again);
+		changed.content![0].content![0].text = 'Line 1';
+		expect(sameComment(changed, parseComment(old))).toBe(false);
+		// A reference shown with its title in the box is the same reference.
+		const ref = 'See [Beds](/?task=0192f0a0-0000-7000-8000-000000000001)';
+		const shown = labelReferences(parseComment(ref), () => 'Raised beds');
+		expect(sameComment(shown, parseComment(ref))).toBe(true);
+	});
+
+	it("keeps only a plain name of a code block's language", () => {
+		expect(parseComment('```x confetti\nhi\n```').content![0].attrs?.language).toBe('x');
+		expect(parseComment('```x}{y\nhi\n```').content![0].attrs?.language).toBeNull();
+		// However a block came to hold one, it is drawn with a language class alone.
+		const node = schema.nodes.codeBlock.create({ language: 'x confetti' }, schema.text('hi'));
+		expect(JSON.stringify(node.type.spec.toDOM!(node))).toContain('"language-x"');
+		expect(JSON.stringify(drawn('```js\nhi\n```'))).toContain('"language-js"');
+	});
+
+	it("draws a mention's user ID as data alone, never an element's own ID", () => {
+		const spec = JSON.stringify(drawnInline('@[x](user:main) hi'));
+		expect(spec).toContain('"data-user-id":"main"');
+		expect(spec).not.toMatch(/"id":/);
+		expect(spec).not.toMatch(/"name":/);
+		// An ID that is not one is no mention when written.
+		expect(
+			serializeComment({
+				type: 'doc',
+				content: [
+					{
+						type: 'paragraph',
+						content: [{ type: 'mention', attrs: { id: 'a b"', name: 'Eve_X' } }]
+					}
+				]
+			})
+		).toBe('@Eve\\_X');
+	});
+
+	it('shows a comment with too much emphasis, or quotes too deep, as its words', () => {
+		// The slowest kind of text for the reader, just past the limit, is quick.
+		const slow = '*a '.repeat(MAX_EMPHASIS + 1);
+		const t = performance.now();
+		parseComment(slow);
+		expect(performance.now() - t).toBeLessThan(200);
+		// Past the limit, even emphasis that reads shows as the words typed.
+		const busy = '*a* '.repeat(MAX_EMPHASIS / 2 + 1);
+		expect(text(parseComment(busy)) === busy).toBe(true);
+		expect(types('*a* '.repeat(MAX_EMPHASIS / 2 - 1))).toEqual(['paragraph']);
+		expect(JSON.stringify(parseComment('*a* '.repeat(MAX_EMPHASIS / 2 - 1)))).toContain('italic');
+		const deep = '>'.repeat(20000) + ' x\nline two';
+		expect(() => parseComment(deep)).not.toThrow();
+		expect(text(parseComment(deep))).toBe('>'.repeat(20000) + ' x\nline two');
+	});
+});
+
+describe('references in comments', () => {
+	const task = '0192f0a0-0000-7000-8000-000000000001';
+	const page = '0192f0a0-0000-7000-8000-000000000002';
+	it('are stored without a title, as "task" or "page"', () => {
+		const doc = parseComment(
+			`See **[Beds](/?task=${task})** and [Guide › Soil](/wiki?page=${page}#soil), [web](https://example.com)`
+		);
+		expect(serializeComment(storeReferences(doc))).toBe(
+			`See [**task**](/?task=${task}) and [page](/wiki?page=${page}#soil), [web](https://example.com)`
+		);
+		// A path of another site is no reference.
+		const away = parseComment(`[Beds](/\\evil.example/?task=${task})`);
+		expect(serializeComment(storeReferences(away))).toContain('[Beds]');
+	});
+
+	it('show the title now, and the section it goes to, only to who can open it', () => {
+		const titleOf = (t: { id: string }) => (t.id === page ? 'Planting guide' : undefined);
+		const sectionOf = (_: string, slug: string) => (slug === 'soil' ? 'Soil' : undefined);
+		const at = { kind: 'page' as const, id: page };
+		expect(referenceWords(at, `/wiki?page=${page}#soil`, 'page', titleOf, sectionOf)).toBe(
+			'Planting guide › Soil'
+		);
+		// From before: the section it was sent with, once the heading has gone.
+		expect(referenceWords(at, `/wiki?page=${page}#gone`, 'Guide › Old', titleOf, sectionOf)).toBe(
+			'Planting guide › Old'
+		);
+		expect(
+			referenceWords({ kind: 'task', id: task }, `/?task=${task}`, 'Secret', titleOf)
+		).toBeNull();
+	});
+});
+
+describe('names typed out in full', () => {
+	const people = [
+		{ userId: 'u-dana', name: 'Dana_Lee' },
+		{ userId: 'u-bo', name: 'Bo' },
+		{ userId: 'u-sam', name: 'Sam' },
+		{ userId: 'u-sam2', name: 'Sam' }
+	];
+	const para = (...content: JSONContent[]): JSONContent => ({
+		type: 'doc',
+		content: [{ type: 'paragraph', content }]
+	});
+	it('mention whoever alone has that name, in words, before the Markdown escapes them', () => {
+		const doc = mentionTyped(
+			para({ type: 'text', text: 'Ask @Dana_Lee and @Bo, not @Sam.' }),
+			people
+		);
+		expect(serializeComment(doc)).toBe(
+			'Ask @[Dana_Lee](user:u-dana) and @[Bo](user:u-bo), not @Sam.'
+		);
+	});
+	it('never inside code', () => {
+		const doc: JSONContent = {
+			type: 'doc',
+			content: [
+				{
+					type: 'paragraph',
+					content: [{ type: 'text', text: '@Bo', marks: [{ type: 'code' }] }]
+				},
+				{ type: 'codeBlock', content: [{ type: 'text', text: '@Bo' }] }
+			]
+		};
+		expect(serializeComment(mentionTyped(doc, people))).toBe('`@Bo`\n\n```\n@Bo\n```');
+		// Nor straight after a word: an address is no mention.
+		expect(serializeComment(mentionTyped(para({ type: 'text', text: 'me@Bo' }), people))).toBe(
+			'me@Bo'
+		);
 	});
 });

@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { menu } from '../../contextMenu.svelte';
-	import { toStored } from '../../mentions';
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import { addComment, deleteComment, editComment } from '../../sync/data';
@@ -12,7 +11,7 @@
 	import { keymap } from '../../keys/keymap.svelte';
 	import Button from '../Button.svelte';
 	import Avatar from './Avatar.svelte';
-	import { referenceSource, referenceTitle } from './commentSources';
+	import { referenceSection, referenceSource, referenceTitle } from './commentSources';
 	import CommentEditor from './CommentEditor.svelte';
 	import CommentText from './CommentText.svelte';
 
@@ -32,13 +31,11 @@
 	const references = $derived(referenceSource(ws, taskId));
 	const titleOf = $derived(referenceTitle(ws));
 
-	// A name typed out in full, without picking it from the list, still
-	// mentions whoever alone has it.
-	const stored = (markdown: string) => toStored(markdown, [], people);
+	const sectionOf = $derived(referenceSection(ws));
 
 	function post(e?: Event) {
 		e?.preventDefault();
-		const body = stored(box?.markdown() ?? '');
+		const body = box?.markdown() ?? '';
 		if (!body.trim() || !me) return;
 		void addComment(ws, taskId, me, body);
 		box?.clear();
@@ -48,9 +45,12 @@
 		editing = c.id;
 	}
 
+	// Saving what was not changed writes nothing, so the comment is not marked edited.
 	function save(c: Comment) {
-		const next = stored(draftBox?.markdown() ?? '');
-		if (next.trim() && next !== c.body) void editComment(ws, c.id, next);
+		if (draftBox && !draftBox.unchanged(c.body)) {
+			const next = draftBox.markdown();
+			if (next.trim() && next !== c.body) void editComment(ws, c.id, next);
+		}
 		editing = null;
 	}
 
@@ -94,6 +94,8 @@
 						label="Edit comment"
 						{people}
 						{references}
+						{titleOf}
+						{sectionOf}
 						autofocus
 						onsend={() => save(c)}
 					/>
@@ -116,6 +118,7 @@
 						body={c.body}
 						nameOf={(id) => session.memberName(ws, id)}
 						{titleOf}
+						{sectionOf}
 						ontick={c.authorId === me ? (next) => void editComment(ws, c.id, next) : undefined}
 					/>
 					{#if c.authorId === me}

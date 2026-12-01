@@ -182,6 +182,23 @@ export function referencesToDisplay(body: string): { text: string; refs: Referen
 	return { text, refs };
 }
 
+/**
+ * A stored body with each reference's words made what it refers to now: its
+ * title for someone who can open it, "a task" or "a page" for anyone else. A
+ * task's comment stores no title (docs/comments.ts).
+ */
+export function referencesTitled(
+	body: string,
+	titleOf: (target: { kind: 'page' | 'task'; id: string }) => string | undefined
+): string {
+	return body.replace(REFERENCE, (all, _label: string, href: string) => {
+		const target = linkTarget(href);
+		if (!target) return all;
+		const title = titleOf(target) ?? (target.kind === 'task' ? 'a task' : 'a page');
+		return `[${refLabel(title)}](${href})`;
+	});
+}
+
 /** Turns the [[Title]] of each reference picked into its stored form. */
 export function referencesToStored(text: string, refs: Reference[]): string {
 	return refs.reduce(

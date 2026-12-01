@@ -9,7 +9,7 @@ import DiagramCard from '../components/doc/Diagram.svelte';
 import DrawingCard from '../components/drawing/DrawingView.svelte';
 import ReportEmbedCard from '../components/doc/ReportEmbed.svelte';
 import ViewEmbedCard from '../components/doc/ViewEmbed.svelte';
-import { editDiagram, editingIn, isDiagram, leaveDiagram } from './diagrams';
+import { editDiagram, editingIn, isDiagram, leaveDiagram, safeLanguage } from './diagrams';
 import { OPEN_FOLD } from './folds';
 
 const CHEVRON =
@@ -212,7 +212,7 @@ export function reportEmbedView(ws: string): NodeViewRenderer {
  */
 export const codeBlockView: NodeViewRenderer = ({ node, editor, getPos, decorations }) => {
 	let current = node;
-	const language = (n: typeof node) => (n.attrs.language as string | null) || null;
+	const language = (n: typeof node) => safeLanguage(n.attrs.language);
 	if (!isDiagram(node.attrs.language)) {
 		const pre = document.createElement('pre');
 		const code = document.createElement('code');

@@ -1077,6 +1077,48 @@
 			}
 		},
 		{
+			"name": "code block with words after its language",
+			"md": "```js title=\"a.js\" confetti\nx\n```",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "codeBlock",
+						"attrs": {
+							"language": "js"
+						},
+						"content": [
+							{
+								"type": "text",
+								"text": "x"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "code block with no plain language",
+			"md": "```x}{y\nx\n```",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "codeBlock",
+						"attrs": {
+							"language": null
+						},
+						"content": [
+							{
+								"type": "text",
+								"text": "x"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
 			"name": "diagram",
 			"md": "```mermaid\nflowchart LR\n  accTitle: Request flow\n  A[Request] --> B{Approved?}\n  B -- Yes --> C[Start work]\n```",
 			"json": {
@@ -9628,6 +9670,48 @@
 				]
 			},
 			"md": "```\nplain\n  indented\n```"
+		},
+		{
+			"name": "read from code block with words after its language",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "codeBlock",
+						"attrs": {
+							"language": "js"
+						},
+						"content": [
+							{
+								"type": "text",
+								"text": "x"
+							}
+						]
+					}
+				]
+			},
+			"md": "```js\nx\n```"
+		},
+		{
+			"name": "read from code block with no plain language",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "codeBlock",
+						"attrs": {
+							"language": null
+						},
+						"content": [
+							{
+								"type": "text",
+								"text": "x"
+							}
+						]
+					}
+				]
+			},
+			"md": "```\nx\n```"
 		},
 		{
 			"name": "read from diagram",

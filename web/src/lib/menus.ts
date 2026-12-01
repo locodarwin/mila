@@ -8,7 +8,7 @@ import { resolve } from '$app/paths';
 import { copyText } from './clipboard';
 import { canCopyFrom, COPY_LABEL, copyHref } from './copyTo';
 import type { MenuItem, MenuSpec } from './contextMenu.svelte';
-import { referencesToDisplay, toDisplay } from './mentions';
+import { referencesTitled, referencesToDisplay, toDisplay } from './mentions';
 import { intents } from './intents.svelte';
 import type { CommandId } from './keys/commands';
 import {
@@ -546,7 +546,9 @@ export function commentMenu(
 			id: 'copy',
 			label: 'Copy text',
 			run: async () => {
-				if (await copyText(toDisplay(referencesToDisplay(c.body).text).text))
+				const { referenceTitle } = await import('./components/task/commentSources');
+				const titled = referencesTitled(c.body, referenceTitle(ws));
+				if (await copyText(toDisplay(referencesToDisplay(titled).text).text))
 					toasts.show('Comment copied');
 			}
 		},

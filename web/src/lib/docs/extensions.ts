@@ -28,6 +28,7 @@ import {
 	imageMarkers
 } from './formatting';
 import { common, createLowlight } from 'lowlight';
+import { safeLanguage } from './diagrams';
 
 /** GitHub's boxes, `> [!NOTE]` and the rest, in the order the menu offers them. */
 export const CALLOUT_KINDS = ['note', 'tip', 'important', 'warning', 'caution'] as const;
@@ -175,6 +176,24 @@ const SizedImage = Image.extend({
 /** Code blocks highlighted in the languages highlight.js counts as common. */
 export const lowlight = createLowlight(common);
 
+/**
+ * Code blocks whose language is only ever a plain name (safeLanguage): read so
+ * from a fence, as the server reads it, and drawn so, whatever a document holds.
+ */
+export const SafeCodeBlock = CodeBlockLowlight.extend({
+	parseMarkdown(token, helpers) {
+		const node = this.parent!(token, helpers) as JSONContent;
+		return { ...node, attrs: { ...node.attrs, language: safeLanguage(token.lang) } };
+	},
+	renderHTML(props) {
+		const { node } = props;
+		const language = safeLanguage(node.attrs.language);
+		if (language === node.attrs.language) return this.parent!(props);
+		const safe = node.type.create({ ...node.attrs, language }, node.content, node.marks);
+		return this.parent!({ ...props, node: safe });
+	}
+}).configure({ lowlight });
+
 // A link's class, target and rel are the app's alone. A hand-made update could
 // set them to anything, and a class of the app's own styles could make a link
 // cover the page; the document keeps whatever it holds, and it is drawn so.
@@ -232,7 +251,7 @@ export function docExtensions(
 		}),
 		SafeLink.configure({ openOnClick: false }),
 		Paragraph,
-		CodeBlockLowlight.configure({ lowlight }),
+		SafeCodeBlock,
 		TaskList,
 		TaskItem.configure({
 			nested: true,

@@ -15,6 +15,18 @@ import {
 } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
+/**
+ * A code block's language as it may be used: the first word of a fence's info
+ * string, and only a plain name (`js`, `c++`, `objective-c`). Anything else is
+ * no language, so nothing written after the backticks becomes a class of the
+ * app's own on the block.
+ */
+export function safeLanguage(info: unknown): string | null {
+	if (typeof info !== 'string') return null;
+	const word = info.trim().split(/\s+/)[0] ?? '';
+	return /^[A-Za-z0-9_+#.-]{1,30}$/.test(word) ? word : null;
+}
+
 /** Whether a code block's language makes it a diagram. */
 export function isDiagram(language: unknown): boolean {
 	return typeof language === 'string' && language.trim().toLowerCase() === 'mermaid';

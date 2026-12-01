@@ -840,7 +840,12 @@ func TestExcerptAndMentions(t *testing.T) {
 		t.Fatalf("Excerpt = %q", got)
 	}
 	if got := notify.Excerpt("See [Paint the shed](/?task=abc) and @[Ana](user:1)", 100); got != "See Paint the shed and @Ana" {
-		t.Fatalf("Excerpt with a reference = %q", got)
+		t.Fatalf("Excerpt with a path that is no task = %q", got)
+	}
+	// Excerpt alone names no task or page: who may see a title is for the service.
+	ref := "[Paint the shed](/?task=0192f0a0-0000-7000-8000-000000000001) and [page](/wiki?page=0192f0a0-0000-7000-8000-000000000002#soil)"
+	if got := notify.Excerpt(ref, 100); got != "a task and a page" {
+		t.Fatalf("Excerpt with references = %q", got)
 	}
 	if got := notify.Excerpt("Read [this](https://example.com) now", 100); got != "Read this (https://example.com) now" {
 		t.Fatalf("Excerpt with an outside link = %q", got)
@@ -872,6 +877,74 @@ func TestExcerptOfMarkdown(t *testing.T) {
 			t.Errorf("Excerpt(%q) = %q, want %q", c.body, got, c.want)
 		}
 	}
+}
+
+// A reference shows its title only to those who may see what it refers to,
+// and as it is now, whatever words the comment stored.
+func TestExcerptTitlesFollowWhoSees(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		task := w.task("member", w.project, "Repaint the porch", nil)
+		w.assign("member", task, "guest", false)
+		shared := w.task("member", w.project, "Fix the gate", nil)
+		private := uuid.NewString()
+		w.push("owner", "project", private, map[string]any{"name": "Private", "sort_key": "a1"})
+		secret := w.task("owner", private, "Secret plans", nil)
+		gone := uuid.NewString()
+		w.run()
+		w.mail.take()
+
+		w.comment("owner", task, "See [Old title](/?task="+shared+"), [task](/?task="+secret+"), [Secret plans](/?task="+gone+") and [page](/wiki?page="+gone+")")
+		w.run()
+		bodies := func(role string) []string {
+			page, err := w.svc.List(w.ctx, w.users[role], "", 100)
+			must(t, err)
+			var out []string
+			for _, n := range page.Items {
+				if n.Kind == string(notify.Comment) {
+					out = append(out, n.Body)
+				}
+			}
+			return out
+		}
+		if got := bodies("member"); !slices.Equal(got, []string{"See Fix the gate, Secret plans, a task and a page"}) {
+			t.Fatalf("member's = %q", got)
+		}
+		if got := bodies("guest"); !slices.Equal(got, []string{"See Fix the gate, a task, a task and a page"}) {
+			t.Fatalf("guest's = %q", got)
+		}
+	})
+}
+
+// A mention written inside code is words: it tells nobody.
+func TestMentionsInCodeTellNobody(t *testing.T) {
+	for _, c := range []struct {
+		body string
+		want []string
+	}{
+		{"@[A](user:1) and `@[B](user:2)` and ``@[C](user:3) ` x``", []string{"1"}},
+		{"```\n@[A](user:1)\n```\n@[B](user:2)", []string{"2"}},
+		{"````\n```\n@[A](user:1)\n````\n@[B](user:2)", []string{"2"}},
+		{"> ```\n> @[A](user:1)\n> ```", nil},
+		{"\\`@[A](user:1)\\`", []string{"1"}},
+		{"`unclosed @[A](user:1)", []string{"1"}},
+	} {
+		if got := notify.MarkdownMentions(c.body); !slices.Equal(got, c.want) {
+			t.Errorf("MarkdownMentions(%q) = %v, want %v", c.body, got, c.want)
+		}
+	}
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		task := w.task("owner", w.project, "Repaint the porch", nil)
+		w.run()
+		w.comment("guest", task, "Try `"+w.mention("member")+"` or\n```\n"+w.mention("member")+"\n```")
+		w.run()
+		for _, n := range w.inbox("member") {
+			if strings.HasPrefix(n, "mention:") {
+				t.Fatalf("a mention in code told them: %q", w.inbox("member"))
+			}
+		}
+	})
 }
 
 func TestExcerptCutsLongComments(t *testing.T) {

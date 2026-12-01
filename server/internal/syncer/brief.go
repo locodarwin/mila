@@ -213,30 +213,52 @@ func (s *Service) Thread(ctx context.Context, threadID string) (ThreadBrief, boo
 		return ThreadBrief{}, false, err
 	}
 	pageID, _ := r.values["page_id"].(string)
-	page, err := loadRow(ctx, d, d.Dialect, entities["page"], pageID)
-	if err != nil || !page.exists {
+	page, ok, err := s.Page(ctx, pageID)
+	if err != nil || !ok {
 		return ThreadBrief{}, false, err
 	}
-	t := ThreadBrief{ID: r.id, PageID: pageID, WorkspaceID: r.workspaceID}
-	t.ProjectID, _ = page.values["project_id"].(string)
-	t.PageTitle, _ = page.values["title"].(string)
-	t.Deleted = r.values["deleted_at"] != nil || page.values["deleted_at"] != nil
-	if t.ProjectID != "" {
-		project, err := loadRow(ctx, d, d.Dialect, entities["project"], t.ProjectID)
+	return ThreadBrief{
+		ID: r.id, PageID: pageID, WorkspaceID: r.workspaceID, ProjectID: page.ProjectID,
+		PageTitle: page.Title, Deleted: r.values["deleted_at"] != nil || page.Deleted,
+	}, true, nil
+}
+
+// PageBrief is what notifications need to know about a wiki page.
+type PageBrief struct {
+	ID, ProjectID, WorkspaceID string
+	// Title is what the page is called: a main page goes by its wiki.
+	Title string
+	// Deleted is true for a page in the trash, or in a project that is.
+	Deleted bool
+}
+
+// Page describes a wiki page, and reports false if there is no such page.
+func (s *Service) Page(ctx context.Context, pageID string) (PageBrief, bool, error) {
+	d := s.st.DB()
+	page, err := loadRow(ctx, d, d.Dialect, entities["page"], pageID)
+	if err != nil || !page.exists {
+		return PageBrief{}, false, err
+	}
+	p := PageBrief{ID: page.id, WorkspaceID: page.workspaceID}
+	p.ProjectID, _ = page.values["project_id"].(string)
+	p.Title, _ = page.values["title"].(string)
+	p.Deleted = page.values["deleted_at"] != nil
+	if p.ProjectID != "" {
+		project, err := loadRow(ctx, d, d.Dialect, entities["project"], p.ProjectID)
 		if err != nil {
-			return ThreadBrief{}, false, err
+			return PageBrief{}, false, err
 		}
-		t.Deleted = t.Deleted || project.values["deleted_at"] != nil
-		if name, _ := project.values["name"].(string); pageID == MainPageID(t.ProjectID) {
-			t.PageTitle = name
+		p.Deleted = p.Deleted || project.values["deleted_at"] != nil
+		if name, _ := project.values["name"].(string); pageID == MainPageID(p.ProjectID) {
+			p.Title = name
 		}
-	} else if pageID == MainPageID(r.workspaceID) {
-		t.PageTitle = "Workspace Wiki"
+	} else if pageID == MainPageID(page.workspaceID) {
+		p.Title = "Workspace Wiki"
 	}
-	if t.PageTitle == "" {
-		t.PageTitle = "Untitled"
+	if p.Title == "" {
+		p.Title = "Untitled"
 	}
-	return t, true, nil
+	return p, true, nil
 }
 
 // ThreadPeople are who wrote in a thread, and who began it.

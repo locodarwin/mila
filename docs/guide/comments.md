@@ -39,11 +39,11 @@ Type `/task` or `/wiki` at the start of a line or after a space, then a space an
 /wiki paint colors
 ```
 
-The reference goes in as a link to the task or page, its title as the words.
+The reference goes in as a link to the task or page, showing its title.
 
 If a wiki page has headings, Mila then asks for a section, or The whole page. A link to a section goes straight there.
 
-A reference follows its target: rename the task or page, and the comment shows the new title.
+A reference follows its target: rename the task or page, and the comment shows the new title. A notification about the comment names it the same way, and only to someone who can open it.
 
 Someone who cannot open what you referred to sees "a task" or "a page" in its place, and never the title. A guest reading your comment sees it that way for anything outside the projects shared with them.
 

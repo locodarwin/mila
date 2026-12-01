@@ -21,6 +21,11 @@ import (
 // writer leaves some text that reads back differently ("# not a heading"
 // comes back as a heading), which the server's escapes.
 
+// languagePattern is a code block's language as the editor keeps it
+// (safeLanguage in web/src/lib/docs/diagrams.ts): a plain name, the first
+// word of the fence's info string; anything else is no language.
+var languagePattern = regexp.MustCompile(`^[A-Za-z0-9_+#.-]{1,30}$`)
+
 // Markdown writes a document as Markdown.
 func Markdown(doc *Node) string {
 	if doc == nil {
@@ -792,7 +797,7 @@ func readOne(n ast.Node, src []byte) *Node {
 		return &Node{Type: "horizontalRule"}
 	case *ast.FencedCodeBlock:
 		node := codeBlock(b.Lines(), src)
-		if lang := string(b.Language(src)); lang != "" {
+		if lang := string(b.Language(src)); languagePattern.MatchString(lang) {
 			node.Attrs = map[string]any{"language": lang}
 		}
 		return node

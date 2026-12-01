@@ -1,7 +1,7 @@
 // What a comment box offers after / and how a reference shows, whether the comment
 // is on a task or on a wiki page.
 import { linkChoices } from '../../docs/mentions';
-import { headingsIn } from '../../mentions';
+import { headingsIn, slugOf } from '../../mentions';
 import { engine } from '../../sync/engine.svelte';
 import { pageTitle } from '../../wiki';
 
@@ -26,4 +26,10 @@ export function referenceTitle(ws: string) {
 		const p = replica?.page(target.id);
 		return p && pageTitle(ws, p, p.projectId ? replica?.project(p.projectId) : undefined);
 	};
+}
+
+/** A page's heading now, by the slug a link to a section of it ends with. */
+export function referenceSection(ws: string) {
+	return (pageId: string, slug: string): string | undefined =>
+		headingsIn(engine.replica(ws)?.page(pageId)?.body).find((h) => slugOf(h) === slug);
 }
