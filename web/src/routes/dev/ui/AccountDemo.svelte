@@ -15,6 +15,7 @@
 	import RecentList from '#lib/components/data/RecentList.svelte';
 	import AdminStatus from '#lib/components/admin/AdminStatus.svelte';
 	import MicrosoftMailbox from '#lib/components/admin/MicrosoftMailbox.svelte';
+	import AdminTabs from '#lib/components/admin/AdminTabs.svelte';
 	import InviteList from '#lib/components/admin/InviteList.svelte';
 	import UserList from '#lib/components/admin/UserList.svelte';
 	import SecurityLog from '#lib/components/SecurityLog.svelte';
@@ -209,6 +210,7 @@
 		['passkey_added', '', false, 'Firefox on Linux', 30],
 		['invite_accepted', '', false, 'Garden club', 50],
 		['admin_granted', 'admin', false, 'Dana', 70],
+		['sign_in', 'organization', false, 'Sign in with Okta', 80],
 		['sign_in', 'passkey', false, '', 90]
 	].map(([kind, method, newDevice, detail, h], i) => ({
 		id: `s${i}`,
@@ -600,6 +602,11 @@
 		second as when the last backup failed), every account with its admin switch and sign-out, and
 		every open invitation. Signing out and canceling ask twice; the last admin's switch is off.
 	</p>
+	<p class="note">
+		Its tabs, each a page: General, and Sign-in, where signing in with the organization is set up
+		(that part asks the server, so it isn't shown here).
+	</p>
+	<AdminTabs current="general" />
 	<AdminStatus
 		status={demoStatus}
 		busy={demoBackingUp}
