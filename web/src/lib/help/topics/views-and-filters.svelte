@@ -190,6 +190,10 @@
 	them, and tasks with none come last.
 </p>
 <p>
+	To change the order, drag a label there by its handle, or use its Move up and Move down arrows.
+	The order is the whole workspace's, so every view by the group follows it at once.
+</p>
+<p>
 	Grouped by a label group, a list, table or timeline has a heading for each value and one called
 	None. A task with two of its labels shows under each. On a board with a label group's columns, a
 	task with two of them is in the first one's column. Moving a card to another column takes off its

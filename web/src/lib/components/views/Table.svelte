@@ -28,9 +28,9 @@
 		setTaskDeleted,
 		setTaskFields,
 		setTaskTitle,
-		writeGroup,
 		type ViewEdit
 	} from '../../sync/data';
+	import { writeGroup } from '../../sync/columns';
 	import { engine } from '../../sync/engine.svelte';
 	import type {
 		FieldValue,

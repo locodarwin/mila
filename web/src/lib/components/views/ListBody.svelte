@@ -13,7 +13,8 @@
 	import type { FixedList, ListSetup } from '../../listViews.svelte';
 	import { canOrganize } from '../../roles';
 	import { session } from '../../session.svelte';
-	import { createTaskIn, localToday, setInMyDay, type ViewEdit } from '../../sync/data';
+	import { localToday, setInMyDay, type ViewEdit } from '../../sync/data';
+	import { createTaskIn } from '../../sync/columns';
 	import { engine } from '../../sync/engine.svelte';
 	import type { Status, Task, ViewDisplay } from '../../sync/entities';
 	import { boardColumns } from '../../boardColumns';

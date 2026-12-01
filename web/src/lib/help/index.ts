@@ -97,7 +97,16 @@ export const HELP: Topic[] = [
 			{
 				id: 'label-groups',
 				title: 'Label groups',
-				keywords: ['label group', 'tag group', 'tags', 'labels', 'complexity', 'group: value']
+				keywords: [
+					'label group',
+					'tag group',
+					'tags',
+					'labels',
+					'complexity',
+					'group: value',
+					'reorder',
+					'label order'
+				]
 			},
 			{
 				id: 'filters',

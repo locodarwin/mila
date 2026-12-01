@@ -5,7 +5,8 @@
 	import { liftDragImage } from '../../drag';
 	import { uuid } from '../../uuid';
 	import { collapse, flip } from '../../motion';
-	import { createTaskIn, placeTask, writeColumn } from '../../sync/data';
+	import { placeTask } from '../../sync/data';
+	import { createTaskIn, writeColumn } from '../../sync/columns';
 	import { formatDuration, sayDuration } from '../../duration';
 	import { engine } from '../../sync/engine.svelte';
 	import type { Task } from '../../sync/entities';

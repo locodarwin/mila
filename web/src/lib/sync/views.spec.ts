@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { filterCount, matches, UNREADABLE } from '../filter';
-import { createTaskIn, createView, editView, writeColumn } from './data';
+import { createView, editView, setTaskLabel } from './data';
+import { createTaskIn, writeColumn, writeGroup } from './columns';
 import { engine } from './engine.svelte';
 import { readOptions } from './replica.svelte';
 
@@ -168,6 +169,42 @@ describe('board columns', () => {
 		expect(replica.fieldValues(id).f).toBeUndefined();
 		const high = await createTaskIn(ws, 'p', 'High', { priority: 'high' });
 		expect(replica.task(high)!.priority).toBe('high');
+		engine.dropSample(ws);
+	});
+
+	it("swaps a label group's labels as a card or row moves, and makes cards with one", async () => {
+		const { ws, replica } = workspace();
+		for (const [id, name, key] of [
+			['low', 'Complexity: Low', 'a0'],
+			['high', 'Complexity: High', 'a1'],
+			['home', 'Home', 'a2']
+		])
+			await engine.mutate(ws, 'label', id, { name, color: 'blue', sort_key: key });
+		const labels = ['low', 'high'];
+		const on = (id: string) => replica.taskLabels(id).map((l) => l.id);
+		const id = await createTaskIn(ws, null, 'Card', {
+			labelGroup: 'complexity',
+			labels,
+			label: 'low'
+		});
+		expect(on(id)).toEqual(['low']);
+		await createTaskIn(ws, null, 'Plain', { labelGroup: 'complexity', labels, label: null });
+		const plain = replica.allTasks().find((t) => t.title === 'Plain')!;
+		expect(on(plain.id)).toEqual([]);
+
+		await setTaskLabel(ws, id, 'home', true);
+		const card = () => replica.task(id)!;
+		await writeColumn(ws, card(), { labelGroup: 'complexity', labels, label: 'high' });
+		expect(on(id)).toEqual(['high', 'home']);
+		// A second label stays while the card stays in its first label's column.
+		await setTaskLabel(ws, id, 'low', true);
+		await writeColumn(ws, card(), { labelGroup: 'complexity', labels, label: 'low' });
+		expect(on(id)).toEqual(['low', 'high', 'home']);
+		// A table's group leaves it the one label of the group.
+		await writeGroup(ws, card(), { labelGroup: 'complexity', labels, label: 'low' });
+		expect(on(id)).toEqual(['low', 'home']);
+		await writeColumn(ws, card(), { labelGroup: 'complexity', labels, label: null });
+		expect(on(id)).toEqual(['home']);
 		engine.dropSample(ws);
 	});
 });

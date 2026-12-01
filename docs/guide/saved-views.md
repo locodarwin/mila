@@ -76,7 +76,7 @@ A table shows every custom field until you hide it. A row with its due date hidd
 
 A label named as a group and a value, with a colon and a space between, belongs to that group: Complexity: Low, Complexity: Medium and Complexity: High make the group Complexity. Capitals and spaces around the group's name don't matter, and a group of one label is still a group. A label such as Size:Big, with no space after the colon, is in no group.
 
-A group's values are in the order of their labels in Settings, Labels and fields, so sorting by Complexity puts Low first and High last. A task with two labels of the group sorts by the first of them, and tasks with none come last.
+A group's values are in the order of their labels in Settings, Labels and fields, so sorting by Complexity puts Low first and High last. A task with two labels of the group sorts by the first of them, and tasks with none come last. To change the order, drag a label there by its handle, use its arrows, or press `Alt+Up` and `Alt+Down` in any of its fields. The order is the whole workspace's.
 
 Grouped by a label group, a list, table or timeline has a heading for each value and one called None; a task with two of its labels shows under each. On a board with a label group's columns, a task with two of them is in the first one's column. Moving a card to another column takes off its other labels of the group and puts on that column's; moving it to None takes them all off. Dropping a table row under another heading does the same.
 

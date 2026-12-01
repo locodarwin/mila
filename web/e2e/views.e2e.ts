@@ -912,6 +912,62 @@ test('a saved view sorts, groups, filters and shows by a label group', async ({ 
 	await expect(row(page, 'Typo')).not.toContainText('Low');
 });
 
+test("reordering labels in Settings reorders a label group's values in a sorted view", async ({
+	page,
+	isMobile
+}) => {
+	const { ws, project, make } = await labelGroupSeed(page);
+	const view = await make('saved-views', {
+		project_id: project,
+		name: 'Refit by complexity',
+		type: 'list',
+		config: { filter: {} },
+		display: { sort: [{ by: 'label_group', group: 'Complexity', dir: 'asc' }] }
+	});
+	await page.goto(`/views/${view}?ws=${ws}`);
+	await expect(titles(page)).toHaveText(['Typo', 'Refactor', 'Spike']);
+
+	await page.goto(`/settings/w/${ws}/labels`);
+	const list = page.getByRole('list', { name: 'Labels' });
+	const names = () => list.getByRole('textbox').evaluateAll((els) => els.map((e) => e.ariaLabel));
+	const rowOf = (name: string) =>
+		list.getByRole('listitem').filter({ has: page.getByLabel(`Name of ${name}`) });
+	await expect
+		.poll(names)
+		.toEqual(['Name of Complexity: Low', 'Name of Complexity: High', 'Name of Home']);
+	if (isMobile) {
+		await page.getByRole('button', { name: 'Move Complexity: High up' }).click();
+	} else {
+		// Dragged by its handle onto the top half of the first label.
+		await rowOf('Complexity: High')
+			.locator('.handle')
+			.dragTo(rowOf('Complexity: Low'), { targetPosition: { x: 40, y: 2 } });
+	}
+	await expect(page.locator('#announcer')).toHaveText('Moved Complexity: High to 1 of 3');
+	await expect
+		.poll(names)
+		.toEqual(['Name of Complexity: High', 'Name of Complexity: Low', 'Name of Home']);
+	if (!isMobile) {
+		// Alt and the arrows from a label's field, which keeps focus.
+		const low = page.getByLabel('Name of Complexity: Low');
+		await low.focus();
+		await page.keyboard.press('Alt+ArrowUp');
+		await expect(page.locator('#announcer')).toHaveText('Moved Complexity: Low to 1 of 3');
+		await expect(low).toBeFocused();
+		await page.getByRole('button', { name: 'Move Complexity: Low down' }).click();
+		await expect
+			.poll(names)
+			.toEqual(['Name of Complexity: High', 'Name of Complexity: Low', 'Name of Home']);
+		await expect(page.getByRole('button', { name: 'Move Complexity: Low down' })).toBeFocused();
+	}
+	await expect(page.getByRole('button', { name: 'Move Complexity: High up' })).toBeDisabled();
+	await axe(page);
+
+	// The view follows the new order: High before Low.
+	await page.goto(`/views/${view}?ws=${ws}`);
+	await expect(titles(page)).toHaveText(['Refactor', 'Typo', 'Spike']);
+});
+
 test('a board by a label group swaps the label as a card moves, and a table shows it as a column', async ({
 	page,
 	isMobile

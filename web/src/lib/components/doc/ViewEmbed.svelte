@@ -8,7 +8,8 @@
 	import { resolve } from '$app/paths';
 	import { formatDate } from '../../dates';
 	import { session } from '../../session.svelte';
-	import { localToday, setTaskCompleted, writeColumn } from '../../sync/data';
+	import { localToday, setTaskCompleted } from '../../sync/data';
+	import { writeColumn } from '../../sync/columns';
 	import { engine } from '../../sync/engine.svelte';
 	import type { FieldValue, Task } from '../../sync/entities';
 	import {

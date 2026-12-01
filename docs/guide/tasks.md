@@ -121,7 +121,7 @@ A task's priority is None, Low, Medium, High or Urgent. Set it in the panel, wit
 
 Labels belong to the whole workspace, so one label can mark tasks in any project.
 
-In the panel, choose the plus beside Labels and tick the ones you want. Type in New label there to make one and put it on the task. Settings, Labels and fields renames them, changes their colors and deletes them. Deleting a label shows Undo.
+In the panel, choose the plus beside Labels and tick the ones you want. Type in New label there to make one and put it on the task. Settings, Labels and fields renames them, changes their colors, puts them in order and deletes them. Deleting a label shows Undo. Drag a label there by its handle, or use its arrows or `Alt+Up` and `Alt+Down`, to move it; labels show in that order everywhere.
 
 Name labels as a group and a value, such as Complexity: Low and Complexity: High, and views can sort, group, filter and show tasks by the group. See [Label groups](saved-views.md#label-groups).
 
