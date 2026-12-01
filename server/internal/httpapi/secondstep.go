@@ -102,6 +102,22 @@ func (h *handlers) FinishSecondStepWithRecoveryCode(w http.ResponseWriter, r *ht
 	h.stepDone(w, r, in, err)
 }
 
+// SignInWithAppCode signs in with an address and an authenticator app's
+// code, no email link: a stage of the second step left over from one this
+// browser began isn't touched.
+func (h *handlers) SignInWithAppCode(w http.ResponseWriter, r *http.Request) {
+	var body api.SignInWithAppCodeJSONRequestBody
+	if h.limited(w, r) || !h.decode(w, r, &body) {
+		return
+	}
+	in, err := h.acc.SignInWithAppCode(r.Context(), body.Email, body.Code, clientOf(r))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	h.signedIn(w, r, in)
+}
+
 // Settings, Security
 
 func secondStepJSON(s accounts.SecondStep) api.SecondStep {

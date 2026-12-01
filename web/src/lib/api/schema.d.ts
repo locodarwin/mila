@@ -133,6 +133,33 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/auth/app-code': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * @description Signs in with an email address and a code from one of the person's
+		 *     authenticator apps, with no email sent. Recovery codes aren't taken
+		 *     here. A wrong code, an address with no account and an account with
+		 *     no authenticator app all get the same 400, and so does an account
+		 *     past its 30 refused codes a day; each code works once. Each address
+		 *     takes a few codes at once, then one every five minutes (429 past
+		 *     that). An address at the
+		 *     organization's domains, while signing in with it is on, gets 403
+		 *     with the code use_organization.
+		 */
+		post: operations['signInWithAppCode'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/auth/local': {
 		parameters: {
 			query?: never;
@@ -5357,7 +5384,7 @@ export interface components {
 		SecurityEvent: {
 			id: string;
 			kind: components['schemas']['SecurityEventKind'];
-			/** @description For sign_in, how: passkey, magic_link, setup, invite, desktop, second_step (an email link, then a second step) or organization (the organization's provider). For org_sign_in_changed, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. Otherwise empty. */
+			/** @description For sign_in, how: passkey, magic_link, setup, invite, desktop, second_step (an email link, then a second step), totp (an address and an authenticator app's code, the app named in detail) or organization (the organization's provider). For org_sign_in_changed, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. Otherwise empty. */
 			method: string;
 			/** @description A sign-in from a browser this account had not signed in from before. */
 			newDevice: boolean;
@@ -7973,6 +8000,26 @@ export interface operations {
 					'application/json': components['schemas']['SecondStepNeeded'];
 				};
 			};
+			default: components['responses']['Error'];
+		};
+	};
+	signInWithAppCode: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					email: string;
+					code: string;
+				};
+			};
+		};
+		responses: {
+			200: components['responses']['SignedIn'];
 			default: components['responses']['Error'];
 		};
 	};

@@ -31,6 +31,7 @@ type Querier interface {
 	// The weekly report for a week, claimed inside the transaction that queues
 	// it: 1 the first time, 0 once that week (or a later one) is recorded.
 	ClaimWeeklyReport(ctx context.Context, arg ClaimWeeklyReportParams) (int64, error)
+	ClearAppCodeFailuresInARow(ctx context.Context, userID string) error
 	ClearNotification(ctx context.Context, arg ClearNotificationParams) error
 	// Clears those up to and including a cursor (the newest the user has seen),
 	// so one that arrived meanwhile stays.
@@ -183,6 +184,10 @@ type Querier interface {
 	// Ends the unused sign-in links to an address, keeping their rows for the
 	// hourly count.
 	EndMagicLinks(ctx context.Context, arg EndMagicLinksParams) error
+	// FailAppCode counts a code refused when signing in with an address and an
+	// authenticator app's code alone, apart from the second step's: a new day's
+	// window begins when there was none, or the last began before window_start.
+	FailAppCode(ctx context.Context, arg FailAppCodeParams) (SecondStepFailure, error)
 	FailCopy(ctx context.Context, arg FailCopyParams) error
 	FailExport(ctx context.Context, arg FailExportParams) error
 	FailImport(ctx context.Context, arg FailImportParams) error

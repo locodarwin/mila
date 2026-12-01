@@ -333,6 +333,20 @@ RETURNING *;
 -- name: ClearSecondStepFailuresInARow :exec
 UPDATE second_step_failures SET in_a_row = 0 WHERE user_id = sqlc.arg(user_id);
 
+-- FailAppCode counts a code refused when signing in with an address and an
+-- authenticator app's code alone, apart from the second step's: a new day's
+-- window begins when there was none, or the last began before window_start.
+-- name: FailAppCode :one
+UPDATE second_step_failures SET
+    app_failed = CASE WHEN app_since IS NULL OR app_since < sqlc.arg(window_start) THEN 1 ELSE app_failed + 1 END,
+    app_since = CASE WHEN app_since IS NULL OR app_since < sqlc.arg(window_start) THEN sqlc.arg(now) ELSE app_since END,
+    app_in_a_row = app_in_a_row + 1
+WHERE user_id = sqlc.arg(user_id)
+RETURNING *;
+
+-- name: ClearAppCodeFailuresInARow :exec
+UPDATE second_step_failures SET app_in_a_row = 0 WHERE user_id = sqlc.arg(user_id);
+
 -- name: DeleteUserSecondStepFailures :exec
 DELETE FROM second_step_failures WHERE user_id = sqlc.arg(user_id);
 

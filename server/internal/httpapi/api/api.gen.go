@@ -5932,7 +5932,7 @@ type SecurityEvent struct {
 	Ip   string            `json:"ip"`
 	Kind SecurityEventKind `json:"kind"`
 
-	// Method For sign_in, how: passkey, magic_link, setup, invite, desktop, second_step (an email link, then a second step) or organization (the organization's provider). For org_sign_in_changed, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. Otherwise empty.
+	// Method For sign_in, how: passkey, magic_link, setup, invite, desktop, second_step (an email link, then a second step), totp (an address and an authenticator app's code, the app named in detail) or organization (the organization's provider). For org_sign_in_changed, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. Otherwise empty.
 	Method string `json:"method"`
 
 	// NewDevice A sign-in from a browser this account had not signed in from before.
@@ -7188,6 +7188,12 @@ type UpdateAdminUserJSONBody struct {
 type ResetSecondStepJSONBody struct {
 	// RemovePasskeys Remove their passkeys too.
 	RemovePasskeys *bool `json:"removePasskeys,omitempty"`
+}
+
+// SignInWithAppCodeJSONBody defines parameters for SignInWithAppCode.
+type SignInWithAppCodeJSONBody struct {
+	Code  string `json:"code"`
+	Email string `json:"email"`
 }
 
 // CreateDesktopCodeJSONBody defines parameters for CreateDesktopCode.
@@ -9011,6 +9017,9 @@ type UpdateAdminUserJSONRequestBody UpdateAdminUserJSONBody
 // ResetSecondStepJSONRequestBody defines body for ResetSecondStep for application/json ContentType.
 type ResetSecondStepJSONRequestBody ResetSecondStepJSONBody
 
+// SignInWithAppCodeJSONRequestBody defines body for SignInWithAppCode for application/json ContentType.
+type SignInWithAppCodeJSONRequestBody SignInWithAppCodeJSONBody
+
 // CreateDesktopCodeJSONRequestBody defines body for CreateDesktopCode for application/json ContentType.
 type CreateDesktopCodeJSONRequestBody CreateDesktopCodeJSONBody
 
@@ -10039,6 +10048,9 @@ type ServerInterface interface {
 
 	// (POST /admin/users/{userId}/sign-out)
 	SignOutUser(w http.ResponseWriter, r *http.Request, userId UserId)
+
+	// (POST /auth/app-code)
+	SignInWithAppCode(w http.ResponseWriter, r *http.Request)
 
 	// (POST /auth/desktop/code)
 	CreateDesktopCode(w http.ResponseWriter, r *http.Request)
@@ -11262,6 +11274,20 @@ func (siw *ServerInterfaceWrapper) SignOutUser(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SignOutUser(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SignInWithAppCode operation middleware
+func (siw *ServerInterfaceWrapper) SignInWithAppCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SignInWithAppCode(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -25136,6 +25162,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/magic-link", wrapper.RequestMagicLink)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/magic-link/peek", wrapper.PeekMagicLink)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/magic-link/verify", wrapper.VerifyMagicLink)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/app-code", wrapper.SignInWithAppCode)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/local", wrapper.SignInLocal)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/local/watch", wrapper.WatchLocal)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/desktop/code", wrapper.CreateDesktopCode)

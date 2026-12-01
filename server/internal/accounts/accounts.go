@@ -77,7 +77,8 @@ type Config struct {
 	BaseURL string // public URL, no trailing slash
 	Origin  string // scheme and host of BaseURL
 	RPID    string // WebAuthn relying party: BaseURL's hostname
-	// SignInMailAfter sends sign-in links after answering, as the server
+	// SignInMailAfter sends sign-in links, and counts codes refused at
+	// sign-in with an authenticator app, after answering, as the server
 	// does: how long the answer takes then says nothing about whether the
 	// address has an account, nor does a mail server that fails. Tests
 	// leave it off to read the mail at once.

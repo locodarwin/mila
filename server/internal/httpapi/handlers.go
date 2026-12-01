@@ -686,15 +686,22 @@ func (h *handlers) requireRecentForSetup(w http.ResponseWriter, r *http.Request,
 	return h.requireRecent(w, r, a, true)
 }
 
+// strongSignIn are the ways of signing in that a passkey on the account
+// doesn't outrank.
+var strongSignIn = map[string]bool{
+	accounts.MethodPasskey: true, accounts.MethodSecondStep: true, accounts.MethodAppCode: true, accounts.MethodOrganization: true,
+}
+
 func (h *handlers) requireRecent(w http.ResponseWriter, r *http.Request, a *accounts.Authenticated, setup bool) bool {
 	if h.local {
 		return true // Nobody signs in here: the computer is the door.
 	}
 	recent := time.Since(a.Session.CreatedAt) <= recentSignIn
 	// An email link and then a second step is as strong as a passkey; so is
+	// an authenticator app's code alone, which never touched the mailbox, and
 	// the organization's provider, which is no mailbox and whose own sign-in
 	// policy stands for a second step.
-	if recent && a.Session.Method != accounts.MethodPasskey && a.Session.Method != accounts.MethodSecondStep && a.Session.Method != accounts.MethodOrganization {
+	if recent && !strongSignIn[a.Session.Method] {
 		keys, err := h.acc.Passkeys(r.Context(), a.User.ID)
 		if err != nil {
 			h.fail(w, r, err)

@@ -728,10 +728,13 @@ type SecondStepDue struct {
 }
 
 type SecondStepFailure struct {
-	UserID string
-	Since  time.Time
-	Failed int64
-	InARow int64
+	UserID    string
+	Since     time.Time
+	Failed    int64
+	InARow    int64
+	AppSince  sql.NullTime
+	AppFailed int64
+	AppInARow int64
 }
 
 type SecondStepReset struct {

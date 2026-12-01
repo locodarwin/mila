@@ -127,7 +127,7 @@ A Raspberry Pi 4, 5, 400 or 500 runs Mila well, with the install script above or
 
      Then change the settings in `/etc/mila/mila.toml` for how people reach it, and apply them with `sudo systemctl restart mila`:
      - **Behind a proxy you already run elsewhere,** such as on a NAS: trust the proxy's address, as `trusted_proxies = "192.168.1.50"`, and point the proxy at `http://<the Pi's address>:8080`, with WebSockets on.
-     - **On your home network only:** take out `trusted_proxies`, and set `base_url = "http://<the Pi's address>:8080"`. Only email links sign in there, since passkeys need a domain and HTTPS. Until you set up [email](#email), Mila writes its emails, sign-in links among them, to its log: `sudo journalctl -u mila`.
+     - **On your home network only:** take out `trusted_proxies`, and set `base_url = "http://<the Pi's address>:8080"`. Only email links and authenticator app codes sign in there, since passkeys need a domain and HTTPS. Until you set up [email](#email), Mila writes its emails, sign-in links among them, to its log: `sudo journalctl -u mila`.
 
 ### With a package
 
@@ -181,7 +181,7 @@ Mila says in its log once the certificate is ready, or why it is not: most often
 
 ## Option 4: a NAS
 
-Mila runs in the container app of a NAS, with its data in a folder of the NAS's, using `deploy/nas/compose.yaml`. The NAS's own reverse proxy, where it has one, gives it a domain and HTTPS; without one, Mila answers on port 8080 on your network, where only email links sign in, since passkeys need a domain and HTTPS. UGREEN's steps were followed on a UGREEN NAS (UGOS Pro) in November 2026; the others are written from each NAS's own documentation and have not been tried on it yet, so say if a step differs.
+Mila runs in the container app of a NAS, with its data in a folder of the NAS's, using `deploy/nas/compose.yaml`. The NAS's own reverse proxy, where it has one, gives it a domain and HTTPS; without one, Mila answers on port 8080 on your network, where only email links and authenticator app codes sign in, since passkeys need a domain and HTTPS. UGREEN's steps were followed on a UGREEN NAS (UGOS Pro) in November 2026; the others are written from each NAS's own documentation and have not been tried on it yet, so say if a step differs.
 
 Behind a reverse proxy, Mila needs to know the proxy's address, as in option 2, to tell visitors apart for its sign-in limits and the security log. The NAS files trust no one until told, since every container on the NAS, and on some networks other computers too, would otherwise be believed. Once the proxy works, open Mila through it once; Mila's log then says "a request came through a proxy that MILA_TRUSTED_PROXIES does not name", with the address after `proxy=`. Set `MILA_TRUSTED_PROXIES` to that address and start Mila again. Until then nothing breaks, but everyone coming through the proxy shares one sign-in limit. If the proxy's address ever changes, the log says so again.
 
@@ -280,7 +280,7 @@ Mila can let people sign in with your organization's OpenID Connect provider: Ok
 
 Who can sign in: existing people at these domains. The organization's domains (at least one, an Admin setting beside the issuer) say who it is for. Someone on this Mila with an address there signs in with the button, matched by the verified email address the provider gives; someone there who isn't on this Mila yet is told to ask for an invitation; any other address is refused and told to use the email link. While it is on, for addresses at its domains:
 
-- the email link and passkeys are refused, with a message pointing to the button;
+- the email link, passkeys and authenticator app codes are refused, with a message pointing to the button;
 - an invitation makes the account and then sends the person to the button;
 - an address can't be changed into or out of the domains in the app, by the person or an admin;
 - when it is turned on, or its domains change, the sessions they had from an email link or a passkey end, and they sign in with the button next time;
@@ -288,7 +288,7 @@ Who can sign in: existing people at these domains. The organization's domains (a
 - an email link asked for before it was turned on, or a second step begun before, no longer signs them in;
 - their API tokens keep working, since agents use them: when someone leaves, remove their tokens in Mila, or remove them from Mila.
 
-Everyone else (guests, people with an address elsewhere) keeps the email link and passkeys. Trying and saving the settings, the second step rule, and resetting someone's second step need a sign-in from the last 10 minutes; turning it off doesn't. Every admin is emailed when it is turned on or off, when its issuer, client ID or domains change, and when the second step rule changes.
+Everyone else (guests, people with an address elsewhere) keeps the email link, passkeys and authenticator app codes. Trying and saving the settings, the second step rule, and resetting someone's second step need a sign-in from the last 10 minutes; turning it off doesn't. Every admin is emailed when it is turned on or off, when its issuer, client ID or domains change, and when the second step rule changes.
 
 Mila reaches the provider over HTTPS from the server, for its discovery document, its keys and to finish each sign-in; the provider never needs to reach Mila. Each sign-in is the authorization code flow with PKCE, a state and a nonce, and Mila checks the ID token's issuer, audience, expiry and signature against the provider's published keys.
 

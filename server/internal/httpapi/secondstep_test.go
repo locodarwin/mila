@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha1" //nolint:gosec // RFC 6238
 	"encoding/base32"
@@ -9,6 +10,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/locodarwin/mila/server/internal/db"
+	"github.com/locodarwin/mila/server/internal/dbtest"
 )
 
 // appCode is the code an authenticator app shows at t for a key as setting
@@ -107,5 +111,86 @@ func TestSecondStepOverHTTP(t *testing.T) {
 	id := list["people"].([]any)[0].(map[string]any)["id"].(string)
 	if resp, _ := owner.do("POST", "/admin/users/"+id+"/second-step/reset", nil); resp.StatusCode != 204 {
 		t.Fatalf("reset = %d", resp.StatusCode)
+	}
+}
+
+// Signing in with an address and an app's code over HTTP: wrong codes and
+// unknown addresses get the same answer, the right code a session that
+// counts as recent and strong, as an email link and a second step would.
+func TestSignInWithAppCodeOverHTTP(t *testing.T) {
+	d := dbtest.Open(t)
+	s := newServerOn(t, d)
+	owner := s.browser(t)
+	s.setup(t, owner)
+	_, setup := owner.do("POST", "/me/second-step/apps", nil)
+	secret := setup["secret"].(string)
+	if resp, _ := owner.do("POST", "/me/second-step/apps/"+setup["setupId"].(string), map[string]string{
+		"code": appCode(t, secret, time.Now()), "name": "Phone",
+	}); resp.StatusCode != 200 {
+		t.Fatalf("finish = %d", resp.StatusCode)
+	}
+	_, me := owner.do("GET", "/me", nil)
+	sent := s.mail.lastText()
+
+	laptop := s.browser(t)
+	wrong := "000000"
+	if appCode(t, secret, time.Now()) == wrong {
+		wrong = "000001"
+	}
+	resp, refused := laptop.do("POST", "/auth/app-code", map[string]string{"email": "shawn@example.com", "code": wrong})
+	if resp.StatusCode != 400 || refused["message"] != "That code didn't work. Check the app, or use the email link." {
+		t.Fatalf("wrong code = %d %v", resp.StatusCode, refused)
+	}
+	resp, nobody := laptop.do("POST", "/auth/app-code", map[string]string{"email": "nobody@example.com", "code": wrong})
+	if resp.StatusCode != 400 || fmt.Sprint(nobody) != fmt.Sprint(refused) {
+		t.Fatalf("no account = %d %v, want %v", resp.StatusCode, nobody, refused)
+	}
+	resp, body := laptop.do("POST", "/auth/app-code", map[string]string{"email": "shawn@example.com", "code": appCode(t, secret, time.Now().Add(30*time.Second))})
+	if resp.StatusCode != 200 || body["email"] != "shawn@example.com" {
+		t.Fatalf("right code = %d %v", resp.StatusCode, body)
+	}
+	if resp, _ := laptop.do("GET", "/me", nil); resp.StatusCode != 200 {
+		t.Fatalf("/me after = %d", resp.StatusCode)
+	}
+	if s.mail.lastText() != sent {
+		t.Errorf("an email was sent: %q", s.mail.lastText())
+	}
+	_, list := laptop.doList("GET", "/me/sessions")
+	if len(list) != 2 {
+		t.Errorf("sessions = %v", list)
+	}
+	_, log := laptop.do("GET", "/me/security-events", nil)
+	if ev := log["events"].([]any)[0].(map[string]any); ev["kind"] != "sign_in" || ev["method"] != "totp" || ev["detail"] != "Phone" {
+		t.Errorf("logged as %v", ev)
+	}
+
+	// A passkey on the account doesn't outrank it.
+	exec := func(sqlite, postgres string, args ...any) {
+		t.Helper()
+		q := sqlite
+		if d.Dialect == db.Postgres {
+			q = postgres
+		}
+		if _, err := d.ExecContext(context.Background(), q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("INSERT INTO passkeys (id, user_id, credential_id, credential, name, created_at) VALUES ('pk', ?, ?, '{}', 'Phone', ?)",
+		"INSERT INTO passkeys (id, user_id, credential_id, credential, name, created_at) VALUES ('pk', $1, $2, '{}', 'Phone', $3)",
+		me["id"], []byte{1, 2, 3}, time.Now().UTC())
+	if resp, body := laptop.do("POST", "/me/second-step/recovery-codes", nil); resp.StatusCode != 200 {
+		t.Errorf("new recovery codes (recent, for setup) = %d %v", resp.StatusCode, body)
+	}
+	if resp, body := laptop.do("POST", "/me/email", map[string]string{"email": "new@example.com"}); resp.StatusCode != 204 {
+		t.Errorf("email change (recent) = %d %v", resp.StatusCode, body)
+	}
+	// The owner's own session, by setup, is no match for the passkey.
+	if resp, body := owner.do("POST", "/me/email", map[string]string{"email": "new@example.com"}); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
+		t.Errorf("email change from the setup's session = %d %v", resp.StatusCode, body)
+	}
+	// Like any sign-in, it stops being recent after 10 minutes.
+	exec("UPDATE sessions SET created_at = ? WHERE method = 'totp'", "UPDATE sessions SET created_at = $1 WHERE method = 'totp'", time.Now().Add(-11*time.Minute).UTC())
+	if resp, body := laptop.do("POST", "/me/email", map[string]string{"email": "new@example.com"}); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
+		t.Errorf("email change 11 minutes on = %d %v", resp.StatusCode, body)
 	}
 }

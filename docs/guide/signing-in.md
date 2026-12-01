@@ -1,6 +1,6 @@
 # Signing in
 
-Mila has no passwords. You sign in with a link sent to your email, with a passkey on a device you have set up, or, where your Mila's admins have set it up, with your organization's own sign-in.
+Mila has no passwords. You sign in with a link sent to your email, with a passkey on a device you have set up, with your address and a code from your authenticator app once you have added one, or, where your Mila's admins have set it up, with your organization's own sign-in.
 
 ## Getting an account
 
@@ -60,6 +60,8 @@ You can add more apps, and rename or remove each one. Adding or removing one nee
 
 A security key, such as a YubiKey, is a small device you plug in or hold to your phone and touch. In Settings, Security, choose Add a security key, name it if you like (YubiKey on my keyring, say), choose Add, and touch the key when it blinks. It works only as your second step, never as a sign-in on its own, so older keys and keys with no room left for passkeys work too. Add as many as you like; each can be renamed or removed. A key needs your Mila to have a domain name, as passkeys do.
 
+A key that can hold passkeys, such as a YubiKey 5, can sign you in on its own instead: add it under Passkeys (Add a passkey), not Security keys. Then Sign in with a passkey asks you to touch the key and type its PIN, with no email link at all. Under Security keys, a key is only ever your second step.
+
 ### Signing in with it
 
 After you open an email link, Mila shows One more step. Type the code your app shows now and choose Continue. Each code works once; if one fails, wait for the next and check your phone's clock. After five wrong codes, or ten minutes, ask for a new link.
@@ -67,6 +69,14 @@ After you open an email link, Mila shows One more step. Type the code your app s
 ![One more step, after the email link](images/second-step-code-light.webp)
 
 With a security key, the page says Touch your security key: choose Use my security key and touch it when it blinks. The page offers your other ways too: Use a code instead, Use a passkey instead, Use a security key instead, or Use a recovery code. The one you used last comes first. A recovery code is used up, Mila emails you that it was, and Settings, Security shows how many are left. Make new codes there; the old ones stop working.
+
+### Signing in with your app, no email
+
+Once you have an authenticator app, you can sign in without an email link. On the sign-in page, type your address, choose Use my authenticator app, type the code the app shows, and choose Continue. Mila sends no email, and this counts as your second step, so your Mila's rule asks nothing more of it.
+
+Any of your apps works, and each code works once, here or after an email link. Recovery codes don't work here; use them after an email link. If you have just asked for a link, Check your email offers Use its code instead, and the code page has Email me a sign-in link instead.
+
+A code that doesn't work gets the same answer whether or not the address has an account or an app, so the page tells nobody who is on your Mila. After a few wrong codes it asks you to wait, and it refuses more than 30 a day for your account this way. After 5 wrong in a row, Mila emails you. None of that stops the email link or your passkeys, which still sign you in.
 
 ### If you lose your phone
 
@@ -96,7 +106,7 @@ If your Mila's admins have set it up, the sign-in page has a button with your or
 
 It works for people already on this Mila with an address at your organization's domains: your organization gives Mila your email address, and Mila signs in whoever here has it. If nobody does, the page says to ask someone here to invite you. If your organization hasn't verified your address, it says that instead. An address anywhere else is told to use the email link.
 
-An address at your organization's domain signs in with the button only: ask for an email link, or use a passkey, and the page says to use the button. An invitation to such an address makes your account and then points you to the button. A sign-in with the button lasts at most 7 days, and the desktop app signed in through it ends with it, so when your organization turns you off, your access to Mila ends within a week. Your address can't be changed into or out of the domains here while it is on. API tokens keep working; when someone leaves, an admin removes their tokens, or them, in Mila. Guests and people with an address elsewhere keep the email link and passkeys.
+An address at your organization's domain signs in with the button only: ask for an email link, use a passkey, or type an authenticator app's code, and the page says to use the button. An invitation to such an address makes your account and then points you to the button. A sign-in with the button lasts at most 7 days, and the desktop app signed in through it ends with it, so when your organization turns you off, your access to Mila ends within a week. Your address can't be changed into or out of the domains here while it is on. API tokens keep working; when someone leaves, an admin removes their tokens, or them, in Mila. Guests and people with an address elsewhere keep the email link, passkeys and their authenticator apps.
 
 The [desktop app](desktop-app.md) and apps that connect over OAuth sign in through your browser, so the button works for them as well. Recent activity in Settings, Security names a sign-in this way, such as Signed in with Okta.
 
@@ -135,7 +145,7 @@ Some actions need a sign-in from the last 10 minutes:
 - signing in the [desktop app](desktop-app.md)
 - making someone an instance admin
 
-If your account has a passkey, that sign-in must have been with a passkey, your organization's button, or an email link and your second step.
+If your account has a passkey, that sign-in must have been with a passkey, your organization's button, your authenticator app's code, or an email link and your second step.
 
 If you were signed in longer ago, Mila refuses and says why. The message offers Sign in again, which brings you back to where you were. Making someone an instance admin shows the message without that button: sign in again, then come back to Settings, Admin.
 

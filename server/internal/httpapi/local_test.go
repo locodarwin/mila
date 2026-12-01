@@ -112,6 +112,7 @@ func TestLocalModeClosesWhatNeedsOtherPeople(t *testing.T) {
 	ws := "/workspaces/" + list[0]["id"].(string)
 	for _, c := range [][2]string{
 		{"POST", "/auth/magic-link"},
+		{"POST", "/auth/app-code"},
 		{"POST", "/auth/setup"},
 		{"POST", "/auth/sign-out"},
 		{"POST", "/auth/passkey/begin"},

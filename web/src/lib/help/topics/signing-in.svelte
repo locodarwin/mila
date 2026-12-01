@@ -37,6 +37,11 @@
 	It works only as your second step, never as a sign-in by itself, so older keys, and keys with no
 	room left for passkeys, work too. You can add several, and rename or remove each one.
 </p>
+<p>
+	A key that can hold passkeys, such as a YubiKey 5, can sign you in on its own instead: add it
+	under Passkeys, not Security keys. Then Sign in with a passkey asks you to touch it and type its
+	PIN, with no email link at all.
+</p>
 
 <h2 id="using-it" tabindex="-1">Signing in with it</h2>
 <p>
@@ -51,6 +56,24 @@
 	With a security key, Mila shows Touch your security key: choose Use my security key and touch it.
 	The page also offers the other ways you have set up: a code, a passkey, or a recovery code. The
 	one you used last comes first.
+</p>
+
+<h2 id="app-code" tabindex="-1">Signing in with your app, no email</h2>
+<p>
+	Once you have an authenticator app, you can sign in without an email link. On the sign-in page,
+	type your email address, choose Use my authenticator app, type the code the app shows, and choose
+	Continue. Mila sends no email, and this counts as your second step.
+</p>
+<p>
+	Any of your authenticator apps works, and each code works once, here or after an email link.
+	Recovery codes don't work here: use them after an email link. If you have just asked for a link,
+	Check your email offers Use its code instead.
+</p>
+<p>
+	If a code doesn't work, Mila only says so: it never says whether an address has an account or an
+	app. After a few wrong codes it asks you to wait, and it refuses more than 30 a day for your
+	account this way. After 5 wrong in a row it emails you. None of that stops the email link or your
+	passkeys, which still sign you in.
 </p>
 
 <h2 id="recovery" tabindex="-1">Recovery codes</h2>

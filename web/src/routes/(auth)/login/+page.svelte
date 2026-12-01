@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import Building from '@lucide/svelte/icons/building';
 	import KeyRound from '@lucide/svelte/icons/key-round';
+	import Smartphone from '@lucide/svelte/icons/smartphone';
 	import { api, call, messageOf } from '#lib/api/client.js';
 	import { browserSupportsWebAuthn, signInWithPasskey } from '#lib/api/passkeys.js';
 	import Button from '#lib/components/Button.svelte';
@@ -17,6 +18,10 @@
 	const again = page.url.searchParams.get('again') === '1';
 	let email = $state('');
 	let sentTo = $state('');
+	// Signing in with the address and a code from an authenticator app,
+	// in place of the email link: no email is sent.
+	let withApp = $state(false);
+	let code = $state('');
 	let error = $state('');
 	let busy = $state(false);
 	let canPasskey = $state(false);
@@ -64,6 +69,36 @@
 		}
 	}
 
+	/** To the code form (from the link's form or after a link was sent), or back. */
+	function useApp(on: boolean) {
+		withApp = on;
+		sentTo = '';
+		code = '';
+		error = '';
+	}
+
+	async function signInWithCode(e: SubmitEvent) {
+		e.preventDefault();
+		if (busy) return;
+		error = '';
+		busy = true;
+		try {
+			const user = await call(api.POST('/auth/app-code', { body: { email, code } }));
+			if (session.user && session.user.id !== user.id) {
+				// Someone else was signed in on this browser: start the app again.
+				location.replace(next);
+				return;
+			}
+			session.signedIn(user);
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- next is a checked same-site path
+			await goto(next, { replaceState: true });
+		} catch (err) {
+			error = messageOf(err);
+		} finally {
+			busy = false;
+		}
+	}
+
 	async function sendLink(e: SubmitEvent) {
 		e.preventDefault();
 		error = '';
@@ -91,6 +126,11 @@
 			If <strong>{sentTo}</strong> has an account, a sign-in link is on its way. It works once and expires
 			in 15 minutes.
 		</p>
+		<p class="other">
+			Have an authenticator app? <button type="button" class="link" onclick={() => useApp(true)}
+				>Use its code instead</button
+			>
+		</p>
 		<Button variant="ghost" onclick={() => (sentTo = '')}>Use a different address</Button>
 	</div>
 {:else}
@@ -112,16 +152,39 @@
 		</Button>
 		<div class="divider">or</div>
 	{/if}
-	<form onsubmit={sendLink}>
-		<TextInput label="Email" type="email" autocomplete="email" required bind:value={email} />
-		<Button
-			type="submit"
-			variant={canPasskey || organization ? 'secondary' : 'primary'}
-			disabled={busy}
+	{#if withApp}
+		<form onsubmit={signInWithCode}>
+			<TextInput label="Email" type="email" autocomplete="email" required bind:value={email} />
+			<TextInput
+				label="Code from your authenticator app"
+				class="digits"
+				inputmode="numeric"
+				autocomplete="one-time-code"
+				maxlength={7}
+				required
+				bind:value={code}
+				{@attach focusNow}
+			/>
+			<Button type="submit" variant="primary" disabled={busy}>Continue</Button>
+		</form>
+		<button type="button" class="link" disabled={busy} onclick={() => useApp(false)}
+			>Email me a sign-in link instead</button
 		>
-			Email me a sign-in link
-		</Button>
-	</form>
+	{:else}
+		<form onsubmit={sendLink}>
+			<TextInput label="Email" type="email" autocomplete="email" required bind:value={email} />
+			<Button
+				type="submit"
+				variant={canPasskey || organization ? 'secondary' : 'primary'}
+				disabled={busy}
+			>
+				Email me a sign-in link
+			</Button>
+			<Button disabled={busy} onclick={() => useApp(true)}>
+				<Smartphone size={16} />Use my authenticator app
+			</Button>
+		</form>
+	{/if}
 	{#if organization && canPasskey}
 		<Button onclick={withPasskey} disabled={busy}>
 			<KeyRound size={16} />Sign in with a passkey
@@ -129,3 +192,32 @@
 	{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 {/if}
+
+<style>
+	.link {
+		justify-self: start;
+		min-height: var(--tap-min);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--accent-text);
+		font: inherit;
+		font-size: var(--text-sm);
+		font-weight: 550;
+		text-align: left;
+		cursor: pointer;
+	}
+	.other {
+		font-size: var(--text-sm);
+		color: var(--text-secondary);
+	}
+	.other .link {
+		min-height: 0;
+	}
+	form :global(input.digits) {
+		font-family: var(--font-mono);
+		font-size: var(--text-xl);
+		letter-spacing: 0.25em;
+		text-align: center;
+	}
+</style>

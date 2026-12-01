@@ -234,6 +234,15 @@ func (q *Queries) ClaimWeeklyReport(ctx context.Context, arg ClaimWeeklyReportPa
 	return result.RowsAffected()
 }
 
+const clearAppCodeFailuresInARow = `-- name: ClearAppCodeFailuresInARow :exec
+UPDATE second_step_failures SET app_in_a_row = 0 WHERE user_id = ?1
+`
+
+func (q *Queries) ClearAppCodeFailuresInARow(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, clearAppCodeFailuresInARow, userID)
+	return err
+}
+
 const clearNotification = `-- name: ClearNotification :exec
 DELETE FROM notifications WHERE id = ?1 AND user_id = ?2
 `
@@ -1843,6 +1852,39 @@ func (q *Queries) EndMagicLinks(ctx context.Context, arg EndMagicLinksParams) er
 	return err
 }
 
+const failAppCode = `-- name: FailAppCode :one
+UPDATE second_step_failures SET
+    app_failed = CASE WHEN app_since IS NULL OR app_since < ?1 THEN 1 ELSE app_failed + 1 END,
+    app_since = CASE WHEN app_since IS NULL OR app_since < ?1 THEN ?2 ELSE app_since END,
+    app_in_a_row = app_in_a_row + 1
+WHERE user_id = ?3
+RETURNING user_id, since, failed, in_a_row, app_since, app_failed, app_in_a_row
+`
+
+type FailAppCodeParams struct {
+	WindowStart sql.NullTime
+	Now         sql.NullTime
+	UserID      string
+}
+
+// FailAppCode counts a code refused when signing in with an address and an
+// authenticator app's code alone, apart from the second step's: a new day's
+// window begins when there was none, or the last began before window_start.
+func (q *Queries) FailAppCode(ctx context.Context, arg FailAppCodeParams) (SecondStepFailure, error) {
+	row := q.db.QueryRowContext(ctx, failAppCode, arg.WindowStart, arg.Now, arg.UserID)
+	var i SecondStepFailure
+	err := row.Scan(
+		&i.UserID,
+		&i.Since,
+		&i.Failed,
+		&i.InARow,
+		&i.AppSince,
+		&i.AppFailed,
+		&i.AppInARow,
+	)
+	return i, err
+}
+
 const failCopy = `-- name: FailCopy :exec
 UPDATE copies SET status = 'failed', report = ?1, error = ?2, finished_at = ?3
 WHERE id = ?4
@@ -1908,7 +1950,7 @@ UPDATE second_step_failures SET
     since = CASE WHEN since < ?1 THEN ?2 ELSE since END,
     in_a_row = in_a_row + 1
 WHERE user_id = ?3
-RETURNING user_id, since, failed, in_a_row
+RETURNING user_id, since, failed, in_a_row, app_since, app_failed, app_in_a_row
 `
 
 type FailSecondStepParams struct {
@@ -1927,6 +1969,9 @@ func (q *Queries) FailSecondStep(ctx context.Context, arg FailSecondStepParams) 
 		&i.Since,
 		&i.Failed,
 		&i.InARow,
+		&i.AppSince,
+		&i.AppFailed,
+		&i.AppInARow,
 	)
 	return i, err
 }
@@ -2561,7 +2606,7 @@ func (q *Queries) GetSecondStepDue(ctx context.Context, userID string) (SecondSt
 }
 
 const getSecondStepFailures = `-- name: GetSecondStepFailures :one
-SELECT user_id, since, failed, in_a_row FROM second_step_failures WHERE user_id = ?1
+SELECT user_id, since, failed, in_a_row, app_since, app_failed, app_in_a_row FROM second_step_failures WHERE user_id = ?1
 `
 
 func (q *Queries) GetSecondStepFailures(ctx context.Context, userID string) (SecondStepFailure, error) {
@@ -2572,6 +2617,9 @@ func (q *Queries) GetSecondStepFailures(ctx context.Context, userID string) (Sec
 		&i.Since,
 		&i.Failed,
 		&i.InARow,
+		&i.AppSince,
+		&i.AppFailed,
+		&i.AppInARow,
 	)
 	return i, err
 }

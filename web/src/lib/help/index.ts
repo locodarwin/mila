@@ -968,6 +968,11 @@ export const HELP: Topic[] = [
 				keywords: ['code', 'six digits', 'passkey', 'clock', 'tries']
 			},
 			{
+				id: 'app-code',
+				title: 'Signing in with your app, no email',
+				keywords: ['code', 'no email', 'without email', 'authenticator', 'totp', 'six digits']
+			},
+			{
 				id: 'recovery',
 				title: 'Recovery codes',
 				keywords: ['backup codes', 'lost', 'print', 'download', 'new codes']

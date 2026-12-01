@@ -62,6 +62,10 @@ func (p pgQueries) ClaimWeeklyReport(ctx context.Context, arg sqlitedb.ClaimWeek
 	return p.q.ClaimWeeklyReport(ctx, pgdb.ClaimWeeklyReportParams(arg))
 }
 
+func (p pgQueries) ClearAppCodeFailuresInARow(ctx context.Context, userID string) error {
+	return p.q.ClearAppCodeFailuresInARow(ctx, userID)
+}
+
 func (p pgQueries) ClearNotification(ctx context.Context, arg sqlitedb.ClearNotificationParams) error {
 	return p.q.ClearNotification(ctx, pgdb.ClearNotificationParams(arg))
 }
@@ -525,6 +529,11 @@ func (p pgQueries) EndEmailChanges(ctx context.Context, arg sqlitedb.EndEmailCha
 
 func (p pgQueries) EndMagicLinks(ctx context.Context, arg sqlitedb.EndMagicLinksParams) error {
 	return p.q.EndMagicLinks(ctx, pgdb.EndMagicLinksParams(arg))
+}
+
+func (p pgQueries) FailAppCode(ctx context.Context, arg sqlitedb.FailAppCodeParams) (sqlitedb.SecondStepFailure, error) {
+	v, err := p.q.FailAppCode(ctx, pgdb.FailAppCodeParams(arg))
+	return sqlitedb.SecondStepFailure(v), err
 }
 
 func (p pgQueries) FailCopy(ctx context.Context, arg sqlitedb.FailCopyParams) error {

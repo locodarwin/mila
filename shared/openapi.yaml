@@ -294,6 +294,35 @@ paths:
               schema: { $ref: "#/components/schemas/SecondStepNeeded" }
         default: { $ref: "#/components/responses/Error" }
 
+  /auth/app-code:
+    post:
+      tags: [auth]
+      operationId: signInWithAppCode
+      security: []
+      description: |
+        Signs in with an email address and a code from one of the person's
+        authenticator apps, with no email sent. Recovery codes aren't taken
+        here. A wrong code, an address with no account and an account with
+        no authenticator app all get the same 400, and so does an account
+        past its 30 refused codes a day; each code works once. Each address
+        takes a few codes at once, then one every five minutes (429 past
+        that). An address at the
+        organization's domains, while signing in with it is on, gets 403
+        with the code use_organization.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code]
+              properties:
+                email: { type: string }
+                code: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/SignedIn" }
+        default: { $ref: "#/components/responses/Error" }
+
   /auth/local:
     get:
       tags: [auth]
@@ -8031,8 +8060,9 @@ components:
           type: string
           description: >-
             For sign_in, how: passkey, magic_link, setup, invite, desktop,
-            second_step (an email link, then a second step) or organization
-            (the organization's provider). For org_sign_in_changed, admin. For
+            second_step (an email link, then a second step), totp (an address
+            and an authenticator app's code, the app named in detail) or
+            organization (the organization's provider). For org_sign_in_changed, admin. For
             session_revoked, admin_granted and admin_revoked, who: self,
             admin or command (the mila command at the server). For
             token_revoked, command when an app was deleted at the server

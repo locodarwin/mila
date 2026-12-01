@@ -63,6 +63,10 @@
 				if (e.method === 'second_step')
 					return `Signed in with an email link and ${secondStep(e.detail)}`;
 				if (e.method === 'organization') return organization(e.detail);
+				if (e.method === 'totp')
+					return e.detail
+						? `Signed in with the authenticator app ${e.detail}`
+						: 'Signed in with an authenticator app';
 				return `Signed in ${METHODS[e.method] ?? ''}`.trim();
 			case 'authenticator_added':
 				return `Added the authenticator app ${e.detail}`;

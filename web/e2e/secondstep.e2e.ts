@@ -115,6 +115,55 @@ test('signed out, the email link asks for the code before signing in', async ({ 
 	await context.close();
 });
 
+// Signing in with the address and a code from the app, no email: a wrong
+// code and an address with no account get the same answer, the right one
+// signs in, and the email link's page offers the code too.
+test('signing in with an authenticator app code alone', async ({ browser }) => {
+	const { page, context, email } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ines');
+	const { secret } = await addApp(page, 'Phone');
+	await signOutHere(page);
+	const refused = "That code didn't work. Check the app, or use the email link.";
+
+	await page.getByLabel('Email').fill(email);
+	await page.getByRole('button', { name: 'Use my authenticator app' }).click();
+	const code = page.getByLabel('Code from your authenticator app');
+	await expect(code).toBeFocused();
+	await expect(code).toHaveAttribute('autocomplete', 'one-time-code');
+	await expect(code).toHaveAttribute('inputmode', 'numeric');
+	await axe(page);
+	const wrong = [-1, 0, 1].some((s) => appCode(secret, s) === '000000') ? '000001' : '000000';
+	await code.fill(wrong);
+	await page.getByRole('button', { name: 'Continue' }).click();
+	await expect(page.locator('p.error')).toHaveText(refused);
+	// An address with no account: the same words.
+	await page.getByLabel('Email').fill(`nobody-${Date.now()}@example.com`);
+	await code.fill(appCode(secret, 1));
+	await page.getByRole('button', { name: 'Continue' }).click();
+	await expect(page.locator('p.error')).toHaveText(refused);
+	await page.getByLabel('Email').fill(email);
+	await page.getByRole('button', { name: 'Continue' }).click();
+	await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
+	await page.goto('/settings/security');
+	await expect(page.getByRole('list', { name: 'Recent activity' })).toContainText(
+		'Signed in with the authenticator app Phone'
+	);
+
+	// Back to the link from the code, and to the code from the sent link.
+	const laptop = await browser.newContext(SIGNED_OUT);
+	const other = await laptop.newPage();
+	await other.goto('/login');
+	await other.getByLabel('Email').fill(email);
+	await other.getByRole('button', { name: 'Use my authenticator app' }).click();
+	await other.getByRole('button', { name: 'Email me a sign-in link instead' }).click();
+	await other.getByRole('button', { name: 'Email me a sign-in link', exact: true }).click();
+	await expect(other.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+	await other.getByRole('button', { name: 'Use its code instead' }).click();
+	await expect(other.getByLabel('Code from your authenticator app')).toBeFocused();
+	await expect(other.getByLabel('Email')).toHaveValue(email);
+	await context.close();
+	await laptop.close();
+});
+
 // A Chromium virtual authenticator stands in for a phone or security key.
 test('a passkey works as the second step', async ({ browser }) => {
 	const { page, context, email } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Pia');
