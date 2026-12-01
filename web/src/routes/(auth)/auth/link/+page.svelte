@@ -17,6 +17,10 @@
 	// Set when this browser did not ask for a link: someone may have sent
 	// it to sign the person in as themselves, or a mail scanner opened it.
 	let confirming = $state<string | null>(null);
+	// Set when this Mila requires a second step and none is set up yet: when
+	// the days to set one up end.
+	let due = $state<string | null>(null);
+	const focusNow = (el: HTMLElement) => el.focus();
 
 	async function signIn() {
 		const was = session.user?.id;
@@ -26,7 +30,13 @@
 			// A copy here from before the device knew whose it was is the
 			// account signed in now's.
 			if (was && !deviceOwner()) setOwner(was);
-			const user = await call(api.POST('/auth/magic-link/verify', { body: { token } }));
+			const answer = await call(api.POST('/auth/magic-link/verify', { body: { token } }));
+			if ('methods' in answer) {
+				// A second step first, on a page of its own (a reload there keeps it).
+				await goto(resolve('/(auth)/auth/step'), { replaceState: true });
+				return;
+			}
+			const user = answer;
 			if (was && was !== user.id) {
 				// Someone else's: the app starts again from nothing, and deletes
 				// their copy of everything on this device before it does.
@@ -34,12 +44,32 @@
 				return;
 			}
 			session.signedIn(user);
+			// Where this Mila requires a second step, the days to set one up are
+			// counted here, at each sign-in by email link, until there is one.
+			const step = await call(api.GET('/me/second-step')).catch(() => null);
+			if (step?.dueAt && !step.pastDue) {
+				due = step.dueAt;
+				return;
+			}
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- takeNext gives a checked same-site path
 			await goto(takeNext(), { replaceState: true });
 		} catch (err) {
 			error = messageOf(err);
 		}
 	}
+
+	async function setUpNow() {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() plus a query
+		await goto(`${resolve('/(app)/settings/security')}?add=app`, { replaceState: true });
+	}
+
+	async function later() {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- takeNext gives a checked same-site path
+		await goto(takeNext(), { replaceState: true });
+	}
+
+	const daysLeft = (at: string) =>
+		Math.max(1, Math.ceil((Date.parse(at) - Date.now()) / 86_400_000));
 
 	// The token is spent by a request, not by opening the link, so mail
 	// scanners that prefetch links cannot use it up. A browser signed in to
@@ -94,12 +124,35 @@
 		<h1>Sign in to Mila?</h1>
 		<p class="lead">This link signs in to <strong>{confirming}</strong>.</p>
 		<Button variant="primary" onclick={signIn}>Sign in to {confirming}</Button>
+	{:else if due}
+		<h1 tabindex="-1" {@attach focusNow}>Set up a second step</h1>
+		<p>
+			This Mila asks for a second step after the email link: a code from an authenticator app, a
+			security key or a passkey.
+		</p>
+		<p class="due">
+			{daysLeft(due) === 1 ? '1 day' : `${daysLeft(due)} days`} left to set one up. After that you can't
+			sign in by email link without one.
+		</p>
+		<Button variant="primary" onclick={setUpNow}>Set one up now</Button>
+		<Button onclick={later}>Later</Button>
+		<p class="hint">Signing in with a passkey doesn't ask: a passkey counts already.</p>
 	{:else}
 		<h1>Signing you in…</h1>
 	{/if}
 </div>
 
 <style>
+	.due {
+		padding: var(--space-2) var(--space-3);
+		border: var(--border-width) solid var(--palette-amber);
+		border-radius: var(--radius-md);
+		background: var(--palette-amber-soft);
+	}
+	.hint {
+		font-size: var(--text-sm);
+		color: var(--text-secondary);
+	}
 	.link {
 		color: var(--accent-text);
 		font-weight: 550;

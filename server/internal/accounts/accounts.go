@@ -22,7 +22,9 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/locodarwin/mila/server/internal/apperr"
+	"github.com/locodarwin/mila/server/internal/keyfile"
 	mailer "github.com/locodarwin/mila/server/internal/mail"
+	"github.com/locodarwin/mila/server/internal/ratelimit"
 	"github.com/locodarwin/mila/server/internal/store"
 )
 
@@ -75,6 +77,10 @@ type Config struct {
 	// address has an account, nor does a mail server that fails. Tests
 	// leave it off to read the mail at once.
 	SignInMailAfter bool
+	// Secrets seals what Mila keeps of a second step that it must read
+	// again (an authenticator app's key); without it, authenticator apps
+	// can't be set up.
+	Secrets *keyfile.Key
 }
 
 // Events hears about account changes that other parts of the server act
@@ -140,6 +146,9 @@ type Service struct {
 	events   Events
 	notices  Notices
 	content  Content
+	// stepTries counts codes tried at the second step and while setting
+	// one up, per person.
+	stepTries *ratelimit.Limiter
 }
 
 // SetEvents connects a listener for account changes.
@@ -154,7 +163,7 @@ func New(st *store.Store, m mailer.Sender, log *slog.Logger, cfg Config) (*Servi
 	cfg.BaseURL = strings.TrimSuffix(cfg.BaseURL, "/")
 	if net.ParseIP(cfg.RPID) != nil {
 		log.Warn("passkeys are off because Mila is served from an IP address; use a domain name (even localhost) to turn them on", "host", cfg.RPID)
-		return &Service{st: st, mail: m, log: log, cfg: cfg, events: noEvents{}, notices: noNotices{}}, nil
+		return &Service{st: st, mail: m, log: log, cfg: cfg, events: noEvents{}, notices: noNotices{}, stepTries: newStepTries()}, nil
 	}
 	wa, err := webauthn.New(&webauthn.Config{
 		RPID:          cfg.RPID,
@@ -164,8 +173,13 @@ func New(st *store.Store, m mailer.Sender, log *slog.Logger, cfg Config) (*Servi
 	if err != nil {
 		return nil, fmt.Errorf("webauthn: %w", err)
 	}
-	return &Service{st: st, mail: m, log: log, cfg: cfg, webauthn: wa, events: noEvents{}, notices: noNotices{}}, nil
+	return &Service{st: st, mail: m, log: log, cfg: cfg, webauthn: wa, events: noEvents{}, notices: noNotices{}, stepTries: newStepTries()}, nil
 }
+
+// newStepTries allows six codes at once, then one every five minutes, for
+// each person: someone fumbling a code gets there, and guessing one of a
+// million never does.
+func newStepTries() *ratelimit.Limiter { return ratelimit.NewPerHour(12, 6) }
 
 // PasskeysAvailable reports whether passkeys can be used on this instance.
 func (s *Service) PasskeysAvailable() bool { return s.webauthn != nil }

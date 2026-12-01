@@ -30,11 +30,53 @@
 		desktop: 'in the desktop app'
 	};
 
+	/** What a sign-in by email link used as its second step: its detail is the kind, then a name. */
+	function secondStep(detail: string): string {
+		const [kind, name] = detail.split('\n');
+		switch (kind) {
+			case 'app':
+				return `the authenticator app ${name}`;
+			case 'key':
+				return `the security key ${name}`;
+			case 'passkey':
+				return `the passkey ${name}`;
+		}
+		return 'a recovery code';
+	}
+
+	/** Who took a second step away, for a reset's entries. */
+	const resetBy = (e: Event) =>
+		e.method === 'command' ? 'from the server' : `by ${e.detail}, an admin`;
+
 	/** What happened, in words. */
 	function says(e: Event): string {
 		switch (e.kind) {
 			case 'sign_in':
+				if (e.method === 'second_step')
+					return `Signed in with an email link and ${secondStep(e.detail)}`;
 				return `Signed in ${METHODS[e.method] ?? ''}`.trim();
+			case 'authenticator_added':
+				return `Added the authenticator app ${e.detail}`;
+			case 'authenticator_removed':
+				return e.method
+					? `The authenticator app ${e.detail} was taken away`
+					: `Removed the authenticator app ${e.detail}`;
+			case 'security_key_added':
+				return `Added the security key ${e.detail}`;
+			case 'security_key_removed':
+				return e.method
+					? `The security key ${e.detail} was taken away`
+					: `Removed the security key ${e.detail}`;
+			case 'recovery_codes_made':
+				return 'Made new recovery codes, ending the old ones';
+			case 'recovery_code_used':
+				return `Used a recovery code to sign in; ${e.detail} left`;
+			case 'second_step_reset':
+				return `Second step reset ${resetBy(e)}`;
+			case 'reset_second_step_of':
+				return `Reset the second step of ${e.detail}`;
+			case 'second_step_rule':
+				return `Set who must use a second step: ${e.detail}`;
 			case 'invite_accepted':
 				return `Joined ${e.detail}`;
 			case 'passkey_added':
@@ -92,7 +134,16 @@
 		email_address_made: Mail,
 		email_address_removed: Mail,
 		email_sender_added: Mail,
-		email_changed: Mail
+		email_changed: Mail,
+		authenticator_added: ShieldCheck,
+		authenticator_removed: ShieldCheck,
+		security_key_added: KeyRound,
+		security_key_removed: KeyRound,
+		recovery_codes_made: ShieldCheck,
+		recovery_code_used: ShieldCheck,
+		second_step_reset: ShieldCheck,
+		reset_second_step_of: ShieldCheck,
+		second_step_rule: ShieldCheck
 	};
 
 	function when(at: string): string {

@@ -36,6 +36,8 @@ for (const character of characters) {
 			await expect(page.getByRole('heading', { name: 'OperationList' })).toBeVisible();
 			// And Your data, Admin, the security log and sharing (AccountDemo.svelte).
 			await expect(page.getByRole('heading', { name: 'Security log', exact: true })).toBeVisible();
+			// The second step's (SecondStepDemo.svelte).
+			await expect(page.getByRole('heading', { name: 'Second step, Admin' })).toBeVisible();
 			// Comments' mentions and links (MentionsDemo.svelte).
 			await expect(page.getByLabel('Sample comment')).toBeVisible();
 			// The registry's colors (ColorDemo.svelte) and the themes' parts (ThemesDemo.svelte).

@@ -120,8 +120,9 @@ jobs:
       # Chromium at the version @playwright/test pins, with the libraries it needs.
       - run: cd web && npm ci && npx playwright install --with-deps chromium
       # Desktop only; the phone layout's run is nightly. Two workers, as
-      # playwright.config.ts gives CI, on GitHub's four cores.
-      - run: cd web && npx playwright test --project=desktop
+      # playwright.config.ts gives CI, on GitHub's four cores. The last
+      # project (tests that change how everyone signs in) runs after it.
+      - run: cd web && npx playwright test --project=desktop --project=last
         env:
           CI: "1"
       # Mila as the desktop app runs it on this computer, on a server of its own.

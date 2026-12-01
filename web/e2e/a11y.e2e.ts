@@ -277,6 +277,7 @@ for (const scheme of ['light', 'dark'] as const) {
 				'/settings/security',
 				'/settings/tokens',
 				'/settings/admin',
+				'/settings/admin/sign-in',
 				...DATA_PAGES
 			]) {
 				test(`${path} passes axe`, async ({ page }) => {

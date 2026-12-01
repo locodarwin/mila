@@ -34,6 +34,7 @@ import (
 	"github.com/locodarwin/mila/server/internal/ical"
 	"github.com/locodarwin/mila/server/internal/inbound"
 	"github.com/locodarwin/mila/server/internal/jobs"
+	"github.com/locodarwin/mila/server/internal/keyfile"
 	"github.com/locodarwin/mila/server/internal/mail"
 	"github.com/locodarwin/mila/server/internal/notify"
 	"github.com/locodarwin/mila/server/internal/ownership"
@@ -54,6 +55,9 @@ Commands:
                             email server and mailbox, and check the address reaches Mila
   user login-link <email>   print a one-time sign-in link for a user
   user make-admin <email>   make a user an admin of this Mila
+  user reset-second-step <email>
+                            take away a user's second step and recovery codes, so an
+                            email link alone signs them in until they set one up again
   oauth list                list the apps registered by OAuth
   oauth delete <app ID>...  delete apps, ending their tokens
   mailbox connect           sign Mila in to a Microsoft mailbox for email to task
@@ -103,7 +107,10 @@ func run(args []string) error {
 		if len(args) >= 2 && args[1] == "make-admin" {
 			return makeAdmin(args[2:])
 		}
-		return errors.New(`unknown user command; try "mila user login-link <email>" or "mila user make-admin <email>"`)
+		if len(args) >= 2 && args[1] == "reset-second-step" {
+			return resetSecondStep(args[2:], os.Stdout)
+		}
+		return errors.New(`unknown user command; try "mila user login-link <email>", "mila user make-admin <email>" or "mila user reset-second-step <email>"`)
 	case "oauth":
 		return oauthRun(args[1:], os.Stdout)
 	case "mailbox":
@@ -446,7 +453,7 @@ func maintain(ctx context.Context, log *slog.Logger, s *syncer.Service, acc *acc
 		log.Warn("tidy sign-in records", "err", err)
 	} else if n != (accounts.Tidied{}) {
 		log.Info("removed sign-in records past their use", "sessions", n.Sessions, "links", n.MagicLinks,
-			"email_changes", n.EmailChanges, "challenges", n.Challenges, "invites", n.Invites, "security_events", n.Events, "devices", n.Devices)
+			"email_changes", n.EmailChanges, "challenges", n.Challenges, "invites", n.Invites, "security_events", n.Events, "devices", n.Devices, "sign_in_steps", n.SignInSteps)
 	}
 	if n, err := s.Compact(ctx, now); err != nil {
 		log.Warn("compact the sync log", "err", err)
@@ -471,6 +478,7 @@ func newAccounts(cfg config.Config, st *store.Store, sender mail.Sender, log *sl
 	u, _ := url.Parse(cfg.BaseURL) // validated by config
 	return accounts.New(st, sender, log, accounts.Config{
 		BaseURL: cfg.BaseURL, Origin: cfg.Origin(), RPID: u.Hostname(), SignInMailAfter: true,
+		Secrets: keyfile.At(cfg.DataDir),
 	})
 }
 

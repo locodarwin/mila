@@ -359,7 +359,7 @@
         ],
         "operationId": "verifyMagicLink",
         "security": [],
-        "description": "Signs in with the token from a sign-in link. Each token works once.",
+        "description": "Signs in with the token from a sign-in link. Each token works once.\nFor someone with a second step, or whom this Mila requires one of,\nit answers 202 instead: the response sets a cookie, good for 10\nminutes, that only /auth/second-step reads, and a code from there\nfinishes the sign-in. Someone whom this Mila requires a second step\nof, past their days to set one up, gets 403.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -373,6 +373,16 @@
         "responses": {
           "200": {
             "$ref": "#/components/responses/SignedIn"
+          },
+          "202": {
+            "description": "The link was good, and a second step is needed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondStepNeeded"
+                }
+              }
+            }
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -1923,6 +1933,322 @@
         "responses": {
           "204": {
             "description": "Removed."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/auth/second-step": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "getPendingSecondStep",
+        "security": [],
+        "description": "The second step a sign-in by email link waits for, read from the\ncookie the link's 202 set: whose it is, and what may be used.\n",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondStepNeeded"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/auth/second-step/code": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "finishSecondStepWithCode",
+        "security": [],
+        "description": "Finishes a sign-in by email link with a code from one of the\nperson's authenticator apps. A code works once; the wait between\nthe link and this takes five codes at most, and each person a few a\nminute (429 past that).\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/SignedIn"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/auth/second-step/recovery": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "finishSecondStepWithRecoveryCode",
+        "security": [],
+        "description": "Finishes a sign-in by email link with one of the person's recovery codes, which it uses up. The person is emailed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/SignedIn"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/auth/second-step/key/begin": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "beginSecondStepKey",
+        "security": [],
+        "description": "Starts the second step with one of the person's passkeys or security keys.",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Ceremony"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/auth/second-step/key/finish": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "operationId": "finishSecondStepKey",
+        "security": [],
+        "description": "Finishes a sign-in by email link with the browser's answer from a passkey or security key.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CeremonyResponse"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/SignedIn"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/second-step": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "getSecondStep",
+        "description": "The caller's second step, recovery codes left, and whether this Mila requires one of them.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondStepStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/second-step/apps": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "beginAuthenticatorSetup",
+        "description": "Starts adding an authenticator app: a new key, as text and as a QR\ncode, which works for 15 minutes. Needs a sign-in from the last 10\nminutes, as adding a passkey does.\n",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticatorSetup"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/second-step/apps/{setupId}": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "finishAuthenticatorSetup",
+        "description": "Turns the authenticator app on, given a code it shows. The caller's\nfirst second step comes with their recovery codes, returned only\nhere. The caller is emailed.\n",
+        "parameters": [
+          {
+            "name": "setupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Its name; \"Authenticator app\" when empty."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondStepAdded"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/second-step/steps/{stepId}": {
+      "patch": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "renameSecondStep",
+        "parameters": [
+          {
+            "name": "stepId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Renamed."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "deleteSecondStep",
+        "description": "Removes one of the caller's authenticator apps or security keys and\nemails them. Removing the last turns the second step off and ends\nthe recovery codes, unless this Mila requires one of the caller and\nthey have no passkey (409). Needs a sign-in from the last 10 minutes.\n",
+        "parameters": [
+          {
+            "name": "stepId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/me/second-step/recovery-codes": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "operationId": "makeRecoveryCodes",
+        "description": "New recovery codes, ending the last; shown only here. Needs a second step and a sign-in from the last 10 minutes.",
+        "responses": {
+          "200": {
+            "description": "The new codes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCodes"
+                }
+              }
+            }
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -5027,6 +5353,106 @@
                 }
               }
             }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/second-step": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "getAdminSecondStep",
+        "description": "Who must use a second step, and everyone's.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSecondStep"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "setSecondStepRule",
+        "description": "Changes who must use a second step after the email link. Whoever it\nnewly asks and has none yet is emailed, and their days to set one up\nbegin now.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondStepRule"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rule now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondStepRule"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/users/{userId}/second-step/reset": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "resetSecondStep",
+        "description": "Removes the person's authenticator apps, security keys and recovery\ncodes, for a lost phone; their days to set one up begin again. In\nboth people's security logs; the person is emailed.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Reset."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/users/{userId}/second-step/remind": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "remindSecondStep",
+        "description": "Emails someone without a second step, whom this Mila requires one of, to set one up. Once an hour at most.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Reminded."
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -15016,6 +15442,269 @@
           }
         }
       },
+      "SecondStepMethod": {
+        "type": "string",
+        "description": "An authenticator app's code, a security key, a passkey, or a recovery code.",
+        "enum": [
+          "app",
+          "key",
+          "passkey",
+          "recovery"
+        ]
+      },
+      "SecondStepNeeded": {
+        "type": "object",
+        "required": [
+          "email",
+          "methods"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "methods": {
+            "type": "array",
+            "description": "What may be used, the one used last first, recovery codes last.",
+            "items": {
+              "$ref": "#/components/schemas/SecondStepMethod"
+            }
+          }
+        }
+      },
+      "CodeRequest": {
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "SecondStep": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "app",
+              "key"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SecondStepStatus": {
+        "type": "object",
+        "required": [
+          "steps",
+          "passkeys",
+          "recoveryLeft",
+          "required",
+          "pastDue"
+        ],
+        "properties": {
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SecondStep"
+            }
+          },
+          "passkeys": {
+            "type": "integer",
+            "description": "How many passkeys the caller has; a passkey works as the second step too."
+          },
+          "recoveryLeft": {
+            "type": "integer"
+          },
+          "required": {
+            "type": "boolean",
+            "description": "This Mila requires a second step of the caller."
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the caller's days to set one up end, while required and they have none."
+          },
+          "pastDue": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AuthenticatorSetup": {
+        "type": "object",
+        "required": [
+          "setupId",
+          "secret",
+          "uri",
+          "qr"
+        ],
+        "properties": {
+          "setupId": {
+            "type": "string"
+          },
+          "secret": {
+            "type": "string",
+            "description": "The key",
+            "in groups of four": null,
+            "to type into an app.": null
+          },
+          "uri": {
+            "type": "string",
+            "description": "The otpauth: address the QR code holds."
+          },
+          "qr": {
+            "type": "array",
+            "description": "The QR code's rows, a character for each module, 1 dark and 0 light.",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SecondStepAdded": {
+        "type": "object",
+        "required": [
+          "step"
+        ],
+        "properties": {
+          "step": {
+            "$ref": "#/components/schemas/SecondStep"
+          },
+          "recoveryCodes": {
+            "type": "array",
+            "description": "With the caller's first second step, their recovery codes, shown only now.",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "RecoveryCodes": {
+        "type": "object",
+        "required": [
+          "codes"
+        ],
+        "properties": {
+          "codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SecondStepRule": {
+        "type": "object",
+        "required": [
+          "who",
+          "days"
+        ],
+        "properties": {
+          "who": {
+            "type": "string",
+            "enum": [
+              "none",
+              "admins",
+              "everyone"
+            ],
+            "description": "Who must use a second step after the email link."
+          },
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90,
+            "description": "Days to set one up."
+          }
+        }
+      },
+      "AdminSecondStep": {
+        "type": "object",
+        "required": [
+          "rule",
+          "people"
+        ],
+        "properties": {
+          "rule": {
+            "$ref": "#/components/schemas/SecondStepRule"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminSecondStepPerson"
+            }
+          }
+        }
+      },
+      "AdminSecondStepPerson": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "isInstanceAdmin",
+          "kinds",
+          "recoveryLeft",
+          "required",
+          "pastDue"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "isInstanceAdmin": {
+            "type": "boolean"
+          },
+          "kinds": {
+            "type": "array",
+            "description": "What they have set up.",
+            "items": {
+              "$ref": "#/components/schemas/SecondStepMethod"
+            }
+          },
+          "recoveryLeft": {
+            "type": "integer"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When their days to set one up end",
+            "while they have none.": null
+          },
+          "pastDue": {
+            "type": "boolean"
+          }
+        }
+      },
       "CalendarFeedScope": {
         "type": "string",
         "description": "me (tasks assigned to the caller and their My Day), project or view.",
@@ -16056,7 +16745,16 @@
           "webhook_changed",
           "email_address_made",
           "email_address_removed",
-          "email_sender_added"
+          "email_sender_added",
+          "authenticator_added",
+          "authenticator_removed",
+          "security_key_added",
+          "security_key_removed",
+          "recovery_codes_made",
+          "recovery_code_used",
+          "second_step_reset",
+          "reset_second_step_of",
+          "second_step_rule"
         ]
       },
       "SecurityEvent": {
@@ -16080,7 +16778,7 @@
           },
           "method": {
             "type": "string",
-            "description": "For sign_in, how: passkey, magic_link, setup or invite. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. Otherwise empty."
+            "description": "For sign_in, how: passkey, magic_link, setup or invite, or second_step (an email link, then a second step). For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. Otherwise empty."
           },
           "newDevice": {
             "type": "boolean",
@@ -16088,7 +16786,7 @@
           },
           "detail": {
             "type": "string",
-            "description": "The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address."
+            "description": "The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule."
           },
           "ip": {
             "type": "string",

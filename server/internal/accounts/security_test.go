@@ -58,7 +58,10 @@ func (f *fixture) signIn(t *testing.T, email string, c accounts.Client) *account
 	if err != nil {
 		t.Fatal(err)
 	}
-	return in
+	if in.Step != nil {
+		t.Fatal("the email link stopped at a second step")
+	}
+	return in.SignedIn
 }
 
 func kinds(t *testing.T, f *fixture, userID string) []string {

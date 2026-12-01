@@ -923,6 +923,65 @@ export const HELP: Topic[] = [
 			{ id: 'phones', title: 'On a phone', keywords: ['hold', 'tap', 'done', 'all'] }
 		],
 		related: ['right-click-menus', 'views-and-filters', 'automations']
+	},
+	{
+		slug: 'signing-in',
+		title: 'Signing in and your second step',
+		summary:
+			'A code from an authenticator app, a passkey or a recovery code after the email link, and what admins can require.',
+		keywords: [
+			'sign in',
+			'second step',
+			'two-factor',
+			'2fa',
+			'mfa',
+			'authenticator',
+			'totp',
+			'code',
+			'microsoft authenticator',
+			'google authenticator',
+			'recovery',
+			'passkey',
+			'security'
+		],
+		sections: [
+			{
+				id: 'second-step',
+				title: 'A second step after the email link',
+				keywords: ['two-factor', '2fa', 'mfa', 'passkey']
+			},
+			{
+				id: 'authenticator',
+				title: 'Adding an authenticator app',
+				keywords: ['qr', 'scan', 'key', 'microsoft', 'google', '1password', 'totp']
+			},
+			{
+				id: 'using-it',
+				title: 'Signing in with it',
+				keywords: ['code', 'six digits', 'passkey', 'clock', 'tries']
+			},
+			{
+				id: 'recovery',
+				title: 'Recovery codes',
+				keywords: ['backup codes', 'lost', 'print', 'download', 'new codes']
+			},
+			{
+				id: 'lost',
+				title: 'If you lose your phone',
+				keywords: ['lost', 'reset', 'locked out', 'admin']
+			},
+			{
+				id: 'required',
+				title: 'When your Mila requires one',
+				keywords: ['required', 'days', 'reminder', 'admin', 'everyone']
+			},
+			{
+				id: 'admins',
+				title: 'For admins',
+				keywords: ['require', 'reset', 'remind', 'server', 'command']
+			}
+		],
+		related: ['desktop-app', 'api']
 	}
 ];
 
@@ -964,7 +1023,8 @@ export const HELP_GROUPS: HelpGroup[] = [
 		title: 'Making it yours',
 		topics: ['themes', 'touch-gestures', 'right-click-menus']
 	},
-	{ id: 'beyond', title: 'Beyond the browser', topics: ['desktop-app', 'api'] }
+	{ id: 'beyond', title: 'Beyond the browser', topics: ['desktop-app', 'api'] },
+	{ id: 'account', title: 'Your account', topics: ['signing-in'] }
 ];
 
 const loaders = import.meta.glob<{ default: Component }>('./topics/*.svelte');

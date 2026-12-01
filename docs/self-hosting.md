@@ -265,6 +265,14 @@ docker compose exec mila mila user make-admin you@example.com
 
 (For option 3, run `mila user login-link ...` with the same settings as the service.)
 
+Someone who lost their second step (the phone with their authenticator app, and their recovery codes) can't finish a sign-in by email link, the link above included. An admin can reset it from Settings, Admin, Sign-in. If the admins themselves are the ones locked out, reset it at the server:
+
+```sh
+docker compose exec mila mila user reset-second-step you@example.com
+```
+
+That takes away their authenticator apps, security keys and recovery codes, so an email link alone signs them in until they set one up again; their passkeys stay. It works with Mila running, goes in their security log, and emails them. If this Mila requires a second step, their days to set one up begin again.
+
 ## Email
 
 Set two lines in `.env`, then run `docker compose up -d` again:
@@ -379,7 +387,7 @@ Three things the backups do not cover:
 
 - **Another machine.** The backups sit beside the database, so a failed disk takes both. Copy them elsewhere.
 - **Files.** Attachments and people's pictures live in the data directory's `attachments` folder, not in the database.
-- **The key.** `secret.key` in the data directory seals the sign-in to a Microsoft mailbox. A database restored without it works, but the mailbox needs connecting again, or the key put back.
+- **The key.** `secret.key` in the data directory seals the sign-in to a Microsoft mailbox and the keys of people's authenticator apps. A database restored without it works, but the mailbox needs connecting again, and codes from authenticator apps no longer work: people sign in with a recovery code or a passkey and add their app again, or an admin resets their second step. Putting the key back mends both.
 
 So copy the whole data directory off the machine now and then. With Docker:
 
@@ -428,6 +436,6 @@ SQLite suits Mila well, for one person or a team. To use Postgres instead, set `
 
 - Serve Mila over HTTPS whenever people reach it from the internet. Every option above can do this, through a reverse proxy or with Mila's own certificate, and the base URL must then start with `https://`. Plain HTTP on port 8080 is only for a home network you trust.
 - Set `MILA_TRUSTED_PROXIES` to your proxy's own address and nothing wider. Mila takes a trusted proxy's word for where each visitor comes from, so a wide range lets any machine in it fake that address and get around the sign-in limits.
-- Keep the data directory and its backups private. The backups hold sign-in secrets. The data directory also holds `secret.key`, which unlocks Mila's sign-in to a Microsoft mailbox. A database backup on its own can't use that sign-in, but a copy of the whole data directory can, so store those copies as carefully as the mailbox's password.
+- Keep the data directory and its backups private. The backups hold sign-in secrets. The data directory also holds `secret.key`, which unlocks Mila's sign-in to a Microsoft mailbox and the keys of people's authenticator apps. A database backup on its own can't use them, but a copy of the whole data directory can, so store those copies as carefully as the mailbox's password.
 - Upgrade when a new version comes out. Settings, Admin tells you when one is available; [Upgrading](#upgrading) above has the steps.
 - Each person can see which devices their account is signed in on, and sign any of them out, in Settings, Security. An admin can sign someone out of every device at once from Settings, Admin.

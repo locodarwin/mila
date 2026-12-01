@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { PROJECT, STATE, takeAll, TASK, type Seed, type Shot } from './shots';
+import { appCode } from '../fixtures/totp';
+import { api, PROJECT, STATE, takeAll, TASK, type Seed, type Shot } from './shots';
 
 // The user guide's pictures (docs/guide/images), in light and dark: the whole
 // window, sidebar and all, since the guide is read on a wide page. Unlike help's,
@@ -153,6 +154,47 @@ const SHOTS: Shot[] = [
 		name: 'phone',
 		viewport: { width: 390, height: 780 },
 		take: whole(() => '/upcoming')
+	},
+	{
+		// An authenticator app, added once (the dark picture finds it there).
+		name: 'second-step',
+		take: async (page) => {
+			await at(page, '/settings/security');
+			const now = await api(page, 'GET', '/me/second-step');
+			if (!now.steps.length) {
+				const setup = await api(page, 'POST', '/me/second-step/apps');
+				await api(page, 'POST', `/me/second-step/apps/${setup.setupId}`, {
+					code: appCode(setup.secret),
+					name: 'Phone'
+				});
+				await at(page, '/settings/security');
+			}
+			await expect(page.getByText('10 of 10 left')).toBeVisible();
+			return body(page);
+		}
+	},
+	{
+		// The page after an email link, for someone with an app, a passkey and
+		// recovery codes; what it asks the server is answered here.
+		name: 'second-step-code',
+		take: async (page) => {
+			const me = await api(page, 'GET', '/me');
+			await page.route('**/api/v1/auth/second-step', (route) =>
+				route.fulfill({ json: { email: me.email, methods: ['app', 'passkey', 'recovery'] } })
+			);
+			await at(page, '/auth/step');
+			await expect(page.getByRole('button', { name: 'Use a passkey instead' })).toBeVisible();
+			return body(page);
+		}
+	},
+	{
+		name: 'admin-sign-in',
+		take: async (page) => {
+			await at(page, '/settings/admin/sign-in');
+			await page.getByText('Required for everyone').click();
+			await expect(page.getByRole('list', { name: "People's second steps" })).toBeVisible();
+			return body(page);
+		}
 	}
 ];
 

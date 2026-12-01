@@ -610,6 +610,38 @@ func (q *Queries) CountUnreadNotifications(ctx context.Context, userID string) (
 	return count, err
 }
 
+const countUnusedRecoveryCodes = `-- name: CountUnusedRecoveryCodes :many
+SELECT user_id, COUNT(*) AS left_count FROM recovery_codes WHERE used_at IS NULL GROUP BY user_id
+`
+
+type CountUnusedRecoveryCodesRow struct {
+	UserID    string
+	LeftCount int64
+}
+
+func (q *Queries) CountUnusedRecoveryCodes(ctx context.Context) ([]CountUnusedRecoveryCodesRow, error) {
+	rows, err := q.db.QueryContext(ctx, countUnusedRecoveryCodes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountUnusedRecoveryCodesRow
+	for rows.Next() {
+		var i CountUnusedRecoveryCodesRow
+		if err := rows.Scan(&i.UserID, &i.LeftCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countUserThemes = `-- name: CountUserThemes :one
 SELECT COUNT(*) FROM user_themes WHERE user_id = $1
 `
@@ -805,6 +837,38 @@ func (q *Queries) CreatePasskey(ctx context.Context, arg CreatePasskeyParams) er
 	return err
 }
 
+const createSecondStep = `-- name: CreateSecondStep :exec
+
+INSERT INTO second_steps (id, user_id, kind, name, secret, credential_id, credential, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+`
+
+type CreateSecondStepParams struct {
+	ID           string
+	UserID       string
+	Kind         string
+	Name         string
+	Secret       string
+	CredentialID []byte
+	Credential   string
+	Now          time.Time
+}
+
+// Second step (MS04)
+func (q *Queries) CreateSecondStep(ctx context.Context, arg CreateSecondStepParams) error {
+	_, err := q.db.ExecContext(ctx, createSecondStep,
+		arg.ID,
+		arg.UserID,
+		arg.Kind,
+		arg.Name,
+		arg.Secret,
+		arg.CredentialID,
+		arg.Credential,
+		arg.Now,
+	)
+	return err
+}
+
 const createSession = `-- name: CreateSession :exec
 
 INSERT INTO sessions (id, token_hash, user_id, user_agent, created_at, last_seen_at, expires_at, ip, method)
@@ -833,6 +897,28 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 		arg.ExpiresAt,
 		arg.Ip,
 		arg.Method,
+	)
+	return err
+}
+
+const createSignInStep = `-- name: CreateSignInStep :exec
+INSERT INTO sign_in_steps (token_hash, user_id, created_at, expires_at)
+VALUES ($1, $2, $3, $4)
+`
+
+type CreateSignInStepParams struct {
+	TokenHash string
+	UserID    string
+	Now       time.Time
+	ExpiresAt time.Time
+}
+
+func (q *Queries) CreateSignInStep(ctx context.Context, arg CreateSignInStepParams) error {
+	_, err := q.db.ExecContext(ctx, createSignInStep,
+		arg.TokenHash,
+		arg.UserID,
+		arg.Now,
+		arg.ExpiresAt,
 	)
 	return err
 }
@@ -886,6 +972,15 @@ func (q *Queries) CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams
 		arg.IsPersonal,
 		arg.Now,
 	)
+	return err
+}
+
+const deleteAllSecondStepDue = `-- name: DeleteAllSecondStepDue :exec
+DELETE FROM second_step_due
+`
+
+func (q *Queries) DeleteAllSecondStepDue(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deleteAllSecondStepDue)
 	return err
 }
 
@@ -1272,6 +1367,18 @@ func (q *Queries) DeleteOldSecurityEvents(ctx context.Context, before time.Time)
 	return result.RowsAffected()
 }
 
+const deleteOldSignInSteps = `-- name: DeleteOldSignInSteps :execrows
+DELETE FROM sign_in_steps WHERE expires_at < $1
+`
+
+func (q *Queries) DeleteOldSignInSteps(ctx context.Context, before time.Time) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteOldSignInSteps, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteOldWebhookDeliveries = `-- name: DeleteOldWebhookDeliveries :exec
 DELETE FROM webhook_deliveries WHERE created_at < $1
 `
@@ -1314,6 +1421,23 @@ DELETE FROM push_subscriptions WHERE id = $1
 func (q *Queries) DeletePushSubscription(ctx context.Context, id string) error {
 	_, err := q.db.ExecContext(ctx, deletePushSubscription, id)
 	return err
+}
+
+const deleteSecondStep = `-- name: DeleteSecondStep :execrows
+DELETE FROM second_steps WHERE id = $1 AND user_id = $2
+`
+
+type DeleteSecondStepParams struct {
+	ID     string
+	UserID string
+}
+
+func (q *Queries) DeleteSecondStep(ctx context.Context, arg DeleteSecondStepParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteSecondStep, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const deleteUnusedOAuthClients = `-- name: DeleteUnusedOAuthClients :exec
@@ -1519,6 +1643,33 @@ func (q *Queries) DeleteUserPushSubscriptions(ctx context.Context, userID string
 	return err
 }
 
+const deleteUserRecoveryCodes = `-- name: DeleteUserRecoveryCodes :exec
+DELETE FROM recovery_codes WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserRecoveryCodes(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deleteUserRecoveryCodes, userID)
+	return err
+}
+
+const deleteUserSecondStepDue = `-- name: DeleteUserSecondStepDue :exec
+DELETE FROM second_step_due WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserSecondStepDue(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deleteUserSecondStepDue, userID)
+	return err
+}
+
+const deleteUserSecondSteps = `-- name: DeleteUserSecondSteps :exec
+DELETE FROM second_steps WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserSecondSteps(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deleteUserSecondSteps, userID)
+	return err
+}
+
 const deleteUserSecurityEvents = `-- name: DeleteUserSecurityEvents :exec
 DELETE FROM security_events WHERE user_id = $1
 `
@@ -1534,6 +1685,15 @@ DELETE FROM sessions WHERE user_id = $1
 
 func (q *Queries) DeleteUserSessions(ctx context.Context, userID string) error {
 	_, err := q.db.ExecContext(ctx, deleteUserSessions, userID)
+	return err
+}
+
+const deleteUserSignInSteps = `-- name: DeleteUserSignInSteps :exec
+DELETE FROM sign_in_steps WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserSignInSteps(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deleteUserSignInSteps, userID)
 	return err
 }
 
@@ -2295,6 +2455,61 @@ func (q *Queries) GetPendingInvite(ctx context.Context, arg GetPendingInvitePara
 		&i.InvitedBy,
 		&i.WorkspaceName,
 		&i.InvitedByName,
+	)
+	return i, err
+}
+
+const getSecondStepByCredentialID = `-- name: GetSecondStepByCredentialID :one
+SELECT id, user_id, kind, name, secret, last_step, credential_id, credential, created_at, last_used_at FROM second_steps WHERE credential_id = $1
+`
+
+func (q *Queries) GetSecondStepByCredentialID(ctx context.Context, credentialID []byte) (SecondStep, error) {
+	row := q.db.QueryRowContext(ctx, getSecondStepByCredentialID, credentialID)
+	var i SecondStep
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.Name,
+		&i.Secret,
+		&i.LastStep,
+		&i.CredentialID,
+		&i.Credential,
+		&i.CreatedAt,
+		&i.LastUsedAt,
+	)
+	return i, err
+}
+
+const getSecondStepDue = `-- name: GetSecondStepDue :one
+SELECT user_id, since, reminded_at FROM second_step_due WHERE user_id = $1
+`
+
+func (q *Queries) GetSecondStepDue(ctx context.Context, userID string) (SecondStepDue, error) {
+	row := q.db.QueryRowContext(ctx, getSecondStepDue, userID)
+	var i SecondStepDue
+	err := row.Scan(&i.UserID, &i.Since, &i.RemindedAt)
+	return i, err
+}
+
+const getSignInStep = `-- name: GetSignInStep :one
+SELECT token_hash, user_id, created_at, expires_at, tries FROM sign_in_steps WHERE token_hash = $1 AND expires_at > $2
+`
+
+type GetSignInStepParams struct {
+	TokenHash string
+	Now       time.Time
+}
+
+func (q *Queries) GetSignInStep(ctx context.Context, arg GetSignInStepParams) (SignInStep, error) {
+	row := q.db.QueryRowContext(ctx, getSignInStep, arg.TokenHash, arg.Now)
+	var i SignInStep
+	err := row.Scan(
+		&i.TokenHash,
+		&i.UserID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.Tries,
 	)
 	return i, err
 }
@@ -3075,6 +3290,21 @@ func (q *Queries) InsertPageVersion(ctx context.Context, arg InsertPageVersionPa
 	return err
 }
 
+const insertRecoveryCode = `-- name: InsertRecoveryCode :exec
+INSERT INTO recovery_codes (user_id, code_hash, created_at) VALUES ($1, $2, $3)
+`
+
+type InsertRecoveryCodeParams struct {
+	UserID   string
+	CodeHash string
+	Now      time.Time
+}
+
+func (q *Queries) InsertRecoveryCode(ctx context.Context, arg InsertRecoveryCodeParams) error {
+	_, err := q.db.ExecContext(ctx, insertRecoveryCode, arg.UserID, arg.CodeHash, arg.Now)
+	return err
+}
+
 const insertSecurityEvent = `-- name: InsertSecurityEvent :exec
 
 INSERT INTO security_events (id, user_id, kind, method, new_device, detail, ip, user_agent, created_at)
@@ -3499,6 +3729,38 @@ func (q *Queries) ListAllPendingInvites(ctx context.Context, now time.Time) ([]L
 			&i.WorkspaceName,
 			&i.InvitedByName,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAllSecondSteps = `-- name: ListAllSecondSteps :many
+SELECT user_id, kind FROM second_steps ORDER BY user_id
+`
+
+type ListAllSecondStepsRow struct {
+	UserID string
+	Kind   string
+}
+
+func (q *Queries) ListAllSecondSteps(ctx context.Context) ([]ListAllSecondStepsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAllSecondSteps)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAllSecondStepsRow
+	for rows.Next() {
+		var i ListAllSecondStepsRow
+		if err := rows.Scan(&i.UserID, &i.Kind); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -5296,6 +5558,71 @@ func (q *Queries) ListProjectGuests(ctx context.Context, arg ListProjectGuestsPa
 	return items, nil
 }
 
+const listSecondStepDue = `-- name: ListSecondStepDue :many
+SELECT user_id, since, reminded_at FROM second_step_due
+`
+
+func (q *Queries) ListSecondStepDue(ctx context.Context) ([]SecondStepDue, error) {
+	rows, err := q.db.QueryContext(ctx, listSecondStepDue)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SecondStepDue
+	for rows.Next() {
+		var i SecondStepDue
+		if err := rows.Scan(&i.UserID, &i.Since, &i.RemindedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSecondSteps = `-- name: ListSecondSteps :many
+SELECT id, user_id, kind, name, secret, last_step, credential_id, credential, created_at, last_used_at FROM second_steps WHERE user_id = $1 ORDER BY created_at, id
+`
+
+func (q *Queries) ListSecondSteps(ctx context.Context, userID string) ([]SecondStep, error) {
+	rows, err := q.db.QueryContext(ctx, listSecondSteps, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SecondStep
+	for rows.Next() {
+		var i SecondStep
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Kind,
+			&i.Name,
+			&i.Secret,
+			&i.LastStep,
+			&i.CredentialID,
+			&i.Credential,
+			&i.CreatedAt,
+			&i.LastUsedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSecurityEvents = `-- name: ListSecurityEvents :many
 SELECT id, user_id, kind, method, new_device, detail, ip, user_agent, created_at FROM security_events
 WHERE user_id = $1 AND (CAST($2 AS TEXT) = '' OR id < CAST($2 AS TEXT))
@@ -5497,6 +5824,33 @@ func (q *Queries) ListUnreadNotificationsSince(ctx context.Context, arg ListUnre
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUnusedRecoveryCodes = `-- name: ListUnusedRecoveryCodes :many
+SELECT code_hash FROM recovery_codes WHERE user_id = $1 AND used_at IS NULL
+`
+
+func (q *Queries) ListUnusedRecoveryCodes(ctx context.Context, userID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listUnusedRecoveryCodes, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var code_hash string
+		if err := rows.Scan(&code_hash); err != nil {
+			return nil, err
+		}
+		items = append(items, code_hash)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -5975,6 +6329,32 @@ func (q *Queries) PauseMemberWebhooks(ctx context.Context, arg PauseMemberWebhoo
 	return result.RowsAffected()
 }
 
+const peekChallenge = `-- name: PeekChallenge :one
+SELECT id, user_id, kind, data, expires_at FROM webauthn_challenges
+WHERE id = $1 AND kind = $2 AND expires_at > $3
+`
+
+type PeekChallengeParams struct {
+	ID   string
+	Kind string
+	Now  time.Time
+}
+
+// A ceremony's server half without spending it: setting up an
+// authenticator app may take a few tries at the code.
+func (q *Queries) PeekChallenge(ctx context.Context, arg PeekChallengeParams) (WebauthnChallenge, error) {
+	row := q.db.QueryRowContext(ctx, peekChallenge, arg.ID, arg.Kind, arg.Now)
+	var i WebauthnChallenge
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Kind,
+		&i.Data,
+		&i.ExpiresAt,
+	)
+	return i, err
+}
+
 const peekMagicLink = `-- name: PeekMagicLink :one
 SELECT email FROM magic_links
 WHERE token_hash = $1 AND used_at IS NULL AND expires_at > $2
@@ -6098,6 +6478,20 @@ func (q *Queries) RecordAppliedOp(ctx context.Context, arg RecordAppliedOpParams
 	return result.RowsAffected()
 }
 
+const remindSecondStepDue = `-- name: RemindSecondStepDue :exec
+UPDATE second_step_due SET reminded_at = $1 WHERE user_id = $2
+`
+
+type RemindSecondStepDueParams struct {
+	Now    sql.NullTime
+	UserID string
+}
+
+func (q *Queries) RemindSecondStepDue(ctx context.Context, arg RemindSecondStepDueParams) error {
+	_, err := q.db.ExecContext(ctx, remindSecondStepDue, arg.Now, arg.UserID)
+	return err
+}
+
 const reminderDelivered = `-- name: ReminderDelivered :one
 SELECT COUNT(*) FROM reminder_deliveries WHERE reminder_id = $1 AND remind_at = $2
 `
@@ -6126,6 +6520,24 @@ type RenamePasskeyParams struct {
 
 func (q *Queries) RenamePasskey(ctx context.Context, arg RenamePasskeyParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, renamePasskey, arg.Name, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const renameSecondStep = `-- name: RenameSecondStep :execrows
+UPDATE second_steps SET name = $1 WHERE id = $2 AND user_id = $3
+`
+
+type RenameSecondStepParams struct {
+	Name   string
+	ID     string
+	UserID string
+}
+
+func (q *Queries) RenameSecondStep(ctx context.Context, arg RenameSecondStepParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, renameSecondStep, arg.Name, arg.ID, arg.UserID)
 	if err != nil {
 		return 0, err
 	}
@@ -6191,6 +6603,21 @@ UPDATE imports SET status = 'queued' WHERE id = $1 AND status = 'running'
 // An import the server stopped under, queued again for its retry.
 func (q *Queries) RequeueImport(ctx context.Context, id string) error {
 	_, err := q.db.ExecContext(ctx, requeueImport, id)
+	return err
+}
+
+const restartSecondStepDue = `-- name: RestartSecondStepDue :exec
+INSERT INTO second_step_due (user_id, since) VALUES ($1, $2)
+ON CONFLICT (user_id) DO UPDATE SET since = excluded.since
+`
+
+type RestartSecondStepDueParams struct {
+	UserID string
+	Since  time.Time
+}
+
+func (q *Queries) RestartSecondStepDue(ctx context.Context, arg RestartSecondStepDueParams) error {
+	_, err := q.db.ExecContext(ctx, restartSecondStepDue, arg.UserID, arg.Since)
 	return err
 }
 
@@ -6698,6 +7125,21 @@ func (q *Queries) StartImport(ctx context.Context, arg StartImportParams) error 
 	return err
 }
 
+const startSecondStepDue = `-- name: StartSecondStepDue :exec
+INSERT INTO second_step_due (user_id, since) VALUES ($1, $2)
+ON CONFLICT (user_id) DO NOTHING
+`
+
+type StartSecondStepDueParams struct {
+	UserID string
+	Since  time.Time
+}
+
+func (q *Queries) StartSecondStepDue(ctx context.Context, arg StartSecondStepDueParams) error {
+	_, err := q.db.ExecContext(ctx, startSecondStepDue, arg.UserID, arg.Since)
+	return err
+}
+
 const sumInboundBytesSince = `-- name: SumInboundBytesSince :one
 SELECT CAST(COALESCE(SUM(size), 0) AS BIGINT) FROM inbound_mail
 WHERE address_id = $1 AND received_at >= $2
@@ -6714,6 +7156,27 @@ func (q *Queries) SumInboundBytesSince(ctx context.Context, arg SumInboundBytesS
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const takeAppStep = `-- name: TakeAppStep :execrows
+UPDATE second_steps SET last_step = $1, last_used_at = $2
+WHERE id = $3 AND last_step < $1
+`
+
+type TakeAppStepParams struct {
+	Step int64
+	Now  sql.NullTime
+	ID   string
+}
+
+// TakeAppStep notes the 30-second step a code was taken for, and says
+// whether it was newer than the last one: no code works twice.
+func (q *Queries) TakeAppStep(ctx context.Context, arg TakeAppStepParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, takeAppStep, arg.Step, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const takeChallenge = `-- name: TakeChallenge :one
@@ -6762,6 +7225,18 @@ func (q *Queries) TakeDesktopCode(ctx context.Context, arg TakeDesktopCodeParams
 	var i TakeDesktopCodeRow
 	err := row.Scan(&i.UserID, &i.Challenge)
 	return i, err
+}
+
+const takeSignInStep = `-- name: TakeSignInStep :execrows
+DELETE FROM sign_in_steps WHERE token_hash = $1
+`
+
+func (q *Queries) TakeSignInStep(ctx context.Context, tokenHash string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, takeSignInStep, tokenHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const touchApiToken = `-- name: TouchApiToken :exec
@@ -6903,6 +7378,33 @@ func (q *Queries) TrimWebhookDeliveries(ctx context.Context, arg TrimWebhookDeli
 	return err
 }
 
+const trySignInStep = `-- name: TrySignInStep :one
+UPDATE sign_in_steps SET tries = tries + 1
+WHERE token_hash = $1 AND expires_at > $2 AND tries < $3
+RETURNING token_hash, user_id, created_at, expires_at, tries
+`
+
+type TrySignInStepParams struct {
+	TokenHash string
+	Now       time.Time
+	MaxTries  int64
+}
+
+// TrySignInStep counts one more try at a stage between the email link and
+// the second step, while it lasts and has tries left.
+func (q *Queries) TrySignInStep(ctx context.Context, arg TrySignInStepParams) (SignInStep, error) {
+	row := q.db.QueryRowContext(ctx, trySignInStep, arg.TokenHash, arg.Now, arg.MaxTries)
+	var i SignInStep
+	err := row.Scan(
+		&i.TokenHash,
+		&i.UserID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.Tries,
+	)
+	return i, err
+}
+
 const updateActivityData = `-- name: UpdateActivityData :exec
 UPDATE activity SET data = $1, created_at = $2 WHERE id = $3
 `
@@ -6937,6 +7439,21 @@ func (q *Queries) UpdateInboundAddress(ctx context.Context, arg UpdateInboundAdd
 		arg.Senders,
 		arg.ID,
 	)
+	return err
+}
+
+const updateKeyAfterUse = `-- name: UpdateKeyAfterUse :exec
+UPDATE second_steps SET credential = $1, last_used_at = $2 WHERE id = $3
+`
+
+type UpdateKeyAfterUseParams struct {
+	Credential string
+	Now        sql.NullTime
+	ID         string
+}
+
+func (q *Queries) UpdateKeyAfterUse(ctx context.Context, arg UpdateKeyAfterUseParams) error {
+	_, err := q.db.ExecContext(ctx, updateKeyAfterUse, arg.Credential, arg.Now, arg.ID)
 	return err
 }
 
@@ -7231,6 +7748,25 @@ type UseOAuthCodeParams struct {
 // Marks a code used, once: no rows means it was used before.
 func (q *Queries) UseOAuthCode(ctx context.Context, arg UseOAuthCodeParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, useOAuthCode, arg.Now, arg.CodeHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const useRecoveryCode = `-- name: UseRecoveryCode :execrows
+UPDATE recovery_codes SET used_at = $1
+WHERE user_id = $2 AND code_hash = $3 AND used_at IS NULL
+`
+
+type UseRecoveryCodeParams struct {
+	Now      sql.NullTime
+	UserID   string
+	CodeHash string
+}
+
+func (q *Queries) UseRecoveryCode(ctx context.Context, arg UseRecoveryCodeParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, useRecoveryCode, arg.Now, arg.UserID, arg.CodeHash)
 	if err != nil {
 		return 0, err
 	}

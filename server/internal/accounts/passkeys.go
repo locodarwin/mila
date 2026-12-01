@@ -268,7 +268,8 @@ func (s *Service) RenamePasskey(ctx context.Context, userID, id, name string) er
 
 // DeletePasskey removes one of the user's passkeys, noting it in the
 // security log. Magic links still work afterward, so removing the last
-// one cannot lock anyone out.
+// one cannot lock anyone out; where a second step is required and the
+// passkey is their only one, it stays until they set up another.
 func (s *Service) DeletePasskey(ctx context.Context, userID, id string, c Client) error {
 	var user store.User
 	name := ""
@@ -284,6 +285,22 @@ func (s *Service) DeletePasskey(ctx context.Context, userID, id string, c Client
 		for _, k := range keys {
 			if k.ID == id {
 				name = k.Name
+			}
+		}
+		// Where a second step is required, a last passkey that stands for it
+		// stays until another is set up: without it, an email link alone
+		// would no longer sign them in.
+		if len(keys) == 1 && name != "" {
+			rule, err := s.secondStepRule(ctx, q)
+			if err != nil {
+				return err
+			}
+			steps, err := q.ListSecondSteps(ctx, userID)
+			if err != nil {
+				return err
+			}
+			if rule.appliesTo(user) && len(steps) == 0 {
+				return fail(Conflict, "This Mila requires a second step, and this passkey is your only one. Add an authenticator app or another passkey before removing it.")
 			}
 		}
 		n, err := q.DeletePasskey(ctx, sqlitedb.DeletePasskeyParams{ID: id, UserID: userID})

@@ -52,3 +52,15 @@ export async function signInWithPasskey(): Promise<User> {
 		})
 	);
 }
+
+/** The second step after an email link, with one of the person's passkeys or security keys. */
+export async function secondStepWithKey(): Promise<User> {
+	const ceremony = await call(api.POST('/auth/second-step/key/begin'));
+	const options = ceremony.options.publicKey as PublicKeyCredentialRequestOptionsJSON;
+	const credential = await startAuthentication({ optionsJSON: options }).catch(explain);
+	return call(
+		api.POST('/auth/second-step/key/finish', {
+			body: { ceremonyId: ceremony.ceremonyId, credential: credential as unknown as Credential }
+		})
+	);
+}

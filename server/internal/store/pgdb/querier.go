@@ -68,6 +68,7 @@ type Querier interface {
 	CountUnfinishedExports(ctx context.Context, userID string) (int64, error)
 	CountUnfinishedImports(ctx context.Context, userID string) (int64, error)
 	CountUnreadNotifications(ctx context.Context, userID string) (int64, error)
+	CountUnusedRecoveryCodes(ctx context.Context) ([]CountUnusedRecoveryCodesRow, error)
 	CountUserThemes(ctx context.Context, userID string) (int64, error)
 	CountUsers(ctx context.Context) (int64, error)
 	CountWebhooks(ctx context.Context, workspaceID string) (int64, error)
@@ -83,12 +84,16 @@ type Querier interface {
 	CreateMembership(ctx context.Context, arg CreateMembershipParams) error
 	// Passkeys
 	CreatePasskey(ctx context.Context, arg CreatePasskeyParams) error
+	// Second step (MS04)
+	CreateSecondStep(ctx context.Context, arg CreateSecondStepParams) error
 	// Sessions
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
+	CreateSignInStep(ctx context.Context, arg CreateSignInStepParams) error
 	// Users
 	CreateUser(ctx context.Context, arg CreateUserParams) error
 	// Workspaces
 	CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams) error
+	DeleteAllSecondStepDue(ctx context.Context) error
 	DeleteChangesThrough(ctx context.Context, arg DeleteChangesThroughParams) (int64, error)
 	DeleteClosedInvites(ctx context.Context, before time.Time) (int64, error)
 	// Subscriptions whose session has ended.
@@ -128,10 +133,12 @@ type Querier interface {
 	DeleteOldMagicLinks(ctx context.Context, before time.Time) (int64, error)
 	DeleteOldOAuthCodes(ctx context.Context, before time.Time) error
 	DeleteOldSecurityEvents(ctx context.Context, before time.Time) (int64, error)
+	DeleteOldSignInSteps(ctx context.Context, before time.Time) (int64, error)
 	DeleteOldWebhookDeliveries(ctx context.Context, before time.Time) error
 	DeletePageVersion(ctx context.Context, id string) error
 	DeletePasskey(ctx context.Context, arg DeletePasskeyParams) (int64, error)
 	DeletePushSubscription(ctx context.Context, id string) error
+	DeleteSecondStep(ctx context.Context, arg DeleteSecondStepParams) (int64, error)
 	// Apps said yes to long ago that hold no token that works any more: kept,
 	// one person could fill the registry by saying yes to their own apps.
 	DeleteUnusedOAuthClients(ctx context.Context, arg DeleteUnusedOAuthClientsParams) error
@@ -155,8 +162,12 @@ type Querier interface {
 	DeleteUserProjectAccess(ctx context.Context, userID string) error
 	DeleteUserPushSubscription(ctx context.Context, arg DeleteUserPushSubscriptionParams) error
 	DeleteUserPushSubscriptions(ctx context.Context, userID string) error
+	DeleteUserRecoveryCodes(ctx context.Context, userID string) error
+	DeleteUserSecondStepDue(ctx context.Context, userID string) error
+	DeleteUserSecondSteps(ctx context.Context, userID string) error
 	DeleteUserSecurityEvents(ctx context.Context, userID string) error
 	DeleteUserSessions(ctx context.Context, userID string) error
+	DeleteUserSignInSteps(ctx context.Context, userID string) error
 	DeleteUserTheme(ctx context.Context, arg DeleteUserThemeParams) (int64, error)
 	DeleteUserThemes(ctx context.Context, userID string) error
 	DeleteUserWeeklyReports(ctx context.Context, userID string) error
@@ -207,6 +218,9 @@ type Querier interface {
 	GetPairID(ctx context.Context, arg GetPairIDParams) (string, error)
 	GetPasskeyByCredentialID(ctx context.Context, credentialID []byte) (Passkey, error)
 	GetPendingInvite(ctx context.Context, arg GetPendingInviteParams) (GetPendingInviteRow, error)
+	GetSecondStepByCredentialID(ctx context.Context, credentialID []byte) (SecondStep, error)
+	GetSecondStepDue(ctx context.Context, userID string) (SecondStepDue, error)
+	GetSignInStep(ctx context.Context, arg GetSignInStepParams) (SignInStep, error)
 	GetUser(ctx context.Context, id string) (User, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserSession(ctx context.Context, arg GetUserSessionParams) (Session, error)
@@ -252,6 +266,7 @@ type Querier interface {
 	InsertOAuthClient(ctx context.Context, arg InsertOAuthClientParams) error
 	InsertOAuthCode(ctx context.Context, arg InsertOAuthCodeParams) error
 	InsertPageVersion(ctx context.Context, arg InsertPageVersionParams) error
+	InsertRecoveryCode(ctx context.Context, arg InsertRecoveryCodeParams) error
 	// Security log and known devices
 	InsertSecurityEvent(ctx context.Context, arg InsertSecurityEventParams) error
 	// Webhooks
@@ -273,6 +288,7 @@ type Querier interface {
 	ListAllLiveAutomations(ctx context.Context) ([]ListAllLiveAutomationsRow, error)
 	// Every open invitation on the instance, for its admins.
 	ListAllPendingInvites(ctx context.Context, now time.Time) ([]ListAllPendingInvitesRow, error)
+	ListAllSecondSteps(ctx context.Context) ([]ListAllSecondStepsRow, error)
 	ListAllWebhookIDs(ctx context.Context) ([]string, error)
 	// Every workspace, deleted ones too: compaction covers them all.
 	ListAllWorkspaceIDs(ctx context.Context) ([]string, error)
@@ -343,6 +359,8 @@ type Querier interface {
 	ListPendingInvites(ctx context.Context, arg ListPendingInvitesParams) ([]Invite, error)
 	// A workspace's guests, and whether each is given the project.
 	ListProjectGuests(ctx context.Context, arg ListProjectGuestsParams) ([]ListProjectGuestsRow, error)
+	ListSecondStepDue(ctx context.Context) ([]SecondStepDue, error)
+	ListSecondSteps(ctx context.Context, userID string) ([]SecondStep, error)
 	// A user's security log, newest first, a page at a time: IDs grow with
 	// time, so the page after one starts below its last ID.
 	ListSecurityEvents(ctx context.Context, arg ListSecurityEventsParams) ([]SecurityEvent, error)
@@ -352,6 +370,7 @@ type Querier interface {
 	ListStorageKeys(ctx context.Context) ([]string, error)
 	ListUnfinishedImportWorkspaces(ctx context.Context, userID string) ([]sql.NullString, error)
 	ListUnreadNotificationsSince(ctx context.Context, arg ListUnreadNotificationsSinceParams) ([]Notification, error)
+	ListUnusedRecoveryCodes(ctx context.Context, userID string) ([]string, error)
 	// Account deletion
 	// Every workspace a user belongs to, deleted ones too, with how many
 	// members and owners each has.
@@ -386,6 +405,9 @@ type Querier interface {
 	// Pauses what someone made in a workspace, as they stop being able to manage it:
 	// a webhook they set up must not go on sending the workspace's work to them.
 	PauseMemberWebhooks(ctx context.Context, arg PauseMemberWebhooksParams) (int64, error)
+	// A ceremony's server half without spending it: setting up an
+	// authenticator app may take a few tries at the code.
+	PeekChallenge(ctx context.Context, arg PeekChallengeParams) (WebauthnChallenge, error)
 	// The address a link signs in to, without spending it.
 	PeekMagicLink(ctx context.Context, arg PeekMagicLinkParams) (string, error)
 	// A page's project, for the same, for what hangs off a page.
@@ -400,8 +422,10 @@ type Querier interface {
 	PurgeWorkspace(ctx context.Context, id string) error
 	RaiseLogFloor(ctx context.Context, arg RaiseLogFloorParams) error
 	RecordAppliedOp(ctx context.Context, arg RecordAppliedOpParams) (int64, error)
+	RemindSecondStepDue(ctx context.Context, arg RemindSecondStepDueParams) error
 	ReminderDelivered(ctx context.Context, arg ReminderDeliveredParams) (int64, error)
 	RenamePasskey(ctx context.Context, arg RenamePasskeyParams) (int64, error)
+	RenameSecondStep(ctx context.Context, arg RenameSecondStepParams) (int64, error)
 	RenameWorkspace(ctx context.Context, arg RenameWorkspaceParams) error
 	// ReplaceInstanceSetting changes a setting only if it still holds what was
 	// read, and says whether it did: a write made from a stale read loses.
@@ -410,6 +434,7 @@ type Querier interface {
 	RequeueCopy(ctx context.Context, id string) error
 	// An import the server stopped under, queued again for its retry.
 	RequeueImport(ctx context.Context, id string) error
+	RestartSecondStepDue(ctx context.Context, arg RestartSecondStepDueParams) error
 	RetryJob(ctx context.Context, arg RetryJobParams) error
 	RevokeAnyInvite(ctx context.Context, arg RevokeAnyInviteParams) (int64, error)
 	RevokeApiToken(ctx context.Context, arg RevokeApiTokenParams) (string, error)
@@ -452,11 +477,16 @@ type Querier interface {
 	StartCopy(ctx context.Context, id string) error
 	StartExport(ctx context.Context, id string) error
 	StartImport(ctx context.Context, arg StartImportParams) error
+	StartSecondStepDue(ctx context.Context, arg StartSecondStepDueParams) error
 	// How much an address has taken in lately, for its daily limit.
 	SumInboundBytesSince(ctx context.Context, arg SumInboundBytesSinceParams) (int64, error)
+	// TakeAppStep notes the 30-second step a code was taken for, and says
+	// whether it was newer than the last one: no code works twice.
+	TakeAppStep(ctx context.Context, arg TakeAppStepParams) (int64, error)
 	TakeChallenge(ctx context.Context, arg TakeChallengeParams) (WebauthnChallenge, error)
 	// A code is spent by trying it, right or wrong, so it can't be guessed at.
 	TakeDesktopCode(ctx context.Context, arg TakeDesktopCodeParams) (TakeDesktopCodeRow, error)
+	TakeSignInStep(ctx context.Context, tokenHash string) (int64, error)
 	// Records a use, at most once per interval, so a busy script does not write
 	// every time.
 	TouchApiToken(ctx context.Context, arg TouchApiTokenParams) error
@@ -471,8 +501,12 @@ type Querier interface {
 	TrimPushSubscriptions(ctx context.Context, arg TrimPushSubscriptionsParams) error
 	// Keeps a webhook's newest deliveries, however many changes a workspace makes.
 	TrimWebhookDeliveries(ctx context.Context, arg TrimWebhookDeliveriesParams) error
+	// TrySignInStep counts one more try at a stage between the email link and
+	// the second step, while it lasts and has tries left.
+	TrySignInStep(ctx context.Context, arg TrySignInStepParams) (SignInStep, error)
 	UpdateActivityData(ctx context.Context, arg UpdateActivityDataParams) error
 	UpdateInboundAddress(ctx context.Context, arg UpdateInboundAddressParams) error
+	UpdateKeyAfterUse(ctx context.Context, arg UpdateKeyAfterUseParams) error
 	UpdateMemberRole(ctx context.Context, arg UpdateMemberRoleParams) error
 	UpdateNotificationText(ctx context.Context, arg UpdateNotificationTextParams) error
 	UpdatePageVersion(ctx context.Context, arg UpdatePageVersionParams) error
@@ -495,6 +529,7 @@ type Querier interface {
 	UseMagicLink(ctx context.Context, arg UseMagicLinkParams) (string, error)
 	// Marks a code used, once: no rows means it was used before.
 	UseOAuthCode(ctx context.Context, arg UseOAuthCodeParams) (int64, error)
+	UseRecoveryCode(ctx context.Context, arg UseRecoveryCodeParams) (int64, error)
 }
 
 var _ Querier = (*Queries)(nil)

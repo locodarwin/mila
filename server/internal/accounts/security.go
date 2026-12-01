@@ -127,6 +127,12 @@ func record(ctx context.Context, q store.Queries, userID, kind, method, detail s
 // account's first device of all (setting up Mila, or joining through an
 // invitation, or the first sign-in since the security log began).
 func (s *Service) startSession(ctx context.Context, user store.User, c Client, method string) (*SignedIn, error) {
+	return s.startSessionWith(ctx, user, c, method, "")
+}
+
+// startSessionWith is startSession with a detail for the security log's
+// entry: after a second step, what was used.
+func (s *Service) startSessionWith(ctx context.Context, user store.User, c Client, method, detail string) (*SignedIn, error) {
 	token, hash := newToken()
 	device := c.Device
 	if !validDevice(device) {
@@ -158,7 +164,7 @@ func (s *Service) startSession(ctx context.Context, user store.User, c Client, m
 				return err
 			}
 		}
-		ev, err = record(ctx, q, user.ID, EventSignIn, method, "", c, newDevice, now)
+		ev, err = record(ctx, q, user.ID, EventSignIn, method, detail, c, newDevice, now)
 		return err
 	})
 	if err != nil {
@@ -190,13 +196,14 @@ func (s *Service) SecurityEvents(ctx context.Context, userID, before string, lim
 
 // Tidied counts what Tidy removed.
 type Tidied struct {
-	Sessions, MagicLinks, EmailChanges, Challenges, Invites, Events, Devices int64
+	Sessions, MagicLinks, EmailChanges, Challenges, Invites, Events, Devices, SignInSteps int64
 }
 
 // Tidy removes sign-in records past their use: sessions and invitations
 // that ended more than 30 days ago, used or expired sign-in links, email
 // changes and passkey ceremonies, security events older than a year, and devices not
-// signed in from for longer than their cookie lasts. The server runs it
+// signed in from for longer than their cookie lasts, and stages between an
+// email link and a second step that ran out. The server runs it
 // hourly.
 func (s *Service) Tidy(ctx context.Context, now time.Time) (Tidied, error) {
 	var t Tidied
@@ -213,6 +220,7 @@ func (s *Service) Tidy(ctx context.Context, now time.Time) (Tidied, error) {
 		{&t.Invites, s.st.DeleteClosedInvites, now.Add(-endedKept)},
 		{&t.Events, s.st.DeleteOldSecurityEvents, now.Add(-securityLogKept)},
 		{&t.Devices, s.st.DeleteOldKnownDevices, now.Add(-DeviceLifetime)},
+		{&t.SignInSteps, s.st.DeleteOldSignInSteps, now},
 	}
 	for _, step := range steps {
 		n, err := step.del(ctx, step.at.UTC().Truncate(time.Microsecond))

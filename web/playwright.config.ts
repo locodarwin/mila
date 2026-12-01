@@ -35,6 +35,20 @@ export default defineConfig({
 			testMatch: '**/*.e2e.ts',
 			dependencies: ['setup'],
 			use: { ...devices['Pixel 7'] }
+		},
+		// Tests that change how everyone signs in (requiring a second step) run
+		// after the rest. CI runs desktop alone, so there they wait for that;
+		// MILA_E2E_LAST=alone runs them straight after the setup.
+		{
+			name: 'last',
+			testMatch: '**/*.last.ts',
+			dependencies:
+				process.env.MILA_E2E_LAST === 'alone'
+					? ['setup']
+					: process.env.CI
+						? ['desktop']
+						: ['desktop', 'phone'],
+			use: { ...devices['Desktop Chrome'] }
 		}
 	],
 	webServer: {

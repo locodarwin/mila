@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import { api, call, messageOf, type Schemas } from '#lib/api/client.js';
 	import { browserSupportsWebAuthn, registerPasskey } from '#lib/api/passkeys.js';
 	import Button from '#lib/components/Button.svelte';
 	import SecurityLog from '#lib/components/SecurityLog.svelte';
+	import SecondStep from '#lib/components/security/SecondStep.svelte';
 	import { deviceName } from '#lib/device.js';
 	import { session } from '#lib/session.svelte.js';
 	import { forgetDevice, warnOfUnsent } from '#lib/signout.js';
@@ -118,11 +120,19 @@
 
 <svelte:head><title>Security · Mila</title></svelte:head>
 
+{#if !session.local}
+	<SecondStep
+		adding={page.url.searchParams.get('add') === 'app'}
+		onchange={() => load().catch((err) => toasts.error(messageOf(err)))}
+	/>
+{/if}
+
 <section class="half">
 	<h2>Passkeys</h2>
 	<p class="hint">
-		Passkeys sign you in with your fingerprint, face or screen lock. Email links always work too, so
-		removing a passkey never locks you out.
+		Passkeys sign you in with your fingerprint, face or screen lock. Email links work too, so
+		removing a passkey doesn't lock you out. A passkey also works as the second step after an email
+		link.
 	</p>
 	{#if passkeys.length}
 		<ul class="rows" aria-label="Passkeys">

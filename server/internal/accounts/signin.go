@@ -186,8 +186,9 @@ func (s *Service) MagicLinkEmail(ctx context.Context, token string) (string, err
 	return email, err
 }
 
-// VerifyMagicLink signs in with a link's token. Each token works once.
-func (s *Service) VerifyMagicLink(ctx context.Context, token string, c Client) (*SignedIn, error) {
+// VerifyMagicLink signs in with a link's token, or stops at the second step
+// (finishEmailLink). Each token works once.
+func (s *Service) VerifyMagicLink(ctx context.Context, token string, c Client) (*EmailSignIn, error) {
 	email, err := s.st.UseMagicLink(ctx, sqlitedb.UseMagicLinkParams{TokenHash: hashToken(token), Now: store.NullNow()})
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fail(Forbidden, "This sign-in link has expired or was already used. Ask for a new one.")
@@ -199,7 +200,7 @@ func (s *Service) VerifyMagicLink(ctx context.Context, token string, c Client) (
 	if err != nil {
 		return nil, err
 	}
-	return s.startSession(ctx, user, c, MethodMagicLink)
+	return s.finishEmailLink(ctx, user, c)
 }
 
 // sendSignInLink sends a sign-in link, after the answer when

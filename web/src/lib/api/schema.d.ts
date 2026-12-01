@@ -118,7 +118,14 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Signs in with the token from a sign-in link. Each token works once. */
+		/**
+		 * @description Signs in with the token from a sign-in link. Each token works once.
+		 *     For someone with a second step, or whom this Mila requires one of,
+		 *     it answers 202 instead: the response sets a cookie, good for 10
+		 *     minutes, that only /auth/second-step reads, and a code from there
+		 *     finishes the sign-in. Someone whom this Mila requires a second step
+		 *     of, past their days to set one up, gets 403.
+		 */
 		post: operations['verifyMagicLink'];
 		delete?: never;
 		options?: never;
@@ -931,6 +938,197 @@ export interface paths {
 		options?: never;
 		head?: never;
 		patch: operations['renamePasskey'];
+		trace?: never;
+	};
+	'/auth/second-step': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * @description The second step a sign-in by email link waits for, read from the
+		 *     cookie the link's 202 set: whose it is, and what may be used.
+		 */
+		get: operations['getPendingSecondStep'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/auth/second-step/code': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * @description Finishes a sign-in by email link with a code from one of the
+		 *     person's authenticator apps. A code works once; the wait between
+		 *     the link and this takes five codes at most, and each person a few a
+		 *     minute (429 past that).
+		 */
+		post: operations['finishSecondStepWithCode'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/auth/second-step/recovery': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Finishes a sign-in by email link with one of the person's recovery codes, which it uses up. The person is emailed. */
+		post: operations['finishSecondStepWithRecoveryCode'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/auth/second-step/key/begin': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Starts the second step with one of the person's passkeys or security keys. */
+		post: operations['beginSecondStepKey'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/auth/second-step/key/finish': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Finishes a sign-in by email link with the browser's answer from a passkey or security key. */
+		post: operations['finishSecondStepKey'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/second-step': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description The caller's second step, recovery codes left, and whether this Mila requires one of them. */
+		get: operations['getSecondStep'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/second-step/apps': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * @description Starts adding an authenticator app: a new key, as text and as a QR
+		 *     code, which works for 15 minutes. Needs a sign-in from the last 10
+		 *     minutes, as adding a passkey does.
+		 */
+		post: operations['beginAuthenticatorSetup'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/second-step/apps/{setupId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * @description Turns the authenticator app on, given a code it shows. The caller's
+		 *     first second step comes with their recovery codes, returned only
+		 *     here. The caller is emailed.
+		 */
+		post: operations['finishAuthenticatorSetup'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/second-step/steps/{stepId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		post?: never;
+		/**
+		 * @description Removes one of the caller's authenticator apps or security keys and
+		 *     emails them. Removing the last turns the second step off and ends
+		 *     the recovery codes, unless this Mila requires one of the caller and
+		 *     they have no passkey (409). Needs a sign-in from the last 10 minutes.
+		 */
+		delete: operations['deleteSecondStep'];
+		options?: never;
+		head?: never;
+		patch: operations['renameSecondStep'];
+		trace?: never;
+	};
+	'/me/second-step/recovery-codes': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description New recovery codes, ending the last; shown only here. Needs a second step and a sign-in from the last 10 minutes. */
+		post: operations['makeRecoveryCodes'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
 		trace?: never;
 	};
 	'/workspaces': {
@@ -2067,6 +2265,66 @@ export interface paths {
 		put?: never;
 		/** @description Ends every session of the account; each device wipes its copy when it next connects. */
 		post: operations['signOutUser'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/second-step': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description Who must use a second step, and everyone's. */
+		get: operations['getAdminSecondStep'];
+		/**
+		 * @description Changes who must use a second step after the email link. Whoever it
+		 *     newly asks and has none yet is emailed, and their days to set one up
+		 *     begin now.
+		 */
+		put: operations['setSecondStepRule'];
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/users/{userId}/second-step/reset': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * @description Removes the person's authenticator apps, security keys and recovery
+		 *     codes, for a lost phone; their days to set one up begin again. In
+		 *     both people's security logs; the person is emailed.
+		 */
+		post: operations['resetSecondStep'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/users/{userId}/second-step/remind': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Emails someone without a second step, whom this Mila requires one of, to set one up. Once an hour at most. */
+		post: operations['remindSecondStep'];
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -4441,6 +4699,89 @@ export interface components {
 			lastUsedAt?: string;
 		};
 		/**
+		 * @description An authenticator app's code, a security key, a passkey, or a recovery code.
+		 * @enum {string}
+		 */
+		SecondStepMethod: 'app' | 'key' | 'passkey' | 'recovery';
+		SecondStepNeeded: {
+			email: string;
+			/** @description What may be used, the one used last first, recovery codes last. */
+			methods: components['schemas']['SecondStepMethod'][];
+		};
+		CodeRequest: {
+			code: string;
+		};
+		SecondStep: {
+			id: string;
+			/** @enum {string} */
+			kind: 'app' | 'key';
+			name: string;
+			/** Format: date-time */
+			createdAt: string;
+			/** Format: date-time */
+			lastUsedAt?: string;
+		};
+		SecondStepStatus: {
+			steps: components['schemas']['SecondStep'][];
+			/** @description How many passkeys the caller has; a passkey works as the second step too. */
+			passkeys: number;
+			recoveryLeft: number;
+			/** @description This Mila requires a second step of the caller. */
+			required: boolean;
+			/**
+			 * Format: date-time
+			 * @description When the caller's days to set one up end, while required and they have none.
+			 */
+			dueAt?: string;
+			pastDue: boolean;
+		};
+		AuthenticatorSetup: {
+			setupId: string;
+			/** @description The key */
+			secret: string;
+			/** @description The otpauth: address the QR code holds. */
+			uri: string;
+			/** @description The QR code's rows, a character for each module, 1 dark and 0 light. */
+			qr: string[];
+		};
+		SecondStepAdded: {
+			step: components['schemas']['SecondStep'];
+			/** @description With the caller's first second step, their recovery codes, shown only now. */
+			recoveryCodes?: string[];
+		};
+		RecoveryCodes: {
+			codes: string[];
+		};
+		SecondStepRule: {
+			/**
+			 * @description Who must use a second step after the email link.
+			 * @enum {string}
+			 */
+			who: 'none' | 'admins' | 'everyone';
+			/** @description Days to set one up. */
+			days: number;
+		};
+		AdminSecondStep: {
+			rule: components['schemas']['SecondStepRule'];
+			people: components['schemas']['AdminSecondStepPerson'][];
+		};
+		AdminSecondStepPerson: {
+			id: string;
+			name: string;
+			email: string;
+			isInstanceAdmin: boolean;
+			/** @description What they have set up. */
+			kinds: components['schemas']['SecondStepMethod'][];
+			recoveryLeft: number;
+			required: boolean;
+			/**
+			 * Format: date-time
+			 * @description When their days to set one up end
+			 */
+			dueAt?: string;
+			pastDue: boolean;
+		};
+		/**
 		 * @description me (tasks assigned to the caller and their My Day), project or view.
 		 * @enum {string}
 		 */
@@ -4824,15 +5165,24 @@ export interface components {
 			| 'webhook_changed'
 			| 'email_address_made'
 			| 'email_address_removed'
-			| 'email_sender_added';
+			| 'email_sender_added'
+			| 'authenticator_added'
+			| 'authenticator_removed'
+			| 'security_key_added'
+			| 'security_key_removed'
+			| 'recovery_codes_made'
+			| 'recovery_code_used'
+			| 'second_step_reset'
+			| 'reset_second_step_of'
+			| 'second_step_rule';
 		SecurityEvent: {
 			id: string;
 			kind: components['schemas']['SecurityEventKind'];
-			/** @description For sign_in, how: passkey, magic_link, setup or invite. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. Otherwise empty. */
+			/** @description For sign_in, how: passkey, magic_link, setup or invite, or second_step (an email link, then a second step). For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. Otherwise empty. */
 			method: string;
 			/** @description A sign-in from a browser this account had not signed in from before. */
 			newDevice: boolean;
-			/** @description The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. */
+			/** @description The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule. */
 			detail: string;
 			/** @description The address the request came from. */
 			ip: string;
@@ -7435,6 +7785,15 @@ export interface operations {
 		};
 		responses: {
 			200: components['responses']['SignedIn'];
+			/** @description The link was good, and a second step is needed. */
+			202: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SecondStepNeeded'];
+				};
+			};
 			default: components['responses']['Error'];
 		};
 	};
@@ -8589,6 +8948,231 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getPendingSecondStep: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SecondStepNeeded'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	finishSecondStepWithCode: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['CodeRequest'];
+			};
+		};
+		responses: {
+			200: components['responses']['SignedIn'];
+			default: components['responses']['Error'];
+		};
+	};
+	finishSecondStepWithRecoveryCode: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['CodeRequest'];
+			};
+		};
+		responses: {
+			200: components['responses']['SignedIn'];
+			default: components['responses']['Error'];
+		};
+	};
+	beginSecondStepKey: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			200: components['responses']['Ceremony'];
+			default: components['responses']['Error'];
+		};
+	};
+	finishSecondStepKey: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['CeremonyResponse'];
+			};
+		};
+		responses: {
+			200: components['responses']['SignedIn'];
+			default: components['responses']['Error'];
+		};
+	};
+	getSecondStep: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SecondStepStatus'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	beginAuthenticatorSetup: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AuthenticatorSetup'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	finishAuthenticatorSetup: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				setupId: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					code: string;
+					/** @description Its name; "Authenticator app" when empty. */
+					name?: string;
+				};
+			};
+		};
+		responses: {
+			/** @description Added. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SecondStepAdded'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	deleteSecondStep: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				stepId: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Removed. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	renameSecondStep: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				stepId: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['NameRequest'];
+			};
+		};
+		responses: {
+			/** @description Renamed. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	makeRecoveryCodes: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The new codes. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['RecoveryCodes'];
+				};
 			};
 			default: components['responses']['Error'];
 		};
@@ -10680,6 +11264,94 @@ export interface operations {
 						sessions: number;
 					};
 				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getAdminSecondStep: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AdminSecondStep'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	setSecondStepRule: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['SecondStepRule'];
+			};
+		};
+		responses: {
+			/** @description The rule now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SecondStepRule'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	resetSecondStep: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				userId: components['parameters']['UserId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Reset. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	remindSecondStep: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				userId: components['parameters']['UserId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Reminded. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
 			};
 			default: components['responses']['Error'];
 		};

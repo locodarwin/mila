@@ -25,6 +25,8 @@ const (
 	// PreconditionFailed means the row changed since the version the
 	// request named (an If-Match that no longer matches).
 	PreconditionFailed
+	// TooMany is a limit on tries reached, such as codes at the second step.
+	TooMany
 )
 
 // Error is a failure the person can act on.

@@ -16,6 +16,7 @@ import (
 	"github.com/locodarwin/mila/server/internal/authz"
 	"github.com/locodarwin/mila/server/internal/db"
 	"github.com/locodarwin/mila/server/internal/dbtest"
+	"github.com/locodarwin/mila/server/internal/keyfile"
 	"github.com/locodarwin/mila/server/internal/mail"
 	"github.com/locodarwin/mila/server/internal/store"
 )
@@ -69,6 +70,7 @@ func newFixture(t *testing.T, d *db.DB) *fixture {
 	box := &outbox{}
 	svc, err := accounts.New(st, box, slog.New(slog.NewTextHandler(io.Discard, nil)), accounts.Config{
 		BaseURL: "http://localhost:8080", Origin: "http://localhost:8080", RPID: "localhost",
+		Secrets: keyfile.At(t.TempDir()),
 	})
 	if err != nil {
 		t.Fatal(err)

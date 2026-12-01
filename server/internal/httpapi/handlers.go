@@ -308,6 +308,7 @@ var kindStatus = map[accounts.Kind]struct {
 	apperr.Unavailable:        {http.StatusServiceUnavailable, "unavailable"},
 	apperr.UpdateRequired:     {http.StatusUpgradeRequired, "update_required"},
 	apperr.PreconditionFailed: {http.StatusPreconditionFailed, "precondition_failed"},
+	apperr.TooMany:            {http.StatusTooManyRequests, "rate_limited"},
 }
 
 // fail answers with an accounts error's status and message, or a 500 that
@@ -443,19 +444,6 @@ func (h *handlers) PeekMagicLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"email": email})
-}
-
-func (h *handlers) VerifyMagicLink(w http.ResponseWriter, r *http.Request) {
-	var body api.VerifyMagicLinkJSONRequestBody
-	if h.limited(w, r) || !h.decode(w, r, &body) {
-		return
-	}
-	in, err := h.acc.VerifyMagicLink(r.Context(), body.Token, clientOf(r))
-	if err != nil {
-		h.fail(w, r, err)
-		return
-	}
-	h.signedIn(w, r, in)
 }
 
 // CreateDesktopCode makes the code a signed-in browser hands to the desktop app.
@@ -686,7 +674,8 @@ func (h *handlers) requireRecentSignIn(w http.ResponseWriter, r *http.Request, a
 		return true // Nobody signs in here: the computer is the door.
 	}
 	recent := time.Since(a.Session.CreatedAt) <= recentSignIn
-	if recent && a.Session.Method != accounts.MethodPasskey {
+	// An email link and then a second step is as strong as a passkey.
+	if recent && a.Session.Method != accounts.MethodPasskey && a.Session.Method != accounts.MethodSecondStep {
 		keys, err := h.acc.Passkeys(r.Context(), a.User.ID)
 		if err != nil {
 			h.fail(w, r, err)

@@ -1,0 +1,25 @@
+package accounts
+
+import (
+	"strings"
+	"time"
+
+	"github.com/locodarwin/mila/server/internal/ratelimit"
+)
+
+// AppCodeAt is the code an authenticator app shows at t, for a key as
+// setting one up gives it (in groups of four).
+func AppCodeAt(secret string, t time.Time) string {
+	key, err := base32NoPad.DecodeString(strings.ReplaceAll(secret, " ", ""))
+	if err != nil {
+		panic(err)
+	}
+	return totpCode(key, totpStep(t))
+}
+
+// TOTPCode and TOTPMatch are RFC 6238's, for its test vectors.
+func TOTPCode(key []byte, step int64) string             { return totpCode(key, step) }
+func TOTPMatch(secret, code string, now time.Time) int64 { return totpMatch(secret, code, now) }
+
+// StepTries lifts the limit on codes per person, for tests that try many.
+func (s *Service) StepTries(perHour, burst int) { s.stepTries = ratelimit.NewPerHour(perHour, burst) }

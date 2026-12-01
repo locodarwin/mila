@@ -649,6 +649,13 @@ type PushSubscription struct {
 	WarnedAt   sql.NullTime
 }
 
+type RecoveryCode struct {
+	UserID    string
+	CodeHash  string
+	CreatedAt time.Time
+	UsedAt    sql.NullTime
+}
+
 type Reminder struct {
 	ID            string
 	WorkspaceID   string
@@ -684,6 +691,25 @@ type SavedView struct {
 	Display     sql.NullString
 }
 
+type SecondStep struct {
+	ID           string
+	UserID       string
+	Kind         string
+	Name         string
+	Secret       string
+	LastStep     int64
+	CredentialID []byte
+	Credential   string
+	CreatedAt    time.Time
+	LastUsedAt   sql.NullTime
+}
+
+type SecondStepDue struct {
+	UserID     string
+	Since      time.Time
+	RemindedAt sql.NullTime
+}
+
 type SecurityEvent struct {
 	ID        string
 	UserID    string
@@ -707,6 +733,14 @@ type Session struct {
 	RevokedAt  sql.NullTime
 	Ip         string
 	Method     string
+}
+
+type SignInStep struct {
+	TokenHash string
+	UserID    string
+	CreatedAt time.Time
+	ExpiresAt time.Time
+	Tries     int64
 }
 
 type Status struct {

@@ -1,0 +1,126 @@
+import { expect, test } from '@playwright/test';
+import { axe } from './axe';
+import { appCode } from './fixtures/totp';
+import { SIGNED_OUT, emailTo, linkFromEmail, newPerson } from './helpers';
+import { addApp, emailLink } from './fixtures/secondstep';
+
+// The second step after an email link: an authenticator app's code, a
+// recovery code, or a passkey. Whether this Mila requires one is in
+// secondstep.last.ts, which runs after everything else: it changes how
+// everyone signs in.
+
+test('an authenticator app as the second step, and a recovery code', async ({ browser }) => {
+	const { page, context, email } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Tove');
+	const { secret, codes } = await addApp(page, 'Phone');
+	const section = page.getByRole('region', { name: 'Second step' });
+	await expect(section.locator('.pill').first()).toHaveText('On');
+	await expect(section.getByRole('listitem').filter({ hasText: 'Phone' })).toBeVisible();
+	await expect(section.getByText('10 of 10 left')).toBeVisible();
+	await expect(page.getByRole('list', { name: 'Recent activity' })).toContainText(
+		'Added the authenticator app Phone'
+	);
+
+	// Another browser: the link asks for the code, then signs in.
+	const laptop = await browser.newContext(SIGNED_OUT);
+	const step = await emailLink(laptop, email);
+	await expect(step.getByRole('heading', { name: 'One more step' })).toBeVisible();
+	await expect(step.getByText(`Signing in as ${email}`)).toBeVisible();
+	await axe(step);
+	await step.getByLabel('Code', { exact: true }).fill('000000');
+	await step.getByRole('button', { name: 'Continue' }).click();
+	await expect(step.getByText("That code didn't work")).toBeVisible();
+	await step.getByLabel('Code', { exact: true }).fill(appCode(secret, 1));
+	await step.getByRole('button', { name: 'Continue' }).click();
+	await expect(step.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
+
+	// A third: a recovery code instead, which then is used up.
+	const phone = await browser.newContext(SIGNED_OUT);
+	const other = await emailLink(phone, email);
+	await other.getByRole('button', { name: 'Use a recovery code' }).click();
+	await other.getByLabel('Recovery code').fill(codes[0].toUpperCase());
+	await other.getByRole('button', { name: 'Continue' }).click();
+	await expect(other.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
+	await emailTo(email, /recovery code signed in/);
+
+	await page.reload();
+	await expect(section.getByText('9 of 10 left')).toBeVisible();
+	const log = page.getByRole('list', { name: 'Recent activity' });
+	await expect(log).toContainText('Signed in with an email link and the authenticator app Phone');
+	await expect(log).toContainText('Signed in with an email link and a recovery code');
+
+	// Removing it, twice to confirm, turns the second step off.
+	const app = section.getByRole('listitem').filter({ hasText: 'Phone' });
+	await app.getByRole('button', { name: 'Remove' }).click();
+	await app.getByRole('button', { name: 'Confirm remove' }).click();
+	await expect(section.locator('.pill').first()).toHaveText('Off');
+	await expect(section.getByText('Come with your first second step')).toBeVisible();
+	const again = await emailLink(await browser.newContext(SIGNED_OUT), email);
+	await expect(again.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
+	for (const c of [context, laptop, phone, again.context()]) await c.close();
+});
+
+test('the second step ends after five tries, and with too much time', async ({ browser }) => {
+	const { page, context, email } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Five');
+	await addApp(page, 'Phone');
+	const step = await emailLink(await browser.newContext(SIGNED_OUT), email);
+	const tryCode = async () => {
+		await step.getByLabel('Code', { exact: true }).fill('999999');
+		await Promise.all([
+			step.waitForResponse((r) => r.url().endsWith('/auth/second-step/code')),
+			step.getByRole('button', { name: 'Continue' }).click()
+		]);
+	};
+	for (let i = 0; i < 5; i++) await tryCode();
+	await expect(step.getByText("That code didn't work")).toBeVisible();
+	await tryCode();
+	await expect(step.getByRole('heading', { name: 'Sign in again' })).toBeVisible();
+	await expect(step.getByText('Open a new sign-in link')).toBeVisible();
+	// Its page on its own, the cookie gone or not, says the same.
+	await step.goto('/auth/step');
+	await expect(step.getByRole('heading', { name: 'Sign in again' })).toBeVisible();
+	await context.close();
+	await step.context().close();
+});
+
+// A Chromium virtual authenticator stands in for a phone or security key.
+test('a passkey works as the second step', async ({ browser }) => {
+	const { page, context, email } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Pia');
+	const cdp = await context.newCDPSession(page);
+	await cdp.send('WebAuthn.enable');
+	await cdp.send('WebAuthn.addVirtualAuthenticator', {
+		options: {
+			protocol: 'ctap2',
+			transport: 'internal',
+			hasResidentKey: true,
+			hasUserVerification: true,
+			isUserVerified: true,
+			automaticPresenceSimulation: true
+		}
+	});
+	// The app first: once there is a passkey, changing how the account signs
+	// in needs a sign-in with one.
+	await addApp(page, 'Phone');
+	await page.getByRole('button', { name: 'Add a passkey' }).click();
+	await expect(page.getByRole('list', { name: 'Passkeys' }).getByRole('listitem')).toHaveCount(1);
+
+	// Signed out here, the email link then asks, and the passkey answers.
+	await page
+		.getByRole('list', { name: 'Signed-in devices' })
+		.getByRole('listitem')
+		.filter({ hasText: 'This device' })
+		.getByRole('button', { name: 'Sign out' })
+		.click();
+	await expect(page).toHaveURL(/\/login/);
+	await page.getByLabel('Email').fill(email);
+	await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+	await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+	await page.goto(await linkFromEmail(email));
+	await expect(page.getByRole('heading', { name: 'One more step' })).toBeVisible();
+	await page.getByRole('button', { name: 'Use a passkey instead' }).click();
+	await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
+	await page.goto('/settings/security');
+	await expect(page.getByRole('list', { name: 'Recent activity' })).toContainText(
+		'Signed in with an email link and the passkey'
+	);
+	await context.close();
+});

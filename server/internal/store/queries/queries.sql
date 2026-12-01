@@ -194,6 +194,107 @@ DELETE FROM webauthn_challenges
 WHERE id = sqlc.arg(id) AND kind = sqlc.arg(kind) AND expires_at > sqlc.arg(now)
 RETURNING *;
 
+-- name: PeekChallenge :one
+-- A ceremony's server half without spending it: setting up an
+-- authenticator app may take a few tries at the code.
+SELECT * FROM webauthn_challenges
+WHERE id = sqlc.arg(id) AND kind = sqlc.arg(kind) AND expires_at > sqlc.arg(now);
+
+-- Second step (MS04)
+
+-- name: CreateSecondStep :exec
+INSERT INTO second_steps (id, user_id, kind, name, secret, credential_id, credential, created_at)
+VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(kind), sqlc.arg(name), sqlc.arg(secret), sqlc.arg(credential_id), sqlc.arg(credential), sqlc.arg(now));
+
+-- name: ListSecondSteps :many
+SELECT * FROM second_steps WHERE user_id = sqlc.arg(user_id) ORDER BY created_at, id;
+
+-- name: ListAllSecondSteps :many
+SELECT user_id, kind FROM second_steps ORDER BY user_id;
+
+-- name: GetSecondStepByCredentialID :one
+SELECT * FROM second_steps WHERE credential_id = sqlc.arg(credential_id);
+
+-- TakeAppStep notes the 30-second step a code was taken for, and says
+-- whether it was newer than the last one: no code works twice.
+-- name: TakeAppStep :execrows
+UPDATE second_steps SET last_step = sqlc.arg(step), last_used_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id) AND last_step < sqlc.arg(step);
+
+-- name: UpdateKeyAfterUse :exec
+UPDATE second_steps SET credential = sqlc.arg(credential), last_used_at = sqlc.arg(now) WHERE id = sqlc.arg(id);
+
+-- name: RenameSecondStep :execrows
+UPDATE second_steps SET name = sqlc.arg(name) WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
+
+-- name: DeleteSecondStep :execrows
+DELETE FROM second_steps WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
+
+-- name: DeleteUserSecondSteps :exec
+DELETE FROM second_steps WHERE user_id = sqlc.arg(user_id);
+
+-- name: InsertRecoveryCode :exec
+INSERT INTO recovery_codes (user_id, code_hash, created_at) VALUES (sqlc.arg(user_id), sqlc.arg(code_hash), sqlc.arg(now));
+
+-- name: ListUnusedRecoveryCodes :many
+SELECT code_hash FROM recovery_codes WHERE user_id = sqlc.arg(user_id) AND used_at IS NULL;
+
+-- name: UseRecoveryCode :execrows
+UPDATE recovery_codes SET used_at = sqlc.arg(now)
+WHERE user_id = sqlc.arg(user_id) AND code_hash = sqlc.arg(code_hash) AND used_at IS NULL;
+
+-- name: CountUnusedRecoveryCodes :many
+SELECT user_id, COUNT(*) AS left_count FROM recovery_codes WHERE used_at IS NULL GROUP BY user_id;
+
+-- name: DeleteUserRecoveryCodes :exec
+DELETE FROM recovery_codes WHERE user_id = sqlc.arg(user_id);
+
+-- name: CreateSignInStep :exec
+INSERT INTO sign_in_steps (token_hash, user_id, created_at, expires_at)
+VALUES (sqlc.arg(token_hash), sqlc.arg(user_id), sqlc.arg(now), sqlc.arg(expires_at));
+
+-- name: GetSignInStep :one
+SELECT * FROM sign_in_steps WHERE token_hash = sqlc.arg(token_hash) AND expires_at > sqlc.arg(now);
+
+-- TrySignInStep counts one more try at a stage between the email link and
+-- the second step, while it lasts and has tries left.
+-- name: TrySignInStep :one
+UPDATE sign_in_steps SET tries = tries + 1
+WHERE token_hash = sqlc.arg(token_hash) AND expires_at > sqlc.arg(now) AND tries < sqlc.arg(max_tries)
+RETURNING *;
+
+-- name: TakeSignInStep :execrows
+DELETE FROM sign_in_steps WHERE token_hash = sqlc.arg(token_hash);
+
+-- name: DeleteUserSignInSteps :exec
+DELETE FROM sign_in_steps WHERE user_id = sqlc.arg(user_id);
+
+-- name: DeleteOldSignInSteps :execrows
+DELETE FROM sign_in_steps WHERE expires_at < sqlc.arg(before);
+
+-- name: GetSecondStepDue :one
+SELECT * FROM second_step_due WHERE user_id = sqlc.arg(user_id);
+
+-- name: ListSecondStepDue :many
+SELECT * FROM second_step_due;
+
+-- name: StartSecondStepDue :exec
+INSERT INTO second_step_due (user_id, since) VALUES (sqlc.arg(user_id), sqlc.arg(since))
+ON CONFLICT (user_id) DO NOTHING;
+
+-- name: RestartSecondStepDue :exec
+INSERT INTO second_step_due (user_id, since) VALUES (sqlc.arg(user_id), sqlc.arg(since))
+ON CONFLICT (user_id) DO UPDATE SET since = excluded.since;
+
+-- name: RemindSecondStepDue :exec
+UPDATE second_step_due SET reminded_at = sqlc.arg(now) WHERE user_id = sqlc.arg(user_id);
+
+-- name: DeleteAllSecondStepDue :exec
+DELETE FROM second_step_due;
+
+-- name: DeleteUserSecondStepDue :exec
+DELETE FROM second_step_due WHERE user_id = sqlc.arg(user_id);
+
 -- Workspaces
 
 -- name: CreateWorkspace :exec

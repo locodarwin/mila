@@ -162,6 +162,15 @@ func (p pgQueries) CountUnreadNotifications(ctx context.Context, userID string) 
 	return p.q.CountUnreadNotifications(ctx, userID)
 }
 
+func (p pgQueries) CountUnusedRecoveryCodes(ctx context.Context) ([]sqlitedb.CountUnusedRecoveryCodesRow, error) {
+	v, err := p.q.CountUnusedRecoveryCodes(ctx)
+	out := make([]sqlitedb.CountUnusedRecoveryCodesRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.CountUnusedRecoveryCodesRow(v[i])
+	}
+	return out, err
+}
+
 func (p pgQueries) CountUserThemes(ctx context.Context, userID string) (int64, error) {
 	return p.q.CountUserThemes(ctx, userID)
 }
@@ -198,8 +207,16 @@ func (p pgQueries) CreatePasskey(ctx context.Context, arg sqlitedb.CreatePasskey
 	return p.q.CreatePasskey(ctx, pgdb.CreatePasskeyParams(arg))
 }
 
+func (p pgQueries) CreateSecondStep(ctx context.Context, arg sqlitedb.CreateSecondStepParams) error {
+	return p.q.CreateSecondStep(ctx, pgdb.CreateSecondStepParams(arg))
+}
+
 func (p pgQueries) CreateSession(ctx context.Context, arg sqlitedb.CreateSessionParams) error {
 	return p.q.CreateSession(ctx, pgdb.CreateSessionParams(arg))
+}
+
+func (p pgQueries) CreateSignInStep(ctx context.Context, arg sqlitedb.CreateSignInStepParams) error {
+	return p.q.CreateSignInStep(ctx, pgdb.CreateSignInStepParams(arg))
 }
 
 func (p pgQueries) CreateUser(ctx context.Context, arg sqlitedb.CreateUserParams) error {
@@ -208,6 +225,10 @@ func (p pgQueries) CreateUser(ctx context.Context, arg sqlitedb.CreateUserParams
 
 func (p pgQueries) CreateWorkspace(ctx context.Context, arg sqlitedb.CreateWorkspaceParams) error {
 	return p.q.CreateWorkspace(ctx, pgdb.CreateWorkspaceParams(arg))
+}
+
+func (p pgQueries) DeleteAllSecondStepDue(ctx context.Context) error {
+	return p.q.DeleteAllSecondStepDue(ctx)
 }
 
 func (p pgQueries) DeleteChangesThrough(ctx context.Context, arg sqlitedb.DeleteChangesThroughParams) (int64, error) {
@@ -326,6 +347,10 @@ func (p pgQueries) DeleteOldSecurityEvents(ctx context.Context, before time.Time
 	return p.q.DeleteOldSecurityEvents(ctx, before)
 }
 
+func (p pgQueries) DeleteOldSignInSteps(ctx context.Context, before time.Time) (int64, error) {
+	return p.q.DeleteOldSignInSteps(ctx, before)
+}
+
 func (p pgQueries) DeleteOldWebhookDeliveries(ctx context.Context, before time.Time) error {
 	return p.q.DeleteOldWebhookDeliveries(ctx, before)
 }
@@ -340,6 +365,10 @@ func (p pgQueries) DeletePasskey(ctx context.Context, arg sqlitedb.DeletePasskey
 
 func (p pgQueries) DeletePushSubscription(ctx context.Context, id string) error {
 	return p.q.DeletePushSubscription(ctx, id)
+}
+
+func (p pgQueries) DeleteSecondStep(ctx context.Context, arg sqlitedb.DeleteSecondStepParams) (int64, error) {
+	return p.q.DeleteSecondStep(ctx, pgdb.DeleteSecondStepParams(arg))
 }
 
 func (p pgQueries) DeleteUnusedOAuthClients(ctx context.Context, arg sqlitedb.DeleteUnusedOAuthClientsParams) error {
@@ -426,12 +455,28 @@ func (p pgQueries) DeleteUserPushSubscriptions(ctx context.Context, userID strin
 	return p.q.DeleteUserPushSubscriptions(ctx, userID)
 }
 
+func (p pgQueries) DeleteUserRecoveryCodes(ctx context.Context, userID string) error {
+	return p.q.DeleteUserRecoveryCodes(ctx, userID)
+}
+
+func (p pgQueries) DeleteUserSecondStepDue(ctx context.Context, userID string) error {
+	return p.q.DeleteUserSecondStepDue(ctx, userID)
+}
+
+func (p pgQueries) DeleteUserSecondSteps(ctx context.Context, userID string) error {
+	return p.q.DeleteUserSecondSteps(ctx, userID)
+}
+
 func (p pgQueries) DeleteUserSecurityEvents(ctx context.Context, userID string) error {
 	return p.q.DeleteUserSecurityEvents(ctx, userID)
 }
 
 func (p pgQueries) DeleteUserSessions(ctx context.Context, userID string) error {
 	return p.q.DeleteUserSessions(ctx, userID)
+}
+
+func (p pgQueries) DeleteUserSignInSteps(ctx context.Context, userID string) error {
+	return p.q.DeleteUserSignInSteps(ctx, userID)
 }
 
 func (p pgQueries) DeleteUserTheme(ctx context.Context, arg sqlitedb.DeleteUserThemeParams) (int64, error) {
@@ -613,6 +658,21 @@ func (p pgQueries) GetPendingInvite(ctx context.Context, arg sqlitedb.GetPending
 	return sqlitedb.GetPendingInviteRow(v), err
 }
 
+func (p pgQueries) GetSecondStepByCredentialID(ctx context.Context, credentialID []byte) (sqlitedb.SecondStep, error) {
+	v, err := p.q.GetSecondStepByCredentialID(ctx, credentialID)
+	return sqlitedb.SecondStep(v), err
+}
+
+func (p pgQueries) GetSecondStepDue(ctx context.Context, userID string) (sqlitedb.SecondStepDue, error) {
+	v, err := p.q.GetSecondStepDue(ctx, userID)
+	return sqlitedb.SecondStepDue(v), err
+}
+
+func (p pgQueries) GetSignInStep(ctx context.Context, arg sqlitedb.GetSignInStepParams) (sqlitedb.SignInStep, error) {
+	v, err := p.q.GetSignInStep(ctx, pgdb.GetSignInStepParams(arg))
+	return sqlitedb.SignInStep(v), err
+}
+
 func (p pgQueries) GetUser(ctx context.Context, id string) (sqlitedb.User, error) {
 	v, err := p.q.GetUser(ctx, id)
 	return sqlitedb.User(v), err
@@ -733,6 +793,10 @@ func (p pgQueries) InsertPageVersion(ctx context.Context, arg sqlitedb.InsertPag
 	return p.q.InsertPageVersion(ctx, pgdb.InsertPageVersionParams(arg))
 }
 
+func (p pgQueries) InsertRecoveryCode(ctx context.Context, arg sqlitedb.InsertRecoveryCodeParams) error {
+	return p.q.InsertRecoveryCode(ctx, pgdb.InsertRecoveryCodeParams(arg))
+}
+
 func (p pgQueries) InsertSecurityEvent(ctx context.Context, arg sqlitedb.InsertSecurityEventParams) error {
 	return p.q.InsertSecurityEvent(ctx, pgdb.InsertSecurityEventParams(arg))
 }
@@ -800,6 +864,15 @@ func (p pgQueries) ListAllPendingInvites(ctx context.Context, now time.Time) ([]
 	out := make([]sqlitedb.ListAllPendingInvitesRow, len(v))
 	for i := range v {
 		out[i] = sqlitedb.ListAllPendingInvitesRow(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListAllSecondSteps(ctx context.Context) ([]sqlitedb.ListAllSecondStepsRow, error) {
+	v, err := p.q.ListAllSecondSteps(ctx)
+	out := make([]sqlitedb.ListAllSecondStepsRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListAllSecondStepsRow(v[i])
 	}
 	return out, err
 }
@@ -1124,6 +1197,24 @@ func (p pgQueries) ListProjectGuests(ctx context.Context, arg sqlitedb.ListProje
 	return out, err
 }
 
+func (p pgQueries) ListSecondStepDue(ctx context.Context) ([]sqlitedb.SecondStepDue, error) {
+	v, err := p.q.ListSecondStepDue(ctx)
+	out := make([]sqlitedb.SecondStepDue, len(v))
+	for i := range v {
+		out[i] = sqlitedb.SecondStepDue(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListSecondSteps(ctx context.Context, userID string) ([]sqlitedb.SecondStep, error) {
+	v, err := p.q.ListSecondSteps(ctx, userID)
+	out := make([]sqlitedb.SecondStep, len(v))
+	for i := range v {
+		out[i] = sqlitedb.SecondStep(v[i])
+	}
+	return out, err
+}
+
 func (p pgQueries) ListSecurityEvents(ctx context.Context, arg sqlitedb.ListSecurityEventsParams) ([]sqlitedb.SecurityEvent, error) {
 	v, err := p.q.ListSecurityEvents(ctx, pgdb.ListSecurityEventsParams(arg))
 	out := make([]sqlitedb.SecurityEvent, len(v))
@@ -1157,6 +1248,10 @@ func (p pgQueries) ListUnreadNotificationsSince(ctx context.Context, arg sqlited
 		out[i] = sqlitedb.Notification(v[i])
 	}
 	return out, err
+}
+
+func (p pgQueries) ListUnusedRecoveryCodes(ctx context.Context, userID string) ([]string, error) {
+	return p.q.ListUnusedRecoveryCodes(ctx, userID)
 }
 
 func (p pgQueries) ListUserMemberships(ctx context.Context, userID string) ([]sqlitedb.ListUserMembershipsRow, error) {
@@ -1253,6 +1348,11 @@ func (p pgQueries) PauseMemberWebhooks(ctx context.Context, arg sqlitedb.PauseMe
 	return p.q.PauseMemberWebhooks(ctx, pgdb.PauseMemberWebhooksParams(arg))
 }
 
+func (p pgQueries) PeekChallenge(ctx context.Context, arg sqlitedb.PeekChallengeParams) (sqlitedb.WebauthnChallenge, error) {
+	v, err := p.q.PeekChallenge(ctx, pgdb.PeekChallengeParams(arg))
+	return sqlitedb.WebauthnChallenge(v), err
+}
+
 func (p pgQueries) PeekMagicLink(ctx context.Context, arg sqlitedb.PeekMagicLinkParams) (string, error) {
 	return p.q.PeekMagicLink(ctx, pgdb.PeekMagicLinkParams(arg))
 }
@@ -1293,12 +1393,20 @@ func (p pgQueries) RecordAppliedOp(ctx context.Context, arg sqlitedb.RecordAppli
 	return p.q.RecordAppliedOp(ctx, pgdb.RecordAppliedOpParams(arg))
 }
 
+func (p pgQueries) RemindSecondStepDue(ctx context.Context, arg sqlitedb.RemindSecondStepDueParams) error {
+	return p.q.RemindSecondStepDue(ctx, pgdb.RemindSecondStepDueParams(arg))
+}
+
 func (p pgQueries) ReminderDelivered(ctx context.Context, arg sqlitedb.ReminderDeliveredParams) (int64, error) {
 	return p.q.ReminderDelivered(ctx, pgdb.ReminderDeliveredParams(arg))
 }
 
 func (p pgQueries) RenamePasskey(ctx context.Context, arg sqlitedb.RenamePasskeyParams) (int64, error) {
 	return p.q.RenamePasskey(ctx, pgdb.RenamePasskeyParams(arg))
+}
+
+func (p pgQueries) RenameSecondStep(ctx context.Context, arg sqlitedb.RenameSecondStepParams) (int64, error) {
+	return p.q.RenameSecondStep(ctx, pgdb.RenameSecondStepParams(arg))
 }
 
 func (p pgQueries) RenameWorkspace(ctx context.Context, arg sqlitedb.RenameWorkspaceParams) error {
@@ -1315,6 +1423,10 @@ func (p pgQueries) RequeueCopy(ctx context.Context, id string) error {
 
 func (p pgQueries) RequeueImport(ctx context.Context, id string) error {
 	return p.q.RequeueImport(ctx, id)
+}
+
+func (p pgQueries) RestartSecondStepDue(ctx context.Context, arg sqlitedb.RestartSecondStepDueParams) error {
+	return p.q.RestartSecondStepDue(ctx, pgdb.RestartSecondStepDueParams(arg))
 }
 
 func (p pgQueries) RetryJob(ctx context.Context, arg sqlitedb.RetryJobParams) error {
@@ -1437,8 +1549,16 @@ func (p pgQueries) StartImport(ctx context.Context, arg sqlitedb.StartImportPara
 	return p.q.StartImport(ctx, pgdb.StartImportParams(arg))
 }
 
+func (p pgQueries) StartSecondStepDue(ctx context.Context, arg sqlitedb.StartSecondStepDueParams) error {
+	return p.q.StartSecondStepDue(ctx, pgdb.StartSecondStepDueParams(arg))
+}
+
 func (p pgQueries) SumInboundBytesSince(ctx context.Context, arg sqlitedb.SumInboundBytesSinceParams) (int64, error) {
 	return p.q.SumInboundBytesSince(ctx, pgdb.SumInboundBytesSinceParams(arg))
+}
+
+func (p pgQueries) TakeAppStep(ctx context.Context, arg sqlitedb.TakeAppStepParams) (int64, error) {
+	return p.q.TakeAppStep(ctx, pgdb.TakeAppStepParams(arg))
 }
 
 func (p pgQueries) TakeChallenge(ctx context.Context, arg sqlitedb.TakeChallengeParams) (sqlitedb.WebauthnChallenge, error) {
@@ -1449,6 +1569,10 @@ func (p pgQueries) TakeChallenge(ctx context.Context, arg sqlitedb.TakeChallenge
 func (p pgQueries) TakeDesktopCode(ctx context.Context, arg sqlitedb.TakeDesktopCodeParams) (sqlitedb.TakeDesktopCodeRow, error) {
 	v, err := p.q.TakeDesktopCode(ctx, pgdb.TakeDesktopCodeParams(arg))
 	return sqlitedb.TakeDesktopCodeRow(v), err
+}
+
+func (p pgQueries) TakeSignInStep(ctx context.Context, tokenHash string) (int64, error) {
+	return p.q.TakeSignInStep(ctx, tokenHash)
 }
 
 func (p pgQueries) TouchApiToken(ctx context.Context, arg sqlitedb.TouchApiTokenParams) error {
@@ -1483,12 +1607,21 @@ func (p pgQueries) TrimWebhookDeliveries(ctx context.Context, arg sqlitedb.TrimW
 	return p.q.TrimWebhookDeliveries(ctx, pgdb.TrimWebhookDeliveriesParams(arg))
 }
 
+func (p pgQueries) TrySignInStep(ctx context.Context, arg sqlitedb.TrySignInStepParams) (sqlitedb.SignInStep, error) {
+	v, err := p.q.TrySignInStep(ctx, pgdb.TrySignInStepParams(arg))
+	return sqlitedb.SignInStep(v), err
+}
+
 func (p pgQueries) UpdateActivityData(ctx context.Context, arg sqlitedb.UpdateActivityDataParams) error {
 	return p.q.UpdateActivityData(ctx, pgdb.UpdateActivityDataParams(arg))
 }
 
 func (p pgQueries) UpdateInboundAddress(ctx context.Context, arg sqlitedb.UpdateInboundAddressParams) error {
 	return p.q.UpdateInboundAddress(ctx, pgdb.UpdateInboundAddressParams(arg))
+}
+
+func (p pgQueries) UpdateKeyAfterUse(ctx context.Context, arg sqlitedb.UpdateKeyAfterUseParams) error {
+	return p.q.UpdateKeyAfterUse(ctx, pgdb.UpdateKeyAfterUseParams(arg))
 }
 
 func (p pgQueries) UpdateMemberRole(ctx context.Context, arg sqlitedb.UpdateMemberRoleParams) error {
@@ -1550,4 +1683,8 @@ func (p pgQueries) UseMagicLink(ctx context.Context, arg sqlitedb.UseMagicLinkPa
 
 func (p pgQueries) UseOAuthCode(ctx context.Context, arg sqlitedb.UseOAuthCodeParams) (int64, error) {
 	return p.q.UseOAuthCode(ctx, pgdb.UseOAuthCodeParams(arg))
+}
+
+func (p pgQueries) UseRecoveryCode(ctx context.Context, arg sqlitedb.UseRecoveryCodeParams) (int64, error) {
+	return p.q.UseRecoveryCode(ctx, pgdb.UseRecoveryCodeParams(arg))
 }

@@ -152,10 +152,14 @@ const (
 	// LimitFiles is setting the limits on Files: what a workspace's may
 	// hold, and how large one file may be.
 	LimitFiles InstanceAction = "instance.files"
+	// ManageSecondSteps is requiring a second step after the email link,
+	// and resetting or reminding someone of theirs.
+	ManageSecondSteps InstanceAction = "instance.second_step"
 )
 
 var instanceActions = map[InstanceAction]bool{
 	ViewInstance: true, ManageUsers: true, ManageInvites: true, BackUpInstance: true, ConnectMailbox: true, LimitFiles: true,
+	ManageSecondSteps: true,
 }
 
 // CanInstance reports whether someone may perform an instance action:

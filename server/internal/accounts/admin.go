@@ -178,12 +178,15 @@ func (s *Service) MakeAdmin(ctx context.Context, rawEmail string) (store.User, e
 // returns how many there were. Each of their devices wipes its copy on
 // its next connection. Whatever else would let someone who took the
 // account back in goes too: tokens, feeds, pending email changes, unused
-// sign-in links and every passkey, so the person signs in again by email
-// and adds theirs back; they are emailed to say so.
+// sign-in links, every passkey and their second step (whoever took it may
+// have added one of their own, which would keep its owner out), so the
+// person signs in again by email and adds theirs back; they are emailed to
+// say so.
 func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string, c Client) (int, error) {
 	var ended []string
 	var actor, target store.User
 	var keys []sqlitedb.Passkey
+	steps := 0
 	err := s.st.InTx(ctx, func(q store.Queries) error {
 		var err error
 		actor, err = s.admin(ctx, q, userID, authz.ManageUsers)
@@ -236,6 +239,9 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string
 				return err
 			}
 		}
+		if steps, err = secondStepGone(ctx, q, s, target, actor.Name, c); err != nil {
+			return err
+		}
 		_, err = record(ctx, q, targetID, EventSignedOut, MethodAdmin, actor.Name, c, false, now)
 		return err
 	})
@@ -252,6 +258,9 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string
 		if len(keys) > 1 {
 			removed = fmt.Sprintf(" and removed its %d passkeys, which can no longer sign you in", len(keys))
 		}
+	}
+	if steps > 0 {
+		removed += ", and took away your second step"
 	}
 	if err := s.mail.Send(ctx, mailer.Message{
 		To:      target.Email,

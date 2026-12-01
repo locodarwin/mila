@@ -656,6 +656,11 @@
 		<AccountDemo />
 	{/await}
 
+	<!-- The second step after an email link (SecondStepDemo.svelte). -->
+	{#await import('./SecondStepDemo.svelte') then { default: SecondStepDemo }}
+		<SecondStepDemo />
+	{/await}
+
 	<section>
 		<h2>Feedback</h2>
 		<div class="wrap">

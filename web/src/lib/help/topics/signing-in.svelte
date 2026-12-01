@@ -1,0 +1,91 @@
+<h2 id="second-step" tabindex="-1">A second step after the email link</h2>
+<p>
+	An email link signs you in to Mila by proving you can read your email. A second step asks for one
+	more thing after the link: a code from an authenticator app on your phone, or one of your
+	passkeys. Then someone who gets into your email still can't get into Mila.
+</p>
+<p>
+	Set it up in Settings, Security, under Second step. Once you have one, every sign-in by email link
+	asks for it. Signing in with a passkey doesn't ask: a passkey is a second step already.
+</p>
+
+<h2 id="authenticator" tabindex="-1">Adding an authenticator app</h2>
+<p>
+	Choose Add an authenticator app. Any app that makes 6-digit codes works: Microsoft Authenticator,
+	Google Authenticator, 1Password and many others.
+</p>
+<p>
+	In the app, add an account and scan the QR code Mila shows. If you can't scan it, type the key
+	shown beside it instead, or, on the phone with the app, choose Open in an authenticator app on
+	this device. The app then shows Mila with your email address.
+</p>
+<p>
+	Type the code the app shows, give it a name if you like, and choose Turn it on. You can add more
+	than one app, and rename or remove each one. Removing one takes a second click, and Mila emails
+	you about each one added or removed.
+</p>
+<p>Adding or removing one needs a sign-in from the last 10 minutes, as adding a passkey does.</p>
+
+<h2 id="using-it" tabindex="-1">Signing in with it</h2>
+<p>
+	After you open an email link, Mila shows One more step. Type the code your app shows now and
+	choose Continue. On the phone with the app, the keyboard often offers the code for you.
+</p>
+<p>
+	Each code works once. If a code doesn't work, wait for the next one, and check that your phone's
+	clock is right. After five wrong codes, or ten minutes, ask for a new email link.
+</p>
+<p>
+	The page also offers the other ways you have set up: a passkey, or a recovery code. The one you
+	used last comes first.
+</p>
+
+<h2 id="recovery" tabindex="-1">Recovery codes</h2>
+<p>
+	Your first second step comes with ten recovery codes. Each signs you in once, in place of your
+	app. They are shown only once: download, copy or print them, and keep them away from your phone.
+</p>
+<p>
+	Settings, Security shows how many are left. Make new codes there whenever you like; the old ones
+	stop working. Mila emails you each time one is used.
+</p>
+
+<h2 id="lost" tabindex="-1">If you lose your phone</h2>
+<p>
+	Sign in with an email link and a recovery code, or with a passkey, then remove the lost phone's
+	app in Settings, Security and add one on your new phone.
+</p>
+<p>
+	With no recovery codes and no passkey, ask an admin of your Mila to reset your second step. That
+	takes away your authenticator apps and recovery codes, so an email link alone signs you in until
+	you set one up again. Your passkeys stay.
+</p>
+
+<h2 id="required" tabindex="-1">When your Mila requires one</h2>
+<p>
+	An admin can require a second step of admins, or of everyone. Mila emails you when it starts, and
+	says how many days you have to set one up. Settings, Security says it too.
+</p>
+<p>
+	Until then, each sign-in by email link reminds you, with Set one up now and Later. After the last
+	day, an email link alone no longer signs you in. A passkey still does, and counts as your second
+	step.
+</p>
+<p>While it is required, you can't remove your only second step: add another first.</p>
+
+<h2 id="admins" tabindex="-1">For admins</h2>
+<p>
+	Settings, Admin, Sign-in holds Require a second step: not required, required for admins, or
+	required for everyone, guests included, with the days people have to set one up. Choose Save; the
+	people it newly asks are emailed.
+</p>
+<p>
+	People's second steps lists what each person has, and how many recovery codes are left. Remind
+	emails someone who has none yet. Reset takes away someone's authenticator apps, security keys and
+	recovery codes, for a lost phone, and gives them the days to set one up again. It goes in both of
+	your security logs.
+</p>
+<p>
+	If every admin is locked out, someone at the server can run
+	<code>mila user reset-second-step</code> with the person's email address.
+</p>

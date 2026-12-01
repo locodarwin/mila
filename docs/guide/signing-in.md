@@ -34,9 +34,55 @@ A passkey lets a device sign you in with your fingerprint, face or screen lock. 
 
 To add one, go to Settings, Security and choose Add a passkey. The same page lets you rename or remove your passkeys. Removing one takes a second click to confirm, needs a recent sign-in (see [Signing in again for sensitive changes](#signing-in-again-for-sensitive-changes)), and sends you an email saying it is gone.
 
-Email links always work too, so removing a passkey never locks you out.
+Email links work too, so removing a passkey doesn't lock you out. Where your Mila requires a second step and a passkey is your only one, it stays until you add another.
+
+A passkey also works as the second step after an email link.
 
 Passkeys need your Mila to have a domain name. If it is reached by an IP address, Settings, Security says they are off.
+
+## A second step after the email link
+
+An email link proves only that you can read your email. A second step asks for one more thing after the link, so someone who gets into your email still can't get into Mila: a code from an authenticator app on your phone, or one of your passkeys. Signing in with a passkey never asks for it, since a passkey is a second step already.
+
+### Adding an authenticator app
+
+1. Go to Settings, Security and choose Add an authenticator app.
+2. In Microsoft Authenticator, Google Authenticator, 1Password or any app that makes 6-digit codes, add an account and scan the QR code. If you can't scan it, type the key shown beside it. On the phone with the app, Open in an authenticator app on this device does it for you.
+3. Type the code the app shows, name it if you like (Phone, say), and choose Turn it on.
+
+![The second step in Settings, Security](images/second-step-light.webp)
+
+Your first second step comes with ten recovery codes, shown once. Each signs you in once in place of your app, for the day your phone is lost or flat. Download, copy or print them, keep them away from your phone, check I've saved them, and choose Done.
+
+You can add more apps, and rename or remove each one. Adding or removing one needs a recent sign-in (see [Signing in again for sensitive changes](#signing-in-again-for-sensitive-changes)), and Mila emails you about each. Removing the last turns the second step off, and its recovery codes stop working.
+
+### Signing in with it
+
+After you open an email link, Mila shows One more step. Type the code your app shows now and choose Continue. Each code works once; if one fails, wait for the next and check your phone's clock. After five wrong codes, or ten minutes, ask for a new link.
+
+![One more step, after the email link](images/second-step-code-light.webp)
+
+The page offers your other ways too: Use a passkey instead, or Use a recovery code. The one you used last comes first. A recovery code is used up, Mila emails you that it was, and Settings, Security shows how many are left. Make new codes there; the old ones stop working.
+
+### If you lose your phone
+
+Sign in with an email link and a recovery code, or with a passkey, then remove the lost phone's app and add one on the new phone. With neither, ask an admin of your Mila to reset your second step: your apps and recovery codes go, and an email link alone signs you in until you set one up again. Your passkeys stay.
+
+### When your Mila requires one
+
+An admin can require a second step of the admins, or of everyone, guests included. Mila emails you when that starts, with the date to set one up by, and Settings, Security shows it as Required by this Mila. Until then, each sign-in by email link reminds you, with Set one up now and Later. After that date, an email link alone no longer signs you in; a passkey still does.
+
+While it is required, your only second step can't be removed, and neither can a passkey that is your only one: add another first.
+
+### For admins
+
+Settings, Admin has two tabs, General and Sign-in. Sign-in holds Require a second step: not required, required for admins, or required for everyone, with the days people have to set one up (1 to 90). Choose Save. Everyone it newly asks, who has none yet, is emailed, and their days begin then.
+
+![Settings, Admin, Sign-in, with who must use a second step and everyone's](images/admin-sign-in-light.webp)
+
+People's second steps lists each person with what they have set up and how many recovery codes are left. Remind emails someone who has none yet (once an hour at most). Reset takes away someone's authenticator apps, security keys and recovery codes, for a lost phone, and gives them the days to set one up again; it takes a second click, and goes in both of your security logs. Signing someone out everywhere takes their second step away too, since whoever took the account may have added one of their own.
+
+If the admins themselves are locked out, someone at the server can run `mila user reset-second-step` with the person's email address (see [the self-hosting notes](../self-hosting.md#the-first-account)).
 
 ## How long you stay signed in
 
@@ -48,7 +94,7 @@ When a session ends, push notifications to that device stop too. See [Phone push
 
 Some actions need a sign-in from the last 10 minutes:
 
-- adding or removing a passkey
+- adding or removing a passkey, an authenticator app or recovery codes
 - changing your email address
 - deleting your account
 - making a calendar feed or an API token
@@ -57,7 +103,7 @@ Some actions need a sign-in from the last 10 minutes:
 - signing in the [desktop app](desktop-app.md)
 - making someone an instance admin
 
-If your account has a passkey, that sign-in must have been with a passkey.
+If your account has a passkey, that sign-in must have been with a passkey, or with an email link and your second step.
 
 If you were signed in longer ago, Mila refuses and says why. The message offers Sign in again, which brings you back to where you were. Making someone an instance admin shows the message without that button: sign in again, then come back to Settings, Admin.
 
@@ -79,7 +125,7 @@ Recent activity on the same page lists sign-ins and changes to how you sign in, 
 
 The [desktop app](desktop-app.md) shows in the list like any other device.
 
-If an instance admin signs you out everywhere, every session ends at once. So do your API tokens, calendar feeds and email-to-task addresses, any change of address or sign-in link you had asked for, and your passkeys. Mila emails you to say so. Sign in again with an email link, then add your passkeys again.
+If an instance admin signs you out everywhere, every session ends at once. So do your API tokens, calendar feeds and email-to-task addresses, any change of address or sign-in link you had asked for, your passkeys and your second step. Mila emails you to say so. Sign in again with an email link, then add your passkeys and second step again.
 
 ## Your name, picture and address
 

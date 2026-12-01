@@ -25,6 +25,7 @@ import (
 	"github.com/locodarwin/mila/server/internal/files"
 	"github.com/locodarwin/mila/server/internal/ical"
 	"github.com/locodarwin/mila/server/internal/jobs"
+	"github.com/locodarwin/mila/server/internal/keyfile"
 	"github.com/locodarwin/mila/server/internal/mail"
 	"github.com/locodarwin/mila/server/internal/notify"
 	"github.com/locodarwin/mila/server/internal/ownership"
@@ -96,7 +97,7 @@ func newServerWith(t *testing.T, d *db.DB, change func(*Deps)) *testServer {
 	box := &outbox{}
 	srv := httptest.NewUnstartedServer(nil)
 	origin := "http://" + srv.Listener.Addr().String()
-	acc, err := accounts.New(st, box, log, accounts.Config{BaseURL: origin, Origin: origin, RPID: "localhost"})
+	acc, err := accounts.New(st, box, log, accounts.Config{BaseURL: origin, Origin: origin, RPID: "localhost", Secrets: keyfile.At(t.TempDir())})
 	if err != nil {
 		t.Fatal(err)
 	}

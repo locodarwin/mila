@@ -1993,23 +1993,95 @@ func (e SavedViewPatchType) Valid() bool {
 	}
 }
 
+// Defines values for SecondStepKind.
+const (
+	SecondStepKindApp SecondStepKind = "app"
+	SecondStepKindKey SecondStepKind = "key"
+)
+
+// Valid indicates whether the value is a known member of the SecondStepKind enum.
+func (e SecondStepKind) Valid() bool {
+	switch e {
+	case SecondStepKindApp:
+		return true
+	case SecondStepKindKey:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SecondStepMethod.
+const (
+	SecondStepMethodApp      SecondStepMethod = "app"
+	SecondStepMethodKey      SecondStepMethod = "key"
+	SecondStepMethodPasskey  SecondStepMethod = "passkey"
+	SecondStepMethodRecovery SecondStepMethod = "recovery"
+)
+
+// Valid indicates whether the value is a known member of the SecondStepMethod enum.
+func (e SecondStepMethod) Valid() bool {
+	switch e {
+	case SecondStepMethodApp:
+		return true
+	case SecondStepMethodKey:
+		return true
+	case SecondStepMethodPasskey:
+		return true
+	case SecondStepMethodRecovery:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SecondStepRuleWho.
+const (
+	SecondStepRuleWhoAdmins   SecondStepRuleWho = "admins"
+	SecondStepRuleWhoEveryone SecondStepRuleWho = "everyone"
+	SecondStepRuleWhoNone     SecondStepRuleWho = "none"
+)
+
+// Valid indicates whether the value is a known member of the SecondStepRuleWho enum.
+func (e SecondStepRuleWho) Valid() bool {
+	switch e {
+	case SecondStepRuleWhoAdmins:
+		return true
+	case SecondStepRuleWhoEveryone:
+		return true
+	case SecondStepRuleWhoNone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SecurityEventKind.
 const (
-	SecurityEventKindAdminGranted        SecurityEventKind = "admin_granted"
-	SecurityEventKindAdminRevoked        SecurityEventKind = "admin_revoked"
-	SecurityEventKindAppConnected        SecurityEventKind = "app_connected"
-	SecurityEventKindEmailAddressMade    SecurityEventKind = "email_address_made"
-	SecurityEventKindEmailAddressRemoved SecurityEventKind = "email_address_removed"
-	SecurityEventKindEmailChanged        SecurityEventKind = "email_changed"
-	SecurityEventKindEmailSenderAdded    SecurityEventKind = "email_sender_added"
-	SecurityEventKindInviteAccepted      SecurityEventKind = "invite_accepted"
-	SecurityEventKindPasskeyAdded        SecurityEventKind = "passkey_added"
-	SecurityEventKindPasskeyRemoved      SecurityEventKind = "passkey_removed"
-	SecurityEventKindSessionRevoked      SecurityEventKind = "session_revoked"
-	SecurityEventKindSignIn              SecurityEventKind = "sign_in"
-	SecurityEventKindTokenMade           SecurityEventKind = "token_made"
-	SecurityEventKindTokenRevoked        SecurityEventKind = "token_revoked"
-	SecurityEventKindWebhookChanged      SecurityEventKind = "webhook_changed"
+	SecurityEventKindAdminGranted         SecurityEventKind = "admin_granted"
+	SecurityEventKindAdminRevoked         SecurityEventKind = "admin_revoked"
+	SecurityEventKindAppConnected         SecurityEventKind = "app_connected"
+	SecurityEventKindAuthenticatorAdded   SecurityEventKind = "authenticator_added"
+	SecurityEventKindAuthenticatorRemoved SecurityEventKind = "authenticator_removed"
+	SecurityEventKindEmailAddressMade     SecurityEventKind = "email_address_made"
+	SecurityEventKindEmailAddressRemoved  SecurityEventKind = "email_address_removed"
+	SecurityEventKindEmailChanged         SecurityEventKind = "email_changed"
+	SecurityEventKindEmailSenderAdded     SecurityEventKind = "email_sender_added"
+	SecurityEventKindInviteAccepted       SecurityEventKind = "invite_accepted"
+	SecurityEventKindPasskeyAdded         SecurityEventKind = "passkey_added"
+	SecurityEventKindPasskeyRemoved       SecurityEventKind = "passkey_removed"
+	SecurityEventKindRecoveryCodeUsed     SecurityEventKind = "recovery_code_used"
+	SecurityEventKindRecoveryCodesMade    SecurityEventKind = "recovery_codes_made"
+	SecurityEventKindResetSecondStepOf    SecurityEventKind = "reset_second_step_of"
+	SecurityEventKindSecondStepReset      SecurityEventKind = "second_step_reset"
+	SecurityEventKindSecondStepRule       SecurityEventKind = "second_step_rule"
+	SecurityEventKindSecurityKeyAdded     SecurityEventKind = "security_key_added"
+	SecurityEventKindSecurityKeyRemoved   SecurityEventKind = "security_key_removed"
+	SecurityEventKindSessionRevoked       SecurityEventKind = "session_revoked"
+	SecurityEventKindSignIn               SecurityEventKind = "sign_in"
+	SecurityEventKindTokenMade            SecurityEventKind = "token_made"
+	SecurityEventKindTokenRevoked         SecurityEventKind = "token_revoked"
+	SecurityEventKindWebhookChanged       SecurityEventKind = "webhook_changed"
 )
 
 // Valid indicates whether the value is a known member of the SecurityEventKind enum.
@@ -2020,6 +2092,10 @@ func (e SecurityEventKind) Valid() bool {
 	case SecurityEventKindAdminRevoked:
 		return true
 	case SecurityEventKindAppConnected:
+		return true
+	case SecurityEventKindAuthenticatorAdded:
+		return true
+	case SecurityEventKindAuthenticatorRemoved:
 		return true
 	case SecurityEventKindEmailAddressMade:
 		return true
@@ -2034,6 +2110,20 @@ func (e SecurityEventKind) Valid() bool {
 	case SecurityEventKindPasskeyAdded:
 		return true
 	case SecurityEventKindPasskeyRemoved:
+		return true
+	case SecurityEventKindRecoveryCodeUsed:
+		return true
+	case SecurityEventKindRecoveryCodesMade:
+		return true
+	case SecurityEventKindResetSecondStepOf:
+		return true
+	case SecurityEventKindSecondStepReset:
+		return true
+	case SecurityEventKindSecondStepRule:
+		return true
+	case SecurityEventKindSecurityKeyAdded:
+		return true
+	case SecurityEventKindSecurityKeyRemoved:
 		return true
 	case SecurityEventKindSessionRevoked:
 		return true
@@ -3050,6 +3140,28 @@ type AdminInvite struct {
 	WorkspaceName string    `json:"workspaceName"`
 }
 
+// AdminSecondStep defines model for AdminSecondStep.
+type AdminSecondStep struct {
+	People []AdminSecondStepPerson `json:"people"`
+	Rule   SecondStepRule          `json:"rule"`
+}
+
+// AdminSecondStepPerson defines model for AdminSecondStepPerson.
+type AdminSecondStepPerson struct {
+	// DueAt When their days to set one up end
+	DueAt           *time.Time `json:"dueAt,omitempty"`
+	Email           string     `json:"email"`
+	Id              string     `json:"id"`
+	IsInstanceAdmin bool       `json:"isInstanceAdmin"`
+
+	// Kinds What they have set up.
+	Kinds        []SecondStepMethod `json:"kinds"`
+	Name         string             `json:"name"`
+	PastDue      bool               `json:"pastDue"`
+	RecoveryLeft int                `json:"recoveryLeft"`
+	Required     bool               `json:"required"`
+}
+
 // AdminStatus defines model for AdminStatus.
 type AdminStatus struct {
 	Backup  *BackupStatus      `json:"backup,omitempty"`
@@ -3192,6 +3304,19 @@ type AuthState struct {
 	Passkeys      bool  `json:"passkeys"`
 	SetupRequired bool  `json:"setupRequired"`
 	User          *User `json:"user,omitempty"`
+}
+
+// AuthenticatorSetup defines model for AuthenticatorSetup.
+type AuthenticatorSetup struct {
+	// Qr The QR code's rows, a character for each module, 1 dark and 0 light.
+	Qr []string `json:"qr"`
+
+	// Secret The key
+	Secret  string `json:"secret"`
+	SetupId string `json:"setupId"`
+
+	// Uri The otpauth: address the QR code holds.
+	Uri string `json:"uri"`
 }
 
 // Automation A rule: when something happens to a task, and it fits, the changes someone chose. Not for guests.
@@ -3415,6 +3540,11 @@ type ChecklistItemPatch struct {
 	// SortKey Orders rows in their list: a fractional key (web/src/lib/sync/sortkey.ts) compared byte by byte. On create, leave it out to put the row after every other row of its kind.
 	SortKey *string `json:"sort_key,omitempty"`
 	Text    *string `json:"text,omitempty"`
+}
+
+// CodeRequest defines model for CodeRequest.
+type CodeRequest struct {
+	Code string `json:"code"`
 }
 
 // Comment A comment on a task. Only its author changes it; admins may delete it.
@@ -5367,6 +5497,11 @@ type PushTestResult struct {
 	Sent int `json:"sent"`
 }
 
+// RecoveryCodes defines model for RecoveryCodes.
+type RecoveryCodes struct {
+	Codes []string `json:"codes"`
+}
+
 // Reminder A reminder on a task, which only its owner sees and gets.
 type Reminder struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
@@ -5569,11 +5704,68 @@ type SavedViewPatch struct {
 // SavedViewPatchType defines model for SavedViewPatch.Type.
 type SavedViewPatchType string
 
+// SecondStep defines model for SecondStep.
+type SecondStep struct {
+	CreatedAt  time.Time      `json:"createdAt"`
+	Id         string         `json:"id"`
+	Kind       SecondStepKind `json:"kind"`
+	LastUsedAt *time.Time     `json:"lastUsedAt,omitempty"`
+	Name       string         `json:"name"`
+}
+
+// SecondStepKind defines model for SecondStep.Kind.
+type SecondStepKind string
+
+// SecondStepAdded defines model for SecondStepAdded.
+type SecondStepAdded struct {
+	// RecoveryCodes With the caller's first second step, their recovery codes, shown only now.
+	RecoveryCodes *[]string  `json:"recoveryCodes,omitempty"`
+	Step          SecondStep `json:"step"`
+}
+
+// SecondStepMethod An authenticator app's code, a security key, a passkey, or a recovery code.
+type SecondStepMethod string
+
+// SecondStepNeeded defines model for SecondStepNeeded.
+type SecondStepNeeded struct {
+	Email string `json:"email"`
+
+	// Methods What may be used, the one used last first, recovery codes last.
+	Methods []SecondStepMethod `json:"methods"`
+}
+
+// SecondStepRule defines model for SecondStepRule.
+type SecondStepRule struct {
+	// Days Days to set one up.
+	Days int `json:"days"`
+
+	// Who Who must use a second step after the email link.
+	Who SecondStepRuleWho `json:"who"`
+}
+
+// SecondStepRuleWho Who must use a second step after the email link.
+type SecondStepRuleWho string
+
+// SecondStepStatus defines model for SecondStepStatus.
+type SecondStepStatus struct {
+	// DueAt When the caller's days to set one up end, while required and they have none.
+	DueAt *time.Time `json:"dueAt,omitempty"`
+
+	// Passkeys How many passkeys the caller has; a passkey works as the second step too.
+	Passkeys     int  `json:"passkeys"`
+	PastDue      bool `json:"pastDue"`
+	RecoveryLeft int  `json:"recoveryLeft"`
+
+	// Required This Mila requires a second step of the caller.
+	Required bool         `json:"required"`
+	Steps    []SecondStep `json:"steps"`
+}
+
 // SecurityEvent defines model for SecurityEvent.
 type SecurityEvent struct {
 	CreatedAt time.Time `json:"createdAt"`
 
-	// Detail The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address.
+	// Detail The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule.
 	Detail string `json:"detail"`
 	Id     string `json:"id"`
 
@@ -5581,7 +5773,7 @@ type SecurityEvent struct {
 	Ip   string            `json:"ip"`
 	Kind SecurityEventKind `json:"kind"`
 
-	// Method For sign_in, how: passkey, magic_link, setup or invite. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. Otherwise empty.
+	// Method For sign_in, how: passkey, magic_link, setup or invite, or second_step (an email link, then a second step). For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. Otherwise empty.
 	Method string `json:"method"`
 
 	// NewDevice A sign-in from a browser this account had not signed in from before.
@@ -6928,6 +7120,14 @@ type FinishPasskeyRegistrationJSONBody struct {
 // UnsubscribePushJSONBody defines parameters for UnsubscribePush.
 type UnsubscribePushJSONBody struct {
 	Endpoint string `json:"endpoint"`
+}
+
+// FinishAuthenticatorSetupJSONBody defines parameters for FinishAuthenticatorSetup.
+type FinishAuthenticatorSetupJSONBody struct {
+	Code string `json:"code"`
+
+	// Name Its name; "Authenticator app" when empty.
+	Name *string `json:"name,omitempty"`
 }
 
 // ListSecurityEventsParams defines parameters for ListSecurityEvents.
@@ -8599,6 +8799,9 @@ type UpdateWorkspaceThemeParams struct {
 // SetFileLimitsJSONRequestBody defines body for SetFileLimits for application/json ContentType.
 type SetFileLimitsJSONRequestBody = FileLimits
 
+// SetSecondStepRuleJSONRequestBody defines body for SetSecondStepRule for application/json ContentType.
+type SetSecondStepRuleJSONRequestBody = SecondStepRule
+
 // UpdateAdminUserJSONRequestBody defines body for UpdateAdminUser for application/json ContentType.
 type UpdateAdminUserJSONRequestBody UpdateAdminUserJSONBody
 
@@ -8622,6 +8825,15 @@ type VerifyMagicLinkJSONRequestBody = TokenRequest
 
 // FinishPasskeySignInJSONRequestBody defines body for FinishPasskeySignIn for application/json ContentType.
 type FinishPasskeySignInJSONRequestBody = CeremonyResponse
+
+// FinishSecondStepWithCodeJSONRequestBody defines body for FinishSecondStepWithCode for application/json ContentType.
+type FinishSecondStepWithCodeJSONRequestBody = CodeRequest
+
+// FinishSecondStepKeyJSONRequestBody defines body for FinishSecondStepKey for application/json ContentType.
+type FinishSecondStepKeyJSONRequestBody = CeremonyResponse
+
+// FinishSecondStepWithRecoveryCodeJSONRequestBody defines body for FinishSecondStepWithRecoveryCode for application/json ContentType.
+type FinishSecondStepWithRecoveryCodeJSONRequestBody = CodeRequest
 
 // CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
 type CompleteSetupJSONRequestBody = SetupRequest
@@ -8667,6 +8879,12 @@ type SubscribePushJSONRequestBody = PushSubscription
 
 // UnsubscribePushJSONRequestBody defines body for UnsubscribePush for application/json ContentType.
 type UnsubscribePushJSONRequestBody UnsubscribePushJSONBody
+
+// FinishAuthenticatorSetupJSONRequestBody defines body for FinishAuthenticatorSetup for application/json ContentType.
+type FinishAuthenticatorSetupJSONRequestBody FinishAuthenticatorSetupJSONBody
+
+// RenameSecondStepJSONRequestBody defines body for RenameSecondStep for application/json ContentType.
+type RenameSecondStepJSONRequestBody = NameRequest
 
 // UpdateNotificationSettingsJSONRequestBody defines body for UpdateNotificationSettings for application/json ContentType.
 type UpdateNotificationSettingsJSONRequestBody = NotificationPreferences
@@ -9568,6 +9786,12 @@ type ServerInterface interface {
 	// (POST /admin/mailbox/microsoft/cancel)
 	CancelMicrosoftSignIn(w http.ResponseWriter, r *http.Request)
 
+	// (GET /admin/second-step)
+	GetAdminSecondStep(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /admin/second-step)
+	SetSecondStepRule(w http.ResponseWriter, r *http.Request)
+
 	// (GET /admin/status)
 	GetAdminStatus(w http.ResponseWriter, r *http.Request)
 
@@ -9579,6 +9803,12 @@ type ServerInterface interface {
 
 	// (DELETE /admin/users/{userId}/avatar)
 	AdminRemoveAvatar(w http.ResponseWriter, r *http.Request, userId UserId)
+
+	// (POST /admin/users/{userId}/second-step/remind)
+	RemindSecondStep(w http.ResponseWriter, r *http.Request, userId UserId)
+
+	// (POST /admin/users/{userId}/second-step/reset)
+	ResetSecondStep(w http.ResponseWriter, r *http.Request, userId UserId)
 
 	// (POST /admin/users/{userId}/sign-out)
 	SignOutUser(w http.ResponseWriter, r *http.Request, userId UserId)
@@ -9609,6 +9839,21 @@ type ServerInterface interface {
 
 	// (POST /auth/passkey/finish)
 	FinishPasskeySignIn(w http.ResponseWriter, r *http.Request)
+
+	// (GET /auth/second-step)
+	GetPendingSecondStep(w http.ResponseWriter, r *http.Request)
+
+	// (POST /auth/second-step/code)
+	FinishSecondStepWithCode(w http.ResponseWriter, r *http.Request)
+
+	// (POST /auth/second-step/key/begin)
+	BeginSecondStepKey(w http.ResponseWriter, r *http.Request)
+
+	// (POST /auth/second-step/key/finish)
+	FinishSecondStepKey(w http.ResponseWriter, r *http.Request)
+
+	// (POST /auth/second-step/recovery)
+	FinishSecondStepWithRecoveryCode(w http.ResponseWriter, r *http.Request)
 
 	// (POST /auth/setup)
 	CompleteSetup(w http.ResponseWriter, r *http.Request)
@@ -9714,6 +9959,24 @@ type ServerInterface interface {
 
 	// (POST /me/push/unsubscribe)
 	UnsubscribePush(w http.ResponseWriter, r *http.Request)
+
+	// (GET /me/second-step)
+	GetSecondStep(w http.ResponseWriter, r *http.Request)
+
+	// (POST /me/second-step/apps)
+	BeginAuthenticatorSetup(w http.ResponseWriter, r *http.Request)
+
+	// (POST /me/second-step/apps/{setupId})
+	FinishAuthenticatorSetup(w http.ResponseWriter, r *http.Request, setupId string)
+
+	// (POST /me/second-step/recovery-codes)
+	MakeRecoveryCodes(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /me/second-step/steps/{stepId})
+	DeleteSecondStep(w http.ResponseWriter, r *http.Request, stepId string)
+
+	// (PATCH /me/second-step/steps/{stepId})
+	RenameSecondStep(w http.ResponseWriter, r *http.Request, stepId string)
 
 	// (GET /me/security-events)
 	ListSecurityEvents(w http.ResponseWriter, r *http.Request, params ListSecurityEventsParams)
@@ -10527,6 +10790,34 @@ func (siw *ServerInterfaceWrapper) CancelMicrosoftSignIn(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// GetAdminSecondStep operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminSecondStep(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminSecondStep(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSecondStepRule operation middleware
+func (siw *ServerInterfaceWrapper) SetSecondStepRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSecondStepRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAdminStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetAdminStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -10598,6 +10889,58 @@ func (siw *ServerInterfaceWrapper) AdminRemoveAvatar(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminRemoveAvatar(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemindSecondStep operation middleware
+func (siw *ServerInterfaceWrapper) RemindSecondStep(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemindSecondStep(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetSecondStep operation middleware
+func (siw *ServerInterfaceWrapper) ResetSecondStep(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetSecondStep(w, r, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10769,6 +11112,76 @@ func (siw *ServerInterfaceWrapper) FinishPasskeySignIn(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.FinishPasskeySignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPendingSecondStep operation middleware
+func (siw *ServerInterfaceWrapper) GetPendingSecondStep(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPendingSecondStep(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishSecondStepWithCode operation middleware
+func (siw *ServerInterfaceWrapper) FinishSecondStepWithCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishSecondStepWithCode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BeginSecondStepKey operation middleware
+func (siw *ServerInterfaceWrapper) BeginSecondStepKey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BeginSecondStepKey(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishSecondStepKey operation middleware
+func (siw *ServerInterfaceWrapper) FinishSecondStepKey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishSecondStepKey(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishSecondStepWithRecoveryCode operation middleware
+func (siw *ServerInterfaceWrapper) FinishSecondStepWithRecoveryCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishSecondStepWithRecoveryCode(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11419,6 +11832,126 @@ func (siw *ServerInterfaceWrapper) UnsubscribePush(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UnsubscribePush(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSecondStep operation middleware
+func (siw *ServerInterfaceWrapper) GetSecondStep(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSecondStep(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BeginAuthenticatorSetup operation middleware
+func (siw *ServerInterfaceWrapper) BeginAuthenticatorSetup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BeginAuthenticatorSetup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishAuthenticatorSetup operation middleware
+func (siw *ServerInterfaceWrapper) FinishAuthenticatorSetup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "setupId" -------------
+	var setupId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "setupId", r.PathValue("setupId"), &setupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "setupId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishAuthenticatorSetup(w, r, setupId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MakeRecoveryCodes operation middleware
+func (siw *ServerInterfaceWrapper) MakeRecoveryCodes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MakeRecoveryCodes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteSecondStep operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSecondStep(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "stepId" -------------
+	var stepId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "stepId", r.PathValue("stepId"), &stepId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stepId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteSecondStep(w, r, stepId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RenameSecondStep operation middleware
+func (siw *ServerInterfaceWrapper) RenameSecondStep(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "stepId" -------------
+	var stepId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "stepId", r.PathValue("stepId"), &stepId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stepId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RenameSecondStep(w, r, stepId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -24282,6 +24815,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/passkeys/finish", wrapper.FinishPasskeyRegistration)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/passkeys/{passkeyId}", wrapper.DeletePasskey)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me/passkeys/{passkeyId}", wrapper.RenamePasskey)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/second-step", wrapper.GetPendingSecondStep)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/second-step/code", wrapper.FinishSecondStepWithCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/second-step/recovery", wrapper.FinishSecondStepWithRecoveryCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/second-step/key/begin", wrapper.BeginSecondStepKey)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/second-step/key/finish", wrapper.FinishSecondStepKey)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/second-step", wrapper.GetSecondStep)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/second-step/apps", wrapper.BeginAuthenticatorSetup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/second-step/apps/{setupId}", wrapper.FinishAuthenticatorSetup)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/second-step/steps/{stepId}", wrapper.DeleteSecondStep)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me/second-step/steps/{stepId}", wrapper.RenameSecondStep)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/second-step/recovery-codes", wrapper.MakeRecoveryCodes)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces", wrapper.ListWorkspaces)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces", wrapper.CreateWorkspace)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}", wrapper.DeleteWorkspace)
@@ -24360,6 +24904,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/users", wrapper.ListAdminUsers)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/admin/users/{userId}", wrapper.UpdateAdminUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/users/{userId}/sign-out", wrapper.SignOutUser)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/second-step", wrapper.GetAdminSecondStep)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/second-step", wrapper.SetSecondStepRule)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/users/{userId}/second-step/reset", wrapper.ResetSecondStep)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/users/{userId}/second-step/remind", wrapper.RemindSecondStep)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/users/{userId}/avatar", wrapper.AdminRemoveAvatar)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/invites", wrapper.ListAdminInvites)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/invites/{inviteId}", wrapper.CancelAdminInvite)
