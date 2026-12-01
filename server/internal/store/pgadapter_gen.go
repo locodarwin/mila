@@ -439,6 +439,10 @@ func (p pgQueries) DeleteUserOAuthCodes(ctx context.Context, userID string) erro
 	return p.q.DeleteUserOAuthCodes(ctx, userID)
 }
 
+func (p pgQueries) DeleteUserOIDCSignIns(ctx context.Context, userID sql.NullString) error {
+	return p.q.DeleteUserOIDCSignIns(ctx, userID)
+}
+
 func (p pgQueries) DeleteUserPasskeys(ctx context.Context, userID string) error {
 	return p.q.DeleteUserPasskeys(ctx, userID)
 }
@@ -787,6 +791,10 @@ func (p pgQueries) InsertOAuthClient(ctx context.Context, arg sqlitedb.InsertOAu
 
 func (p pgQueries) InsertOAuthCode(ctx context.Context, arg sqlitedb.InsertOAuthCodeParams) error {
 	return p.q.InsertOAuthCode(ctx, pgdb.InsertOAuthCodeParams(arg))
+}
+
+func (p pgQueries) InsertOIDCSignIn(ctx context.Context, arg sqlitedb.InsertOIDCSignInParams) error {
+	return p.q.InsertOIDCSignIn(ctx, pgdb.InsertOIDCSignInParams(arg))
 }
 
 func (p pgQueries) InsertPageVersion(ctx context.Context, arg sqlitedb.InsertPageVersionParams) error {
@@ -1152,6 +1160,10 @@ func (p pgQueries) ListOAuthClients(ctx context.Context, now sql.NullTime) ([]sq
 	return out, err
 }
 
+func (p pgQueries) ListOIDCTries(ctx context.Context, arg sqlitedb.ListOIDCTriesParams) ([]string, error) {
+	return p.q.ListOIDCTries(ctx, pgdb.ListOIDCTriesParams(arg))
+}
+
 func (p pgQueries) ListPageVersionSizes(ctx context.Context, pageID string) ([]sqlitedb.ListPageVersionSizesRow, error) {
 	v, err := p.q.ListPageVersionSizes(ctx, pageID)
 	out := make([]sqlitedb.ListPageVersionSizesRow, len(v))
@@ -1344,6 +1356,10 @@ func (p pgQueries) MarkNotificationRead(ctx context.Context, arg sqlitedb.MarkNo
 	return p.q.MarkNotificationRead(ctx, pgdb.MarkNotificationReadParams(arg))
 }
 
+func (p pgQueries) MarkOIDCTried(ctx context.Context, arg sqlitedb.MarkOIDCTriedParams) error {
+	return p.q.MarkOIDCTried(ctx, pgdb.MarkOIDCTriedParams(arg))
+}
+
 func (p pgQueries) PauseMemberWebhooks(ctx context.Context, arg sqlitedb.PauseMemberWebhooksParams) (int64, error) {
 	return p.q.PauseMemberWebhooks(ctx, pgdb.PauseMemberWebhooksParams(arg))
 }
@@ -1379,6 +1395,10 @@ func (p pgQueries) PurgeDesktopCodes(ctx context.Context, now time.Time) error {
 
 func (p pgQueries) PurgeInboundMail(ctx context.Context, before time.Time) error {
 	return p.q.PurgeInboundMail(ctx, before)
+}
+
+func (p pgQueries) PurgeOIDCSignIns(ctx context.Context, before time.Time) error {
+	return p.q.PurgeOIDCSignIns(ctx, before)
 }
 
 func (p pgQueries) PurgeWorkspace(ctx context.Context, id string) error {
@@ -1683,6 +1703,11 @@ func (p pgQueries) UseMagicLink(ctx context.Context, arg sqlitedb.UseMagicLinkPa
 
 func (p pgQueries) UseOAuthCode(ctx context.Context, arg sqlitedb.UseOAuthCodeParams) (int64, error) {
 	return p.q.UseOAuthCode(ctx, pgdb.UseOAuthCodeParams(arg))
+}
+
+func (p pgQueries) UseOIDCSignIn(ctx context.Context, arg sqlitedb.UseOIDCSignInParams) (sqlitedb.UseOIDCSignInRow, error) {
+	v, err := p.q.UseOIDCSignIn(ctx, pgdb.UseOIDCSignInParams(arg))
+	return sqlitedb.UseOIDCSignInRow(v), err
 }
 
 func (p pgQueries) UseRecoveryCode(ctx context.Context, arg sqlitedb.UseRecoveryCodeParams) (int64, error) {

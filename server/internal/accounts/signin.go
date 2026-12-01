@@ -107,10 +107,18 @@ func createUser(ctx context.Context, q store.Queries, name, email string, admin 
 // RequestMagicLink emails a sign-in link if the address belongs to a user.
 // It reports success either way, so the form cannot be used to find out
 // who has an account, and quietly sends nothing past five links an hour.
+// An address at the organization's domains, while signing in with the
+// organization is on, is refused for every address alike, so that says
+// nothing about accounts either: those sign in with the organization.
 func (s *Service) RequestMagicLink(ctx context.Context, rawEmail string) error {
 	email, err := normalizeEmail(rawEmail)
 	if err != nil {
 		return err
+	}
+	if button, must, err := s.orgMustUse(ctx, email); err != nil {
+		return err
+	} else if must {
+		return useOrgError(email, button)
 	}
 	user, err := s.st.GetUserByEmail(ctx, email)
 	if errors.Is(err, sql.ErrNoRows) {

@@ -1,0 +1,782 @@
+package accounts
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/coreos/go-oidc/v3/oidc"
+	"golang.org/x/oauth2"
+
+	"github.com/locodarwin/mila/server/internal/apperr"
+	"github.com/locodarwin/mila/server/internal/authz"
+	"github.com/locodarwin/mila/server/internal/keyfile"
+	"github.com/locodarwin/mila/server/internal/store"
+	"github.com/locodarwin/mila/server/internal/store/sqlitedb"
+)
+
+// Signing in with an organization: its OpenID Connect provider (Okta,
+// Microsoft Entra ID, Google Workspace, Authentik or any other) signs people
+// in who are on this Mila already, matched by the verified email address it
+// gives. Decided by Shawn, 2026-11-30: existing people only, for now; and
+// addresses at the organization's domains must sign in this way, so turning
+// someone off there ends their access here, while everyone else keeps the
+// email link.
+//
+// The settings are an instance setting, the client secret sealed with the
+// data directory's key. Each sign-in on its way is an oidc_signins row: the
+// authorization code flow with PKCE, a state and a nonce, tied to the browser
+// that began it by a cookie, so nobody can finish a sign-in of theirs in
+// someone else's browser. An admin's Try signing in runs the same flow with
+// the settings not yet saved, and saving asks for a try that worked, so a
+// mistake can't lock anyone out.
+
+const (
+	// orgKey is the instance setting holding the settings, and what the
+	// secret is sealed for.
+	orgKey = "oidc"
+	// orgSignInLifetime is how long someone has at the provider.
+	orgSignInLifetime = 10 * time.Minute
+	// orgTryCounts is how long a try that worked lets its settings be saved.
+	orgTryCounts = time.Hour
+	// orgProviderKept is how long the provider's discovery document is kept
+	// for sign-ins; a try always reads it afresh.
+	orgProviderKept = 10 * time.Minute
+	// OrgCallbackPath is the sign-in address the provider sends people back
+	// to, on this Mila: an app page that finishes the sign-in.
+	OrgCallbackPath = "/auth/oidc/callback"
+)
+
+// OrgProviders are the kinds of provider the settings offer, with the name
+// each goes by. The kind only changes the default button and, for Microsoft
+// Entra ID, which claim says the address is verified.
+var OrgProviders = map[string]string{
+	"okta":      "Okta",
+	"entra":     "Microsoft Entra ID",
+	"google":    "Google Workspace",
+	"authentik": "Authentik",
+	"other":     "your organization",
+}
+
+// OrgSettings are the organization sign-in's settings as an admin enters
+// them. Secret is a new client secret, or "" to keep the one saved; it is
+// never given back. Domain is one or more domains, separated by commas or
+// spaces.
+type OrgSettings struct {
+	Provider, Button, Issuer, ClientID, Secret, Domain string
+}
+
+// OrgSignIn is the organization sign-in as the admin page shows it.
+type OrgSignIn struct {
+	OrgSettings
+	// SecretSaved says a client secret is saved; SecretProblem, that it
+	// can't be opened here (the key that sealed it is missing or another).
+	SecretSaved   bool
+	SecretProblem string
+	On            bool
+	// Callback is the sign-in address to give the provider.
+	Callback string
+}
+
+// OrgTrial is what a try found: the address the provider gave, its name for
+// the person, and who that is on this Mila ("" for nobody).
+type OrgTrial struct {
+	Email, Name, Person string
+	// MustUse says the address is at one of the domains being tried, so
+	// its owner would sign in this way only.
+	MustUse bool
+}
+
+// OrgFinish is a finished organization sign-in: a session and where to go,
+// or for a try, what it found.
+type OrgFinish struct {
+	SignedIn *SignedIn
+	Next     string
+	Trial    *OrgTrial
+}
+
+// orgStored is the setting as stored.
+type orgStored struct {
+	Provider string   `json:"provider"`
+	Button   string   `json:"button"`
+	Issuer   string   `json:"issuer"`
+	ClientID string   `json:"client_id"`
+	Secret   string   `json:"secret"` // sealed
+	Domains  []string `json:"domains"`
+	On       bool     `json:"on"`
+}
+
+// orgConn is what the flow needs: the settings with the secret open.
+type orgConn struct {
+	Provider string   `json:"provider"`
+	Button   string   `json:"button"`
+	Issuer   string   `json:"issuer"`
+	ClientID string   `json:"client_id"`
+	Secret   string   `json:"secret"`
+	Domains  []string `json:"domains"`
+}
+
+// fingerprint is the hash of what makes the connection: what a try proves.
+func (c orgConn) fingerprint() string {
+	sum := sha256.Sum256([]byte(c.Issuer + "\x00" + c.ClientID + "\x00" + c.Secret))
+	return hex.EncodeToString(sum[:])
+}
+
+// orgProviders keeps providers' discovery documents (and with them their
+// keys, which go-oidc fetches and refreshes) for sign-ins.
+type orgProviders struct {
+	client *http.Client
+	mu     sync.Mutex
+	kept   map[string]keptProvider
+}
+
+type keptProvider struct {
+	p  *oidc.Provider
+	at time.Time
+}
+
+func newOrgProviders(client *http.Client) *orgProviders {
+	if client == nil {
+		client = &http.Client{Timeout: 15 * time.Second}
+	}
+	return &orgProviders{client: client, kept: map[string]keptProvider{}}
+}
+
+// get is issuer's provider, read afresh when fresh is set or the one kept is
+// old.
+func (o *orgProviders) get(ctx context.Context, issuer string, fresh bool) (*oidc.Provider, error) {
+	o.mu.Lock()
+	k, ok := o.kept[issuer]
+	o.mu.Unlock()
+	if ok && !fresh && time.Since(k.at) < orgProviderKept {
+		return k.p, nil
+	}
+	p, err := oidc.NewProvider(oidc.ClientContext(ctx, o.client), issuer)
+	if err != nil {
+		return nil, err
+	}
+	o.mu.Lock()
+	o.kept[issuer] = keptProvider{p: p, at: time.Now()}
+	o.mu.Unlock()
+	return p, nil
+}
+
+// loadOrg reads the stored settings; ok is false when there are none.
+func (s *Service) loadOrg(ctx context.Context, q store.Queries) (orgStored, bool, error) {
+	raw, err := q.GetInstanceSetting(ctx, orgKey)
+	if errors.Is(err, sql.ErrNoRows) {
+		return orgStored{}, false, nil
+	}
+	if err != nil {
+		return orgStored{}, false, err
+	}
+	var o orgStored
+	if err := json.Unmarshal([]byte(raw), &o); err != nil {
+		return orgStored{}, false, fmt.Errorf("reading the organization sign-in's settings: %w", err)
+	}
+	return o, true, nil
+}
+
+// openSecret is the stored client secret, open; "" with a reason when it
+// can't be opened here.
+func (s *Service) openSecret(o orgStored) (string, string) {
+	if o.Secret == "" {
+		return "", ""
+	}
+	if s.cfg.Secrets == nil {
+		return "", "This server has no key to open the client secret with."
+	}
+	plain, err := s.cfg.Secrets.Open(o.Secret, orgKey)
+	if errors.Is(err, keyfile.ErrUnreadable) {
+		return "", "The client secret was sealed with a key this Mila does not have (" + keyfile.Name + " in its data directory), as when the database is restored on another server. Enter it again."
+	}
+	if err != nil {
+		return "", "The client secret can't be opened: " + err.Error()
+	}
+	return plain, ""
+}
+
+func (o orgStored) conn(secret string) orgConn {
+	return orgConn{Provider: o.Provider, Button: o.Button, Issuer: o.Issuer, ClientID: o.ClientID, Secret: secret, Domains: o.Domains}
+}
+
+// OrgButton is the words on the sign-in page's organization button, or ""
+// when signing in with the organization is off.
+func (s *Service) OrgButton(ctx context.Context) (string, error) {
+	o, ok, err := s.loadOrg(ctx, s.st)
+	if err != nil || !ok || !o.On {
+		return "", err
+	}
+	return o.Button, nil
+}
+
+// orgMustUse says whether an address must sign in with the organization: it
+// is on, and the address is at one of its domains. The button's words come
+// with it, for the message.
+func (s *Service) orgMustUse(ctx context.Context, email string) (string, bool, error) {
+	o, ok, err := s.loadOrg(ctx, s.st)
+	if err != nil || !ok || !o.On {
+		return "", false, err
+	}
+	return o.Button, atDomain(email, o.Domains), nil
+}
+
+func atDomain(email string, domains []string) bool {
+	at := strings.LastIndexByte(email, '@')
+	return at >= 0 && slices.Contains(domains, strings.ToLower(email[at+1:]))
+}
+
+// useOrgError is the email link refused to an address at the organization's
+// domains (decision 3), with its own code so the app can point to the button.
+func useOrgError(email, button string) error {
+	domain := email[strings.LastIndexByte(email, '@')+1:]
+	return &apperr.Error{
+		Kind: Forbidden, Code: "use_organization",
+		Message: "Addresses at " + domain + " sign in with their organization here, not by email link. Use the " + button + " button instead.",
+	}
+}
+
+var domainPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
+
+// cleanOrg checks settings an admin entered, and fills in the button's
+// words when left empty. The secret is left as it came.
+func cleanOrg(in OrgSettings) (orgConn, error) {
+	var c orgConn
+	c.Provider = strings.TrimSpace(in.Provider)
+	label, ok := OrgProviders[c.Provider]
+	if !ok {
+		return c, fail(Invalid, "Choose a provider from the list.")
+	}
+	if strings.TrimSpace(in.Button) == "" {
+		in.Button = "Sign in with " + label
+	}
+	button, err := cleanName(in.Button, "The button's words")
+	if err != nil {
+		return c, err
+	}
+	if len([]rune(button)) > 60 {
+		return c, fail(Invalid, "The button's words must be at most 60 characters")
+	}
+	c.Button = button
+	c.Issuer = strings.TrimSpace(in.Issuer)
+	if err := checkIssuer(c.Issuer); err != nil {
+		return c, err
+	}
+	c.ClientID = strings.TrimSpace(in.ClientID)
+	if c.ClientID == "" || len(c.ClientID) > 255 || strings.ContainsFunc(c.ClientID, isControl) {
+		return c, fail(Invalid, "Enter the client ID the provider gave, at most 255 characters.")
+	}
+	if len(in.Secret) > 1000 || strings.ContainsFunc(in.Secret, isControl) {
+		return c, fail(Invalid, "That client secret is not one Mila can use.")
+	}
+	c.Secret = strings.TrimSpace(in.Secret)
+	seen := map[string]bool{}
+	for _, d := range strings.FieldsFunc(strings.ToLower(in.Domain), func(r rune) bool { return r == ',' || r == ';' || r == ' ' || r == '\t' || r == '\n' }) {
+		d = strings.TrimSuffix(strings.TrimPrefix(d, "@"), ".")
+		if !domainPattern.MatchString(d) || len(d) > 253 {
+			return c, fail(Invalid, "%q is not a domain, such as example.com.", d)
+		}
+		if !seen[d] {
+			seen[d] = true
+			c.Domains = append(c.Domains, d)
+		}
+	}
+	if len(c.Domains) > 20 {
+		return c, fail(Invalid, "At most 20 domains.")
+	}
+	return c, nil
+}
+
+func isControl(r rune) bool { return r < 0x20 || r == 0x7f }
+
+// checkIssuer wants an https address with no query or fragment; plain http
+// only on this computer, where the tests' stand-in provider runs.
+func checkIssuer(raw string) error {
+	bad := fail(Invalid, "The issuer is the provider's https address, such as https://your-org.okta.com.")
+	if raw == "" || len(raw) > 500 {
+		return bad
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return bad
+	}
+	if u.Scheme == "https" {
+		return nil
+	}
+	if u.Scheme == "http" {
+		host := u.Hostname()
+		if ip := net.ParseIP(host); host == "localhost" || ip != nil && ip.IsLoopback() {
+			return nil
+		}
+	}
+	return bad
+}
+
+// OrgSignInSettings is the organization sign-in for the admin page.
+func (s *Service) OrgSignInSettings(ctx context.Context, adminID string) (OrgSignIn, error) {
+	if _, err := s.admin(ctx, s.st, adminID, authz.SetUpOrgSignIn); err != nil {
+		return OrgSignIn{}, err
+	}
+	return s.orgSignInState(ctx)
+}
+
+func (s *Service) orgSignInState(ctx context.Context) (OrgSignIn, error) {
+	out := OrgSignIn{Callback: s.cfg.BaseURL + OrgCallbackPath}
+	o, ok, err := s.loadOrg(ctx, s.st)
+	if err != nil || !ok {
+		return out, err
+	}
+	out.Provider, out.Button, out.Issuer, out.ClientID = o.Provider, o.Button, o.Issuer, o.ClientID
+	out.Domain = strings.Join(o.Domains, ", ")
+	out.On = o.On
+	out.SecretSaved = o.Secret != ""
+	if out.SecretSaved {
+		_, out.SecretProblem = s.openSecret(o)
+	}
+	return out, nil
+}
+
+// withSavedSecret fills in the saved secret for settings that left it empty.
+func (s *Service) withSavedSecret(ctx context.Context, c orgConn) (orgConn, error) {
+	if c.Secret != "" {
+		return c, nil
+	}
+	o, ok, err := s.loadOrg(ctx, s.st)
+	if err != nil {
+		return c, err
+	}
+	if !ok || o.Secret == "" {
+		return c, fail(Invalid, "Enter the client secret the provider gave.")
+	}
+	secret, problem := s.openSecret(o)
+	if problem != "" {
+		return c, fail(Invalid, "%s", problem)
+	}
+	c.Secret = secret
+	return c, nil
+}
+
+// orgOAuth is the OAuth side of a connection.
+func (s *Service) orgOAuth(p *oidc.Provider, c orgConn) *oauth2.Config {
+	return &oauth2.Config{
+		ClientID: c.ClientID, ClientSecret: c.Secret, Endpoint: p.Endpoint(),
+		RedirectURL: s.cfg.BaseURL + OrgCallbackPath,
+		Scopes:      []string{oidc.ScopeOpenID, "email", "profile"},
+	}
+}
+
+// providerProblem says why a provider's discovery document couldn't be used.
+func providerProblem(issuer string, err error) string {
+	var mismatch *oidc.IssuerMismatchError
+	if errors.As(err, &mismatch) {
+		return fmt.Sprintf("The provider at that address calls itself %s. Enter that as the issuer, exactly.", mismatch.Discovered)
+	}
+	return fmt.Sprintf("Mila couldn't read the provider's settings from %s/.well-known/openid-configuration: %v", strings.TrimSuffix(issuer, "/"), err)
+}
+
+// begin makes the row for a sign-in on its way and the address at the
+// provider to send the browser to, with the token for its cookie.
+func (s *Service) begin(ctx context.Context, p *oidc.Provider, c orgConn, next string, trial string, trialHash string, by string) (string, string, error) {
+	state, stateHash := newToken()
+	browser, browserHash := newToken()
+	nonce, _ := newToken()
+	verifier := oauth2.GenerateVerifier()
+	now := store.Now()
+	row := sqlitedb.InsertOIDCSignInParams{
+		StateHash: stateHash, BrowserHash: browserHash, Nonce: nonce, Verifier: verifier, Next: next,
+		Trial: trial, TrialHash: trialHash, Now: now, ExpiresAt: now.Add(orgSignInLifetime),
+	}
+	if by != "" {
+		row.UserID = sql.NullString{String: by, Valid: true}
+	}
+	if err := s.st.InsertOIDCSignIn(ctx, row); err != nil {
+		return "", "", err
+	}
+	// Old rows go here rather than on a schedule: nothing else makes them.
+	// A try's are kept as long as it lets its settings be saved.
+	if err := s.st.PurgeOIDCSignIns(ctx, now.Add(-orgTryCounts-orgSignInLifetime)); err != nil {
+		s.log.Warn("forgetting old organization sign-ins", "err", err)
+	}
+	return s.orgOAuth(p, c).AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), browser, nil
+}
+
+// safeNextPath keeps a page to go to after signing in only when it is a path
+// on this site.
+func safeNextPath(raw string) string {
+	if !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") || strings.HasPrefix(raw, "/\\") || len(raw) > 2000 || strings.ContainsFunc(raw, isControl) {
+		return "/"
+	}
+	return raw
+}
+
+// BeginOrgSignIn starts signing someone in with the organization: the
+// address at the provider to send their browser to, and the token for the
+// cookie that ties the sign-in to that browser. next is where to go after.
+func (s *Service) BeginOrgSignIn(ctx context.Context, next string) (string, string, error) {
+	o, ok, err := s.loadOrg(ctx, s.st)
+	if err != nil {
+		return "", "", err
+	}
+	if !ok || !o.On {
+		return "", "", fail(NotFound, "Signing in with your organization isn't set up on this Mila.")
+	}
+	secret, problem := s.openSecret(o)
+	if problem != "" {
+		s.log.Error("organization sign-in: " + problem)
+		return "", "", fail(apperr.Unavailable, "Signing in with your organization isn't working on this Mila just now. Ask an admin of this Mila.")
+	}
+	c := o.conn(secret)
+	p, err := s.org.get(ctx, c.Issuer, false)
+	if err != nil {
+		s.log.Warn("organization sign-in: reading the provider", "err", providerProblem(c.Issuer, err))
+		return "", "", fail(apperr.Unavailable, "Mila couldn't reach your organization's sign-in just now. Try again in a minute, or ask an admin of this Mila.")
+	}
+	return s.begin(ctx, p, c, safeNextPath(next), "", "", "")
+}
+
+// TryOrgSignIn starts an admin's try of settings not yet saved: the whole
+// sign-in, in a tab of its own, which ends by saying what it found instead
+// of signing anyone in.
+func (s *Service) TryOrgSignIn(ctx context.Context, adminID string, in OrgSettings) (string, string, error) {
+	if _, err := s.admin(ctx, s.st, adminID, authz.SetUpOrgSignIn); err != nil {
+		return "", "", err
+	}
+	if s.cfg.Secrets == nil {
+		return "", "", fail(apperr.Unavailable, "This server has no key to seal the client secret with.")
+	}
+	c, err := cleanOrg(in)
+	if err != nil {
+		return "", "", err
+	}
+	if c, err = s.withSavedSecret(ctx, c); err != nil {
+		return "", "", err
+	}
+	p, err := s.org.get(ctx, c.Issuer, true)
+	if err != nil {
+		return "", "", fail(Invalid, "%s", providerProblem(c.Issuer, err))
+	}
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return "", "", err
+	}
+	sealed, err := s.cfg.Secrets.Seal(string(raw), orgKey+".trial")
+	if err != nil {
+		return "", "", fmt.Errorf("sealing the settings tried: %w", err)
+	}
+	return s.begin(ctx, p, c, "", sealed, c.fingerprint(), adminID)
+}
+
+// orgRefusal is a sign-in that didn't finish: what the person is told,
+// and for an admin's try, what went wrong in full.
+type orgRefusal struct {
+	person, admin string
+}
+
+// FinishOrgSignIn finishes a sign-in the provider sent back, with the state
+// and code it gave and the browser's cookie. A sign-in matches the person
+// by the verified address the provider gave and starts their session; a
+// try says what it found, for the admin signed in as viewer who began it.
+func (s *Service) FinishOrgSignIn(ctx context.Context, state, code, browser, viewer string, c Client) (*OrgFinish, error) {
+	expired := fail(Forbidden, "This sign-in has expired or was already used. Start again from the sign-in page.")
+	if state == "" || code == "" || browser == "" {
+		return nil, expired
+	}
+	row, err := s.st.UseOIDCSignIn(ctx, sqlitedb.UseOIDCSignInParams{StateHash: hashToken(state), Now: store.NullNow()})
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, expired
+	}
+	if err != nil {
+		return nil, err
+	}
+	if subtle.ConstantTimeCompare([]byte(hashToken(browser)), []byte(row.BrowserHash)) != 1 {
+		return nil, expired
+	}
+	trying := row.Trial != ""
+	var conn orgConn
+	if trying {
+		if !row.UserID.Valid || row.UserID.String != viewer {
+			return nil, fail(Forbidden, "Only the admin who began this try can see how it went. Sign in as them in this browser.")
+		}
+		if _, err := s.admin(ctx, s.st, viewer, authz.SetUpOrgSignIn); err != nil {
+			return nil, err
+		}
+		if s.cfg.Secrets == nil {
+			return nil, fail(apperr.Unavailable, "This server has no key to open the settings tried with.")
+		}
+		plain, err := s.cfg.Secrets.Open(row.Trial, orgKey+".trial")
+		if err != nil {
+			return nil, fmt.Errorf("opening the settings tried: %w", err)
+		}
+		if err := json.Unmarshal([]byte(plain), &conn); err != nil {
+			return nil, err
+		}
+	} else {
+		o, ok, err := s.loadOrg(ctx, s.st)
+		if err != nil {
+			return nil, err
+		}
+		if !ok || !o.On {
+			return nil, fail(Forbidden, "Signing in with your organization was turned off on this Mila meanwhile. Sign in another way.")
+		}
+		secret, problem := s.openSecret(o)
+		if problem != "" {
+			s.log.Error("organization sign-in: " + problem)
+			return nil, fail(apperr.Unavailable, "Signing in with your organization isn't working on this Mila just now. Ask an admin of this Mila.")
+		}
+		conn = o.conn(secret)
+	}
+	email, name, refused, err := s.orgIdentity(ctx, conn, code, row, trying)
+	if err != nil {
+		return nil, err
+	}
+	if refused != nil {
+		if trying {
+			return nil, fail(Invalid, "%s", refused.admin)
+		}
+		s.log.Info("organization sign-in refused", "why", refused.admin)
+		return nil, fail(Forbidden, "%s", refused.person)
+	}
+	user, err := s.st.GetUserByEmail(ctx, email)
+	found := err == nil && !user.DeletedAt.Valid
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	if trying {
+		t := &OrgTrial{Email: email, Name: name, MustUse: atDomain(email, conn.Domains)}
+		if found {
+			t.Person = user.Name
+		}
+		if err := s.st.MarkOIDCTried(ctx, sqlitedb.MarkOIDCTriedParams{StateHash: hashToken(state), Now: store.NullNow(), Email: email}); err != nil {
+			return nil, err
+		}
+		return &OrgFinish{Trial: t}, nil
+	}
+	if !found {
+		return nil, &apperr.Error{Kind: Forbidden, Code: "not_invited",
+			Message: "Nobody on this Mila has the address " + email + ". Ask someone here to invite you, then sign in again."}
+	}
+	in, err := s.startSessionWith(ctx, user, c, MethodOrganization, conn.Button)
+	if err != nil {
+		return nil, err
+	}
+	return &OrgFinish{SignedIn: in, Next: safeNextPath(row.Next)}, nil
+}
+
+// orgIdentity trades the code for tokens and checks the ID token: its
+// issuer, audience, expiry and signature (go-oidc, against the provider's
+// keys), its nonce, and a verified email address. It answers with the
+// address, lowercased, and the person's name there.
+func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row sqlitedb.UseOIDCSignInRow, trying bool) (string, string, *orgRefusal, error) {
+	broken := func(admin string) *orgRefusal {
+		return &orgRefusal{person: "Your organization's sign-in didn't work with this Mila. Ask an admin of this Mila to look at its settings.", admin: admin}
+	}
+	p, err := s.org.get(ctx, c.Issuer, trying)
+	if err != nil {
+		return "", "", &orgRefusal{
+			person: "Mila couldn't reach your organization's sign-in just now. Try again in a minute, or ask an admin of this Mila.",
+			admin:  providerProblem(c.Issuer, err),
+		}, nil
+	}
+	tok, err := s.orgOAuth(p, c).Exchange(oidc.ClientContext(ctx, s.org.client), code, oauth2.VerifierOption(row.Verifier))
+	if err != nil {
+		var re *oauth2.RetrieveError
+		why := err.Error()
+		if errors.As(err, &re) {
+			why = re.ErrorCode
+			if re.ErrorDescription != "" {
+				why += ": " + re.ErrorDescription
+			}
+		}
+		return "", "", broken("The provider refused to finish the sign-in (" + clip(why, 300) + "). Check the client ID and secret, and that the sign-in address is the provider's redirect address."), nil
+	}
+	raw, _ := tok.Extra("id_token").(string)
+	if raw == "" {
+		return "", "", broken("The provider sent no ID token. Make the app there an OpenID Connect app, with the openid scope."), nil
+	}
+	idt, err := p.Verifier(&oidc.Config{ClientID: c.ClientID}).Verify(ctx, raw)
+	if err != nil {
+		return "", "", broken(tokenProblem(err)), nil
+	}
+	var claims struct {
+		Email         string `json:"email"`
+		EmailVerified any    `json:"email_verified"`
+		DomainOwner   any    `json:"xms_edov"`
+		Name          string `json:"name"`
+		AZP           string `json:"azp"`
+	}
+	if err := idt.Claims(&claims); err != nil {
+		return "", "", broken("The ID token's claims couldn't be read: " + err.Error()), nil
+	}
+	if subtle.ConstantTimeCompare([]byte(idt.Nonce), []byte(row.Nonce)) != 1 {
+		return "", "", broken("The ID token isn't this sign-in's (its nonce is another)."), nil
+	}
+	if len(idt.Audience) > 1 && claims.AZP != c.ClientID {
+		return "", "", broken("The ID token was given to another app (its azp isn't this client ID)."), nil
+	}
+	if claims.Email == "" {
+		return "", "", &orgRefusal{
+			person: "Your organization's sign-in didn't give Mila your email address. Ask an admin of this Mila.",
+			admin:  "The provider gave no email address. Let the app have the email scope, and give the people who use it an address.",
+		}, nil
+	}
+	email, err := normalizeEmail(claims.Email)
+	if err != nil {
+		return "", "", broken("The provider gave " + clip(claims.Email, 100) + ", which isn't an email address."), nil
+	}
+	verified := isTrue(claims.EmailVerified) || c.Provider == "entra" && isTrue(claims.DomainOwner)
+	if !verified {
+		admin := "The provider didn't say it has verified " + email + " (email_verified), so Mila won't sign anyone in with it."
+		if c.Provider == "entra" {
+			admin = "Microsoft Entra ID doesn't say it owns the domain of " + email + ". Add the optional claim xms_edov to the app's ID token in Entra ID (Token configuration), so Mila can tell the address is verified."
+		}
+		return "", "", &orgRefusal{
+			person: "Your organization hasn't verified the address " + email + ", so Mila can't sign you in with it. Ask your organization's admins to verify it.",
+			admin:  admin,
+		}, nil
+	}
+	return email, clip(strings.TrimSpace(claims.Name), 100), nil, nil
+}
+
+// isTrue takes a claim's true, which some providers send as a string.
+func isTrue(v any) bool {
+	switch v := v.(type) {
+	case bool:
+		return v
+	case string:
+		return strings.EqualFold(v, "true")
+	}
+	return false
+}
+
+// tokenProblem says why go-oidc refused an ID token, for the admin.
+func tokenProblem(err error) string {
+	var expired *oidc.TokenExpiredError
+	msg := err.Error()
+	switch {
+	case errors.As(err, &expired):
+		return "The ID token had expired (at " + expired.Expiry.UTC().Format(time.RFC3339) + "). Check that this server's clock and the provider's are right."
+	case strings.Contains(msg, "issued by a different provider"):
+		return "The ID token was issued by another issuer than the one entered: " + msg + "."
+	case strings.Contains(msg, "expected audience"):
+		return "The ID token is for another app (its audience isn't this client ID): " + msg + "."
+	case strings.Contains(msg, "signature"):
+		return "The ID token's signature doesn't match the provider's keys: " + msg + "."
+	}
+	return "The ID token was refused: " + msg + "."
+}
+
+// SaveOrgSignIn saves the settings and turns signing in with the
+// organization on. Turning it on, or changing what it connects to, needs a
+// try of these settings that worked, by this admin in the last hour; and
+// when the admin's own address is at one of the domains, a try that signed
+// in the admin, since from then on they sign in this way only.
+func (s *Service) SaveOrgSignIn(ctx context.Context, adminID string, in OrgSettings, c Client) (OrgSignIn, error) {
+	admin, err := s.admin(ctx, s.st, adminID, authz.SetUpOrgSignIn)
+	if err != nil {
+		return OrgSignIn{}, err
+	}
+	if s.cfg.Secrets == nil {
+		return OrgSignIn{}, fail(apperr.Unavailable, "This server has no key to seal the client secret with.")
+	}
+	conn, err := cleanOrg(in)
+	if err != nil {
+		return OrgSignIn{}, err
+	}
+	if conn, err = s.withSavedSecret(ctx, conn); err != nil {
+		return OrgSignIn{}, err
+	}
+	cur, had, err := s.loadOrg(ctx, s.st)
+	if err != nil {
+		return OrgSignIn{}, err
+	}
+	same := false
+	if had && cur.On {
+		secret, problem := s.openSecret(cur)
+		same = problem == "" && cur.conn(secret).fingerprint() == conn.fingerprint()
+	}
+	mine := atDomain(admin.Email, conn.Domains)
+	if !same || mine && !atDomain(admin.Email, cur.Domains) {
+		tried, err := s.st.ListOIDCTries(ctx, sqlitedb.ListOIDCTriesParams{
+			UserID: sql.NullString{String: adminID, Valid: true}, TrialHash: conn.fingerprint(), Since: sql.NullTime{Time: store.Now().Add(-orgTryCounts), Valid: true},
+		})
+		if err != nil {
+			return OrgSignIn{}, err
+		}
+		if len(tried) == 0 {
+			return OrgSignIn{}, &apperr.Error{Kind: Conflict, Code: "try_first",
+				Message: "Try signing in with these settings first, so a mistake can't lock anyone out. Then save."}
+		}
+		if mine && !slices.Contains(tried, admin.Email) {
+			return OrgSignIn{}, &apperr.Error{Kind: Conflict, Code: "try_first",
+				Message: "Your own address is at " + admin.Email[strings.LastIndexByte(admin.Email, '@')+1:] + ", so from now on you'll sign in this way. Try signing in as yourself first, so a mistake can't lock you out. Then save."}
+		}
+	}
+	sealed, err := s.cfg.Secrets.Seal(conn.Secret, orgKey)
+	if err != nil {
+		return OrgSignIn{}, fmt.Errorf("sealing the client secret: %w", err)
+	}
+	stored := orgStored{Provider: conn.Provider, Button: conn.Button, Issuer: conn.Issuer, ClientID: conn.ClientID,
+		Secret: sealed, Domains: conn.Domains, On: true}
+	if err := s.storeOrg(ctx, stored, adminID, conn.Button, MethodAdmin, c); err != nil {
+		return OrgSignIn{}, err
+	}
+	return s.orgSignInState(ctx)
+}
+
+// storeOrg writes the settings and notes the change in the log of whoever
+// made it (nobody's for the command at the server).
+func (s *Service) storeOrg(ctx context.Context, o orgStored, by, detail, method string, c Client) error {
+	raw, err := json.Marshal(o)
+	if err != nil {
+		return err
+	}
+	return s.st.InTx(ctx, func(q store.Queries) error {
+		if err := q.UpsertInstanceSetting(ctx, sqlitedb.UpsertInstanceSettingParams{Key: orgKey, Value: string(raw), UpdatedAt: store.Now()}); err != nil {
+			return err
+		}
+		if by == "" {
+			return nil
+		}
+		_, err := record(ctx, q, by, EventOrgSignInChanged, method, detail, c, false, store.Now())
+		return err
+	})
+}
+
+// TurnOffOrgSignIn turns signing in with the organization off, keeping its
+// settings to turn on again. Everyone at its domains gets the email link
+// back. adminID is "" for the command at the server, which needs no admin
+// and is the way back in when the provider is what fails. It says whether
+// it was on.
+func (s *Service) TurnOffOrgSignIn(ctx context.Context, adminID string, c Client) (bool, error) {
+	method := MethodCommand
+	if adminID != "" {
+		if _, err := s.admin(ctx, s.st, adminID, authz.SetUpOrgSignIn); err != nil {
+			return false, err
+		}
+		method = MethodAdmin
+	}
+	o, ok, err := s.loadOrg(ctx, s.st)
+	if err != nil || !ok || !o.On {
+		return false, err
+	}
+	o.On = false
+	return true, s.storeOrg(ctx, o, adminID, "", method, c)
+}
+
+// OrgSignInStatus is the organization sign-in for the command at the server.
+func (s *Service) OrgSignInStatus(ctx context.Context) (OrgSignIn, error) {
+	return s.orgSignInState(ctx)
+}

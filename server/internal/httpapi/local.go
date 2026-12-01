@@ -18,7 +18,7 @@ import (
 // and no way to sign in again: refusing it is the rule, and hiding it is only
 // manners. Reading a workspace's people stays, since the app reads its own name there.
 var localClosed = regexp.MustCompile(`^/api/v1/(` +
-	`auth/(magic-link|setup|passkey|desktop|email|sign-out|second-step)` +
+	`auth/(magic-link|setup|passkey|desktop|email|sign-out|second-step|oidc)` +
 	`|me/(email|passkeys|tokens|delete|push|sessions|second-step|settings/notifications/test-email)` +
 	`|invites` +
 	`|admin` +

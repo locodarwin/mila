@@ -155,11 +155,14 @@ const (
 	// ManageSecondSteps is requiring a second step after the email link,
 	// and resetting or reminding someone of theirs.
 	ManageSecondSteps InstanceAction = "instance.second_step"
+	// SetUpOrgSignIn is setting up, trying and turning off signing in with
+	// the organization's OpenID Connect provider.
+	SetUpOrgSignIn InstanceAction = "instance.org_sign_in"
 )
 
 var instanceActions = map[InstanceAction]bool{
 	ViewInstance: true, ManageUsers: true, ManageInvites: true, BackUpInstance: true, ConnectMailbox: true, LimitFiles: true,
-	ManageSecondSteps: true,
+	ManageSecondSteps: true, SetUpOrgSignIn: true,
 }
 
 // CanInstance reports whether someone may perform an instance action:

@@ -184,6 +184,10 @@ func (s *Service) DeleteAccount(ctx context.Context, userID, typedEmail string) 
 				return err
 			}
 		}
+		// An admin's tries of the organization sign-in.
+		if err := q.DeleteUserOIDCSignIns(ctx, sql.NullString{String: userID, Valid: true}); err != nil {
+			return err
+		}
 		if err := q.DeleteUserChallenges(ctx, sql.NullString{String: userID, Valid: true}); err != nil {
 			return err
 		}

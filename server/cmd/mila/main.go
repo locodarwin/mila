@@ -62,6 +62,8 @@ Commands:
   oauth delete <app ID>...  delete apps, ending their tokens
   mailbox connect           sign Mila in to a Microsoft mailbox for email to task
   mailbox disconnect        sign Mila out of it
+  oidc status               show signing in with the organization (OpenID Connect)
+  oidc off                  turn it off, giving everyone the email link back
   backup now                back up the database (the server may be running)
   backup list               list the backups
   restore <file>            replace the database with a backup (stop the server first)
@@ -115,6 +117,8 @@ func run(args []string) error {
 		return oauthRun(args[1:], os.Stdout)
 	case "mailbox":
 		return mailboxRun(args[1:], os.Stdout)
+	case "oidc":
+		return oidcRun(args[1:], os.Stdout)
 	case "backup":
 		if len(args) < 2 {
 			return errors.New(`unknown backup command; try "mila backup now" or "mila backup list"`)

@@ -1511,6 +1511,33 @@ DELETE FROM desktop_codes WHERE expires_at <= sqlc.arg(now);
 -- name: DeleteUserDesktopCodes :exec
 DELETE FROM desktop_codes WHERE user_id = sqlc.arg(user_id);
 
+-- Signing in with an organization (OpenID Connect)
+
+-- name: InsertOIDCSignIn :exec
+INSERT INTO oidc_signins (state_hash, browser_hash, nonce, verifier, next, trial, trial_hash, user_id, created_at, expires_at)
+VALUES (sqlc.arg(state_hash), sqlc.arg(browser_hash), sqlc.arg(nonce), sqlc.arg(verifier), sqlc.arg(next),
+        sqlc.arg(trial), sqlc.arg(trial_hash), sqlc.narg(user_id), sqlc.arg(now), sqlc.arg(expires_at));
+
+-- name: UseOIDCSignIn :one
+-- A sign-in comes back once: the state is spent by trying it.
+UPDATE oidc_signins SET used_at = sqlc.arg(now)
+WHERE state_hash = sqlc.arg(state_hash) AND used_at IS NULL AND expires_at > sqlc.arg(now)
+RETURNING browser_hash, nonce, verifier, next, trial, trial_hash, user_id;
+
+-- name: MarkOIDCTried :exec
+UPDATE oidc_signins SET tried_at = sqlc.arg(now), tried_email = sqlc.arg(email) WHERE state_hash = sqlc.arg(state_hash);
+
+-- name: ListOIDCTries :many
+-- The addresses an admin's tries of one connection signed in since then.
+SELECT tried_email FROM oidc_signins
+WHERE user_id = sqlc.arg(user_id) AND trial_hash = sqlc.arg(trial_hash) AND tried_at > sqlc.arg(since);
+
+-- name: PurgeOIDCSignIns :exec
+DELETE FROM oidc_signins WHERE created_at < sqlc.arg(before);
+
+-- name: DeleteUserOIDCSignIns :exec
+DELETE FROM oidc_signins WHERE user_id = sqlc.arg(user_id);
+
 -- name: ListLiveAutomations :many
 -- The rules a workspace's changes can start.
 SELECT id, project_id, name, made_by, rule, enabled_at FROM automations

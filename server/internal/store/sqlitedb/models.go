@@ -478,6 +478,22 @@ type OauthCode struct {
 	TokenID       sql.NullString
 }
 
+type OidcSignin struct {
+	StateHash   string
+	BrowserHash string
+	Nonce       string
+	Verifier    string
+	Next        string
+	Trial       string
+	TrialHash   string
+	UserID      sql.NullString
+	CreatedAt   time.Time
+	ExpiresAt   time.Time
+	UsedAt      sql.NullTime
+	TriedAt     sql.NullTime
+	TriedEmail  string
+}
+
 type Page struct {
 	ID          string
 	WorkspaceID string

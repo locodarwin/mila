@@ -201,6 +201,40 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/auth/oidc/begin': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Starts signing in with the organization's OpenID Connect provider, when an admin has set it up: answers with the provider's address to send the browser to, and sets a short-lived cookie that ties the sign-in to this browser. The provider sends the browser back to /auth/oidc/callback, whose page finishes it. */
+		post: operations['beginOrgSignIn'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/auth/oidc/finish': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Finishes a sign-in the organization's provider sent back, with the state and code it gave, in the browser that began it. The ID token is checked (issuer, audience, expiry, signature, nonce) and its verified email address matched to someone on this Mila, who is signed in. For an admin's Try signing in, nobody is signed in: the answer says what the try found. Each state works once, for ten minutes. */
+		post: operations['finishOrgSignIn'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/auth/email/verify': {
 		parameters: {
 			query?: never;
@@ -2206,6 +2240,58 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/admin/sign-in/organization': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description Signing in with the organization's OpenID Connect provider: its settings (never the client secret) and whether it is on. */
+		get: operations['getOrgSignIn'];
+		/** @description Saves the settings and turns signing in with the organization on. Turning it on, changing the issuer, client ID or secret, or adding the admin's own domain needs a Try signing in with these settings that worked, by this admin in the last hour (as the admin themselves, when their address is at one of the domains); otherwise 409 with the code try_first. */
+		put: operations['saveOrgSignIn'];
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/sign-in/organization/try': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Starts a try of settings not yet saved: the whole sign-in, at the provider and back to /auth/oidc/callback, which then says what it found instead of signing anyone in. Open the address in a new tab. */
+		post: operations['tryOrgSignIn'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/sign-in/organization/off': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Turns signing in with the organization off, keeping its settings. Everyone gets the email link back. mila oidc off does the same at the server. */
+		post: operations['turnOffOrgSignIn'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/admin/backups': {
 		parameters: {
 			query?: never;
@@ -4017,6 +4103,8 @@ export interface components {
 			/** @description False when the instance is served from an IP address, where browsers refuse passkeys. */
 			passkeys: boolean;
 			user?: components['schemas']['User'];
+			/** @description The words on the organization sign-in's button; missing while signing in with the organization is off. */
+			organizationButton?: string;
 		};
 		User: {
 			id: string;
@@ -4598,6 +4686,48 @@ export interface components {
 			 * @description The largest one file may be, in bytes; 0 is no limit.
 			 */
 			file: number;
+		};
+		OrgSignInSettings: {
+			/** @enum {string} */
+			provider: 'okta' | 'entra' | 'google' | 'authentik' | 'other';
+			/** @description The sign-in button's words; empty for Sign in with and the provider's name. */
+			button: string;
+			/** @description The provider's issuer address, as its discovery document gives it. */
+			issuer: string;
+			clientId: string;
+			/** @description A new client secret; empty or missing keeps the one saved. */
+			clientSecret?: string;
+			/** @description The organization's email domains, separated by commas: addresses there must sign in this way. */
+			domain: string;
+		};
+		OrgSignIn: components['schemas']['OrgSignInSettings'] & {
+			on: boolean;
+			/** @description A client secret is saved. It is never sent back. */
+			secretSaved: boolean;
+			/** @description Why the saved secret can't be opened here, as after a restore on another server. */
+			secretProblem?: string;
+			/** @description The sign-in address to give the provider: this Mila's /auth/oidc/callback. */
+			callback: string;
+		};
+		OrgSignInAddress: {
+			/** @description The provider's address to send the browser to. */
+			url: string;
+		};
+		OrgSignInFinish: {
+			user?: components['schemas']['User'];
+			/** @description The page to go to now. */
+			next?: string;
+			/** @description What an admin's try found; nobody was signed in. */
+			trial?: {
+				/** @description The verified address the provider gave. */
+				email: string;
+				/** @description The provider's name for the person. */
+				name: string;
+				/** @description Who that is on this Mila; empty for nobody. */
+				person: string;
+				/** @description The address is at one of the domains tried. */
+				mustUse: boolean;
+			};
 		};
 		SyncRow: {
 			/** @enum {string} */
@@ -5212,15 +5342,16 @@ export interface components {
 			| 'recovery_code_used'
 			| 'second_step_reset'
 			| 'reset_second_step_of'
-			| 'second_step_rule';
+			| 'second_step_rule'
+			| 'org_sign_in_changed';
 		SecurityEvent: {
 			id: string;
 			kind: components['schemas']['SecurityEventKind'];
-			/** @description For sign_in, how: passkey, magic_link, setup or invite, or second_step (an email link, then a second step). For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. Otherwise empty. */
+			/** @description For sign_in, how: passkey, magic_link, setup, invite, desktop, second_step (an email link, then a second step) or organization (the organization's provider). For org_sign_in_changed, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. Otherwise empty. */
 			method: string;
 			/** @description A sign-in from a browser this account had not signed in from before. */
 			newDevice: boolean;
-			/** @description The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule. */
+			/** @description The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). */
 			detail: string;
 			/** @description The address the request came from. */
 			ip: string;
@@ -7927,6 +8058,62 @@ export interface operations {
 		};
 		responses: {
 			200: components['responses']['SignedIn'];
+			default: components['responses']['Error'];
+		};
+	};
+	beginOrgSignIn: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					/** @description The page to go to afterward: a path on this site, or the start. */
+					next?: string;
+				};
+			};
+		};
+		responses: {
+			/** @description Where to send the browser. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['OrgSignInAddress'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	finishOrgSignIn: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					state: string;
+					code: string;
+				};
+			};
+		};
+		responses: {
+			/** @description Signed in, with where to go; or for a try, what it found. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['OrgSignInFinish'];
+				};
+			};
 			default: components['responses']['Error'];
 		};
 	};
@@ -11189,6 +11376,96 @@ export interface operations {
 				content: {
 					'application/json': components['schemas']['FileLimits'];
 				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getOrgSignIn: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['OrgSignIn'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	saveOrgSignIn: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['OrgSignInSettings'];
+			};
+		};
+		responses: {
+			/** @description Saved and on. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['OrgSignIn'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	tryOrgSignIn: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['OrgSignInSettings'];
+			};
+		};
+		responses: {
+			/** @description Where to send the new tab. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['OrgSignInAddress'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	turnOffOrgSignIn: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Off. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
 			};
 			default: components['responses']['Error'];
 		};

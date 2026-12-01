@@ -1333,6 +1333,60 @@ func (e NotificationKind) Valid() bool {
 	}
 }
 
+// Defines values for OrgSignInProvider.
+const (
+	OrgSignInProviderAuthentik OrgSignInProvider = "authentik"
+	OrgSignInProviderEntra     OrgSignInProvider = "entra"
+	OrgSignInProviderGoogle    OrgSignInProvider = "google"
+	OrgSignInProviderOkta      OrgSignInProvider = "okta"
+	OrgSignInProviderOther     OrgSignInProvider = "other"
+)
+
+// Valid indicates whether the value is a known member of the OrgSignInProvider enum.
+func (e OrgSignInProvider) Valid() bool {
+	switch e {
+	case OrgSignInProviderAuthentik:
+		return true
+	case OrgSignInProviderEntra:
+		return true
+	case OrgSignInProviderGoogle:
+		return true
+	case OrgSignInProviderOkta:
+		return true
+	case OrgSignInProviderOther:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OrgSignInSettingsProvider.
+const (
+	OrgSignInSettingsProviderAuthentik OrgSignInSettingsProvider = "authentik"
+	OrgSignInSettingsProviderEntra     OrgSignInSettingsProvider = "entra"
+	OrgSignInSettingsProviderGoogle    OrgSignInSettingsProvider = "google"
+	OrgSignInSettingsProviderOkta      OrgSignInSettingsProvider = "okta"
+	OrgSignInSettingsProviderOther     OrgSignInSettingsProvider = "other"
+)
+
+// Valid indicates whether the value is a known member of the OrgSignInSettingsProvider enum.
+func (e OrgSignInSettingsProvider) Valid() bool {
+	switch e {
+	case OrgSignInSettingsProviderAuthentik:
+		return true
+	case OrgSignInSettingsProviderEntra:
+		return true
+	case OrgSignInSettingsProviderGoogle:
+		return true
+	case OrgSignInSettingsProviderOkta:
+		return true
+	case OrgSignInSettingsProviderOther:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PreferencesClock.
 const (
 	PreferencesClockAuto PreferencesClock = "auto"
@@ -2068,6 +2122,7 @@ const (
 	SecurityEventKindEmailChanged         SecurityEventKind = "email_changed"
 	SecurityEventKindEmailSenderAdded     SecurityEventKind = "email_sender_added"
 	SecurityEventKindInviteAccepted       SecurityEventKind = "invite_accepted"
+	SecurityEventKindOrgSignInChanged     SecurityEventKind = "org_sign_in_changed"
 	SecurityEventKindPasskeyAdded         SecurityEventKind = "passkey_added"
 	SecurityEventKindPasskeyRemoved       SecurityEventKind = "passkey_removed"
 	SecurityEventKindRecoveryCodeUsed     SecurityEventKind = "recovery_code_used"
@@ -2106,6 +2161,8 @@ func (e SecurityEventKind) Valid() bool {
 	case SecurityEventKindEmailSenderAdded:
 		return true
 	case SecurityEventKindInviteAccepted:
+		return true
+	case SecurityEventKindOrgSignInChanged:
 		return true
 	case SecurityEventKindPasskeyAdded:
 		return true
@@ -3299,6 +3356,9 @@ type AttachmentPatch struct {
 type AuthState struct {
 	// Local The desktop app's mode: one person on this computer, with no sign-in and nobody else.
 	Local *bool `json:"local,omitempty"`
+
+	// OrganizationButton The words on the organization sign-in's button; missing while signing in with the organization is off.
+	OrganizationButton *string `json:"organizationButton,omitempty"`
 
 	// Passkeys False when the instance is served from an IP address, where browsers refuse passkeys.
 	Passkeys      bool  `json:"passkeys"`
@@ -4834,6 +4894,84 @@ type OAuthRequest struct {
 	Workspace *string `json:"workspace,omitempty"`
 }
 
+// OrgSignIn defines model for OrgSignIn.
+type OrgSignIn struct {
+	// Button The sign-in button's words; empty for Sign in with and the provider's name.
+	Button string `json:"button"`
+
+	// Callback The sign-in address to give the provider: this Mila's /auth/oidc/callback.
+	Callback string `json:"callback"`
+	ClientId string `json:"clientId"`
+
+	// ClientSecret A new client secret; empty or missing keeps the one saved.
+	ClientSecret *string `json:"clientSecret,omitempty"`
+
+	// Domain The organization's email domains, separated by commas: addresses there must sign in this way.
+	Domain string `json:"domain"`
+
+	// Issuer The provider's issuer address, as its discovery document gives it.
+	Issuer   string            `json:"issuer"`
+	On       bool              `json:"on"`
+	Provider OrgSignInProvider `json:"provider"`
+
+	// SecretProblem Why the saved secret can't be opened here, as after a restore on another server.
+	SecretProblem *string `json:"secretProblem,omitempty"`
+
+	// SecretSaved A client secret is saved. It is never sent back.
+	SecretSaved bool `json:"secretSaved"`
+}
+
+// OrgSignInProvider defines model for OrgSignIn.Provider.
+type OrgSignInProvider string
+
+// OrgSignInAddress defines model for OrgSignInAddress.
+type OrgSignInAddress struct {
+	// Url The provider's address to send the browser to.
+	Url string `json:"url"`
+}
+
+// OrgSignInFinish defines model for OrgSignInFinish.
+type OrgSignInFinish struct {
+	// Next The page to go to now.
+	Next *string `json:"next,omitempty"`
+
+	// Trial What an admin's try found; nobody was signed in.
+	Trial *struct {
+		// Email The verified address the provider gave.
+		Email string `json:"email"`
+
+		// MustUse The address is at one of the domains tried.
+		MustUse bool `json:"mustUse"`
+
+		// Name The provider's name for the person.
+		Name string `json:"name"`
+
+		// Person Who that is on this Mila; empty for nobody.
+		Person string `json:"person"`
+	} `json:"trial,omitempty"`
+	User *User `json:"user,omitempty"`
+}
+
+// OrgSignInSettings defines model for OrgSignInSettings.
+type OrgSignInSettings struct {
+	// Button The sign-in button's words; empty for Sign in with and the provider's name.
+	Button   string `json:"button"`
+	ClientId string `json:"clientId"`
+
+	// ClientSecret A new client secret; empty or missing keeps the one saved.
+	ClientSecret *string `json:"clientSecret,omitempty"`
+
+	// Domain The organization's email domains, separated by commas: addresses there must sign in this way.
+	Domain string `json:"domain"`
+
+	// Issuer The provider's issuer address, as its discovery document gives it.
+	Issuer   string                    `json:"issuer"`
+	Provider OrgSignInSettingsProvider `json:"provider"`
+}
+
+// OrgSignInSettingsProvider defines model for OrgSignInSettings.Provider.
+type OrgSignInSettingsProvider string
+
 // Page A wiki page: in a project's wiki, or with no project_id, the workspace's (which guests do not see). A wiki's main page has no parent_id and an ID made from its project's or workspace's ID (XOR with 2f5c6c0e-8a9b-4c7e-9d3a-6b1e4f2a7c58); it cannot be deleted, and its title is not shown, since it takes its project's or workspace's name. Every other page has a parent_id in the same wiki. Deleting a page does not delete its subpages: delete them too.
 //
 // body is Markdown, written as the editor writes it (checklists, tables, images, and boxes as > [!NOTE]); a write replaces it whole and is kept as a version of its own in the page's history (GET .../pages/{pageId}/versions). A link to a page is a link to its address in the app (/wiki?page=<id>, or /projects/<projectId>?tab=wiki&page=<id>) and to a task is /?task=<id>; when either is renamed, links whose text was its old name take the new one. An image of a file attached to the page or a task is ![name](/api/v1/workspaces/<workspaceId>/attachments/<attachmentId>/file).
@@ -5765,7 +5903,7 @@ type SecondStepStatus struct {
 type SecurityEvent struct {
 	CreatedAt time.Time `json:"createdAt"`
 
-	// Detail The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule.
+	// Detail The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off).
 	Detail string `json:"detail"`
 	Id     string `json:"id"`
 
@@ -5773,7 +5911,7 @@ type SecurityEvent struct {
 	Ip   string            `json:"ip"`
 	Kind SecurityEventKind `json:"kind"`
 
-	// Method For sign_in, how: passkey, magic_link, setup or invite, or second_step (an email link, then a second step). For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. Otherwise empty.
+	// Method For sign_in, how: passkey, magic_link, setup, invite, desktop, second_step (an email link, then a second step) or organization (the organization's provider). For org_sign_in_changed, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. Otherwise empty.
 	Method string `json:"method"`
 
 	// NewDevice A sign-in from a browser this account had not signed in from before.
@@ -7045,6 +7183,18 @@ type SignInLocalParams struct {
 // RequestMagicLinkJSONBody defines parameters for RequestMagicLink.
 type RequestMagicLinkJSONBody struct {
 	Email string `json:"email"`
+}
+
+// BeginOrgSignInJSONBody defines parameters for BeginOrgSignIn.
+type BeginOrgSignInJSONBody struct {
+	// Next The page to go to afterward: a path on this site, or the start.
+	Next *string `json:"next,omitempty"`
+}
+
+// FinishOrgSignInJSONBody defines parameters for FinishOrgSignIn.
+type FinishOrgSignInJSONBody struct {
+	Code  string `json:"code"`
+	State string `json:"state"`
 }
 
 // StartImportMultipartBody defines parameters for StartImport.
@@ -8813,6 +8963,12 @@ type SetFileLimitsJSONRequestBody = FileLimits
 // SetSecondStepRuleJSONRequestBody defines body for SetSecondStepRule for application/json ContentType.
 type SetSecondStepRuleJSONRequestBody = SecondStepRule
 
+// SaveOrgSignInJSONRequestBody defines body for SaveOrgSignIn for application/json ContentType.
+type SaveOrgSignInJSONRequestBody = OrgSignInSettings
+
+// TryOrgSignInJSONRequestBody defines body for TryOrgSignIn for application/json ContentType.
+type TryOrgSignInJSONRequestBody = OrgSignInSettings
+
 // UpdateAdminUserJSONRequestBody defines body for UpdateAdminUser for application/json ContentType.
 type UpdateAdminUserJSONRequestBody UpdateAdminUserJSONBody
 
@@ -8833,6 +8989,12 @@ type PeekMagicLinkJSONRequestBody = TokenRequest
 
 // VerifyMagicLinkJSONRequestBody defines body for VerifyMagicLink for application/json ContentType.
 type VerifyMagicLinkJSONRequestBody = TokenRequest
+
+// BeginOrgSignInJSONRequestBody defines body for BeginOrgSignIn for application/json ContentType.
+type BeginOrgSignInJSONRequestBody BeginOrgSignInJSONBody
+
+// FinishOrgSignInJSONRequestBody defines body for FinishOrgSignIn for application/json ContentType.
+type FinishOrgSignInJSONRequestBody FinishOrgSignInJSONBody
 
 // FinishPasskeySignInJSONRequestBody defines body for FinishPasskeySignIn for application/json ContentType.
 type FinishPasskeySignInJSONRequestBody = CeremonyResponse
@@ -9806,6 +9968,18 @@ type ServerInterface interface {
 	// (PUT /admin/second-step)
 	SetSecondStepRule(w http.ResponseWriter, r *http.Request)
 
+	// (GET /admin/sign-in/organization)
+	GetOrgSignIn(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /admin/sign-in/organization)
+	SaveOrgSignIn(w http.ResponseWriter, r *http.Request)
+
+	// (POST /admin/sign-in/organization/off)
+	TurnOffOrgSignIn(w http.ResponseWriter, r *http.Request)
+
+	// (POST /admin/sign-in/organization/try)
+	TryOrgSignIn(w http.ResponseWriter, r *http.Request)
+
 	// (GET /admin/status)
 	GetAdminStatus(w http.ResponseWriter, r *http.Request)
 
@@ -9847,6 +10021,12 @@ type ServerInterface interface {
 
 	// (POST /auth/magic-link/verify)
 	VerifyMagicLink(w http.ResponseWriter, r *http.Request)
+
+	// (POST /auth/oidc/begin)
+	BeginOrgSignIn(w http.ResponseWriter, r *http.Request)
+
+	// (POST /auth/oidc/finish)
+	FinishOrgSignIn(w http.ResponseWriter, r *http.Request)
 
 	// (POST /auth/passkey/begin)
 	BeginPasskeySignIn(w http.ResponseWriter, r *http.Request)
@@ -10838,6 +11018,62 @@ func (siw *ServerInterfaceWrapper) SetSecondStepRule(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetOrgSignIn operation middleware
+func (siw *ServerInterfaceWrapper) GetOrgSignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOrgSignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveOrgSignIn operation middleware
+func (siw *ServerInterfaceWrapper) SaveOrgSignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveOrgSignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TurnOffOrgSignIn operation middleware
+func (siw *ServerInterfaceWrapper) TurnOffOrgSignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TurnOffOrgSignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TryOrgSignIn operation middleware
+func (siw *ServerInterfaceWrapper) TryOrgSignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TryOrgSignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAdminStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetAdminStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -11104,6 +11340,34 @@ func (siw *ServerInterfaceWrapper) VerifyMagicLink(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.VerifyMagicLink(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BeginOrgSignIn operation middleware
+func (siw *ServerInterfaceWrapper) BeginOrgSignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BeginOrgSignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishOrgSignIn operation middleware
+func (siw *ServerInterfaceWrapper) FinishOrgSignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishOrgSignIn(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -24818,6 +25082,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/local/watch", wrapper.WatchLocal)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/desktop/code", wrapper.CreateDesktopCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/desktop/finish", wrapper.FinishDesktopSignIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/oidc/begin", wrapper.BeginOrgSignIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/oidc/finish", wrapper.FinishOrgSignIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/email/verify", wrapper.ConfirmEmailChange)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/passkey/begin", wrapper.BeginPasskeySignIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/passkey/finish", wrapper.FinishPasskeySignIn)
@@ -24947,6 +25213,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/status", wrapper.GetAdminStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/files", wrapper.GetFileLimits)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/files", wrapper.SetFileLimits)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/sign-in/organization", wrapper.GetOrgSignIn)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/sign-in/organization", wrapper.SaveOrgSignIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/sign-in/organization/try", wrapper.TryOrgSignIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/sign-in/organization/off", wrapper.TurnOffOrgSignIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/backups", wrapper.RequestBackup)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/mailbox/microsoft", wrapper.DisconnectMicrosoftMailbox)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/mailbox/microsoft", wrapper.ConnectMicrosoftMailbox)

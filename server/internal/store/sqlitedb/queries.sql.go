@@ -1602,6 +1602,15 @@ func (q *Queries) DeleteUserOAuthCodes(ctx context.Context, userID string) error
 	return err
 }
 
+const deleteUserOIDCSignIns = `-- name: DeleteUserOIDCSignIns :exec
+DELETE FROM oidc_signins WHERE user_id = ?1
+`
+
+func (q *Queries) DeleteUserOIDCSignIns(ctx context.Context, userID sql.NullString) error {
+	_, err := q.db.ExecContext(ctx, deleteUserOIDCSignIns, userID)
+	return err
+}
+
 const deleteUserPasskeys = `-- name: DeleteUserPasskeys :exec
 DELETE FROM passkeys WHERE user_id = ?1
 `
@@ -3258,6 +3267,43 @@ func (q *Queries) InsertOAuthCode(ctx context.Context, arg InsertOAuthCodeParams
 		arg.ExpiresInDays,
 		arg.RedirectUri,
 		arg.Challenge,
+		arg.Now,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
+const insertOIDCSignIn = `-- name: InsertOIDCSignIn :exec
+
+INSERT INTO oidc_signins (state_hash, browser_hash, nonce, verifier, next, trial, trial_hash, user_id, created_at, expires_at)
+VALUES (?1, ?2, ?3, ?4, ?5,
+        ?6, ?7, ?8, ?9, ?10)
+`
+
+type InsertOIDCSignInParams struct {
+	StateHash   string
+	BrowserHash string
+	Nonce       string
+	Verifier    string
+	Next        string
+	Trial       string
+	TrialHash   string
+	UserID      sql.NullString
+	Now         time.Time
+	ExpiresAt   time.Time
+}
+
+// Signing in with an organization (OpenID Connect)
+func (q *Queries) InsertOIDCSignIn(ctx context.Context, arg InsertOIDCSignInParams) error {
+	_, err := q.db.ExecContext(ctx, insertOIDCSignIn,
+		arg.StateHash,
+		arg.BrowserHash,
+		arg.Nonce,
+		arg.Verifier,
+		arg.Next,
+		arg.Trial,
+		arg.TrialHash,
+		arg.UserID,
 		arg.Now,
 		arg.ExpiresAt,
 	)
@@ -5337,6 +5383,41 @@ func (q *Queries) ListOAuthClients(ctx context.Context, now sql.NullTime) ([]Lis
 	return items, nil
 }
 
+const listOIDCTries = `-- name: ListOIDCTries :many
+SELECT tried_email FROM oidc_signins
+WHERE user_id = ?1 AND trial_hash = ?2 AND tried_at > ?3
+`
+
+type ListOIDCTriesParams struct {
+	UserID    sql.NullString
+	TrialHash string
+	Since     sql.NullTime
+}
+
+// The addresses an admin's tries of one connection signed in since then.
+func (q *Queries) ListOIDCTries(ctx context.Context, arg ListOIDCTriesParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listOIDCTries, arg.UserID, arg.TrialHash, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var tried_email string
+		if err := rows.Scan(&tried_email); err != nil {
+			return nil, err
+		}
+		items = append(items, tried_email)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPageVersionSizes = `-- name: ListPageVersionSizes :many
 SELECT id, CAST(octet_length(body) AS BIGINT) AS size
 FROM page_versions WHERE page_id = ?1
@@ -6308,6 +6389,21 @@ func (q *Queries) MarkNotificationRead(ctx context.Context, arg MarkNotification
 	return result.RowsAffected()
 }
 
+const markOIDCTried = `-- name: MarkOIDCTried :exec
+UPDATE oidc_signins SET tried_at = ?1, tried_email = ?2 WHERE state_hash = ?3
+`
+
+type MarkOIDCTriedParams struct {
+	Now       sql.NullTime
+	Email     string
+	StateHash string
+}
+
+func (q *Queries) MarkOIDCTried(ctx context.Context, arg MarkOIDCTriedParams) error {
+	_, err := q.db.ExecContext(ctx, markOIDCTried, arg.Now, arg.Email, arg.StateHash)
+	return err
+}
+
 const pauseMemberWebhooks = `-- name: PauseMemberWebhooks :execrows
 UPDATE webhooks SET paused_at = ?1
 WHERE created_by = ?2 AND workspace_id = ?3 AND paused_at IS NULL
@@ -6430,6 +6526,15 @@ DELETE FROM inbound_mail WHERE received_at < ?1
 
 func (q *Queries) PurgeInboundMail(ctx context.Context, before time.Time) error {
 	_, err := q.db.ExecContext(ctx, purgeInboundMail, before)
+	return err
+}
+
+const purgeOIDCSignIns = `-- name: PurgeOIDCSignIns :exec
+DELETE FROM oidc_signins WHERE created_at < ?1
+`
+
+func (q *Queries) PurgeOIDCSignIns(ctx context.Context, before time.Time) error {
+	_, err := q.db.ExecContext(ctx, purgeOIDCSignIns, before)
 	return err
 }
 
@@ -7752,6 +7857,43 @@ func (q *Queries) UseOAuthCode(ctx context.Context, arg UseOAuthCodeParams) (int
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const useOIDCSignIn = `-- name: UseOIDCSignIn :one
+UPDATE oidc_signins SET used_at = ?1
+WHERE state_hash = ?2 AND used_at IS NULL AND expires_at > ?1
+RETURNING browser_hash, nonce, verifier, next, trial, trial_hash, user_id
+`
+
+type UseOIDCSignInParams struct {
+	Now       sql.NullTime
+	StateHash string
+}
+
+type UseOIDCSignInRow struct {
+	BrowserHash string
+	Nonce       string
+	Verifier    string
+	Next        string
+	Trial       string
+	TrialHash   string
+	UserID      sql.NullString
+}
+
+// A sign-in comes back once: the state is spent by trying it.
+func (q *Queries) UseOIDCSignIn(ctx context.Context, arg UseOIDCSignInParams) (UseOIDCSignInRow, error) {
+	row := q.db.QueryRowContext(ctx, useOIDCSignIn, arg.Now, arg.StateHash)
+	var i UseOIDCSignInRow
+	err := row.Scan(
+		&i.BrowserHash,
+		&i.Nonce,
+		&i.Verifier,
+		&i.Next,
+		&i.Trial,
+		&i.TrialHash,
+		&i.UserID,
+	)
+	return i, err
 }
 
 const useRecoveryCode = `-- name: UseRecoveryCode :execrows

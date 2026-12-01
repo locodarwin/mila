@@ -58,6 +58,10 @@ const (
 	EventEmailSenderAdded    = "email_sender_added"
 	// EventWebhookChanged notes a new address or signing secret, the address in its detail.
 	EventWebhookChanged = "webhook_changed"
+	// EventOrgSignInChanged is signing in with the organization turned on
+	// or changed (detail: its button's words) or turned off (detail empty),
+	// in the log of the admin who did it.
+	EventOrgSignInChanged = "org_sign_in_changed"
 )
 
 // How someone signed in, and who changed something for them.
@@ -69,6 +73,9 @@ const (
 	MethodSelf      = "self"
 	MethodAdmin     = "admin"
 	MethodCommand   = "command"
+	// MethodOrganization is a sign-in through the organization's OpenID
+	// Connect provider; its event's detail is the button's words.
+	MethodOrganization = "organization"
 )
 
 // Retention of what the security layer keeps.
@@ -131,7 +138,8 @@ func (s *Service) startSession(ctx context.Context, user store.User, c Client, m
 }
 
 // startSessionWith is startSession with a detail for the security log's
-// entry: after a second step, what was used.
+// entry: after a second step, what was used; after an organization
+// sign-in, its button.
 func (s *Service) startSessionWith(ctx context.Context, user store.User, c Client, method, detail string) (*SignedIn, error) {
 	token, hash := newToken()
 	device := c.Device

@@ -158,6 +158,7 @@ type Querier interface {
 	DeleteUserMemberships(ctx context.Context, userID string) error
 	DeleteUserNotifications(ctx context.Context, userID string) error
 	DeleteUserOAuthCodes(ctx context.Context, userID string) error
+	DeleteUserOIDCSignIns(ctx context.Context, userID sql.NullString) error
 	DeleteUserPasskeys(ctx context.Context, userID string) error
 	DeleteUserProjectAccess(ctx context.Context, userID string) error
 	DeleteUserPushSubscription(ctx context.Context, arg DeleteUserPushSubscriptionParams) error
@@ -265,6 +266,8 @@ type Querier interface {
 	// OAuth (apps that connect to the MCP endpoint)
 	InsertOAuthClient(ctx context.Context, arg InsertOAuthClientParams) error
 	InsertOAuthCode(ctx context.Context, arg InsertOAuthCodeParams) error
+	// Signing in with an organization (OpenID Connect)
+	InsertOIDCSignIn(ctx context.Context, arg InsertOIDCSignInParams) error
 	InsertPageVersion(ctx context.Context, arg InsertPageVersionParams) error
 	InsertRecoveryCode(ctx context.Context, arg InsertRecoveryCodeParams) error
 	// Security log and known devices
@@ -351,6 +354,8 @@ type Querier interface {
 	ListOAuthClientTokens(ctx context.Context, arg ListOAuthClientTokensParams) ([]ListOAuthClientTokensRow, error)
 	// Every app registered, oldest first, with how many of its tokens still work.
 	ListOAuthClients(ctx context.Context, now sql.NullTime) ([]ListOAuthClientsRow, error)
+	// The addresses an admin's tries of one connection signed in since then.
+	ListOIDCTries(ctx context.Context, arg ListOIDCTriesParams) ([]string, error)
 	// A page's versions, newest first, with their sizes in bytes (read from
 	// the row's header, not the body), for pruning.
 	ListPageVersionSizes(ctx context.Context, pageID string) ([]ListPageVersionSizesRow, error)
@@ -402,6 +407,7 @@ type Querier interface {
 	MarkAllNotificationsRead(ctx context.Context, arg MarkAllNotificationsReadParams) error
 	MarkAutomationFired(ctx context.Context, arg MarkAutomationFiredParams) (int64, error)
 	MarkNotificationRead(ctx context.Context, arg MarkNotificationReadParams) (int64, error)
+	MarkOIDCTried(ctx context.Context, arg MarkOIDCTriedParams) error
 	// Pauses what someone made in a workspace, as they stop being able to manage it:
 	// a webhook they set up must not go on sending the workspace's work to them.
 	PauseMemberWebhooks(ctx context.Context, arg PauseMemberWebhooksParams) (int64, error)
@@ -418,6 +424,7 @@ type Querier interface {
 	PurgeAutomationRuns(ctx context.Context, before time.Time) error
 	PurgeDesktopCodes(ctx context.Context, now time.Time) error
 	PurgeInboundMail(ctx context.Context, before time.Time) error
+	PurgeOIDCSignIns(ctx context.Context, before time.Time) error
 	// Removes a workspace and, by the foreign keys, everything in it.
 	PurgeWorkspace(ctx context.Context, id string) error
 	RaiseLogFloor(ctx context.Context, arg RaiseLogFloorParams) error
@@ -529,6 +536,8 @@ type Querier interface {
 	UseMagicLink(ctx context.Context, arg UseMagicLinkParams) (string, error)
 	// Marks a code used, once: no rows means it was used before.
 	UseOAuthCode(ctx context.Context, arg UseOAuthCodeParams) (int64, error)
+	// A sign-in comes back once: the state is spent by trying it.
+	UseOIDCSignIn(ctx context.Context, arg UseOIDCSignInParams) (UseOIDCSignInRow, error)
 	UseRecoveryCode(ctx context.Context, arg UseRecoveryCodeParams) (int64, error)
 }
 

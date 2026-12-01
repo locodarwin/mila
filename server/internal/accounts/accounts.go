@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/http"
 	"net/mail"
 	"strings"
 	"time"
@@ -77,10 +78,13 @@ type Config struct {
 	// address has an account, nor does a mail server that fails. Tests
 	// leave it off to read the mail at once.
 	SignInMailAfter bool
-	// Secrets seals what Mila keeps of a second step that it must read
-	// again (an authenticator app's key); without it, authenticator apps
-	// can't be set up.
+	// Secrets seals what Mila keeps that it must read again: an
+	// authenticator app's key and the organization sign-in's client secret
+	// (keyfile, in the data directory). Without it neither can be set up.
 	Secrets *keyfile.Key
+	// OIDCClient is what Mila reaches an organization's sign-in provider
+	// with; nil for one with a 15-second timeout.
+	OIDCClient *http.Client
 }
 
 // Events hears about account changes that other parts of the server act
@@ -143,6 +147,7 @@ type Service struct {
 	log      *slog.Logger
 	cfg      Config
 	webauthn *webauthn.WebAuthn
+	org      *orgProviders
 	events   Events
 	notices  Notices
 	content  Content
@@ -163,7 +168,7 @@ func New(st *store.Store, m mailer.Sender, log *slog.Logger, cfg Config) (*Servi
 	cfg.BaseURL = strings.TrimSuffix(cfg.BaseURL, "/")
 	if net.ParseIP(cfg.RPID) != nil {
 		log.Warn("passkeys are off because Mila is served from an IP address; use a domain name (even localhost) to turn them on", "host", cfg.RPID)
-		return &Service{st: st, mail: m, log: log, cfg: cfg, events: noEvents{}, notices: noNotices{}, stepTries: newStepTries()}, nil
+		return &Service{st: st, mail: m, log: log, cfg: cfg, org: newOrgProviders(cfg.OIDCClient), events: noEvents{}, notices: noNotices{}, stepTries: newStepTries()}, nil
 	}
 	wa, err := webauthn.New(&webauthn.Config{
 		RPID:          cfg.RPID,
@@ -173,7 +178,7 @@ func New(st *store.Store, m mailer.Sender, log *slog.Logger, cfg Config) (*Servi
 	if err != nil {
 		return nil, fmt.Errorf("webauthn: %w", err)
 	}
-	return &Service{st: st, mail: m, log: log, cfg: cfg, webauthn: wa, events: noEvents{}, notices: noNotices{}, stepTries: newStepTries()}, nil
+	return &Service{st: st, mail: m, log: log, cfg: cfg, webauthn: wa, org: newOrgProviders(cfg.OIDCClient), events: noEvents{}, notices: noNotices{}, stepTries: newStepTries()}, nil
 }
 
 // newStepTries allows six codes at once, then one every five minutes, for

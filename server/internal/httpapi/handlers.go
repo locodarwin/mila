@@ -400,6 +400,11 @@ func (h *handlers) GetAuthState(w http.ResponseWriter, r *http.Request) {
 	state := api.AuthState{SetupRequired: needed, Passkeys: h.acc.PasskeysAvailable()}
 	if h.local {
 		state.Local = &h.local
+	} else if button, err := h.acc.OrgButton(r.Context()); err != nil {
+		h.fail(w, r, err)
+		return
+	} else if button != "" {
+		state.OrganizationButton = &button
 	}
 	if a := authOf(r); a != nil {
 		u := userJSON(a.User)
@@ -674,8 +679,10 @@ func (h *handlers) requireRecentSignIn(w http.ResponseWriter, r *http.Request, a
 		return true // Nobody signs in here: the computer is the door.
 	}
 	recent := time.Since(a.Session.CreatedAt) <= recentSignIn
-	// An email link and then a second step is as strong as a passkey.
-	if recent && a.Session.Method != accounts.MethodPasskey && a.Session.Method != accounts.MethodSecondStep {
+	// An email link and then a second step is as strong as a passkey; so is
+	// the organization's provider, which is no mailbox and whose own sign-in
+	// policy stands for a second step.
+	if recent && a.Session.Method != accounts.MethodPasskey && a.Session.Method != accounts.MethodSecondStep && a.Session.Method != accounts.MethodOrganization {
 		keys, err := h.acc.Passkeys(r.Context(), a.User.ID)
 		if err != nil {
 			h.fail(w, r, err)

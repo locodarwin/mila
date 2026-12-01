@@ -374,6 +374,62 @@ paths:
         "200": { $ref: "#/components/responses/SignedIn" }
         default: { $ref: "#/components/responses/Error" }
 
+  /auth/oidc/begin:
+    post:
+      tags: [auth]
+      operationId: beginOrgSignIn
+      security: []
+      description: >-
+        Starts signing in with the organization's OpenID Connect provider, when an
+        admin has set it up: answers with the provider's address to send the browser
+        to, and sets a short-lived cookie that ties the sign-in to this browser. The
+        provider sends the browser back to /auth/oidc/callback, whose page finishes it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                next: { type: string, description: "The page to go to afterward: a path on this site, or the start." }
+      responses:
+        "200":
+          description: Where to send the browser.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrgSignInAddress" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /auth/oidc/finish:
+    post:
+      tags: [auth]
+      operationId: finishOrgSignIn
+      security: []
+      description: >-
+        Finishes a sign-in the organization's provider sent back, with the state and
+        code it gave, in the browser that began it. The ID token is checked (issuer,
+        audience, expiry, signature, nonce) and its verified email address matched to
+        someone on this Mila, who is signed in. For an admin's Try signing in, nobody
+        is signed in: the answer says what the try found. Each state works once, for
+        ten minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [state, code]
+              properties:
+                state: { type: string }
+                code: { type: string }
+      responses:
+        "200":
+          description: Signed in, with where to go; or for a try, what it found.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrgSignInFinish" }
+        default: { $ref: "#/components/responses/Error" }
+
   /auth/email/verify:
     post:
       tags: [auth]
@@ -2857,6 +2913,74 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/FileLimits" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/sign-in/organization:
+    get:
+      tags: [admin]
+      operationId: getOrgSignIn
+      description: >-
+        Signing in with the organization's OpenID Connect provider: its settings
+        (never the client secret) and whether it is on.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrgSignIn" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      tags: [admin]
+      operationId: saveOrgSignIn
+      description: >-
+        Saves the settings and turns signing in with the organization on. Turning it
+        on, changing the issuer, client ID or secret, or adding the admin's own domain
+        needs a Try signing in with these settings that worked, by this admin in the
+        last hour (as the admin themselves, when their address is at one of the
+        domains); otherwise 409 with the code try_first.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrgSignInSettings" }
+      responses:
+        "200":
+          description: Saved and on.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrgSignIn" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/sign-in/organization/try:
+    post:
+      tags: [admin]
+      operationId: tryOrgSignIn
+      description: >-
+        Starts a try of settings not yet saved: the whole sign-in, at the provider and
+        back to /auth/oidc/callback, which then says what it found instead of signing
+        anyone in. Open the address in a new tab.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrgSignInSettings" }
+      responses:
+        "200":
+          description: Where to send the new tab.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrgSignInAddress" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/sign-in/organization/off:
+    post:
+      tags: [admin]
+      operationId: turnOffOrgSignIn
+      description: >-
+        Turns signing in with the organization off, keeping its settings. Everyone
+        gets the email link back. mila oidc off does the same at the server.
+      responses:
+        "204": { description: Off. }
         default: { $ref: "#/components/responses/Error" }
 
   /admin/backups:
@@ -6563,6 +6687,9 @@ components:
           type: boolean
           description: False when the instance is served from an IP address, where browsers refuse passkeys.
         user: { $ref: "#/components/schemas/User" }
+        organizationButton:
+          type: string
+          description: The words on the organization sign-in's button; missing while signing in with the organization is off.
 
     User:
       type: object
@@ -7170,6 +7297,45 @@ components:
       properties:
         workspace: { type: integer, format: int64, minimum: 0, description: "What one workspace's Files may hold in all, in bytes; 0 is no limit." }
         file: { type: integer, format: int64, minimum: 0, description: "The largest one file may be, in bytes; 0 is no limit." }
+    OrgSignInSettings:
+      type: object
+      required: [provider, button, issuer, clientId, domain]
+      properties:
+        provider: { type: string, enum: [okta, entra, google, authentik, other] }
+        button: { type: string, maxLength: 60, description: "The sign-in button's words; empty for Sign in with and the provider's name." }
+        issuer: { type: string, description: "The provider's issuer address, as its discovery document gives it." }
+        clientId: { type: string }
+        clientSecret: { type: string, description: "A new client secret; empty or missing keeps the one saved." }
+        domain: { type: string, description: "The organization's email domains, separated by commas: addresses there must sign in this way." }
+    OrgSignIn:
+      allOf:
+        - $ref: "#/components/schemas/OrgSignInSettings"
+        - type: object
+          required: [on, secretSaved, callback]
+          properties:
+            on: { type: boolean }
+            secretSaved: { type: boolean, description: A client secret is saved. It is never sent back. }
+            secretProblem: { type: string, description: "Why the saved secret can't be opened here, as after a restore on another server." }
+            callback: { type: string, description: "The sign-in address to give the provider: this Mila's /auth/oidc/callback." }
+    OrgSignInAddress:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, description: "The provider's address to send the browser to." }
+    OrgSignInFinish:
+      type: object
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        next: { type: string, description: The page to go to now. }
+        trial:
+          type: object
+          description: What an admin's try found; nobody was signed in.
+          required: [email, name, person, mustUse]
+          properties:
+            email: { type: string, description: The verified address the provider gave. }
+            name: { type: string, description: "The provider's name for the person." }
+            person: { type: string, description: "Who that is on this Mila; empty for nobody." }
+            mustUse: { type: boolean, description: "The address is at one of the domains tried." }
     SyncRow:
       type: object
       required: [entity, id, fields, clocks]
@@ -7807,7 +7973,7 @@ components:
       type: string
       enum: [sign_in, invite_accepted, passkey_added, passkey_removed, session_revoked, admin_granted, admin_revoked, email_changed, token_made, token_revoked, app_connected, webhook_changed, email_address_made, email_address_removed, email_sender_added,
         authenticator_added, authenticator_removed, security_key_added, security_key_removed, recovery_codes_made, recovery_code_used,
-        second_step_reset, reset_second_step_of, second_step_rule]
+        second_step_reset, reset_second_step_of, second_step_rule, org_sign_in_changed]
 
     SecurityEvent:
       type: object
@@ -7818,8 +7984,9 @@ components:
         method:
           type: string
           description: >-
-            For sign_in, how: passkey, magic_link, setup or invite, or
-            second_step (an email link, then a second step). For
+            For sign_in, how: passkey, magic_link, setup, invite, desktop,
+            second_step (an email link, then a second step) or organization
+            (the organization's provider). For org_sign_in_changed, admin. For
             session_revoked, admin_granted and admin_revoked, who: self,
             admin or command (the mila command at the server). For
             token_revoked, command when an app was deleted at the server
@@ -7843,6 +8010,7 @@ components:
             how many are left; for second_step_reset, the admin's name; for
             reset_second_step_of, the person's name and address; for
             second_step_rule, the rule.
+            For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off).
         ip: { type: string, description: The address the request came from. }
         userAgent: { type: string, description: The browser the request came from. }
         createdAt: { type: string, format: date-time }
