@@ -29,7 +29,7 @@
 	import TabBar from '#lib/components/TabBar.svelte';
 	import { selection } from '#lib/selection.svelte.js';
 	import Splitter from '#lib/components/Splitter.svelte';
-	import { DETAIL, layout, SIDEBAR } from '#lib/layout.svelte.js';
+	import { detailFit, layout, SIDEBAR } from '#lib/layout.svelte.js';
 	import { arrive, sheet } from '#lib/motion.js';
 	import { pullDown } from '#lib/swipe.js';
 	import { scheduler } from '#lib/schedule.svelte.js';
@@ -284,11 +284,34 @@
 		const field =
 			typing(e) || ui.overlay !== null || !!(e.target as Element | null)?.closest?.('dialog[open]');
 		const id = keymap.match('anywhere', e, { field, handled: e.defaultPrevented });
+		if (id === 'panel.expand') {
+			if (!openId || phone) return;
+			e.preventDefault();
+			expand(true);
+			return;
+		}
 		const run = id && ACTIONS[id];
 		if (run) {
 			e.preventDefault();
 			void run();
 		}
+	}
+
+	// The open task fills the page, or goes back beside the list. Focus left
+	// in the list, which hides, goes to the task. From the key, the change is
+	// said, since the focus that would say it stays where it was.
+	function expand(byKey = false) {
+		layout.toggleExpanded();
+		const at = document.activeElement;
+		if (
+			layout.expanded &&
+			pane &&
+			!pane.contains(at) &&
+			(!at || at === document.body || document.getElementById('main')?.contains(at))
+		)
+			pane.focus();
+		if (byKey)
+			announce(layout.expanded ? 'The task fills the page.' : 'The task is beside the list.');
 	}
 
 	// One workspace switcher at a time: in the sidebar, or on phones (where
@@ -304,11 +327,12 @@
 	});
 
 	// The task panel as drawn: its column (below) caps the chosen width so
-	// the list keeps 360px, and the resize edge works from what is drawn,
+	// the list keeps LIST_MIN, and the resize edge works from what is drawn,
 	// or a drag or arrow key would first have to use up the hidden part.
 	let viewport = $state(innerWidth);
-	const detailCap = $derived(viewport - (collapsed ? 56 : layout.sidebarWidth) - 360);
-	const detailDrawn = $derived(Math.max(280, Math.min(layout.detailWidth, detailCap)));
+	const detail = $derived(
+		detailFit(layout.detailWidth, viewport - (collapsed ? 56 : layout.sidebarWidth))
+	);
 
 	const nav = [
 		{ id: 'inbox', href: resolve('/(app)'), label: 'Inbox', icon: Inbox },
@@ -605,11 +629,11 @@
 				<Splitter
 					label="Resize task panel"
 					controls="task-panel"
-					value={detailDrawn}
-					min={Math.min(DETAIL.min, detailDrawn)}
-					max={Math.max(detailDrawn, Math.min(DETAIL.max, detailCap))}
+					value={detail.width}
+					min={detail.min}
+					max={detail.max}
 					grows="left"
-					onresize={(px) => layout.setDetailWidth(px)}
+					onresize={(px) => layout.setDetailWidth(Math.min(px, detail.max))}
 					ondragging={(on) => (resizing = on)}
 				/>
 			{/if}
@@ -618,7 +642,7 @@
 					ws={session.workspace.id}
 					taskId={openId}
 					expanded={!phone && layout.expanded}
-					onexpand={phone ? undefined : () => layout.toggleExpanded()}
+					onexpand={phone ? undefined : () => expand()}
 					onclose={() => openTask(null)}
 					onopen={(id) => openTask(id)}
 				/>
@@ -691,11 +715,12 @@
 			transition: none;
 		}
 	}
-	/* The panel keeps its chosen width, but always leaves the list some room. */
+	/* The panel keeps its chosen width, but always leaves the list some room:
+	   DETAIL_FLOOR and LIST_MIN in layout.svelte.ts. */
 	.shell.detail-open {
 		grid-template-columns:
 			var(--sidebar-width) minmax(0, 1fr)
-			clamp(280px, var(--detail-width), calc(100% - var(--sidebar-width) - 360px));
+			clamp(280px, var(--detail-width), calc(100% - var(--sidebar-width) - 264px));
 	}
 	/* Expanded, the task takes the list's place. */
 	.shell.detail-open.expanded {

@@ -93,6 +93,13 @@ export const COMMANDS = [
 		inFields: true,
 		help: 'On a wiki page: the tree of pages beside it folds away and comes back.'
 	},
+	{
+		id: 'panel.expand',
+		name: 'Expand the open task, or show it beside the list',
+		scope: 'anywhere',
+		keys: ['f'],
+		help: 'On a wide screen, with a task open: it fills the page in place of the list, and goes back beside it.'
+	},
 	{ id: 'go.help', name: 'Open help', scope: 'anywhere', keys: ['g h'] },
 	{ id: 'go.trash', name: 'Open the trash', scope: 'anywhere', keys: [] },
 	{ id: 'go.settings', name: 'Open settings', scope: 'anywhere', keys: [] },

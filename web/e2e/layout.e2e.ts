@@ -79,12 +79,12 @@ test.describe('on a wide screen', () => {
 	test('in a narrow window the panel edge moves from the width drawn, and every settings tab shows', async ({
 		page
 	}) => {
-		await page.setViewportSize({ width: 960, height: 800 });
+		await page.setViewportSize({ width: 880, height: 800 });
 		await newProject(page, `Narrow ${Date.now()}`);
 		await addTask(page, 'Squeeze in');
 		await openTask(page, 'Squeeze in');
 		await settle(page);
-		// The column leaves the list 360px, so less than the chosen 460 shows.
+		// The column leaves the list 264px, so less than the chosen 460 shows.
 		const drawn = await width(page, '.detail-pane');
 		expect(drawn).toBeLessThan(460);
 		const panel = page.getByRole('separator', { name: 'Resize task panel' });
@@ -128,6 +128,86 @@ test.describe('on a wide screen', () => {
 		await back.click();
 		await expect(page.locator('main')).toBeVisible();
 		await expect(detail).toBeVisible();
+	});
+
+	test('the task panel goes from 320px to leaving the list 264px, by pointer and keys', async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 1400, height: 800 });
+		await newProject(page, `Limits ${Date.now()}`);
+		await addTask(page, 'Stretch out');
+		await openTask(page, 'Stretch out');
+		await settle(page);
+		const widest = 1400 - (await width(page, 'nav.sidebar')) - 264;
+		const panel = page.getByRole('separator', { name: 'Resize task panel' });
+		await expect(panel).toHaveAttribute('aria-valuemin', '320');
+		await expect(panel).toHaveAttribute('aria-valuemax', String(widest));
+
+		async function drag(toX: number) {
+			const box = (await panel.boundingBox())!;
+			await page.mouse.move(box.x + box.width / 2, box.y + 200);
+			await page.mouse.down();
+			await page.mouse.move(toX, box.y + 200, { steps: 6 });
+			await page.mouse.up();
+		}
+		// Dragged as far left as it goes, the list keeps 264px.
+		await drag(20);
+		await expect.poll(() => width(page, '.detail-pane')).toBe(widest);
+		await expect.poll(() => width(page, 'main')).toBe(264);
+		await expect(panel).toHaveAttribute('aria-valuenow', String(widest));
+		// And as far right, the panel keeps 320px.
+		await drag(1390);
+		await expect.poll(() => width(page, '.detail-pane')).toBe(320);
+
+		// The keys go to the same limits.
+		await panel.focus();
+		await panel.press('End');
+		await expect(panel).toHaveAttribute('aria-valuenow', String(widest));
+		await expect.poll(() => width(page, 'main')).toBe(264);
+		await panel.press('ArrowLeft');
+		await expect(panel).toHaveAttribute('aria-valuenow', String(widest));
+		await panel.press('Home');
+		await expect(panel).toHaveAttribute('aria-valuenow', '320');
+		await panel.press('ArrowRight');
+		await expect(panel).toHaveAttribute('aria-valuenow', '320');
+
+		// A narrower window draws less of a wide panel, and gives it back.
+		await panel.press('End');
+		await page.setViewportSize({ width: 1000, height: 800 });
+		await expect.poll(() => width(page, 'main')).toBe(264);
+		await expect(panel).toHaveAttribute('aria-valuenow', String(widest - 400));
+		await page.setViewportSize({ width: 1400, height: 800 });
+		await expect.poll(() => width(page, '.detail-pane')).toBe(widest);
+		await page.evaluate(() => localStorage.removeItem('mila.detail.width'));
+	});
+
+	test('a key expands the open task to the full page and back', async ({ page }) => {
+		await newProject(page, `Key ${Date.now()}`);
+		await addTask(page, 'Look closer');
+		const detail = await openTask(page, 'Look closer');
+		const expand = detail.getByRole('button', { name: 'Expand to the full page' });
+		await expect(expand).toHaveAttribute('title', 'Expand to the full page (F)');
+		await expect(expand).toHaveAttribute('aria-keyshortcuts', 'F');
+
+		// Typed in a field, it is only a letter.
+		const title = detail.getByLabel('Task title');
+		await title.press('End');
+		await title.press('f');
+		await expect(title).toHaveValue('Look closerf');
+		await expect(page.locator('main')).toBeVisible();
+		await title.press('Backspace');
+
+		// From the list's row, which hides: focus goes to the task.
+		await row(page, 'Look closer').focus();
+		await page.keyboard.press('f');
+		await expect(page.locator('main')).toBeHidden();
+		await expect(detail).toBeFocused();
+		const back = detail.getByRole('button', { name: 'Show beside the list' });
+		await expect(back).toHaveAttribute('title', 'Show beside the list (F)');
+		await page.keyboard.press('f');
+		await expect(page.locator('main')).toBeVisible();
+		await expect(page.getByRole('separator', { name: 'Resize task panel' })).toBeVisible();
+		await expect(detail).toBeFocused();
 	});
 
 	test('the task panel leaves at once, and the layout holds still', async ({ page }) => {

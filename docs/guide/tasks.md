@@ -59,8 +59,8 @@ Click a task to open it in a panel beside the list. Its address changes too, so 
 
 ![A project's tasks with one task's panel open on the right, showing its details and schedule.](images/app-light.webp)
 
-- Drag the panel's edge to make it wider or narrower.
-- The button at the top expands it to fill the page, and takes it back.
+- Drag the panel's edge to make it wider or narrower, from 320 pixels up to all but 264 pixels kept for the list. A smaller window shows it narrower, and it goes back to your width when there is room again.
+- The button at the top, or `f`, expands it to fill the page, and takes it back.
 - `Escape` closes it, after closing any menu or picker that is open inside it.
 - On a phone it opens as a sheet over the page. Pull it down by its top bar, or tap Close.
 

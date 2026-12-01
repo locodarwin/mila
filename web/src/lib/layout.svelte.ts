@@ -5,7 +5,16 @@
 // wide monitor want different widths.
 
 export const SIDEBAR = { min: 180, max: 420, initial: 248 };
-export const DETAIL = { min: 320, max: 900, initial: 460 };
+// The task panel: its widest is whatever leaves the list LIST_MIN (detailFit).
+export const DETAIL = { min: 320, max: 3840, initial: 460 };
+/**
+ * The room the list keeps beside the task panel, however wide the panel goes:
+ * a row keeps its title beside its checkbox down to 248px, and a scrollbar
+ * on Windows takes about 16.
+ */
+export const LIST_MIN = 264;
+/** The narrowest the task panel is drawn, in a window too narrow for both at their least. */
+export const DETAIL_FLOOR = 280;
 export const WIKI_TREE = { min: 160, max: 480, initial: 240 };
 // The widest is whatever the screen has; Wiki.svelte stops at the space there is.
 export const WIKI_PAGE = { min: 420, max: 3840, initial: 760 };
@@ -38,6 +47,21 @@ const FIRST_OPEN = ['schedule', 'notes'];
 /** A width kept between its limits, whole pixels. */
 export function clampWidth(v: number, limits: { min: number; max: number }): number {
 	return Math.round(Math.min(limits.max, Math.max(limits.min, v)));
+}
+
+/**
+ * The task panel as drawn beside the list in a row `room` pixels wide (the
+ * window less the sidebar), and the limits its edge moves between: the
+ * chosen width, kept to what leaves the list LIST_MIN. The chosen width
+ * stays as saved, so the panel goes back to it when the window grows.
+ */
+export function detailFit(
+	chosen: number,
+	room: number
+): { width: number; min: number; max: number } {
+	const cap = Math.min(DETAIL.max, room - LIST_MIN);
+	const width = Math.round(Math.max(DETAIL_FLOOR, Math.min(chosen, cap)));
+	return { width, min: Math.min(DETAIL.min, width), max: Math.max(width, cap) };
 }
 
 /** What the panel beside a wiki page shows. */

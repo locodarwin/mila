@@ -17,7 +17,7 @@ Your keys follow you to every device.
 
 ## Single-key shortcuts
 
-The Single-key shortcuts setting, at the top of that page, turns off the keys that work anywhere and have no `Ctrl` or `Alt`: `q`, `/`, `?`, and the `g` sequences. Turn it off if keys get pressed by accident or speech input sets them off.
+The Single-key shortcuts setting, at the top of that page, turns off the keys that work anywhere and have no `Ctrl` or `Alt`: `q`, `/`, `?`, `f`, and the `g` sequences. Turn it off if keys get pressed by accident or speech input sets them off.
 
 Keys with `Ctrl` or `Alt`, and the keys on a focused task such as `x`, keep working. New task in the sidebar and the [command palette](search-and-palette.md) do the same jobs as the keys you lose.
 
@@ -39,6 +39,7 @@ These work when you are not typing in a field. `Ctrl+K` and `Ctrl+.` also work w
 | `g` then `l` | Go to Time |
 | `g` then `h` | Open help |
 | `Ctrl+.` | Show or hide the wiki's pages |
+| `f` | Expand the open task to the full page, or show it beside the list again. On a wide screen |
 | `Ctrl+Z` | Undo the last change |
 
 These have no key to begin with, and you can give them one: Open the trash, Open settings, Open preferences, Open keyboard settings, Switch to light, Switch to dark, and Follow the system light or dark.

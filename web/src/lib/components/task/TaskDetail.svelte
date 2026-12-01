@@ -29,6 +29,7 @@
 	import type { Priority } from '../../sync/entities';
 	import { toasts } from '../../toasts.svelte';
 	import { ui } from '../../ui.svelte';
+	import { keymap } from '../../keys/keymap.svelte';
 	import AssigneePicker from './AssigneePicker.svelte';
 	import Attachments from './Attachments.svelte';
 	import Checklist from './Checklist.svelte';
@@ -164,10 +165,14 @@
 
 {#snippet expand()}
 	{#if onexpand}
+		{@const name = expanded ? 'Show beside the list' : 'Expand to the full page'}
+		{@const key = keymap.label('panel.expand')}
 		<button
 			class="icon"
 			type="button"
-			aria-label={expanded ? 'Show beside the list' : 'Expand to the full page'}
+			aria-label={name}
+			title={key ? `${name} (${key})` : name}
+			aria-keyshortcuts={keymap.aria('panel.expand')}
 			onclick={onexpand}
 			>{#if expanded}<Minimize2 size={16} />{:else}<Maximize2 size={16} />{/if}</button
 		>
