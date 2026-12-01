@@ -93,6 +93,11 @@
 	people it newly asks are emailed.
 </p>
 <p>
+	While signing in with your organization is on, it asks nothing of addresses at your organization's
+	domains: they sign in with the organization, which counts. If you turn that off, their days to set
+	one up begin at their next email link.
+</p>
+<p>
 	People's second steps lists what each person has, and how many recovery codes are left. Remind
 	emails someone who has none yet. Reset takes away someone's authenticator apps, security keys and
 	recovery codes, for a lost phone, and gives them the days to set one up again. It goes in both of

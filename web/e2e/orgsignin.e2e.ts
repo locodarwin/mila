@@ -49,6 +49,14 @@ test('an admin sets it up, trying it before saving', async ({ page }) => {
 		.click();
 	await expect(page).toHaveURL(/\/settings\/admin\/sign-in$/);
 	await expect(page.getByRole('heading', { name: 'Sign in with your organization' })).toBeVisible();
+	// The tab holds the second step's two parts first, then this one.
+	await expect(page.getByRole('heading', { level: 2 })).toContainText([
+		'Require a second step',
+		"People's second steps",
+		'Sign in with your organization'
+	]);
+	// Its own Save, apart from the second step's above it.
+	const org = page.getByRole('region', { name: 'Sign in with your organization' });
 	await expect(page.getByLabel('Sign-in address')).toHaveValue(/\/auth\/oidc\/callback$/);
 
 	await page.getByLabel('Provider').selectOption('okta');
@@ -60,7 +68,7 @@ test('an admin sets it up, trying it before saving', async ({ page }) => {
 	await axe(page);
 
 	// Saving first is refused: a try comes first.
-	await page.getByRole('button', { name: 'Save' }).click();
+	await org.getByRole('button', { name: 'Save' }).click();
 	await expect(said(page)).toContainText('Try signing in with these settings first');
 
 	// A try with a wrong secret says why, in its tab.
@@ -88,7 +96,7 @@ test('an admin sets it up, trying it before saving', async ({ page }) => {
 	// Nothing was saved by it.
 	await expect(page.getByText('On', { exact: true })).toHaveCount(0);
 
-	await page.getByRole('button', { name: 'Save' }).click();
+	await org.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByText('Signing in with Okta is on')).toBeVisible();
 	await expect(page.getByText('On', { exact: true })).toBeVisible();
 	// The secret is saved, and never shown.

@@ -71,6 +71,7 @@
 			const words = p.kinds.map((k) => KINDS[k] ?? k).join(', ');
 			return words[0].toUpperCase() + words.slice(1);
 		}
+		if (p.organization) return 'None needed · signs in with the organization';
 		if (!p.required) return 'None';
 		if (p.pastDue) return 'None · days to set one up are over';
 		if (p.dueAt) {

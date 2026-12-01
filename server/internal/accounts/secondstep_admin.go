@@ -47,9 +47,10 @@ func (s *Service) SetSecondStepRule(ctx context.Context, adminID string, rule Se
 		if err != nil {
 			return err
 		}
-		if was == rule {
+		if was.same(rule) {
 			return nil
 		}
+		rule.orgDomains = was.orgDomains
 		now := store.Now()
 		raw, _ := json.Marshal(rule)
 		if err := q.UpsertInstanceSetting(ctx, sqlitedb.UpsertInstanceSettingParams{Key: secondStepRuleKey, Value: string(raw), UpdatedAt: now}); err != nil {
@@ -129,6 +130,9 @@ type SecondStepPerson struct {
 	Required bool
 	DueAt    *time.Time
 	PastDue  bool
+	// Organization says they sign in with the organization (their address
+	// is at its domains while it is on), so the rule asks nothing of them.
+	Organization bool
 }
 
 // SecondStepPeople lists everyone's second step, by name.
@@ -173,7 +177,8 @@ func (s *Service) SecondStepPeople(ctx context.Context, adminID string) ([]Secon
 	now := store.Now()
 	out := make([]SecondStepPerson, 0, len(users))
 	for _, u := range users {
-		p := SecondStepPerson{User: u, Kinds: kinds[u.ID], RecoveryLeft: codes[u.ID], Required: rule.appliesTo(u)}
+		p := SecondStepPerson{User: u, Kinds: kinds[u.ID], RecoveryLeft: codes[u.ID], Required: rule.appliesTo(u),
+			Organization: atDomain(u.Email, rule.orgDomains)}
 		keys, err := s.st.ListPasskeys(ctx, u.ID)
 		if err != nil {
 			return nil, err

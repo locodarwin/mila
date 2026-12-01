@@ -603,7 +603,8 @@
 		every open invitation. Signing out and canceling ask twice; the last admin's switch is off.
 	</p>
 	<p class="note">
-		Its tabs, each a page: General, and Sign-in, where signing in with the organization is set up
+		Its tabs, each a page: General, and Sign-in, which holds Require a second step and People's
+		second steps (in the second step's section below) and then signing in with the organization
 		(that part asks the server, so it isn't shown here).
 	</p>
 	<AdminTabs current="general" />

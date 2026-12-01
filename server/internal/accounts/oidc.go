@@ -744,15 +744,53 @@ func (s *Service) storeOrg(ctx context.Context, o orgStored, by, detail, method 
 		return err
 	}
 	return s.st.InTx(ctx, func(q store.Queries) error {
+		was, _, err := s.loadOrg(ctx, q)
+		if err != nil {
+			return err
+		}
 		if err := q.UpsertInstanceSetting(ctx, sqlitedb.UpsertInstanceSettingParams{Key: orgKey, Value: string(raw), UpdatedAt: store.Now()}); err != nil {
+			return err
+		}
+		if err := forgetOrgDays(ctx, q, was, o); err != nil {
 			return err
 		}
 		if by == "" {
 			return nil
 		}
-		_, err := record(ctx, q, by, EventOrgSignInChanged, method, detail, c, false, store.Now())
+		_, err = record(ctx, q, by, EventOrgSignInChanged, method, detail, c, false, store.Now())
 		return err
 	})
+}
+
+// forgetOrgDays clears the days to set up a second step of everyone at the
+// organization's domains, before and after a change. While it is on they
+// sign in with it and a second step rule asks nothing of them (see
+// SecondStepRule.appliesTo); days begun before then would otherwise end
+// the moment it is turned off, refusing them the email link they were
+// just given back. Their days begin afresh at their next email link.
+func forgetOrgDays(ctx context.Context, q store.Queries, was, now orgStored) error {
+	var domains []string
+	if was.On {
+		domains = append(domains, was.Domains...)
+	}
+	if now.On {
+		domains = append(domains, now.Domains...)
+	}
+	if len(domains) == 0 {
+		return nil
+	}
+	users, err := q.ListLiveUsers(ctx)
+	if err != nil {
+		return err
+	}
+	for _, u := range users {
+		if atDomain(u.Email, domains) {
+			if err := q.DeleteUserSecondStepDue(ctx, u.ID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // TurnOffOrgSignIn turns signing in with the organization off, keeping its

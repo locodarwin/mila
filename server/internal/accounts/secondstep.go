@@ -106,12 +106,23 @@ const (
 type SecondStepRule struct {
 	Who  string `json:"who"`
 	Days int    `json:"days"`
+	// orgDomains are the organization sign-in's domains while it is on.
+	// Addresses there sign in with the organization, never by email link,
+	// and its sign-in counts as a second step, so the rule asks nothing of
+	// them; once it is off, their days begin at their first email link.
+	orgDomains []string
 }
 
 // appliesTo says whether the rule asks a person for a second step.
 func (r SecondStepRule) appliesTo(u store.User) bool {
+	if atDomain(u.Email, r.orgDomains) {
+		return false
+	}
 	return r.Who == RequireEveryone || r.Who == RequireAdmins && u.IsInstanceAdmin
 }
+
+// same says whether two rules ask the same of the same people.
+func (r SecondStepRule) same(o SecondStepRule) bool { return r.Who == o.Who && r.Days == o.Days }
 
 func (r SecondStepRule) String() string {
 	switch r.Who {
@@ -135,6 +146,13 @@ func (s *Service) secondStepRule(ctx context.Context, q store.Queries) (SecondSt
 	if err := json.Unmarshal([]byte(raw), &rule); err != nil {
 		s.log.Warn("the second step rule can't be read; taking it as nobody", "err", err)
 		return SecondStepRule{Who: RequireNobody, Days: DefaultSecondStepDays}, nil
+	}
+	org, ok, err := s.loadOrg(ctx, q)
+	if err != nil {
+		return rule, err
+	}
+	if ok && org.On {
+		rule.orgDomains = org.Domains
 	}
 	return rule, nil
 }

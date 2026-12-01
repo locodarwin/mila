@@ -160,6 +160,10 @@ const SHOTS: Shot[] = [
 			await page.getByLabel('Client ID').fill('0oa9x2mila7q4cw1d5d7');
 			await page.getByLabel('Client secret').fill('a client secret');
 			await page.getByLabel('Email addresses at').fill('roastery.example');
+			// Below the second step's parts on the same tab.
+			await page
+				.getByRole('heading', { name: 'Sign in with your organization' })
+				.evaluate((h) => h.scrollIntoView({ block: 'start' }));
 			return body(page);
 		}
 	},

@@ -230,6 +230,9 @@ func (h *handlers) GetAdminSecondStep(w http.ResponseWriter, r *http.Request) {
 		out.People[i] = api.AdminSecondStepPerson{Id: p.User.ID, Name: p.User.Name, Email: p.User.Email,
 			IsInstanceAdmin: p.User.IsInstanceAdmin, Kinds: kinds, RecoveryLeft: p.RecoveryLeft,
 			Required: p.Required, DueAt: p.DueAt, PastDue: p.PastDue}
+		if p.Organization {
+			out.People[i].Organization = &p.Organization
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

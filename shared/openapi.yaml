@@ -7578,6 +7578,12 @@ components:
         required: { type: boolean }
         dueAt: { type: string, format: date-time, description: When their days to set one up end, while they have none. }
         pastDue: { type: boolean }
+        organization:
+          type: boolean
+          description: >-
+            Their address is at the organization sign-in's domains while it is
+            on: they sign in with it, which counts as a second step, so the
+            rule asks nothing of them.
 
     CalendarFeedScope:
       type: string

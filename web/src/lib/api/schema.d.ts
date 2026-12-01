@@ -4948,6 +4948,8 @@ export interface components {
 			 */
 			dueAt?: string;
 			pastDue: boolean;
+			/** @description Their address is at the organization sign-in's domains while it is on: they sign in with it, which counts as a second step, so the rule asks nothing of them. */
+			organization?: boolean;
 		};
 		/**
 		 * @description me (tasks assigned to the caller and their My Day), project or view.

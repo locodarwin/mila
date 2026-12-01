@@ -3212,11 +3212,14 @@ type AdminSecondStepPerson struct {
 	IsInstanceAdmin bool       `json:"isInstanceAdmin"`
 
 	// Kinds What they have set up.
-	Kinds        []SecondStepMethod `json:"kinds"`
-	Name         string             `json:"name"`
-	PastDue      bool               `json:"pastDue"`
-	RecoveryLeft int                `json:"recoveryLeft"`
-	Required     bool               `json:"required"`
+	Kinds []SecondStepMethod `json:"kinds"`
+	Name  string             `json:"name"`
+
+	// Organization Their address is at the organization sign-in's domains while it is on: they sign in with it, which counts as a second step, so the rule asks nothing of them.
+	Organization *bool `json:"organization,omitempty"`
+	PastDue      bool  `json:"pastDue"`
+	RecoveryLeft int   `json:"recoveryLeft"`
+	Required     bool  `json:"required"`
 }
 
 // AdminStatus defines model for AdminStatus.
