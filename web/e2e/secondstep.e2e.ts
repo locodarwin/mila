@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { axe } from './axe';
 import { appCode } from './fixtures/totp';
 import { SIGNED_OUT, emailTo, linkFromEmail, newPerson } from './helpers';
@@ -282,5 +282,55 @@ test('a security key as the second step', async ({ browser }) => {
 	await expect(page.getByRole('list', { name: 'Recent activity' })).toContainText(
 		'Signed in with an email link and the security key YubiKey'
 	);
+	await context.close();
+});
+
+type Box = { x: number; y: number; width: number; height: number };
+
+test("adding an authenticator app: the dialog's fields sit apart, inside it", async ({
+	browser
+}, info) => {
+	const { page, context } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Wren');
+	await page.goto('/settings/security');
+	const box = async (l: Locator) => (await l.boundingBox())!;
+	const inside = (inner: Box, outer: Box) => {
+		expect(inner.x).toBeGreaterThanOrEqual(outer.x - 0.5);
+		expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 0.5);
+	};
+	const bottom = (b: Box) => b.y + b.height;
+	for (const colorScheme of ['light', 'dark'] as const) {
+		await page.emulateMedia({ colorScheme });
+		await page.getByRole('button', { name: 'Add an authenticator app' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Add an authenticator app' });
+		await expect(
+			dialog.getByRole('img', { name: 'QR code for your authenticator app' })
+		).toBeVisible();
+		const frame = await box(dialog.locator('form'));
+		const link = await box(
+			dialog.getByRole('link', { name: 'Open in an authenticator app on this device' })
+		);
+		const code = await box(dialog.locator('label').filter({ hasText: 'Code from the app' }));
+		const name = await box(dialog.locator('label').filter({ hasText: 'Name it (optional)' }));
+		const cancel = await box(dialog.getByRole('button', { name: 'Cancel' }));
+		const turnOn = await box(dialog.getByRole('button', { name: 'Turn it on' }));
+		for (const b of [link, code, name, cancel, turnOn]) inside(b, frame);
+		// Each input fits its own label's column.
+		inside(await box(dialog.getByLabel('Code from the app')), code);
+		inside(await box(dialog.getByLabel('Name it (optional)')), name);
+		if (info.project.name === 'phone') {
+			// One above the other in a narrow dialog.
+			expect(name.y - bottom(code)).toBeGreaterThanOrEqual(8);
+		} else {
+			// Side by side, with a gap between.
+			expect(name.y).toBe(code.y);
+			expect(name.x - (code.x + code.width)).toBeGreaterThanOrEqual(12);
+		}
+		// Room between the link and the fields, and the fields and the buttons.
+		expect(code.y - bottom(link)).toBeGreaterThanOrEqual(12);
+		expect(cancel.y - Math.max(bottom(code), bottom(name))).toBeGreaterThanOrEqual(20);
+		await axe(page);
+		await dialog.getByRole('button', { name: 'Cancel' }).click();
+		await expect(dialog).toBeHidden();
+	}
 	await context.close();
 });

@@ -70,19 +70,26 @@
 				<a class="open" href={setup.uri}>Open in an authenticator app on this device</a>
 			</div>
 		</div>
-		<div class="fields">
-			<TextInput
-				label="Code from the app"
-				class="code"
-				inputmode="numeric"
-				autocomplete="one-time-code"
-				maxlength={7}
-				required
-				bind:value={code}
-			/>
-			<TextInput label="Name it (optional)" placeholder="Phone" maxlength={60} bind:value={name} />
+		<div class="answer">
+			<div class="fields">
+				<TextInput
+					label="Code from the app"
+					class="code"
+					inputmode="numeric"
+					autocomplete="one-time-code"
+					maxlength={7}
+					required
+					bind:value={code}
+				/>
+				<TextInput
+					label="Name it (optional)"
+					placeholder="Phone"
+					maxlength={60}
+					bind:value={name}
+				/>
+			</div>
+			{#if error}<p class="error" role="alert">{error}</p>{/if}
 		</div>
-		{#if error}<p class="error" role="alert">{error}</p>{/if}
 		{#snippet foot()}
 			<Button onclick={oncancel}>Cancel</Button>
 			<Button type="submit" variant="primary" disabled={busy}>Turn it on</Button>
@@ -103,6 +110,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-4);
+		margin-block: var(--space-2);
 	}
 	.manual {
 		display: grid;
@@ -120,15 +128,30 @@
 		word-break: break-all;
 		user-select: all;
 	}
+	/* It may wrap to two lines; the room under the key keeps it off the fields. */
 	.open {
+		justify-self: start;
 		color: var(--accent-text);
 		font-size: var(--text-sm);
 		font-weight: 550;
+		line-height: 1.5;
 	}
+	/* The fields and what went wrong with them, apart from the buttons below. */
+	.answer {
+		display: grid;
+		gap: var(--space-2);
+		margin-bottom: var(--space-3);
+	}
+	/* Side by side with a gap where there is room, one above the other where
+	   not; each field fits its column, whatever its text's own width. */
 	.fields {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-		gap: var(--space-3);
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+		gap: var(--space-3) var(--space-4);
+	}
+	.fields :global(input) {
+		width: 100%;
+		min-width: 0;
 	}
 	.fields :global(input.code) {
 		font-family: var(--font-mono);
