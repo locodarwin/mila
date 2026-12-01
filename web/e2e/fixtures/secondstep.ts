@@ -63,3 +63,71 @@ export async function addApp(page: Page, name: string) {
 	await expect(saved).toBeHidden();
 	return { secret, codes };
 }
+
+/** What the page asked of `navigator.credentials`: each call's kind, hints, attachment and credentials allowed. */
+export type WebAuthnCall = {
+	kind: 'create' | 'get';
+	hints?: string[];
+	attachment?: string;
+	residentKey?: string;
+	userVerification?: string;
+	allowed?: number;
+};
+
+/**
+ * Notes, in the tab's session storage (so it lasts from page to page), what
+ * every page of the context passes to `navigator.credentials.create` and
+ * `get`: the options as they reach the browser, after the app's conversion.
+ */
+export async function recordWebAuthn(context: BrowserContext) {
+	await context.addInitScript(() => {
+		type Options = {
+			publicKey?: {
+				hints?: string[];
+				authenticatorSelection?: {
+					authenticatorAttachment?: string;
+					residentKey?: string;
+					userVerification?: string;
+				};
+				userVerification?: string;
+				allowCredentials?: unknown[];
+			};
+		};
+		const creds = navigator.credentials;
+		if (!creds) return;
+		const note = (call: object) => {
+			const calls = JSON.parse(sessionStorage.getItem('webauthn-calls') ?? '[]');
+			calls.push(call);
+			sessionStorage.setItem('webauthn-calls', JSON.stringify(calls));
+		};
+		const create = creds.create.bind(creds);
+		const get = creds.get.bind(creds);
+		creds.create = (o?: CredentialCreationOptions) => {
+			const pk = (o as Options | undefined)?.publicKey;
+			note({
+				kind: 'create',
+				hints: pk?.hints,
+				attachment: pk?.authenticatorSelection?.authenticatorAttachment,
+				residentKey: pk?.authenticatorSelection?.residentKey,
+				userVerification: pk?.authenticatorSelection?.userVerification
+			});
+			return create(o);
+		};
+		creds.get = (o?: CredentialRequestOptions) => {
+			const pk = (o as Options | undefined)?.publicKey;
+			if (pk)
+				note({
+					kind: 'get',
+					hints: pk.hints,
+					userVerification: pk.userVerification,
+					allowed: pk.allowCredentials?.length ?? 0
+				});
+			return get(o);
+		};
+	});
+}
+
+/** The calls `recordWebAuthn` noted in this page's tab, oldest first. */
+export async function webauthnCalls(page: Page): Promise<WebAuthnCall[]> {
+	return page.evaluate(() => JSON.parse(sessionStorage.getItem('webauthn-calls') ?? '[]'));
+}

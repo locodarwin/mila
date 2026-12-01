@@ -281,11 +281,15 @@ func (h *handlers) RemindSecondStep(w http.ResponseWriter, r *http.Request, user
 	noContent(w)
 }
 
-func (h *handlers) BeginSecondStepKey(w http.ResponseWriter, r *http.Request) {
+func (h *handlers) BeginSecondStepKey(w http.ResponseWriter, r *http.Request, params api.BeginSecondStepKeyParams) {
 	if h.limited(w, r) {
 		return
 	}
-	c, err := h.acc.BeginStepKey(r.Context(), h.stepToken(r))
+	kind := ""
+	if params.Kind != nil {
+		kind = string(*params.Kind)
+	}
+	c, err := h.acc.BeginStepKey(r.Context(), h.stepToken(r), kind)
 	h.writeCeremony(w, r, c, err)
 }
 

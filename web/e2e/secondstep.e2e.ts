@@ -1,13 +1,25 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
 import { appCode } from './fixtures/totp';
 import { SIGNED_OUT, emailTo, linkFromEmail, newPerson } from './helpers';
-import { addApp, emailLink } from './fixtures/secondstep';
+import { addApp, emailLink, recordWebAuthn, webauthnCalls } from './fixtures/secondstep';
 
 // The second step after an email link: an authenticator app's code, a
 // recovery code, or a passkey. Whether this Mila requires one is in
 // secondstep.last.ts, which runs after everything else: it changes how
 // everyone signs in.
+
+/** Signs out this device from Settings, Security's list of devices. */
+async function signOutHere(page: Page) {
+	await page.goto('/settings/security');
+	await page
+		.getByRole('list', { name: 'Signed-in devices' })
+		.getByRole('listitem')
+		.filter({ hasText: 'This device' })
+		.getByRole('button', { name: 'Sign out' })
+		.click();
+	await expect(page).toHaveURL(/\/login/);
+}
 
 test('an authenticator app as the second step, and a recovery code', async ({ browser }) => {
 	const { page, context, email } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Tove');
@@ -82,9 +94,31 @@ test('the second step ends after five tries, and with too much time', async ({ b
 	await step.context().close();
 });
 
+// The way a person goes: set up the app, sign out, ask for a link on the
+// same device, open it, and get no session until the code.
+test('signed out, the email link asks for the code before signing in', async ({ browser }) => {
+	const { page, context, email } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Otto');
+	const { secret } = await addApp(page, 'Phone');
+	await signOutHere(page);
+	await page.getByLabel('Email').fill(email);
+	await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+	await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+	await page.goto(await linkFromEmail(email));
+	await expect(page.getByRole('heading', { name: 'One more step' })).toBeVisible();
+	await expect(page.getByText('Enter the 6-digit code from your authenticator app.')).toBeVisible();
+	// The link alone signed nobody in.
+	expect((await page.request.get('/api/v1/me')).status()).toBe(401);
+	await page.getByLabel('Code', { exact: true }).fill(appCode(secret, 1));
+	await page.getByRole('button', { name: 'Continue' }).click();
+	await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
+	expect((await page.request.get('/api/v1/me')).status()).toBe(200);
+	await context.close();
+});
+
 // A Chromium virtual authenticator stands in for a phone or security key.
 test('a passkey works as the second step', async ({ browser }) => {
 	const { page, context, email } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Pia');
+	await recordWebAuthn(context);
 	const cdp = await context.newCDPSession(page);
 	await cdp.send('WebAuthn.enable');
 	await cdp.send('WebAuthn.addVirtualAuthenticator', {
@@ -104,13 +138,7 @@ test('a passkey works as the second step', async ({ browser }) => {
 	await expect(page.getByRole('list', { name: 'Passkeys' }).getByRole('listitem')).toHaveCount(1);
 
 	// Signed out here, the email link then asks, and the passkey answers.
-	await page
-		.getByRole('list', { name: 'Signed-in devices' })
-		.getByRole('listitem')
-		.filter({ hasText: 'This device' })
-		.getByRole('button', { name: 'Sign out' })
-		.click();
-	await expect(page).toHaveURL(/\/login/);
+	await signOutHere(page);
 	await page.getByLabel('Email').fill(email);
 	await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
 	await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
@@ -118,6 +146,9 @@ test('a passkey works as the second step', async ({ browser }) => {
 	await expect(page.getByRole('heading', { name: 'One more step' })).toBeVisible();
 	await page.getByRole('button', { name: 'Use a passkey instead' }).click();
 	await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
+	// The passkey's request lists the passkey alone, with no hint of a key.
+	const asked = (await webauthnCalls(page)).filter((c) => c.kind === 'get');
+	expect(asked).toEqual([{ kind: 'get', userVerification: 'preferred', allowed: 1 }]);
 	await page.goto('/settings/security');
 	await expect(page.getByRole('list', { name: 'Recent activity' })).toContainText(
 		'Signed in with an email link and the passkey'
@@ -125,17 +156,20 @@ test('a passkey works as the second step', async ({ browser }) => {
 	await context.close();
 });
 
-// A security key, as a YubiKey with no PIN: kept as a credential the key
-// doesn't store, so it is only ever the second step.
+// A security key, as a YubiKey with no PIN and no room for passkeys: kept
+// as a credential the key doesn't store, so it is only ever the second step.
+// The browser is told it is a key (cross-platform, the security-key hint),
+// so it asks for one rather than offering to save a passkey.
 test('a security key as the second step', async ({ browser }) => {
 	const { page, context, email } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Yuki');
+	await recordWebAuthn(context);
 	const cdp = await context.newCDPSession(page);
 	await cdp.send('WebAuthn.enable');
 	const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
 		options: {
 			protocol: 'ctap2',
 			transport: 'usb',
-			hasResidentKey: true,
+			hasResidentKey: false,
 			hasUserVerification: false,
 			automaticPresenceSimulation: true
 		}
@@ -148,6 +182,15 @@ test('a security key as the second step', async ({ browser }) => {
 	const saved = page.getByRole('dialog', { name: 'Save your recovery codes' });
 	await saved.getByText("I've saved them").click();
 	await saved.getByRole('button', { name: 'Done' }).click();
+	expect(await webauthnCalls(page)).toEqual([
+		{
+			kind: 'create',
+			hints: ['security-key'],
+			attachment: 'cross-platform',
+			residentKey: 'discouraged',
+			userVerification: 'discouraged'
+		}
+	]);
 	const section = page.getByRole('region', { name: 'Second step' });
 	await expect(section.getByRole('listitem').filter({ hasText: 'YubiKey' })).toBeVisible();
 	await expect(page.getByRole('list', { name: 'Recent activity' })).toContainText(
@@ -158,21 +201,21 @@ test('a security key as the second step', async ({ browser }) => {
 	expect(credentials.map((c) => c.isResidentCredential)).toEqual([false]);
 
 	// Signed out, the email link asks for the key.
-	await page
-		.getByRole('list', { name: 'Signed-in devices' })
-		.getByRole('listitem')
-		.filter({ hasText: 'This device' })
-		.getByRole('button', { name: 'Sign out' })
-		.click();
-	await expect(page).toHaveURL(/\/login/);
+	await signOutHere(page);
 	await page.getByLabel('Email').fill(email);
 	await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
 	await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
 	await page.goto(await linkFromEmail(email));
 	await expect(page.getByRole('heading', { name: 'Touch your security key' })).toBeVisible();
 	await axe(page);
+	// The link alone signed nobody in.
+	expect((await page.request.get('/api/v1/me')).status()).toBe(401);
 	await page.getByRole('button', { name: 'Use my security key' }).click();
 	await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
+	const asked = (await webauthnCalls(page)).filter((c) => c.kind === 'get');
+	expect(asked).toEqual([
+		{ kind: 'get', hints: ['security-key'], userVerification: 'discouraged', allowed: 1 }
+	]);
 	await page.goto('/settings/security');
 	await expect(page.getByRole('list', { name: 'Recent activity' })).toContainText(
 		'Signed in with an email link and the security key YubiKey'

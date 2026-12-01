@@ -75,12 +75,12 @@
 		}
 	}
 
-	async function withKey() {
+	async function withKey(kind: 'key' | 'passkey') {
 		if (busy) return;
 		error = '';
 		busy = true;
 		try {
-			await signedIn(await secondStepWithKey());
+			await signedIn(await secondStepWithKey(kind));
 		} catch (err) {
 			failed(err);
 		} finally {
@@ -93,7 +93,7 @@
 		code = '';
 		error = '';
 		// Chosen with a click, so the browser may ask for the key at once.
-		if (m === 'passkey' || m === 'key') void withKey();
+		if (m === 'passkey' || m === 'key') void withKey(m);
 	}
 
 	const CHOICES: Record<Method, string> = {
@@ -118,13 +118,15 @@
 			<h2 class="sub-title">Touch your security key</h2>
 			<div class="fob"><KeyFob size={92} /></div>
 			<p>Insert your key and touch it when it blinks. Your browser shows its own prompt too.</p>
-			<Button variant="primary" onclick={withKey} disabled={busy}>Use my security key</Button>
+			<Button variant="primary" onclick={() => withKey('key')} disabled={busy}
+				>Use my security key</Button
+			>
 		{:else if method === 'passkey'}
 			<p>
 				Use one of your passkeys. Your browser asks for it: your fingerprint, face or screen lock,
 				or a security key you touch.
 			</p>
-			<Button variant="primary" onclick={withKey} disabled={busy}>
+			<Button variant="primary" onclick={() => withKey('passkey')} disabled={busy}>
 				<KeyRound size={16} />Use a passkey
 			</Button>
 		{:else}

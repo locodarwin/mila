@@ -53,9 +53,14 @@ export async function signInWithPasskey(): Promise<User> {
 	);
 }
 
-/** The second step after an email link, with one of the person's passkeys or security keys. */
-export async function secondStepWithKey(): Promise<User> {
-	const ceremony = await call(api.POST('/auth/second-step/key/begin'));
+/**
+ * The second step after an email link, with one of the person's security keys
+ * (`key`: the browser is told to ask for a key) or passkeys (`passkey`).
+ */
+export async function secondStepWithKey(kind: 'key' | 'passkey'): Promise<User> {
+	const ceremony = await call(
+		api.POST('/auth/second-step/key/begin', { params: { query: { kind } } })
+	);
 	const options = ceremony.options.publicKey as PublicKeyCredentialRequestOptionsJSON;
 	const credential = await startAuthentication({ optionsJSON: options }).catch(explain);
 	return call(
@@ -65,7 +70,11 @@ export async function secondStepWithKey(): Promise<User> {
 	);
 }
 
-/** Adds a security key as a second step: one it need not keep, touched to use. */
+/**
+ * Adds a security key as a second step: one it need not keep, touched to use.
+ * The options name a cross-platform authenticator and carry the `security-key`
+ * hint, which reach `navigator.credentials.create` as they are.
+ */
 export async function registerSecurityKey(name: string) {
 	const ceremony = await call(api.POST('/me/second-step/keys/begin'));
 	const options = ceremony.options.publicKey as PublicKeyCredentialCreationOptionsJSON;

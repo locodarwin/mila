@@ -1042,7 +1042,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Starts the second step with one of the person's passkeys or security keys. */
+		/** @description Starts the second step with one of the person's passkeys or security keys. With `kind`, only their security keys (and the browser is told to ask for a key) or only their passkeys. */
 		post: operations['beginSecondStepKey'];
 		delete?: never;
 		options?: never;
@@ -9244,7 +9244,10 @@ export interface operations {
 	};
 	beginSecondStepKey: {
 		parameters: {
-			query?: never;
+			query?: {
+				/** @description Which of the person's credentials to ask for; either when left out. */
+				kind?: 'key' | 'passkey';
+			};
 			header?: never;
 			path?: never;
 			cookie?: never;

@@ -2116,7 +2116,21 @@
         ],
         "operationId": "beginSecondStepKey",
         "security": [],
-        "description": "Starts the second step with one of the person's passkeys or security keys.",
+        "description": "Starts the second step with one of the person's passkeys or security keys. With `kind`, only their security keys (and the browser is told to ask for a key) or only their passkeys.",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "Which of the person's credentials to ask for; either when left out.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "key",
+                "passkey"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "$ref": "#/components/responses/Ceremony"

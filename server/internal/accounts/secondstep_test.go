@@ -1,13 +1,17 @@
 package accounts_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"io"
 	"log/slog"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/go-webauthn/webauthn/protocol"
+	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
 
 	"github.com/locodarwin/mila/server/internal/accounts"
@@ -474,5 +478,109 @@ func TestSecondStepKeysAndPasskeys(t *testing.T) {
 		}
 		err = f.svc.DeletePasskey(ctx, owner.ID, passkey, accounts.Client{})
 		wantKind(t, err, accounts.Conflict)
+	})
+}
+
+// A security key is asked of a key: cross-platform, with the security-key
+// hint, kept off the key and with no PIN, so the browser offers the key
+// rather than saving a passkey on this device or a password manager. At
+// sign-in the key's way lists only keys, with the same hint, and the
+// passkey's only passkeys, with none.
+func TestSecurityKeyOptions(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d)
+		owner := f.setup(t).User
+
+		c, err := f.svc.BeginKeyRegistration(ctx, owner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		creation, ok := c.Options.(*protocol.CredentialCreation)
+		if !ok {
+			t.Fatalf("options = %T", c.Options)
+		}
+		sel := creation.Response.AuthenticatorSelection
+		if sel.AuthenticatorAttachment != protocol.CrossPlatform ||
+			sel.ResidentKey != protocol.ResidentKeyRequirementDiscouraged ||
+			sel.UserVerification != protocol.VerificationDiscouraged {
+			t.Errorf("authenticator selection = %+v", sel)
+		}
+		if h := creation.Response.Hints; len(h) != 1 || h[0] != protocol.PublicKeyCredentialHintSecurityKey {
+			t.Errorf("hints = %v", h)
+		}
+		// What the browser gets, as JSON.
+		raw, err := json.Marshal(c.Options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{`"hints":["security-key"]`, `"authenticatorAttachment":"cross-platform"`, `"userVerification":"discouraged"`} {
+			if !bytes.Contains(raw, []byte(want)) {
+				t.Errorf("options lack %s: %s", want, raw)
+			}
+		}
+
+		// A security key and a passkey, then an email link's second step.
+		cred := func(id string) string {
+			b, err := json.Marshal(webauthn.Credential{ID: []byte(id)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return string(b)
+		}
+		now := store.Now()
+		if err := f.st.CreateSecondStep(ctx, sqlitedb.CreateSecondStepParams{
+			ID: uuid.NewString(), UserID: owner.ID, Kind: accounts.StepKey, Name: "YubiKey", CredentialID: []byte("key-1"), Credential: cred("key-1"), Now: now,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.ExecContext(ctx, rebind(d, "INSERT INTO passkeys (id, user_id, credential_id, credential, name, created_at) VALUES (?, ?, ?, ?, ?, ?)"),
+			uuid.NewString(), owner.ID, []byte("pk-1"), cred("pk-1"), "Laptop", now); err != nil {
+			t.Fatal(err)
+		}
+		in, err := linkFor(t, f, "shawn@example.com")
+		if err != nil || in.Step == nil {
+			t.Fatalf("link: %+v, %v", in, err)
+		}
+		begin := func(kind string) protocol.PublicKeyCredentialRequestOptions {
+			t.Helper()
+			c, err := f.svc.BeginStepKey(ctx, in.Step.Token, kind)
+			if err != nil {
+				t.Fatalf("%q: %v", kind, err)
+			}
+			a, ok := c.Options.(*protocol.CredentialAssertion)
+			if !ok {
+				t.Fatalf("options = %T", c.Options)
+			}
+			return a.Response
+		}
+		allowed := func(o protocol.PublicKeyCredentialRequestOptions) string {
+			var ids []string
+			for _, c := range o.AllowedCredentials {
+				ids = append(ids, string(c.CredentialID))
+			}
+			return strings.Join(ids, ",")
+		}
+		key := begin(accounts.StepKey)
+		if allowed(key) != "key-1" || key.UserVerification != protocol.VerificationDiscouraged ||
+			len(key.Hints) != 1 || key.Hints[0] != protocol.PublicKeyCredentialHintSecurityKey {
+			t.Errorf("key: allowed %q, %+v", allowed(key), key)
+		}
+		pk := begin(accounts.StepPasskey)
+		if allowed(pk) != "pk-1" || pk.UserVerification != protocol.VerificationPreferred || len(pk.Hints) != 0 {
+			t.Errorf("passkey: allowed %q, %+v", allowed(pk), pk)
+		}
+		if either := begin(""); allowed(either) != "pk-1,key-1" || len(either.Hints) != 0 {
+			t.Errorf("either: allowed %q, %+v", allowed(either), either)
+		}
+		_, err = f.svc.BeginStepKey(ctx, in.Step.Token, "app")
+		wantKind(t, err, accounts.Invalid)
+
+		// With no passkey, the passkey's way has nothing to ask for.
+		if _, err := d.ExecContext(ctx, rebind(d, "DELETE FROM passkeys WHERE user_id = ?"), owner.ID); err != nil {
+			t.Fatal(err)
+		}
+		_, err = f.svc.BeginStepKey(ctx, in.Step.Token, accounts.StepPasskey)
+		wantKind(t, err, accounts.Invalid)
 	})
 }

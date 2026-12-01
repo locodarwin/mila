@@ -2968,6 +2968,24 @@ func (e WebhookFamily) Valid() bool {
 	}
 }
 
+// Defines values for BeginSecondStepKeyParamsKind.
+const (
+	BeginSecondStepKeyParamsKindKey     BeginSecondStepKeyParamsKind = "key"
+	BeginSecondStepKeyParamsKindPasskey BeginSecondStepKeyParamsKind = "passkey"
+)
+
+// Valid indicates whether the value is a known member of the BeginSecondStepKeyParamsKind enum.
+func (e BeginSecondStepKeyParamsKind) Valid() bool {
+	switch e {
+	case BeginSecondStepKeyParamsKindKey:
+		return true
+	case BeginSecondStepKeyParamsKindPasskey:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StartImportMultipartBodyIds.
 const (
 	Fresh StartImportMultipartBodyIds = "fresh"
@@ -7206,6 +7224,15 @@ type FinishOrgSignInJSONBody struct {
 	State string `json:"state"`
 }
 
+// BeginSecondStepKeyParams defines parameters for BeginSecondStepKey.
+type BeginSecondStepKeyParams struct {
+	// Kind Which of the person's credentials to ask for; either when left out.
+	Kind *BeginSecondStepKeyParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+}
+
+// BeginSecondStepKeyParamsKind defines parameters for BeginSecondStepKey.
+type BeginSecondStepKeyParamsKind string
+
 // StartImportMultipartBody defines parameters for StartImport.
 type StartImportMultipartBody struct {
 	File openapi_types.File           `json:"file"`
@@ -10053,7 +10080,7 @@ type ServerInterface interface {
 	FinishSecondStepWithCode(w http.ResponseWriter, r *http.Request)
 
 	// (POST /auth/second-step/key/begin)
-	BeginSecondStepKey(w http.ResponseWriter, r *http.Request)
+	BeginSecondStepKey(w http.ResponseWriter, r *http.Request, params BeginSecondStepKeyParams)
 
 	// (POST /auth/second-step/key/finish)
 	FinishSecondStepKey(w http.ResponseWriter, r *http.Request)
@@ -11448,8 +11475,27 @@ func (siw *ServerInterfaceWrapper) FinishSecondStepWithCode(w http.ResponseWrite
 // BeginSecondStepKey operation middleware
 func (siw *ServerInterfaceWrapper) BeginSecondStepKey(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params BeginSecondStepKeyParams
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.BeginSecondStepKey(w, r)
+		siw.Handler.BeginSecondStepKey(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

@@ -26,15 +26,17 @@ const (
 )
 
 // stepUser is a person with every credential that may be their second
-// step: passkeys, then security keys.
-func (s *Service) stepUser(ctx context.Context, user store.User) (waUser, error) {
-	wu, err := s.loadWAUser(ctx, user)
+// step: passkeys, then security keys. passkeys is how many of the first
+// are passkeys.
+func (s *Service) stepUser(ctx context.Context, user store.User) (wu waUser, passkeys int, err error) {
+	wu, err = s.loadWAUser(ctx, user)
 	if err != nil {
-		return wu, err
+		return wu, 0, err
 	}
+	passkeys = len(wu.creds)
 	steps, err := s.st.ListSecondSteps(ctx, user.ID)
 	if err != nil {
-		return wu, err
+		return wu, 0, err
 	}
 	for _, st := range steps {
 		if st.Kind != StepKey {
@@ -42,16 +44,19 @@ func (s *Service) stepUser(ctx context.Context, user store.User) (waUser, error)
 		}
 		var c webauthn.Credential
 		if err := json.Unmarshal([]byte(st.Credential), &c); err != nil {
-			return wu, err
+			return wu, 0, err
 		}
 		wu.creds = append(wu.creds, c)
 	}
-	return wu, nil
+	return wu, passkeys, nil
 }
 
 // BeginKeyRegistration starts adding a security key as a second step: a
-// credential the key need not keep (no resident key), user verification
-// preferred, so a key with no PIN set works by a touch.
+// credential the key need not keep (no resident key), from a key rather
+// than this device or a password manager (cross-platform, with the
+// security-key hint, which browsers that know hints follow first), and no
+// user verification asked for: a key as the second step is a touch, with
+// no PIN, after the email link.
 func (s *Service) BeginKeyRegistration(ctx context.Context, user store.User) (*Ceremony, error) {
 	if err := s.requirePasskeys(); err != nil {
 		return nil, err
@@ -63,7 +68,7 @@ func (s *Service) BeginKeyRegistration(ctx context.Context, user store.User) (*C
 	if len(steps) >= maxSecondSteps {
 		return nil, fail(Conflict, "You have %d authenticator apps and security keys, the most one account can have. Remove one first.", maxSecondSteps)
 	}
-	wu, err := s.stepUser(ctx, user)
+	wu, _, err := s.stepUser(ctx, user)
 	if err != nil {
 		return nil, err
 	}
@@ -73,9 +78,11 @@ func (s *Service) BeginKeyRegistration(ctx context.Context, user store.User) (*C
 	}
 	options, data, err := s.webauthn.BeginRegistration(wu,
 		webauthn.WithAuthenticatorSelection(protocol.AuthenticatorSelection{
-			ResidentKey:      protocol.ResidentKeyRequirementDiscouraged,
-			UserVerification: protocol.VerificationPreferred,
+			AuthenticatorAttachment: protocol.CrossPlatform,
+			ResidentKey:             protocol.ResidentKeyRequirementDiscouraged,
+			UserVerification:        protocol.VerificationDiscouraged,
 		}),
+		webauthn.WithPublicKeyCredentialHints([]protocol.PublicKeyCredentialHints{protocol.PublicKeyCredentialHintSecurityKey}),
 		webauthn.WithExclusions(exclude),
 	)
 	if err != nil {
@@ -110,7 +117,7 @@ func (s *Service) FinishKeyRegistration(ctx context.Context, user store.User, ce
 	if err != nil {
 		return SecondStep{}, nil, fail(Invalid, "The browser's answer could not be read.")
 	}
-	wu, err := s.stepUser(ctx, user)
+	wu, _, err := s.stepUser(ctx, user)
 	if err != nil {
 		return SecondStep{}, nil, err
 	}
@@ -164,8 +171,11 @@ func (s *Service) FinishKeyRegistration(ctx context.Context, user store.User, ce
 }
 
 // BeginStepKey starts the second step with a passkey or security key, at
-// the stage a step cookie names.
-func (s *Service) BeginStepKey(ctx context.Context, token string) (*Ceremony, error) {
+// the stage a step cookie names. kind narrows it to the person's security
+// keys (StepKey: the browser is told to ask for a key, with no PIN) or to
+// their passkeys (StepPasskey: the browser offers this device, a phone or a
+// password manager as it sees fit); empty allows either, as before.
+func (s *Service) BeginStepKey(ctx context.Context, token, kind string) (*Ceremony, error) {
 	if err := s.requirePasskeys(); err != nil {
 		return nil, err
 	}
@@ -173,14 +183,40 @@ func (s *Service) BeginStepKey(ctx context.Context, token string) (*Ceremony, er
 	if err != nil {
 		return nil, err
 	}
-	wu, err := s.stepUser(ctx, p.User)
+	wu, passkeys, err := s.stepUser(ctx, p.User)
 	if err != nil {
 		return nil, err
 	}
-	if len(wu.creds) == 0 {
+	creds := wu.creds
+	opts := []webauthn.LoginOption{webauthn.WithUserVerification(protocol.VerificationPreferred)}
+	switch kind {
+	case "":
+	case StepKey:
+		creds = wu.creds[passkeys:]
+		opts = []webauthn.LoginOption{
+			webauthn.WithUserVerification(protocol.VerificationDiscouraged),
+			webauthn.WithAssertionPublicKeyCredentialHints([]protocol.PublicKeyCredentialHints{protocol.PublicKeyCredentialHintSecurityKey}),
+		}
+	case StepPasskey:
+		creds = wu.creds[:passkeys]
+	default:
+		return nil, fail(Invalid, "Ask for a security key or a passkey.")
+	}
+	if len(creds) == 0 {
+		switch kind {
+		case StepKey:
+			return nil, fail(Invalid, "You have no security key for this. Use another way.")
+		case StepPasskey:
+			return nil, fail(Invalid, "You have no passkey for this. Use another way.")
+		}
 		return nil, fail(Invalid, "You have no passkey or security key for this. Use another way.")
 	}
-	options, data, err := s.webauthn.BeginLogin(wu, webauthn.WithUserVerification(protocol.VerificationPreferred))
+	allow := make([]protocol.CredentialDescriptor, len(creds))
+	for i := range creds {
+		allow[i] = creds[i].Descriptor()
+	}
+	opts = append(opts, webauthn.WithAllowedCredentials(allow))
+	options, data, err := s.webauthn.BeginLogin(wu, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -211,7 +247,7 @@ func (s *Service) FinishStepKey(ctx context.Context, token, ceremonyID string, r
 	if err != nil {
 		return nil, fail(Invalid, "The browser's answer could not be read.")
 	}
-	wu, err := s.stepUser(ctx, user)
+	wu, _, err := s.stepUser(ctx, user)
 	if err != nil {
 		return nil, err
 	}
