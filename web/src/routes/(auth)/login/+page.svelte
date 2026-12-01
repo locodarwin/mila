@@ -126,11 +126,13 @@
 			If <strong>{sentTo}</strong> has an account, a sign-in link is on its way. It works once and expires
 			in 15 minutes.
 		</p>
-		<p class="other">
-			Have an authenticator app? <button type="button" class="link" onclick={() => useApp(true)}
-				>Use its code instead</button
-			>
-		</p>
+		{#if !again}
+			<p class="other">
+				Have an authenticator app? <button type="button" class="link" onclick={() => useApp(true)}
+					>Use its code instead</button
+				>
+			</p>
+		{/if}
 		<Button variant="ghost" onclick={() => (sentTo = '')}>Use a different address</Button>
 	</div>
 {:else}
@@ -180,9 +182,12 @@
 			>
 				Email me a sign-in link
 			</Button>
-			<Button disabled={busy} onclick={() => useApp(true)}>
-				<Smartphone size={16} />Use my authenticator app
-			</Button>
+			<!-- Signing in again is for what an app's code alone can't do. -->
+			{#if !again}
+				<Button disabled={busy} onclick={() => useApp(true)}>
+					<Smartphone size={16} />Use my authenticator app
+				</Button>
+			{/if}
 		</form>
 	{/if}
 	{#if organization && canPasskey}

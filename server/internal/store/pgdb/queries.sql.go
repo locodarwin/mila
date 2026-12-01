@@ -45,6 +45,18 @@ func (q *Queries) AnonymizeUser(ctx context.Context, arg AnonymizeUserParams) er
 	return err
 }
 
+const appCodeWorked = `-- name: AppCodeWorked :exec
+UPDATE app_code_tries SET in_a_row = 0, failed = CASE WHEN failed > 0 THEN failed - 1 ELSE 0 END
+WHERE email = $1
+`
+
+// AppCodeWorked takes back the count of a try whose code worked, and starts
+// the count in a row again.
+func (q *Queries) AppCodeWorked(ctx context.Context, email string) error {
+	_, err := q.db.ExecContext(ctx, appCodeWorked, email)
+	return err
+}
+
 const automationStatusCategory = `-- name: AutomationStatusCategory :one
 SELECT category FROM statuses WHERE id = $1
 `
@@ -232,15 +244,6 @@ func (q *Queries) ClaimWeeklyReport(ctx context.Context, arg ClaimWeeklyReportPa
 		return 0, err
 	}
 	return result.RowsAffected()
-}
-
-const clearAppCodeFailuresInARow = `-- name: ClearAppCodeFailuresInARow :exec
-UPDATE second_step_failures SET app_in_a_row = 0 WHERE user_id = $1
-`
-
-func (q *Queries) ClearAppCodeFailuresInARow(ctx context.Context, userID string) error {
-	_, err := q.db.ExecContext(ctx, clearAppCodeFailuresInARow, userID)
-	return err
 }
 
 const clearNotification = `-- name: ClearNotification :exec
@@ -1262,6 +1265,21 @@ func (q *Queries) DeleteOAuthClient(ctx context.Context, id string) (int64, erro
 	return result.RowsAffected()
 }
 
+const deleteOldAppCodeTries = `-- name: DeleteOldAppCodeTries :execrows
+DELETE FROM app_code_tries WHERE since < $1
+AND (in_a_row = 0 OR NOT EXISTS (SELECT 1 FROM users WHERE users.email = app_code_tries.email))
+`
+
+// DeleteOldAppCodeTries forgets the tries of a day gone by, except an
+// account's count in a row, which only signing in another way ends.
+func (q *Queries) DeleteOldAppCodeTries(ctx context.Context, before time.Time) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteOldAppCodeTries, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteOldAppliedOps = `-- name: DeleteOldAppliedOps :execrows
 DELETE FROM applied_ops WHERE created_at < $1
 `
@@ -1852,39 +1870,6 @@ func (q *Queries) EndMagicLinks(ctx context.Context, arg EndMagicLinksParams) er
 	return err
 }
 
-const failAppCode = `-- name: FailAppCode :one
-UPDATE second_step_failures SET
-    app_failed = CASE WHEN app_since IS NULL OR app_since < $1 THEN 1 ELSE app_failed + 1 END,
-    app_since = CASE WHEN app_since IS NULL OR app_since < $1 THEN $2 ELSE app_since END,
-    app_in_a_row = app_in_a_row + 1
-WHERE user_id = $3
-RETURNING user_id, since, failed, in_a_row, app_since, app_failed, app_in_a_row
-`
-
-type FailAppCodeParams struct {
-	WindowStart sql.NullTime
-	Now         sql.NullTime
-	UserID      string
-}
-
-// FailAppCode counts a code refused when signing in with an address and an
-// authenticator app's code alone, apart from the second step's: a new day's
-// window begins when there was none, or the last began before window_start.
-func (q *Queries) FailAppCode(ctx context.Context, arg FailAppCodeParams) (SecondStepFailure, error) {
-	row := q.db.QueryRowContext(ctx, failAppCode, arg.WindowStart, arg.Now, arg.UserID)
-	var i SecondStepFailure
-	err := row.Scan(
-		&i.UserID,
-		&i.Since,
-		&i.Failed,
-		&i.InARow,
-		&i.AppSince,
-		&i.AppFailed,
-		&i.AppInARow,
-	)
-	return i, err
-}
-
 const failCopy = `-- name: FailCopy :exec
 UPDATE copies SET status = 'failed', report = $1, error = $2, finished_at = $3
 WHERE id = $4
@@ -1950,7 +1935,7 @@ UPDATE second_step_failures SET
     since = CASE WHEN since < $1 THEN $2 ELSE since END,
     in_a_row = in_a_row + 1
 WHERE user_id = $3
-RETURNING user_id, since, failed, in_a_row, app_since, app_failed, app_in_a_row
+RETURNING user_id, since, failed, in_a_row
 `
 
 type FailSecondStepParams struct {
@@ -1969,9 +1954,6 @@ func (q *Queries) FailSecondStep(ctx context.Context, arg FailSecondStepParams) 
 		&i.Since,
 		&i.Failed,
 		&i.InARow,
-		&i.AppSince,
-		&i.AppFailed,
-		&i.AppInARow,
 	)
 	return i, err
 }
@@ -2606,7 +2588,7 @@ func (q *Queries) GetSecondStepDue(ctx context.Context, userID string) (SecondSt
 }
 
 const getSecondStepFailures = `-- name: GetSecondStepFailures :one
-SELECT user_id, since, failed, in_a_row, app_since, app_failed, app_in_a_row FROM second_step_failures WHERE user_id = $1
+SELECT user_id, since, failed, in_a_row FROM second_step_failures WHERE user_id = $1
 `
 
 func (q *Queries) GetSecondStepFailures(ctx context.Context, userID string) (SecondStepFailure, error) {
@@ -2617,22 +2599,24 @@ func (q *Queries) GetSecondStepFailures(ctx context.Context, userID string) (Sec
 		&i.Since,
 		&i.Failed,
 		&i.InARow,
-		&i.AppSince,
-		&i.AppFailed,
-		&i.AppInARow,
 	)
 	return i, err
 }
 
 const getSecondStepReset = `-- name: GetSecondStepReset :one
-SELECT reset_at FROM second_step_resets WHERE user_id = $1
+SELECT reset_at, ends_at FROM second_step_resets WHERE user_id = $1
 `
 
-func (q *Queries) GetSecondStepReset(ctx context.Context, userID string) (time.Time, error) {
+type GetSecondStepResetRow struct {
+	ResetAt time.Time
+	EndsAt  sql.NullTime
+}
+
+func (q *Queries) GetSecondStepReset(ctx context.Context, userID string) (GetSecondStepResetRow, error) {
 	row := q.db.QueryRowContext(ctx, getSecondStepReset, userID)
-	var reset_at time.Time
-	err := row.Scan(&reset_at)
-	return reset_at, err
+	var i GetSecondStepResetRow
+	err := row.Scan(&i.ResetAt, &i.EndsAt)
+	return i, err
 }
 
 const getSignInStep = `-- name: GetSignInStep :one
@@ -6802,6 +6786,17 @@ func (q *Queries) RenameWorkspace(ctx context.Context, arg RenameWorkspaceParams
 	return err
 }
 
+const reopenAppCode = `-- name: ReopenAppCode :exec
+UPDATE app_code_tries SET in_a_row = 0 WHERE email = $1 AND in_a_row > 0
+`
+
+// ReopenAppCode starts the count in a row again for an address whose
+// person signed in another way, opening sign-in by app code if it closed.
+func (q *Queries) ReopenAppCode(ctx context.Context, email string) error {
+	_, err := q.db.ExecContext(ctx, reopenAppCode, email)
+	return err
+}
+
 const replaceInstanceSetting = `-- name: ReplaceInstanceSetting :execrows
 UPDATE instance_setting SET value = $1, updated_at = $2
 WHERE key = $3 AND value = $4
@@ -7290,17 +7285,18 @@ func (q *Queries) SetPushSubscriptionWarned(ctx context.Context, arg SetPushSubs
 }
 
 const setSecondStepReset = `-- name: SetSecondStepReset :exec
-INSERT INTO second_step_resets (user_id, reset_at) VALUES ($1, $2)
-ON CONFLICT (user_id) DO UPDATE SET reset_at = excluded.reset_at
+INSERT INTO second_step_resets (user_id, reset_at, ends_at) VALUES ($1, $2, $3)
+ON CONFLICT (user_id) DO UPDATE SET reset_at = excluded.reset_at, ends_at = excluded.ends_at
 `
 
 type SetSecondStepResetParams struct {
 	UserID  string
 	ResetAt time.Time
+	EndsAt  sql.NullTime
 }
 
 func (q *Queries) SetSecondStepReset(ctx context.Context, arg SetSecondStepResetParams) error {
-	_, err := q.db.ExecContext(ctx, setSecondStepReset, arg.UserID, arg.ResetAt)
+	_, err := q.db.ExecContext(ctx, setSecondStepReset, arg.UserID, arg.ResetAt, arg.EndsAt)
 	return err
 }
 
@@ -7392,6 +7388,23 @@ type ShowWorkspaceParams struct {
 // Brings an imported workspace into sight once it is complete.
 func (q *Queries) ShowWorkspace(ctx context.Context, arg ShowWorkspaceParams) error {
 	_, err := q.db.ExecContext(ctx, showWorkspace, arg.Now, arg.ID)
+	return err
+}
+
+const startAppCodeTries = `-- name: StartAppCodeTries :exec
+INSERT INTO app_code_tries (email, since) VALUES ($1, $2)
+ON CONFLICT (email) DO NOTHING
+`
+
+type StartAppCodeTriesParams struct {
+	Email string
+	Now   time.Time
+}
+
+// StartAppCodeTries makes an address's count of tries at signing in with
+// an authenticator app's code, unless it has one.
+func (q *Queries) StartAppCodeTries(ctx context.Context, arg StartAppCodeTriesParams) error {
+	_, err := q.db.ExecContext(ctx, startAppCodeTries, arg.Email, arg.Now)
 	return err
 }
 
@@ -7694,6 +7707,36 @@ type TrimWebhookDeliveriesParams struct {
 func (q *Queries) TrimWebhookDeliveries(ctx context.Context, arg TrimWebhookDeliveriesParams) error {
 	_, err := q.db.ExecContext(ctx, trimWebhookDeliveries, arg.Webhook, arg.MaxRows)
 	return err
+}
+
+const tryAppCode = `-- name: TryAppCode :one
+UPDATE app_code_tries SET
+    failed = CASE WHEN since < $1 THEN 1 ELSE failed + 1 END,
+    since = CASE WHEN since < $1 THEN $2 ELSE since END,
+    in_a_row = in_a_row + 1
+WHERE email = $3
+RETURNING failed, in_a_row
+`
+
+type TryAppCodeParams struct {
+	WindowStart time.Time
+	Now         time.Time
+	Email       string
+}
+
+type TryAppCodeRow struct {
+	Failed int64
+	InARow int64
+}
+
+// TryAppCode counts a try, before its code is checked, and says the counts
+// with it: one statement, so tries made at once each get a count of their
+// own. A new day's window begins when the last began before window_start.
+func (q *Queries) TryAppCode(ctx context.Context, arg TryAppCodeParams) (TryAppCodeRow, error) {
+	row := q.db.QueryRowContext(ctx, tryAppCode, arg.WindowStart, arg.Now, arg.Email)
+	var i TryAppCodeRow
+	err := row.Scan(&i.Failed, &i.InARow)
+	return i, err
 }
 
 const trySignInStep = `-- name: TrySignInStep :one

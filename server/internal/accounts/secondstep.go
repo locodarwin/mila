@@ -232,18 +232,24 @@ func (s *Service) resetDays(ctx context.Context, q store.Queries, user store.Use
 }
 
 // openReset says when someone's second step was last reset, and whether
-// that reset is still open: made within resetDays. After that it is as if
+// that reset is still open: before the end it was given when made (the
+// rule's days then, or resetDays now for a reset made before ends were
+// kept). After that it is as if
 // there had been none, so their passkeys from before count again and an
 // email link no longer lets them set one up: someone reading their mailbox
 // later can't add their own. A second step or passkey set up since ends a
 // reset at once (the record goes).
 func (s *Service) openReset(ctx context.Context, q store.Queries, userID string) (time.Time, bool, error) {
-	at, err := q.GetSecondStepReset(ctx, userID)
+	row, err := q.GetSecondStepReset(ctx, userID)
+	at := row.ResetAt
 	if errors.Is(err, sql.ErrNoRows) {
 		return at, false, nil
 	}
 	if err != nil {
 		return at, false, err
+	}
+	if row.EndsAt.Valid {
+		return at, store.Now().Before(row.EndsAt.Time), nil
 	}
 	user, err := q.GetUser(ctx, userID)
 	if err != nil {

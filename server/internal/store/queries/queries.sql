@@ -304,11 +304,11 @@ DELETE FROM second_step_due;
 DELETE FROM second_step_due WHERE user_id = sqlc.arg(user_id);
 
 -- name: GetSecondStepReset :one
-SELECT reset_at FROM second_step_resets WHERE user_id = sqlc.arg(user_id);
+SELECT reset_at, ends_at FROM second_step_resets WHERE user_id = sqlc.arg(user_id);
 
 -- name: SetSecondStepReset :exec
-INSERT INTO second_step_resets (user_id, reset_at) VALUES (sqlc.arg(user_id), sqlc.arg(reset_at))
-ON CONFLICT (user_id) DO UPDATE SET reset_at = excluded.reset_at;
+INSERT INTO second_step_resets (user_id, reset_at, ends_at) VALUES (sqlc.arg(user_id), sqlc.arg(reset_at), sqlc.arg(ends_at))
+ON CONFLICT (user_id) DO UPDATE SET reset_at = excluded.reset_at, ends_at = excluded.ends_at;
 
 -- name: DeleteUserSecondStepReset :exec
 DELETE FROM second_step_resets WHERE user_id = sqlc.arg(user_id);
@@ -333,19 +333,39 @@ RETURNING *;
 -- name: ClearSecondStepFailuresInARow :exec
 UPDATE second_step_failures SET in_a_row = 0 WHERE user_id = sqlc.arg(user_id);
 
--- FailAppCode counts a code refused when signing in with an address and an
--- authenticator app's code alone, apart from the second step's: a new day's
--- window begins when there was none, or the last began before window_start.
--- name: FailAppCode :one
-UPDATE second_step_failures SET
-    app_failed = CASE WHEN app_since IS NULL OR app_since < sqlc.arg(window_start) THEN 1 ELSE app_failed + 1 END,
-    app_since = CASE WHEN app_since IS NULL OR app_since < sqlc.arg(window_start) THEN sqlc.arg(now) ELSE app_since END,
-    app_in_a_row = app_in_a_row + 1
-WHERE user_id = sqlc.arg(user_id)
-RETURNING *;
+-- StartAppCodeTries makes an address's count of tries at signing in with
+-- an authenticator app's code, unless it has one.
+-- name: StartAppCodeTries :exec
+INSERT INTO app_code_tries (email, since) VALUES (sqlc.arg(email), sqlc.arg(now))
+ON CONFLICT (email) DO NOTHING;
 
--- name: ClearAppCodeFailuresInARow :exec
-UPDATE second_step_failures SET app_in_a_row = 0 WHERE user_id = sqlc.arg(user_id);
+-- TryAppCode counts a try, before its code is checked, and says the counts
+-- with it: one statement, so tries made at once each get a count of their
+-- own. A new day's window begins when the last began before window_start.
+-- name: TryAppCode :one
+UPDATE app_code_tries SET
+    failed = CASE WHEN since < sqlc.arg(window_start) THEN 1 ELSE failed + 1 END,
+    since = CASE WHEN since < sqlc.arg(window_start) THEN sqlc.arg(now) ELSE since END,
+    in_a_row = in_a_row + 1
+WHERE email = sqlc.arg(email)
+RETURNING failed, in_a_row;
+
+-- AppCodeWorked takes back the count of a try whose code worked, and starts
+-- the count in a row again.
+-- name: AppCodeWorked :exec
+UPDATE app_code_tries SET in_a_row = 0, failed = CASE WHEN failed > 0 THEN failed - 1 ELSE 0 END
+WHERE email = sqlc.arg(email);
+
+-- ReopenAppCode starts the count in a row again for an address whose
+-- person signed in another way, opening sign-in by app code if it closed.
+-- name: ReopenAppCode :exec
+UPDATE app_code_tries SET in_a_row = 0 WHERE email = sqlc.arg(email) AND in_a_row > 0;
+
+-- DeleteOldAppCodeTries forgets the tries of a day gone by, except an
+-- account's count in a row, which only signing in another way ends.
+-- name: DeleteOldAppCodeTries :execrows
+DELETE FROM app_code_tries WHERE since < sqlc.arg(before)
+AND (in_a_row = 0 OR NOT EXISTS (SELECT 1 FROM users WHERE users.email = app_code_tries.email));
 
 -- name: DeleteUserSecondStepFailures :exec
 DELETE FROM second_step_failures WHERE user_id = sqlc.arg(user_id);

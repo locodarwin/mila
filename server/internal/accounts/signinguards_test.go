@@ -567,10 +567,15 @@ func TestAResetEndsAfterItsDays(t *testing.T) {
 		}
 		exec("INSERT INTO passkeys (id, user_id, credential_id, credential, name, created_at) VALUES (?, ?, ?, ?, ?, ?)",
 			uuid.NewString(), owner.ID, []byte("lost"), "{}", "Lost phone", time.Now().Add(-30*24*time.Hour).UTC())
+		// resetAgo moves the reset back, with the end it was given.
 		resetAgo := func(days float64) {
 			t.Helper()
-			exec("UPDATE second_step_resets SET reset_at = ? WHERE user_id = ?",
-				time.Now().Add(-time.Duration(days*24*float64(time.Hour))).UTC(), owner.ID)
+			var at, ends time.Time
+			if err := d.QueryRowContext(ctx, rebind(d, "SELECT reset_at, ends_at FROM second_step_resets WHERE user_id = ?"), owner.ID).Scan(&at, &ends); err != nil {
+				t.Fatal(err)
+			}
+			moved := time.Now().Add(-time.Duration(days * 24 * float64(time.Hour))).UTC()
+			exec("UPDATE second_step_resets SET reset_at = ?, ends_at = ? WHERE user_id = ?", moved, moved.Add(ends.Sub(at)), owner.ID)
 		}
 		open := func(want bool, when string) {
 			t.Helper()
@@ -617,6 +622,66 @@ func TestAResetEndsAfterItsDays(t *testing.T) {
 		if err != nil || len(people) != 1 || people[0].DueAt != nil || people[0].PastDue {
 			t.Fatalf("people = %+v, %v", people, err)
 		}
+	})
+}
+
+// A reset's end is fixed when it is made: changing the rule afterward
+// neither opens a reset that ended nor makes one longer.
+func TestAResetKeepsItsEnd(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d)
+		owner := f.setup(t).User
+		if _, err := d.ExecContext(ctx, rebind(d, "INSERT INTO passkeys (id, user_id, credential_id, credential, name, created_at) VALUES (?, ?, ?, ?, ?, ?)"),
+			uuid.NewString(), owner.ID, []byte("lost"), "{}", "Lost phone", time.Now().Add(-30*24*time.Hour).UTC()); err != nil {
+			t.Fatal(err)
+		}
+		rule := func(who string, days int) {
+			t.Helper()
+			if _, err := f.svc.SetSecondStepRule(ctx, owner.ID, accounts.SecondStepRule{Who: who, Days: days}, accounts.Client{}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		resetAgo := func(days int) {
+			t.Helper()
+			var at, ends time.Time
+			if err := d.QueryRowContext(ctx, rebind(d, "SELECT reset_at, ends_at FROM second_step_resets WHERE user_id = ?"), owner.ID).Scan(&at, &ends); err != nil {
+				t.Fatal(err)
+			}
+			moved := time.Now().Add(-time.Duration(days) * 24 * time.Hour).UTC()
+			if _, err := d.ExecContext(ctx, rebind(d, "UPDATE second_step_resets SET reset_at = ?, ends_at = ? WHERE user_id = ?"), moved, moved.Add(ends.Sub(at)), owner.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		open := func(want bool, when string) {
+			t.Helper()
+			if got, err := f.svc.ResetOpen(ctx, owner.ID); err != nil || got != want {
+				t.Fatalf("%s: open = %v, %v; want %v", when, got, err, want)
+			}
+		}
+
+		// Reset under a rule of 3 days, which ended.
+		rule(accounts.RequireAdmins, 3)
+		if _, _, err := f.svc.ResetSecondStepByEmail(ctx, owner.Email, false); err != nil {
+			t.Fatal(err)
+		}
+		resetAgo(4)
+		open(false, "4 days after a reset of 3")
+		rule(accounts.RequireNobody, accounts.DefaultSecondStepDays)
+		open(false, "with the rule turned off, which gives 14")
+		rule(accounts.RequireEveryone, 30)
+		open(false, "with a rule of 30 days")
+
+		// Reset under a rule of 30 days: a rule of 3 doesn't end it early.
+		if _, _, err := f.svc.ResetSecondStepByEmail(ctx, owner.Email, false); err != nil {
+			t.Fatal(err)
+		}
+		resetAgo(5)
+		open(true, "5 days after a reset of 30")
+		rule(accounts.RequireAdmins, 3)
+		open(true, "with a rule of 3 days")
+		resetAgo(31)
+		open(false, "31 days after")
 	})
 }
 

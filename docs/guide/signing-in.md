@@ -76,7 +76,9 @@ Once you have an authenticator app, you can sign in without an email link. On th
 
 Any of your apps works, and each code works once, here or after an email link. Recovery codes don't work here; use them after an email link. If you have just asked for a link, Check your email offers Use its code instead, and the code page has Email me a sign-in link instead.
 
-A code that doesn't work gets the same answer whether or not the address has an account or an app, so the page tells nobody who is on your Mila. After a few wrong codes it asks you to wait, and it refuses more than 30 a day for your account this way. After 5 wrong in a row, Mila emails you. None of that stops the email link or your passkeys, which still sign you in.
+Signing in with only the code doesn't let you change your email address, how you sign in, or your tokens: sign in with the email link or a passkey for that (see [Signing in again for sensitive changes](#signing-in-again-for-sensitive-changes)).
+
+A code that doesn't work gets the same answer whether or not the address has an account or an app, so the page tells nobody who is on your Mila. After 5 wrong codes in a row, Mila pauses signing in this way, emails you, and notes it in Recent activity; until you sign in once with an email link (and your second step), a passkey or your organization's button, even the right code gets the same answer. It also refuses more than 30 wrong codes a day this way. None of that stops the email link or your passkeys.
 
 ### If you lose your phone
 
@@ -145,7 +147,7 @@ Some actions need a sign-in from the last 10 minutes:
 - signing in the [desktop app](desktop-app.md)
 - making someone an instance admin
 
-If your account has a passkey, that sign-in must have been with a passkey, your organization's button, your authenticator app's code, or an email link and your second step.
+If your account has a passkey, that sign-in must have been with a passkey, your organization's button, or an email link and your second step. A sign-in with only your authenticator app's code never counts here, passkey or not: sign in again with the email link or a passkey.
 
 If you were signed in longer ago, Mila refuses and says why. The message offers Sign in again, which brings you back to where you were. Making someone an instance admin shows the message without that button: sign in again, then come back to Settings, Admin.
 

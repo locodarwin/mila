@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"context"
 	"crypto/hmac"
 	"crypto/sha1" //nolint:gosec // RFC 6238
 	"encoding/base32"
@@ -11,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/locodarwin/mila/server/internal/db"
 	"github.com/locodarwin/mila/server/internal/dbtest"
 )
 
@@ -124,12 +122,13 @@ func TestSignInWithAppCodeOverHTTP(t *testing.T) {
 	s.setup(t, owner)
 	_, setup := owner.do("POST", "/me/second-step/apps", nil)
 	secret := setup["secret"].(string)
-	if resp, _ := owner.do("POST", "/me/second-step/apps/"+setup["setupId"].(string), map[string]string{
+	resp, added := owner.do("POST", "/me/second-step/apps/"+setup["setupId"].(string), map[string]string{
 		"code": appCode(t, secret, time.Now()), "name": "Phone",
-	}); resp.StatusCode != 200 {
+	})
+	if resp.StatusCode != 200 {
 		t.Fatalf("finish = %d", resp.StatusCode)
 	}
-	_, me := owner.do("GET", "/me", nil)
+	recovery := added["recoveryCodes"].([]any)
 	sent := s.mail.lastText()
 
 	laptop := s.browser(t)
@@ -164,33 +163,58 @@ func TestSignInWithAppCodeOverHTTP(t *testing.T) {
 		t.Errorf("logged as %v", ev)
 	}
 
-	// A passkey on the account doesn't outrank it.
-	exec := func(sqlite, postgres string, args ...any) {
-		t.Helper()
-		q := sqlite
-		if d.Dialect == db.Postgres {
-			q = postgres
+	// One code is all it took, so it never counts as a recent sign-in for
+	// what changes how the account signs in, its address or its tokens,
+	// with a passkey on the account or not. A fresh email link, with its
+	// second step, does.
+	_, list = owner.doList("GET", "/workspaces")
+	ws := "/workspaces/" + list[0]["id"].(string)
+	guarded := []struct {
+		method, path string
+		body         any
+	}{
+		{"POST", "/me/email", map[string]string{"email": "new@example.com"}},
+		{"POST", "/me/delete", map[string]string{"email": "not-mine@example.com"}},
+		{"POST", "/me/passkeys/begin", nil},
+		{"POST", "/me/passkeys/finish", map[string]any{}},
+		{"DELETE", "/me/passkeys/none", nil},
+		{"POST", "/me/second-step/apps", nil},
+		{"POST", "/me/second-step/apps/none", map[string]string{"code": "123456"}},
+		{"POST", "/me/second-step/keys/begin", map[string]any{}},
+		{"POST", "/me/second-step/keys/finish", map[string]any{}},
+		{"DELETE", "/me/second-step/steps/none", nil},
+		{"POST", "/me/second-step/recovery-codes", nil},
+		{"POST", "/me/tokens", map[string]any{"name": ""}},
+		{"POST", "/auth/desktop/code", map[string]string{"challenge": "x"}},
+		{"POST", ws + "/calendar-feeds", map[string]any{}},
+		{"POST", ws + "/email-to-task/addresses", map[string]any{}},
+		{"POST", ws + "/email-to-task/addresses/none/replace", nil},
+		{"POST", ws + "/webhooks", map[string]any{"url": ""}},
+		{"POST", ws + "/webhooks/none/secret", nil},
+		{"PATCH", "/admin/users/none", map[string]any{"isInstanceAdmin": true}},
+		{"PUT", "/admin/second-step", map[string]any{"who": "bogus", "days": 0}},
+		{"POST", "/admin/users/none/second-step/reset", nil},
+		{"PUT", "/admin/sign-in/organization", map[string]any{}},
+		{"POST", "/admin/sign-in/organization/try", map[string]any{}},
+	}
+	for _, g := range guarded {
+		if resp, body := laptop.do(g.method, g.path, g.body); resp.StatusCode != 403 || body["error"] != "sign_in_again" ||
+			!strings.Contains(fmt.Sprint(body["message"]), "a code from your authenticator app alone isn't enough") {
+			t.Errorf("%s %s after a code alone = %d %v", g.method, g.path, resp.StatusCode, body)
 		}
-		if _, err := d.ExecContext(context.Background(), q, args...); err != nil {
-			t.Fatal(err)
+	}
+	if resp, _ := laptop.do("POST", "/auth/magic-link", map[string]string{"email": "shawn@example.com"}); resp.StatusCode != 204 {
+		t.Fatalf("magic link = %d", resp.StatusCode)
+	}
+	if resp, _ := laptop.do("POST", "/auth/magic-link/verify", map[string]string{"token": s.mail.token(t)}); resp.StatusCode != 202 {
+		t.Fatalf("verify = %d", resp.StatusCode)
+	}
+	if resp, body := laptop.do("POST", "/auth/second-step/recovery", map[string]string{"code": recovery[0].(string)}); resp.StatusCode != 200 {
+		t.Fatalf("second step = %d %v", resp.StatusCode, body)
+	}
+	for _, g := range guarded {
+		if resp, body := laptop.do(g.method, g.path, g.body); body["error"] == "sign_in_again" {
+			t.Errorf("%s %s after an email link and its step = %d %v", g.method, g.path, resp.StatusCode, body)
 		}
-	}
-	exec("INSERT INTO passkeys (id, user_id, credential_id, credential, name, created_at) VALUES ('pk', ?, ?, '{}', 'Phone', ?)",
-		"INSERT INTO passkeys (id, user_id, credential_id, credential, name, created_at) VALUES ('pk', $1, $2, '{}', 'Phone', $3)",
-		me["id"], []byte{1, 2, 3}, time.Now().UTC())
-	if resp, body := laptop.do("POST", "/me/second-step/recovery-codes", nil); resp.StatusCode != 200 {
-		t.Errorf("new recovery codes (recent, for setup) = %d %v", resp.StatusCode, body)
-	}
-	if resp, body := laptop.do("POST", "/me/email", map[string]string{"email": "new@example.com"}); resp.StatusCode != 204 {
-		t.Errorf("email change (recent) = %d %v", resp.StatusCode, body)
-	}
-	// The owner's own session, by setup, is no match for the passkey.
-	if resp, body := owner.do("POST", "/me/email", map[string]string{"email": "new@example.com"}); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
-		t.Errorf("email change from the setup's session = %d %v", resp.StatusCode, body)
-	}
-	// Like any sign-in, it stops being recent after 10 minutes.
-	exec("UPDATE sessions SET created_at = ? WHERE method = 'totp'", "UPDATE sessions SET created_at = $1 WHERE method = 'totp'", time.Now().Add(-11*time.Minute).UTC())
-	if resp, body := laptop.do("POST", "/me/email", map[string]string{"email": "new@example.com"}); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
-		t.Errorf("email change 11 minutes on = %d %v", resp.StatusCode, body)
 	}
 }

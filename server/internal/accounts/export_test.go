@@ -24,5 +24,9 @@ func TOTPMatch(secret, code string, now time.Time) int64 { return totpMatch(secr
 // StepTried runs f once each try at the second step is counted.
 func (s *Service) StepTried(f func()) { s.stepTried = f }
 
+// AppCodeTried runs f for each try at signing in with an app's code that
+// its counts leave open.
+func (s *Service) AppCodeTried(f func()) { s.appCodeTried = f }
+
 // StepTries lifts the limit on codes per person, for tests that try many.
 func (s *Service) StepTries(perHour, burst int) { s.stepTries = ratelimit.NewPerHour(perHour, burst) }

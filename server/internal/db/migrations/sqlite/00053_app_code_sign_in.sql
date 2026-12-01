@@ -1,15 +1,28 @@
 -- +goose Up
 -- Signing in with an address and an authenticator app's code, no email
--- sent (MS04). Column order and types match the Postgres migration. Codes
--- refused there are counted apart from the second step's: anyone may try
--- an address there, and running out of tries must not close the email
--- link's second step to its owner. app_failed is those in the day since
--- app_since, app_in_a_row those since the last that worked.
-ALTER TABLE second_step_failures ADD COLUMN app_since TIMESTAMP;
-ALTER TABLE second_step_failures ADD COLUMN app_failed BIGINT NOT NULL DEFAULT 0;
-ALTER TABLE second_step_failures ADD COLUMN app_in_a_row BIGINT NOT NULL DEFAULT 0;
+-- sent, and a reset's end (MS04). Column order and types match the
+-- Postgres migration.
+
+-- Codes tried at sign-in with an app's code, by the address typed, with or
+-- without an account there, so every address is answered with the same
+-- work. Each try is counted before its code is checked, and a code that
+-- works takes its count back: failed is those in the day since since, at
+-- most 30, and in_a_row those since the last that worked. Five in a row
+-- close this way for the address until its person signs in by email link,
+-- passkey or the organization's button. Apart from the second step's count,
+-- so a stranger running out of tries here never closes the email link.
+CREATE TABLE app_code_tries (
+    email    TEXT PRIMARY KEY,
+    since    TIMESTAMP NOT NULL,
+    failed   BIGINT NOT NULL DEFAULT 0,
+    in_a_row BIGINT NOT NULL DEFAULT 0
+);
+
+-- When a reset ends, fixed as it is made: the days to set one up if this
+-- Mila required a second step of the person then, otherwise 14. Empty for
+-- a reset made before, which still ends by the rule as it stands.
+ALTER TABLE second_step_resets ADD COLUMN ends_at TIMESTAMP;
 
 -- +goose Down
-ALTER TABLE second_step_failures DROP COLUMN app_in_a_row;
-ALTER TABLE second_step_failures DROP COLUMN app_failed;
-ALTER TABLE second_step_failures DROP COLUMN app_since;
+ALTER TABLE second_step_resets DROP COLUMN ends_at;
+DROP TABLE app_code_tries;

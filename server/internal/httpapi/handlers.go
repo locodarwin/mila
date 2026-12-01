@@ -672,8 +672,10 @@ const recentSignIn = 10 * time.Minute
 // requireRecentSignIn refuses, with the code sign_in_again, a session
 // signed in longer ago than recentSignIn, and for an account with a
 // passkey, one not signed in with a passkey: an email link is no proof
-// against someone who can read the mailbox for a moment. The app offers
-// to sign in again.
+// against someone who can read the mailbox for a moment. A sign-in with an
+// authenticator app's code alone never counts: one code, which can be
+// phished, mustn't be enough to change how the account signs in. The app
+// offers to sign in again.
 func (h *handlers) requireRecentSignIn(w http.ResponseWriter, r *http.Request, a *accounts.Authenticated) bool {
 	return h.requireRecent(w, r, a, false)
 }
@@ -689,16 +691,20 @@ func (h *handlers) requireRecentForSetup(w http.ResponseWriter, r *http.Request,
 // strongSignIn are the ways of signing in that a passkey on the account
 // doesn't outrank.
 var strongSignIn = map[string]bool{
-	accounts.MethodPasskey: true, accounts.MethodSecondStep: true, accounts.MethodAppCode: true, accounts.MethodOrganization: true,
+	accounts.MethodPasskey: true, accounts.MethodSecondStep: true, accounts.MethodOrganization: true,
 }
 
 func (h *handlers) requireRecent(w http.ResponseWriter, r *http.Request, a *accounts.Authenticated, setup bool) bool {
 	if h.local {
 		return true // Nobody signs in here: the computer is the door.
 	}
+	if a.Session.Method == accounts.MethodAppCode {
+		writeError(w, http.StatusForbidden, "sign_in_again",
+			"For your account's safety, this needs a sign-in with an email link or a passkey from the last 10 minutes: a code from your authenticator app alone isn't enough. Sign in again with one of those, then try once more.")
+		return false
+	}
 	recent := time.Since(a.Session.CreatedAt) <= recentSignIn
 	// An email link and then a second step is as strong as a passkey; so is
-	// an authenticator app's code alone, which never touched the mailbox, and
 	// the organization's provider, which is no mailbox and whose own sign-in
 	// policy stands for a second step.
 	if recent && !strongSignIn[a.Session.Method] {

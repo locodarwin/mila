@@ -77,9 +77,9 @@ type Config struct {
 	BaseURL string // public URL, no trailing slash
 	Origin  string // scheme and host of BaseURL
 	RPID    string // WebAuthn relying party: BaseURL's hostname
-	// SignInMailAfter sends sign-in links, and counts codes refused at
-	// sign-in with an authenticator app, after answering, as the server
-	// does: how long the answer takes then says nothing about whether the
+	// SignInMailAfter sends sign-in links, and notes and emails that wrong
+	// codes paused signing in with an authenticator app, after answering,
+	// as the server does: how long the answer takes then says nothing about whether the
 	// address has an account, nor does a mail server that fails. Tests
 	// leave it off to read the mail at once.
 	SignInMailAfter bool
@@ -162,6 +162,9 @@ type Service struct {
 	// stepTried, when set, runs once a try at the second step is counted:
 	// for tests that race two tries on one stage.
 	stepTried func()
+	// appCodeTried, when set, runs for each try at signing in with an app's
+	// code that its counts leave open: for tests that race tries.
+	appCodeTried func()
 }
 
 // SetEvents connects a listener for account changes.

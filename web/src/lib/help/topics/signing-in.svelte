@@ -70,10 +70,14 @@
 	Check your email offers Use its code instead.
 </p>
 <p>
+	Signing in with only the code doesn't let you change your email address, how you sign in, or your
+	tokens. For that, sign in with an email link or a passkey.
+</p>
+<p>
 	If a code doesn't work, Mila only says so: it never says whether an address has an account or an
-	app. After a few wrong codes it asks you to wait, and it refuses more than 30 a day for your
-	account this way. After 5 wrong in a row it emails you. None of that stops the email link or your
-	passkeys, which still sign you in.
+	app. After 5 wrong codes in a row, Mila pauses signing in this way and emails you. Sign in once
+	with an email link or a passkey to start it again. It also refuses more than 30 wrong codes a day
+	this way. None of that stops the email link or your passkeys.
 </p>
 
 <h2 id="recovery" tabindex="-1">Recovery codes</h2>

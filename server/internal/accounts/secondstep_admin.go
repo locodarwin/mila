@@ -314,7 +314,14 @@ func (s *Service) resetSecondStep(ctx context.Context, q store.Queries, target s
 	if err := q.RestartSecondStepDue(ctx, sqlitedb.RestartSecondStepDueParams{UserID: target.ID, Since: now}); err != nil {
 		return 0, err
 	}
-	if err := q.SetSecondStepReset(ctx, sqlitedb.SetSecondStepResetParams{UserID: target.ID, ResetAt: now}); err != nil {
+	// Its end is fixed now, so a later change of the rule neither opens it
+	// again nor makes it longer or shorter.
+	days, err := s.resetDays(ctx, q, target)
+	if err != nil {
+		return 0, err
+	}
+	ends := sql.NullTime{Time: now.Add(time.Duration(days) * 24 * time.Hour), Valid: true}
+	if err := q.SetSecondStepReset(ctx, sqlitedb.SetSecondStepResetParams{UserID: target.ID, ResetAt: now, EndsAt: ends}); err != nil {
 		return 0, err
 	}
 	for _, st := range steps {

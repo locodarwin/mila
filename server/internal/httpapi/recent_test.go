@@ -201,13 +201,13 @@ func TestAResetLetsAnEmailLinkSetUp(t *testing.T) {
 			}
 		}
 		// Only for its days: 14, where no second step is required.
-		exec("UPDATE second_step_resets SET reset_at = ?", time.Now().Add(-15*24*time.Hour).UTC())
+		exec("UPDATE second_step_resets SET reset_at = ?, ends_at = ?", time.Now().Add(-15*24*time.Hour).UTC(), time.Now().Add(-24*time.Hour).UTC())
 		for _, c := range setup {
 			if resp, body := owner.do(c.method, c.path, nil); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
 				t.Errorf("15 days after a reset, %s = %d %v", c.path, resp.StatusCode, body)
 			}
 		}
-		exec("UPDATE second_step_resets SET reset_at = ?", time.Now().Add(-13*24*time.Hour).UTC())
+		exec("UPDATE second_step_resets SET reset_at = ?, ends_at = ?", time.Now().Add(-13*24*time.Hour).UTC(), time.Now().Add(24*time.Hour).UTC())
 		if resp, body := owner.do("DELETE", "/me/passkeys/pk", nil); resp.StatusCode != 204 {
 			t.Fatalf("removing the lost phone's passkey = %d %v", resp.StatusCode, body)
 		}

@@ -145,11 +145,17 @@ export interface paths {
 		/**
 		 * @description Signs in with an email address and a code from one of the person's
 		 *     authenticator apps, with no email sent. Recovery codes aren't taken
-		 *     here. A wrong code, an address with no account and an account with
-		 *     no authenticator app all get the same 400, and so does an account
-		 *     past its 30 refused codes a day; each code works once. Each address
-		 *     takes a few codes at once, then one every five minutes (429 past
-		 *     that). An address at the
+		 *     here, and the session never counts as a recent sign-in for what
+		 *     answers sign_in_again: that wants an email link (with its second
+		 *     step), a passkey or the organization's button. A wrong code, a code
+		 *     used already, an address with no account and an account with no
+		 *     authenticator app all get the same 400. Five wrong codes in a row
+		 *     close this way for the address, with the same 400 even for the
+		 *     right code, until its person signs in by email link, passkey or the
+		 *     organization's button; they are emailed, and it goes in their
+		 *     security log as app_code_paused. 30 wrong codes a day close it until
+		 *     the day is over. Each address also takes a few codes at once, then
+		 *     one every five minutes (429 past that). An address at the
 		 *     organization's domains, while signing in with it is on, gets 403
 		 *     with the code use_organization.
 		 */
@@ -5380,7 +5386,8 @@ export interface components {
 			| 'second_step_reset'
 			| 'reset_second_step_of'
 			| 'second_step_rule'
-			| 'org_sign_in_changed';
+			| 'org_sign_in_changed'
+			| 'app_code_paused';
 		SecurityEvent: {
 			id: string;
 			kind: components['schemas']['SecurityEventKind'];
@@ -5388,7 +5395,7 @@ export interface components {
 			method: string;
 			/** @description A sign-in from a browser this account had not signed in from before. */
 			newDevice: boolean;
-			/** @description The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). */
+			/** @description The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). */
 			detail: string;
 			/** @description The address the request came from. */
 			ip: string;

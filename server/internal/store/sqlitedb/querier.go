@@ -13,6 +13,9 @@ import (
 type Querier interface {
 	AcceptInvite(ctx context.Context, arg AcceptInviteParams) (int64, error)
 	AnonymizeUser(ctx context.Context, arg AnonymizeUserParams) error
+	// AppCodeWorked takes back the count of a try whose code worked, and starts
+	// the count in a row again.
+	AppCodeWorked(ctx context.Context, email string) error
 	AutomationStatusCategory(ctx context.Context, id string) (string, error)
 	AutomationTaskProject(ctx context.Context, id string) (sql.NullString, error)
 	AutomationWasFired(ctx context.Context, arg AutomationWasFiredParams) (int64, error)
@@ -31,7 +34,6 @@ type Querier interface {
 	// The weekly report for a week, claimed inside the transaction that queues
 	// it: 1 the first time, 0 once that week (or a later one) is recorded.
 	ClaimWeeklyReport(ctx context.Context, arg ClaimWeeklyReportParams) (int64, error)
-	ClearAppCodeFailuresInARow(ctx context.Context, userID string) error
 	ClearNotification(ctx context.Context, arg ClearNotificationParams) error
 	// Clears those up to and including a cursor (the newest the user has seen),
 	// so one that arrived meanwhile stays.
@@ -125,6 +127,9 @@ type Querier interface {
 	DeleteMembership(ctx context.Context, arg DeleteMembershipParams) error
 	// Its codes and tokens go with it.
 	DeleteOAuthClient(ctx context.Context, id string) (int64, error)
+	// DeleteOldAppCodeTries forgets the tries of a day gone by, except an
+	// account's count in a row, which only signing in another way ends.
+	DeleteOldAppCodeTries(ctx context.Context, before time.Time) (int64, error)
 	DeleteOldAppliedOps(ctx context.Context, before time.Time) (int64, error)
 	DeleteOldBatchChanges(ctx context.Context, before time.Time) (int64, error)
 	DeleteOldCopies(ctx context.Context, before sql.NullTime) (int64, error)
@@ -184,10 +189,6 @@ type Querier interface {
 	// Ends the unused sign-in links to an address, keeping their rows for the
 	// hourly count.
 	EndMagicLinks(ctx context.Context, arg EndMagicLinksParams) error
-	// FailAppCode counts a code refused when signing in with an address and an
-	// authenticator app's code alone, apart from the second step's: a new day's
-	// window begins when there was none, or the last began before window_start.
-	FailAppCode(ctx context.Context, arg FailAppCodeParams) (SecondStepFailure, error)
 	FailCopy(ctx context.Context, arg FailCopyParams) error
 	FailExport(ctx context.Context, arg FailExportParams) error
 	FailImport(ctx context.Context, arg FailImportParams) error
@@ -233,7 +234,7 @@ type Querier interface {
 	GetSecondStepByCredentialID(ctx context.Context, credentialID []byte) (SecondStep, error)
 	GetSecondStepDue(ctx context.Context, userID string) (SecondStepDue, error)
 	GetSecondStepFailures(ctx context.Context, userID string) (SecondStepFailure, error)
-	GetSecondStepReset(ctx context.Context, userID string) (time.Time, error)
+	GetSecondStepReset(ctx context.Context, userID string) (GetSecondStepResetRow, error)
 	GetSignInStep(ctx context.Context, arg GetSignInStepParams) (SignInStep, error)
 	GetUser(ctx context.Context, id string) (User, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
@@ -447,6 +448,9 @@ type Querier interface {
 	RenamePasskey(ctx context.Context, arg RenamePasskeyParams) (int64, error)
 	RenameSecondStep(ctx context.Context, arg RenameSecondStepParams) (int64, error)
 	RenameWorkspace(ctx context.Context, arg RenameWorkspaceParams) error
+	// ReopenAppCode starts the count in a row again for an address whose
+	// person signed in another way, opening sign-in by app code if it closed.
+	ReopenAppCode(ctx context.Context, email string) error
 	// ReplaceInstanceSetting changes a setting only if it still holds what was
 	// read, and says whether it did: a write made from a stale read loses.
 	ReplaceInstanceSetting(ctx context.Context, arg ReplaceInstanceSettingParams) (int64, error)
@@ -498,6 +502,9 @@ type Querier interface {
 	SetWebhookSecret(ctx context.Context, arg SetWebhookSecretParams) error
 	// Brings an imported workspace into sight once it is complete.
 	ShowWorkspace(ctx context.Context, arg ShowWorkspaceParams) error
+	// StartAppCodeTries makes an address's count of tries at signing in with
+	// an authenticator app's code, unless it has one.
+	StartAppCodeTries(ctx context.Context, arg StartAppCodeTriesParams) error
 	StartCopy(ctx context.Context, id string) error
 	StartExport(ctx context.Context, id string) error
 	StartImport(ctx context.Context, arg StartImportParams) error
@@ -526,6 +533,10 @@ type Querier interface {
 	TrimPushSubscriptions(ctx context.Context, arg TrimPushSubscriptionsParams) error
 	// Keeps a webhook's newest deliveries, however many changes a workspace makes.
 	TrimWebhookDeliveries(ctx context.Context, arg TrimWebhookDeliveriesParams) error
+	// TryAppCode counts a try, before its code is checked, and says the counts
+	// with it: one statement, so tries made at once each get a count of their
+	// own. A new day's window begins when the last began before window_start.
+	TryAppCode(ctx context.Context, arg TryAppCodeParams) (TryAppCodeRow, error)
 	// TrySignInStep counts one more try at a stage between the email link and
 	// the second step, while it lasts and has tries left.
 	TrySignInStep(ctx context.Context, arg TrySignInStepParams) (SignInStep, error)

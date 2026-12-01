@@ -90,6 +90,8 @@
 				return `Reset the second step of ${e.detail}`;
 			case 'second_step_rule':
 				return `Set who must use a second step: ${e.detail}`;
+			case 'app_code_paused':
+				return `Signing in with an authenticator app code paused after ${e.detail} wrong codes in a row`;
 			case 'invite_accepted':
 				return `Joined ${e.detail}`;
 			case 'passkey_added':
@@ -163,6 +165,7 @@
 		second_step_reset: ShieldCheck,
 		reset_second_step_of: ShieldCheck,
 		second_step_rule: ShieldCheck,
+		app_code_paused: ShieldCheck,
 		org_sign_in_changed: ShieldCheck
 	};
 

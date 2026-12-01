@@ -184,6 +184,11 @@ func (s *Service) startSessionEnding(ctx context.Context, user store.User, c Cli
 				return err
 			}
 		}
+		if reopensAppCode[method] {
+			if err := q.ReopenAppCode(ctx, user.Email); err != nil {
+				return err
+			}
+		}
 		ev, err = record(ctx, q, user.ID, EventSignIn, method, detail, c, newDevice, now)
 		return err
 	})
@@ -216,14 +221,16 @@ func (s *Service) SecurityEvents(ctx context.Context, userID, before string, lim
 
 // Tidied counts what Tidy removed.
 type Tidied struct {
-	Sessions, MagicLinks, EmailChanges, Challenges, Invites, Events, Devices, SignInSteps int64
+	Sessions, MagicLinks, EmailChanges, Challenges, Invites, Events, Devices, SignInSteps, AppCodeTries int64
 }
 
 // Tidy removes sign-in records past their use: sessions and invitations
 // that ended more than 30 days ago, used or expired sign-in links, email
 // changes and passkey ceremonies, security events older than a year, and devices not
-// signed in from for longer than their cookie lasts, and stages between an
-// email link and a second step that ran out. The server runs it
+// signed in from for longer than their cookie lasts, stages between an
+// email link and a second step that ran out, and tries at signing in with
+// an app's code from a day gone by (DeleteOldAppCodeTries keeps a count in a
+// row that closed it for an account). The server runs it
 // hourly.
 func (s *Service) Tidy(ctx context.Context, now time.Time) (Tidied, error) {
 	var t Tidied
@@ -241,6 +248,8 @@ func (s *Service) Tidy(ctx context.Context, now time.Time) (Tidied, error) {
 		{&t.Events, s.st.DeleteOldSecurityEvents, now.Add(-securityLogKept)},
 		{&t.Devices, s.st.DeleteOldKnownDevices, now.Add(-DeviceLifetime)},
 		{&t.SignInSteps, s.st.DeleteOldSignInSteps, now},
+		// Tries at signing in with an app's code, past their day.
+		{&t.AppCodeTries, s.st.DeleteOldAppCodeTries, now.Add(-24 * time.Hour)},
 	}
 	for _, step := range steps {
 		n, err := step.del(ctx, step.at.UTC().Truncate(time.Microsecond))

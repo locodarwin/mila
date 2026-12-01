@@ -3,6 +3,8 @@ package accounts_test
 import (
 	"context"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -48,9 +50,10 @@ func TestSignInWithAnAppCode(t *testing.T) {
 			t.Errorf("sign-in logged as %+v", events[0])
 		}
 
-		// The code works once: not again here, nor at the second step.
+		// The code works once: not again here, with the same answer as a
+		// wrong code, nor at the second step.
 		_, err = f.svc.SignInWithAppCode(ctx, owner.Email, code, accounts.Client{})
-		wantMessage(t, err, "used already")
+		wantMessage(t, err, "That code didn't work. Check the app, or use the email link.")
 		stage, err := linkFor(t, f, owner.Email)
 		if err != nil || stage.Step == nil {
 			t.Fatalf("link = %+v, %v", stage, err)
@@ -113,72 +116,208 @@ func TestAppCodeAnswersAlike(t *testing.T) {
 				t.Errorf("%s: %q, not %q", c.who, err, first)
 			}
 		}
-		// Nothing is kept for an address with no account.
-		var n int
-		if err := d.QueryRowContext(ctx, "SELECT COUNT(*) FROM second_step_failures").Scan(&n); err != nil || n != 3 {
-			t.Errorf("failure rows = %d, %v; want the owner's, Dana's and Eli's", n, err)
+		// Every address is counted alike, with an account or not, and the
+		// second step's count is left alone.
+		var n, apart int
+		if err := d.QueryRowContext(ctx, "SELECT COUNT(*) FROM app_code_tries WHERE failed = 1 AND in_a_row = 1").Scan(&n); err != nil || n != 5 {
+			t.Errorf("counted for %d addresses, %v", n, err)
+		}
+		if err := d.QueryRowContext(ctx, "SELECT COUNT(*) FROM second_step_failures").Scan(&apart); err != nil || apart != 0 {
+			t.Errorf("second step failures = %d, %v", apart, err)
 		}
 	})
 }
 
-// Codes refused here are counted in the database, 30 a day at most, with
-// an email after 5 in a row; past that even the right code gets the same
-// answer as a wrong one. The second step's count is apart: the email link
-// and its code still sign the person in.
-func TestAppCodesCappedADay(t *testing.T) {
+// wrongCode is a code that none of the steps around now gives for secret.
+func wrongCode(secret string) string {
+	for _, c := range []string{"000000", "000001", "000002"} {
+		ok := true
+		for d := -2; d <= 2; d++ {
+			if accounts.AppCodeAt(secret, time.Now().Add(time.Duration(d)*30*time.Second)) == c {
+				ok = false
+			}
+		}
+		if ok {
+			return c
+		}
+	}
+	panic("no wrong code")
+}
+
+// Five wrong codes in a row close signing in with a code for the person,
+// with an email and an entry in their security log each time, until they
+// sign in by email link and its step; meanwhile even the right code gets
+// the same answer as a wrong one. The second step's count is apart.
+func TestAppCodeClosesAfterFiveInARow(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		ctx := context.Background()
 		f := newFixture(t, d)
 		f.svc.StepTries(1000, 1000) // the limit in memory, apart
 		owner := f.setup(t).User
-		secret, _ := addApp(t, f, owner, "Phone")
-		const warned = "Someone is trying codes"
-		wrong := "000000"
-		if accounts.AppCodeAt(secret, time.Now()) == wrong || accounts.AppCodeAt(secret, time.Now().Add(30*time.Second)) == wrong {
-			wrong = "000001"
-		}
+		secret, codes := addApp(t, f, owner, "Phone")
+		const paused = "with an authenticator app code is paused"
+		wrong := wrongCode(secret)
 		tryWrong := func(n int) {
 			t.Helper()
 			for range n {
-				_, err := f.svc.SignInWithAppCode(ctx, owner.Email, wrong, accounts.Client{})
-				wantKind(t, err, accounts.Invalid)
+				_, err := f.svc.SignInWithAppCode(ctx, owner.Email, wrong, accounts.Client{UserAgent: "guesser"})
+				wantMessage(t, err, "That code didn't work. Check the app, or use the email link.")
 			}
 		}
+		pausedEntries := func() int {
+			t.Helper()
+			n := 0
+			for _, k := range kinds(t, f, owner.ID) {
+				if k == "app_code_paused/" {
+					n++
+				}
+			}
+			return n
+		}
+
 		tryWrong(4)
-		if f.mail.countTo(owner.Email, warned) != 0 {
-			t.Fatal("warned after 4")
+		if f.mail.countTo(owner.Email, paused) != 0 || pausedEntries() != 0 {
+			t.Fatal("closed after 4")
 		}
 		tryWrong(1)
-		if text := f.mail.sentTo(owner.Email, warned); !strings.Contains(text, "with your email address and a code from an authenticator app") ||
-			!strings.Contains(text, "the email link and your passkeys still sign you in") {
-			t.Fatalf("warning = %q", text)
+		text := f.mail.sentTo(owner.Email, paused)
+		if !strings.Contains(text, "5 codes in a row were just refused") || !strings.Contains(text, "sign in once with an email link (and your second step), a passkey, or your organization's button") {
+			t.Fatalf("email = %q", text)
 		}
-		tryWrong(25)
+		events, _, _ := f.svc.SecurityEvents(ctx, owner.ID, "", 1)
+		if events[0].Kind != accounts.EventAppCodePaused || events[0].Detail != "5" || events[0].UserAgent != "guesser" {
+			t.Fatalf("logged as %+v", events[0])
+		}
 		right := accounts.AppCodeAt(secret, time.Now().Add(30*time.Second))
 		_, err := f.svc.SignInWithAppCode(ctx, owner.Email, right, accounts.Client{})
 		wantMessage(t, err, "That code didn't work. Check the app, or use the email link.")
-		var failed, apart int
-		if err := d.QueryRowContext(ctx, rebind(d, "SELECT app_failed, failed FROM second_step_failures WHERE user_id = ?"), owner.ID).Scan(&failed, &apart); err != nil || failed != 30 || apart != 0 {
-			t.Fatalf("counted %d here and %d at the second step, %v", failed, apart, err)
+		tryWrong(3)
+		if f.mail.countTo(owner.Email, paused) != 1 || pausedEntries() != 1 {
+			t.Fatal("told again while closed")
 		}
 
-		// The email link's second step is untouched.
+		// The email link and its step still work, and open it again.
 		stage, err := linkFor(t, f, owner.Email)
 		if err != nil || stage.Step == nil {
 			t.Fatalf("link = %+v, %v", stage, err)
 		}
-		if _, err := f.svc.FinishWithAppCode(ctx, stage.Step.Token, right, accounts.Client{}); err != nil {
-			t.Fatalf("second step after the cap here = %v", err)
+		if _, err := f.svc.FinishWithRecoveryCode(ctx, stage.Step.Token, codes[0], accounts.Client{}); err != nil {
+			t.Fatalf("second step while closed = %v", err)
+		}
+		if _, err := f.svc.SignInWithAppCode(ctx, owner.Email, right, accounts.Client{}); err != nil {
+			t.Fatalf("after the email link = %v", err)
 		}
 
-		// A day on, the next code signs in here.
-		if _, err := d.ExecContext(ctx, rebind(d, "UPDATE second_step_failures SET app_since = ? WHERE user_id = ?"), time.Now().Add(-25*time.Hour).UTC(), owner.ID); err != nil {
+		// Closing again tells them again.
+		tryWrong(5)
+		if f.mail.countTo(owner.Email, paused) != 2 || pausedEntries() != 2 {
+			t.Fatalf("closed again: %d emails, %d entries", f.mail.countTo(owner.Email, paused), pausedEntries())
+		}
+		var apart int
+		if err := d.QueryRowContext(ctx, rebind(d, "SELECT COUNT(*) FROM second_step_failures WHERE user_id = ?"), owner.ID).Scan(&apart); err != nil || apart != 0 {
+			t.Fatalf("second step failures = %d, %v", apart, err)
+		}
+	})
+}
+
+// 30 wrong codes in a day close it too, opened again or not, until the day
+// is over.
+func TestAppCodesCappedADay(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d)
+		f.svc.StepTries(1000, 1000)
+		owner := f.setup(t).User
+		secret, _ := addApp(t, f, owner, "Phone")
+		wrong := wrongCode(secret)
+		for i := range 30 {
+			if i%4 == 0 {
+				// Opened again each time, as an email link would.
+				if _, err := d.ExecContext(ctx, rebind(d, "UPDATE app_code_tries SET in_a_row = 0 WHERE email = ?"), owner.Email); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, err := f.svc.SignInWithAppCode(ctx, owner.Email, wrong, accounts.Client{})
+			wantKind(t, err, accounts.Invalid)
+		}
+		if _, err := d.ExecContext(ctx, rebind(d, "UPDATE app_code_tries SET in_a_row = 0 WHERE email = ?"), owner.Email); err != nil {
 			t.Fatal(err)
 		}
-		// A day on, the cap no longer hides what the code is: the one the
-		// second step took was used already.
-		_, err = f.svc.SignInWithAppCode(ctx, owner.Email, right, accounts.Client{})
-		wantMessage(t, err, "used already")
+		right := accounts.AppCodeAt(secret, time.Now().Add(30*time.Second))
+		_, err := f.svc.SignInWithAppCode(ctx, owner.Email, right, accounts.Client{})
+		wantMessage(t, err, "That code didn't work. Check the app, or use the email link.")
+
+		// A day on, the right code signs in, and takes its own count back.
+		if _, err := d.ExecContext(ctx, rebind(d, "UPDATE app_code_tries SET since = ? WHERE email = ?"), time.Now().Add(-25*time.Hour).UTC(), owner.Email); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.svc.SignInWithAppCode(ctx, owner.Email, right, accounts.Client{}); err != nil {
+			t.Fatalf("a day later = %v", err)
+		}
+		var failed, inARow int
+		if err := d.QueryRowContext(ctx, rebind(d, "SELECT failed, in_a_row FROM app_code_tries WHERE email = ?"), owner.Email).Scan(&failed, &inARow); err != nil || failed != 0 || inARow != 0 {
+			t.Fatalf("counts after it worked = %d, %d, %v", failed, inARow, err)
+		}
+	})
+}
+
+// Tries made at once are each counted before their codes are checked, so
+// racing them checks no more codes than one at a time would: five in a row,
+// or what is left of the day's 30.
+func TestAppCodeTriesRacing(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d)
+		f.svc.StepTries(1000, 1000)
+		owner := f.setup(t).User
+		secret, _ := addApp(t, f, owner, "Phone")
+		wrong := wrongCode(secret)
+		var checked atomic.Int64
+		f.svc.AppCodeTried(func() { checked.Add(1) })
+		race := func() {
+			t.Helper()
+			var wg sync.WaitGroup
+			for range 20 {
+				wg.Go(func() {
+					if _, err := f.svc.SignInWithAppCode(ctx, owner.Email, wrong, accounts.Client{}); accounts.KindOf(err) != accounts.Invalid {
+						t.Errorf("a wrong code = %v", err)
+					}
+				})
+			}
+			wg.Wait()
+		}
+		race()
+		if n := checked.Load(); n != 5 {
+			t.Fatalf("%d codes checked in a row", n)
+		}
+		if n := f.mail.countTo(owner.Email, "is paused"); n != 1 {
+			t.Fatalf("%d emails", n)
+		}
+		checked.Store(0)
+		if _, err := d.ExecContext(ctx, rebind(d, "UPDATE app_code_tries SET in_a_row = 0, failed = 28 WHERE email = ?"), owner.Email); err != nil {
+			t.Fatal(err)
+		}
+		race()
+		if n := checked.Load(); n != 2 {
+			t.Fatalf("%d codes checked with 2 left of the day", n)
+		}
+	})
+}
+
+// A key that can't be opened, for whatever reason, is the server's trouble:
+// it is logged, and the person gets the same answer as for a wrong code.
+func TestAppCodeWithABrokenKey(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d)
+		f.svc.StepTries(1000, 1000)
+		owner := f.setup(t).User
+		secret, _ := addApp(t, f, owner, "Phone")
+		if _, err := d.ExecContext(ctx, rebind(d, "UPDATE second_steps SET secret = ? WHERE user_id = ?"), "not sealed", owner.ID); err != nil {
+			t.Fatal(err)
+		}
+		_, err := f.svc.SignInWithAppCode(ctx, owner.Email, accounts.AppCodeAt(secret, time.Now().Add(30*time.Second)), accounts.Client{})
+		wantMessage(t, err, "That code didn't work. Check the app, or use the email link.")
 	})
 }
 
@@ -236,22 +375,23 @@ func TestAppCodeAtTheOrgDomain(t *testing.T) {
 	})
 }
 
-// heldMail holds the warning about codes until released, and sends the rest.
+// heldMail holds the email saying sign-in by code is paused until
+// released, and sends the rest.
 type heldMail struct {
 	release chan struct{}
 	sent    chan string
 }
 
 func (m heldMail) Send(_ context.Context, msg mail.Message) error {
-	if strings.Contains(msg.Subject, "trying codes") {
+	if strings.Contains(msg.Subject, "is paused") {
 		<-m.release
 		m.sent <- msg.Subject
 	}
 	return nil
 }
 
-// On the server, a refused code is counted, and the person warned, after
-// the answer: neither the writes nor the email say by their time that the
+// On the server, the person is told sign-in by code is paused after the
+// answer: neither the email nor the log entry says by its time that the
 // address has an account.
 func TestAppCodeCountedAfterAnswering(t *testing.T) {
 	ctx := context.Background()
@@ -268,10 +408,7 @@ func TestAppCodeCountedAfterAnswering(t *testing.T) {
 	owner := f.setup(t).User
 	svc.StepTries(1000, 1000)
 	secret, _ := addApp(t, f, owner, "Phone")
-	wrong := "000000"
-	if accounts.AppCodeAt(secret, time.Now()) == wrong || accounts.AppCodeAt(secret, time.Now().Add(30*time.Second)) == wrong {
-		wrong = "000001"
-	}
+	wrong := wrongCode(secret)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -284,17 +421,16 @@ func TestAppCodeCountedAfterAnswering(t *testing.T) {
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
-		t.Fatal("the answer waited for the warning")
+		t.Fatal("the answer waited for the email")
 	}
 	close(m.release)
 	select {
 	case <-m.sent:
 	case <-time.After(5 * time.Second):
-		t.Fatal("no warning was sent")
+		t.Fatal("no email was sent")
 	}
 	waitFor(t, func() bool {
-		var n int
-		err := d.QueryRowContext(ctx, rebind(d, "SELECT app_failed FROM second_step_failures WHERE user_id = ?"), owner.ID).Scan(&n)
-		return err == nil && n == 5
+		events, _, err := svc.SecurityEvents(ctx, owner.ID, "", 1)
+		return err == nil && len(events) == 1 && events[0].Kind == accounts.EventAppCodePaused
 	})
 }

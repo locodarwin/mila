@@ -35,6 +35,13 @@ type ApiToken struct {
 	OauthClientID sql.NullString
 }
 
+type AppCodeTry struct {
+	Email  string
+	Since  time.Time
+	Failed int64
+	InARow int64
+}
+
 type AppliedOp struct {
 	OpID        string
 	WorkspaceID string
@@ -728,18 +735,16 @@ type SecondStepDue struct {
 }
 
 type SecondStepFailure struct {
-	UserID    string
-	Since     time.Time
-	Failed    int64
-	InARow    int64
-	AppSince  sql.NullTime
-	AppFailed int64
-	AppInARow int64
+	UserID string
+	Since  time.Time
+	Failed int64
+	InARow int64
 }
 
 type SecondStepReset struct {
 	UserID  string
 	ResetAt time.Time
+	EndsAt  sql.NullTime
 }
 
 type SecurityEvent struct {

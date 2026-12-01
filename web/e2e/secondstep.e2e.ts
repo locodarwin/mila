@@ -147,6 +147,16 @@ test('signing in with an authenticator app code alone', async ({ browser }) => {
 	await expect(page.getByRole('list', { name: 'Recent activity' })).toContainText(
 		'Signed in with the authenticator app Phone'
 	);
+	// One code alone can't change how the account signs in: signing in
+	// again offers the email link and passkeys, not the code.
+	await page.getByRole('button', { name: 'Add an authenticator app' }).click();
+	await expect(
+		page.getByText("a code from your authenticator app alone isn't enough").first()
+	).toBeVisible();
+	await page.getByRole('button', { name: 'Sign in again' }).click();
+	await expect(page.getByRole('heading', { name: 'Sign in again' })).toBeVisible();
+	await expect(page.getByLabel('Email')).toHaveValue(email);
+	await expect(page.getByRole('button', { name: 'Use my authenticator app' })).toHaveCount(0);
 
 	// Back to the link from the code, and to the code from the sent link.
 	const laptop = await browser.newContext(SIGNED_OUT);

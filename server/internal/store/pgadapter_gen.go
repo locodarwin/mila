@@ -25,6 +25,10 @@ func (p pgQueries) AnonymizeUser(ctx context.Context, arg sqlitedb.AnonymizeUser
 	return p.q.AnonymizeUser(ctx, pgdb.AnonymizeUserParams(arg))
 }
 
+func (p pgQueries) AppCodeWorked(ctx context.Context, email string) error {
+	return p.q.AppCodeWorked(ctx, email)
+}
+
 func (p pgQueries) AutomationStatusCategory(ctx context.Context, id string) (string, error) {
 	return p.q.AutomationStatusCategory(ctx, id)
 }
@@ -60,10 +64,6 @@ func (p pgQueries) ClaimWebhookDelivery(ctx context.Context, arg sqlitedb.ClaimW
 
 func (p pgQueries) ClaimWeeklyReport(ctx context.Context, arg sqlitedb.ClaimWeeklyReportParams) (int64, error) {
 	return p.q.ClaimWeeklyReport(ctx, pgdb.ClaimWeeklyReportParams(arg))
-}
-
-func (p pgQueries) ClearAppCodeFailuresInARow(ctx context.Context, userID string) error {
-	return p.q.ClearAppCodeFailuresInARow(ctx, userID)
 }
 
 func (p pgQueries) ClearNotification(ctx context.Context, arg sqlitedb.ClearNotificationParams) error {
@@ -315,6 +315,10 @@ func (p pgQueries) DeleteOAuthClient(ctx context.Context, id string) (int64, err
 	return p.q.DeleteOAuthClient(ctx, id)
 }
 
+func (p pgQueries) DeleteOldAppCodeTries(ctx context.Context, before time.Time) (int64, error) {
+	return p.q.DeleteOldAppCodeTries(ctx, before)
+}
+
 func (p pgQueries) DeleteOldAppliedOps(ctx context.Context, before time.Time) (int64, error) {
 	return p.q.DeleteOldAppliedOps(ctx, before)
 }
@@ -531,11 +535,6 @@ func (p pgQueries) EndMagicLinks(ctx context.Context, arg sqlitedb.EndMagicLinks
 	return p.q.EndMagicLinks(ctx, pgdb.EndMagicLinksParams(arg))
 }
 
-func (p pgQueries) FailAppCode(ctx context.Context, arg sqlitedb.FailAppCodeParams) (sqlitedb.SecondStepFailure, error) {
-	v, err := p.q.FailAppCode(ctx, pgdb.FailAppCodeParams(arg))
-	return sqlitedb.SecondStepFailure(v), err
-}
-
 func (p pgQueries) FailCopy(ctx context.Context, arg sqlitedb.FailCopyParams) error {
 	return p.q.FailCopy(ctx, pgdb.FailCopyParams(arg))
 }
@@ -703,8 +702,9 @@ func (p pgQueries) GetSecondStepFailures(ctx context.Context, userID string) (sq
 	return sqlitedb.SecondStepFailure(v), err
 }
 
-func (p pgQueries) GetSecondStepReset(ctx context.Context, userID string) (time.Time, error) {
-	return p.q.GetSecondStepReset(ctx, userID)
+func (p pgQueries) GetSecondStepReset(ctx context.Context, userID string) (sqlitedb.GetSecondStepResetRow, error) {
+	v, err := p.q.GetSecondStepReset(ctx, userID)
+	return sqlitedb.GetSecondStepResetRow(v), err
 }
 
 func (p pgQueries) GetSignInStep(ctx context.Context, arg sqlitedb.GetSignInStepParams) (sqlitedb.SignInStep, error) {
@@ -1468,6 +1468,10 @@ func (p pgQueries) RenameWorkspace(ctx context.Context, arg sqlitedb.RenameWorks
 	return p.q.RenameWorkspace(ctx, pgdb.RenameWorkspaceParams(arg))
 }
 
+func (p pgQueries) ReopenAppCode(ctx context.Context, email string) error {
+	return p.q.ReopenAppCode(ctx, email)
+}
+
 func (p pgQueries) ReplaceInstanceSetting(ctx context.Context, arg sqlitedb.ReplaceInstanceSettingParams) (int64, error) {
 	return p.q.ReplaceInstanceSetting(ctx, pgdb.ReplaceInstanceSettingParams(arg))
 }
@@ -1600,6 +1604,10 @@ func (p pgQueries) ShowWorkspace(ctx context.Context, arg sqlitedb.ShowWorkspace
 	return p.q.ShowWorkspace(ctx, pgdb.ShowWorkspaceParams(arg))
 }
 
+func (p pgQueries) StartAppCodeTries(ctx context.Context, arg sqlitedb.StartAppCodeTriesParams) error {
+	return p.q.StartAppCodeTries(ctx, pgdb.StartAppCodeTriesParams(arg))
+}
+
 func (p pgQueries) StartCopy(ctx context.Context, id string) error {
 	return p.q.StartCopy(ctx, id)
 }
@@ -1672,6 +1680,11 @@ func (p pgQueries) TrimPushSubscriptions(ctx context.Context, arg sqlitedb.TrimP
 
 func (p pgQueries) TrimWebhookDeliveries(ctx context.Context, arg sqlitedb.TrimWebhookDeliveriesParams) error {
 	return p.q.TrimWebhookDeliveries(ctx, pgdb.TrimWebhookDeliveriesParams(arg))
+}
+
+func (p pgQueries) TryAppCode(ctx context.Context, arg sqlitedb.TryAppCodeParams) (sqlitedb.TryAppCodeRow, error) {
+	v, err := p.q.TryAppCode(ctx, pgdb.TryAppCodeParams(arg))
+	return sqlitedb.TryAppCodeRow(v), err
 }
 
 func (p pgQueries) TrySignInStep(ctx context.Context, arg sqlitedb.TrySignInStepParams) (sqlitedb.SignInStep, error) {
