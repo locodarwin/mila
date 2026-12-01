@@ -26,6 +26,7 @@ type vectorContext struct {
 	Category   *string                    `json:"category"`
 	Labels     []string                   `json:"labels"`
 	Assignees  []string                   `json:"assignees"`
+	LabelNames map[string]string          `json:"labelNames"`
 	FieldTypes map[string]string          `json:"fieldTypes"`
 	Values     map[string]json.RawMessage `json:"values"`
 	Blocked    bool                       `json:"blocked"`
@@ -80,12 +81,18 @@ func TestSharedVectors(t *testing.T) {
 			Filter json.RawMessage `json:"filter"`
 			Want   int             `json:"want"`
 		} `json:"count"`
+		Groups []struct {
+			Name  string  `json:"name"`
+			Group *string `json:"group"`
+			Key   *string `json:"key"`
+			Value *string `json:"value"`
+		} `json:"groups"`
 	}
 	if err := json.Unmarshal(raw, &v); err != nil {
 		t.Fatal(err)
 	}
-	if len(v.Matches) < 100 || len(v.Count) < 10 {
-		t.Fatalf("too few vectors: %d matches, %d counts", len(v.Matches), len(v.Count))
+	if len(v.Matches) < 100 || len(v.Count) < 10 || len(v.Groups) < 5 {
+		t.Fatalf("too few vectors: %d matches, %d counts, %d groups", len(v.Matches), len(v.Count), len(v.Groups))
 	}
 	str := func(p *string) string {
 		if p == nil {
@@ -119,6 +126,13 @@ func TestSharedVectors(t *testing.T) {
 			Category:  func(Task) string { return str(vc.Category) },
 			Labels:    func(string) []string { return vc.Labels },
 			Assignees: func(string) []string { return vc.Assignees },
+			LabelGroup: func(id string) string {
+				name, ok := vc.LabelNames[id]
+				if !ok {
+					t.Fatalf("%s: no name for label %s", c.Name, id)
+				}
+				return LabelGroupKey(name)
+			},
 			FieldType: func(id string) string { return vc.FieldTypes[id] },
 			Value:     func(_, id string) any { return stored(vc.Values[id]) },
 			Blocked:   func(string) bool { return vc.Blocked },
@@ -147,6 +161,15 @@ func TestSharedVectors(t *testing.T) {
 		}
 		if got := Count(f); got != c.Want {
 			t.Errorf("Count(%s) = %d, want %d", c.Filter, got, c.Want)
+		}
+	}
+	for _, c := range v.Groups {
+		group, value, ok := SplitLabel(c.Name)
+		if ok != (c.Group != nil) || ok && (group != *c.Group || value != *c.Value) {
+			t.Errorf("SplitLabel(%q) = %q, %q, %v", c.Name, group, value, ok)
+		}
+		if key := LabelGroupKey(c.Name); key != str(c.Key) {
+			t.Errorf("LabelGroupKey(%q) = %q, want %q", c.Name, key, str(c.Key))
 		}
 	}
 }

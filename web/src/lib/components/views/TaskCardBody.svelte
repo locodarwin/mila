@@ -19,24 +19,34 @@
 	import Avatar from '../task/Avatar.svelte';
 	import StatusIcon from '../StatusIcon.svelte';
 	import FieldChip from './FieldChip.svelte';
+	import type { LabelSplit } from '../../labelGroupKey';
 
 	interface Props {
 		ws: string;
 		task: Task;
 		/**
-		 * The fields to show, built-in names and custom field IDs (a saved
-		 * view's choice); without it, the usual ones.
+		 * The fields to show, built-in names, custom field IDs and label
+		 * groups (a saved view's choice); without it, the usual ones.
 		 */
 		shown?: Set<string>;
+		/** For a view showing label groups on their own: the labels in their place, and the rest. */
+		labelsOf?: LabelSplit;
 	}
 
-	let { ws, task, shown }: Props = $props();
+	let { ws, task, shown, labelsOf }: Props = $props();
 	// Parts not shown are not worked out: the markup never reads them.
 	const show = (part: string) => !shown || shown.has(part);
 	const badge = (done: number, all: number, what: string) =>
 		`${done} of ${all} ${what}${all === 1 ? '' : 's'} done`;
 	const replica = $derived(engine.replica(ws));
-	const labels = $derived(replica?.taskLabels(task.id) ?? []);
+	// A label group shown on its own has its own place, and its labels
+	// are not said again among the rest.
+	const parts = $derived.by(() => {
+		const all = replica?.taskLabels(task.id) ?? [];
+		return labelsOf ? labelsOf(all) : { rest: all, grouped: [] };
+	});
+	const labels = $derived(parts.rest);
+	const grouped = $derived(parts.grouped);
 	const checklist = $derived(replica?.checklist(task.id) ?? []);
 	const subtasks = $derived(replica?.subtasks(task.id) ?? []);
 	const comments = $derived(replica?.comments(task.id).length ?? 0);
@@ -69,6 +79,7 @@
 			(show('repeat') && repeats !== null) ||
 			(show('reminders') && reminders > 0) ||
 			(show('labels') && labels.length > 0) ||
+			grouped.length > 0 ||
 			(show('checklist') && checklist.length > 0) ||
 			(show('subtasks') && subtasks.length > 0) ||
 			(show('comments') && comments > 0) ||
@@ -93,6 +104,7 @@
 					color={l.color as PaletteColor}
 					name={l.name}
 				/>{/each}{/if}
+		{#each grouped as l (l.id)}<LabelChip color={l.color as PaletteColor} name={l.name} />{/each}
 		<!-- Numbers and dates say what they are, for screen readers; a card's
 		     name is all of this (Board.svelte). -->
 		{#if show('subtasks') && subtasks.length}<span class="badge"

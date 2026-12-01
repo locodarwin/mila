@@ -12,6 +12,7 @@
 	import type { TableColumn } from '../../table';
 	import type { PaletteColor } from '../../theme/palette';
 	import { CATEGORIES } from '../../viewDisplay';
+	import { labelsIn, valueOf } from '../../labelGroups';
 	import LabelChip from '../LabelChip.svelte';
 	import PriorityIcon from '../PriorityIcon.svelte';
 	import ProjectIcon from '../ProjectIcon.svelte';
@@ -25,9 +26,11 @@
 		status?: Status;
 		/** The task's value for a custom field's column. */
 		value?: FieldValue;
+		/** Labels in label groups with columns of their own, which Labels leaves out. */
+		apart?: Set<string>;
 	}
 
-	let { ws, task, col, status, value }: Props = $props();
+	let { ws, task, col, status, value, apart }: Props = $props();
 	const replica = $derived(engine.replica(ws));
 	const today = localToday();
 	const PRIORITY_NAMES = {
@@ -89,8 +92,15 @@
 		{#if p}<ProjectIcon icon={p.icon} color={p.color} size={14} /><span class="text">{p.name}</span>
 		{:else}<span class="text muted">Inbox</span>{/if}
 	{:else if col.id === 'labels'}
-		{@const labels = replica?.taskLabels(task.id) ?? []}
+		{@const labels = (replica?.taskLabels(task.id) ?? []).filter((l) => !apart?.has(l.id))}
 		{#each labels as l (l.id)}<LabelChip color={l.color as PaletteColor} name={l.name} />
+		{:else}<span class="empty">None</span>{/each}
+	{:else if col.group}
+		{@const on = labelsIn(
+			col.group,
+			(replica?.taskLabels(task.id) ?? []).map((l) => l.id)
+		)}
+		{#each on as l (l.id)}<LabelChip color={l.color as PaletteColor} name={valueOf(l)} />
 		{:else}<span class="empty">None</span>{/each}
 	{:else if col.id === 'subtasks'}
 		{@const subs = replica?.subtasks(task.id) ?? []}

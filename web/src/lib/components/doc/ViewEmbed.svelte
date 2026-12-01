@@ -26,6 +26,7 @@
 	import Checkbox from '../Checkbox.svelte';
 	import PriorityIcon from '../PriorityIcon.svelte';
 	import TableCell from '../views/TableCell.svelte';
+	import { labelIdsOf } from '../../labelGroups';
 
 	interface Props {
 		ws: string;
@@ -64,7 +65,8 @@
 	});
 	const look = $derived<DisplayLookups>({
 		projectId: view?.projectId ?? null,
-		fields: replica ? (view?.projectId ? replica.fields(view.projectId) : replica.fields()) : []
+		fields: replica ? (view?.projectId ? replica.fields(view.projectId) : replica.fields()) : [],
+		labels: replica?.labels() ?? []
 	});
 	const values = $derived(
 		replica?.fieldValuesByField() ?? new Map<string, Map<string, FieldValue>>()
@@ -83,6 +85,8 @@
 			values,
 			members: session.members(ws).map((m) => ({ userId: m.userId, name: m.name })),
 			nameOf: (uid) => session.nameOf(ws, uid),
+			labels: look.labels,
+			taskLabels: (tid) => replica.taskLabels(tid).map((l) => l.id),
 			today: localToday(),
 			dayName: (day) => formatDate(day, { weekday: 'long', year: false }),
 			dated: view.filter.due === 'dated'
@@ -102,9 +106,15 @@
 	const table = $derived(readTable(view?.display));
 	const cols = $derived(
 		kind === 'table' && view
-			? tableColumns(resolveDisplay(view.display, 'table', look).shown, table, look.fields)
+			? tableColumns(
+					resolveDisplay(view.display, 'table', look).shown,
+					table,
+					look.fields,
+					look.labels
+				)
 			: ([] as TableColumn[])
 	);
+	const apart = $derived(labelIdsOf(cols.flatMap((c) => (c.group ? [c.group] : []))));
 	const valueOf = (t: Task, c: TableColumn) =>
 		c.field ? values.get(c.field.id)?.get(t.id) : undefined;
 	const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
@@ -248,6 +258,7 @@
 											col={c}
 											status={statusById.get(t.statusId ?? '')}
 											value={valueOf(t, c)}
+											{apart}
 										/></td
 									>
 								{/if}

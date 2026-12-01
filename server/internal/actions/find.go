@@ -197,7 +197,7 @@ func (s *Service) FindTasks(ctx context.Context, c Caller, in Find) (Found, erro
 	}
 	// Labels and assignees for every task looked at when the view asks
 	// about them, else for the ones in the answer alone.
-	early := view != nil && (len(view.Labels) > 0 || len(view.Assignees) > 0)
+	early := view != nil && (len(view.Labels) > 0 || len(view.LabelGroups) > 0 || len(view.Assignees) > 0)
 	ctxOf := w.filterContext(c.User, r.today)
 	words := strings.ToLower(strings.TrimSpace(in.Words))
 	keep := func(t *syncer.Record) bool {
@@ -474,10 +474,11 @@ func (w *workspace) filterContext(me, today string) filter.Context {
 			}
 			return "todo"
 		},
-		Labels:    func(id string) []string { return w.names.taskLabel[id] },
-		Assignees: func(id string) []string { return w.names.assignees[id] },
-		FieldType: func(id string) string { return w.fieldTypes[id] },
-		Value:     func(task, field string) any { return w.values[task][field] },
+		Labels:     func(id string) []string { return w.names.taskLabel[id] },
+		LabelGroup: func(id string) string { return filter.LabelGroupKey(w.names.labels[id]) },
+		Assignees:  func(id string) []string { return w.names.assignees[id] },
+		FieldType:  func(id string) string { return w.fieldTypes[id] },
+		Value:      func(task, field string) any { return w.values[task][field] },
 		Blocked: func(id string) bool {
 			return slices.ContainsFunc(w.blockers[id], func(b string) bool { return w.open[b] })
 		},

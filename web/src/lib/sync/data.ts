@@ -31,7 +31,9 @@ import {
 	type ViewType
 } from './entities';
 import { applyPaths, type DisplayPath } from '../displayPaths';
-import type { ColumnWrite } from '../viewDisplay';
+
+import { groupValueChange } from '../groupValue';
+import type { ColumnWrite, LabelGroupWrite } from '../viewDisplay';
 import type { GroupWrite } from '../table';
 import { engine } from './engine.svelte';
 import type { Replica } from './replica.svelte';
@@ -821,10 +823,32 @@ export function writeColumn(ws: string, task: Task, write: ColumnWrite): Promise
 					task.id,
 					write.due ? { due_date: write.due } : { due_date: null, due_time: null }
 				);
+	if ('labelGroup' in write) return writeLabelGroup(ws, task.id, write, false);
 	const current = replicaOf(ws).fieldValues(task.id)[write.field] ?? null;
 	return current === write.value
 		? Promise.resolve()
 		: setFieldValue(ws, task.id, write.field, write.value);
+}
+
+/**
+ * Gives a task a label group's value, as one undo: takes off its other
+ * labels of the group and puts on the one (lib/groupValue.ts).
+ */
+function writeLabelGroup(
+	ws: string,
+	taskId: string,
+	write: LabelGroupWrite,
+	exact: boolean
+): Promise<unknown> {
+	const on = replicaOf(ws)
+		.taskLabels(taskId)
+		.map((l) => l.id);
+	const change = groupValueChange(write.labels, on, write.label, exact);
+	if (!change) return Promise.resolve();
+	return engine.group(async () => {
+		for (const id of change.off) await setTaskLabel(ws, taskId, id, false);
+		if (change.add) await setTaskLabel(ws, taskId, change.add, true);
+	});
 }
 
 /**
@@ -853,7 +877,8 @@ export async function writeGroup(ws: string, task: Task, write: GroupWrite): Pro
 		await setTaskStatus(ws, task, status.id);
 		return true;
 	}
-	await writeColumn(ws, task, write);
+	if ('labelGroup' in write) await writeLabelGroup(ws, task.id, write, true);
+	else await writeColumn(ws, task, write);
 	return true;
 }
 
@@ -870,7 +895,9 @@ export function createTaskIn(
 	if ('due' in write) return createTask(ws, projectId, title, { fields: { due_date: write.due } });
 	return engine.group(async () => {
 		const id = await createTask(ws, projectId, title);
-		if (write.value !== null) await setFieldValue(ws, id, write.field, write.value);
+		if ('labelGroup' in write) {
+			if (write.label) await setTaskLabel(ws, id, write.label, true);
+		} else if (write.value !== null) await setFieldValue(ws, id, write.field, write.value);
 		return id;
 	});
 }

@@ -29,6 +29,7 @@
 	} from '../../automations';
 	import { formatDate } from '../../dates';
 	import { filterCount, type FilterContext } from '../../filter';
+	import { groupKeyLookup } from '../../labelGroupKey';
 	import { canAutomateWorkspace } from '../../roles';
 	import { session } from '../../session.svelte';
 	import {
@@ -222,6 +223,7 @@
 			category: (t) =>
 				(t.statusId && replica?.status(t.statusId)?.category) || (t.completedAt ? 'done' : 'todo'),
 			labels: (id) => (replica?.taskLabels(id) ?? []).map((l) => l.id),
+			labelGroup: groupKeyLookup(replica?.labels() ?? []),
 			assignees: (id) => replica?.assignees(id) ?? [],
 			blocked: (id) => replica?.isBlocked(id) ?? false,
 			blocking: (id) => replica?.isBlocking(id) ?? false,

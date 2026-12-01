@@ -2,11 +2,22 @@
 // the rows with their subtasks, the summary under each column, and what
 // dropping a row in another group writes. Pure, so the rules are tested
 // without a replica: the view reads what these need from it and passes it in.
-import { storedSort } from './viewDisplay';
+import { storedSort, type LabelGroupWrite } from './viewDisplay';
+import {
+	findGroup,
+	groupKey,
+	groupOfFieldId,
+	labelGroups,
+	labelsIn,
+	sameFieldKey,
+	valueOf,
+	type LabelGroup
+} from './labelGroups';
 import type {
 	CustomField,
 	FieldValue,
 	Grouping,
+	Label,
 	Priority,
 	Project,
 	SortRule,
@@ -39,15 +50,18 @@ export type ColumnKind =
 	| 'multi'
 	| 'checkbox'
 	| 'user'
-	| 'duration';
+	| 'duration'
+	| 'group';
 
 export interface TableColumn {
-	/** "title", a built-in field's name, or a custom field's ID. */
+	/** "title", a built-in field's name, a custom field's ID, or label_group:<name>. */
 	id: string;
 	label: string;
 	kind: ColumnKind;
 	/** The custom field, for a custom field's column. */
 	field?: CustomField;
+	/** The label group, for a label group's column. */
+	group?: LabelGroup;
 	width: number;
 	/** What a click on the heading sorts by, or null when it cannot sort. */
 	sort: Omit<SortRule, 'dir'> | null;
@@ -165,6 +179,7 @@ export function defaultWidth(id: string, kind: ColumnKind): number {
 		case 'url':
 			return 180;
 		case 'select':
+		case 'group':
 			return 140;
 		case 'number':
 		case 'count':
@@ -235,44 +250,61 @@ export function readTable(display: ViewDisplay | null | undefined): TableDisplay
 
 /**
  * The columns of a table: the title, then the shown fields in the table's
- * own order where it has one and the default order for the rest.
+ * own order where it has one and the default order for the rest. A label
+ * group's column is named as its labels spell it now; its place, width
+ * and summary follow it whatever the case they were stored in.
  */
 export function tableColumns(
 	shown: string[],
 	table: TableDisplay,
-	fields: CustomField[]
+	fields: CustomField[],
+	labels: Label[] = []
 ): TableColumn[] {
-	const on = new Set(shown);
+	const groups = labelGroups(labels);
+	const on = new Map(shown.map((id) => [sameFieldKey(id), id]));
 	const defaults = [
 		...TABLE_ORDER.filter((id) => on.has(id)),
+		...shown.filter((id) => groupOfFieldId(id) !== null),
 		...fields.filter((f) => on.has(f.id)).map((f) => f.id)
 	];
-	const order = [
-		...new Set([...(table.order ?? []).filter((id) => on.has(id) && id !== 'title'), ...defaults])
-	];
-	const widths = new Map((table.widths ?? []).map((w) => [w.col, w.px]));
+	const stored = (table.order ?? [])
+		.map((id) => on.get(sameFieldKey(id)))
+		.filter((id): id is string => id !== undefined && id !== 'title');
+	const order = [...new Set([...stored, ...defaults])];
+	const widths = new Map((table.widths ?? []).map((w) => [sameFieldKey(w.col), w.px]));
 	const make = (id: string): TableColumn | null => {
 		const field = fields.find((f) => f.id === id);
-		const kind = id === 'title' ? 'title' : field ? FIELD_KIND[field.type] : BUILTIN_KIND[id];
+		const group = findGroup(groups, groupOfFieldId(id));
+		const kind =
+			id === 'title'
+				? 'title'
+				: field
+					? FIELD_KIND[field.type]
+					: group
+						? 'group'
+						: BUILTIN_KIND[id];
 		if (!kind) return null;
 		const label =
 			id === 'title'
 				? 'Task'
-				: (field?.name ?? BUILTIN_FIELDS.find((f) => f.id === id)?.label ?? id);
+				: (field?.name ?? group?.name ?? BUILTIN_FIELDS.find((f) => f.id === id)?.label ?? id);
 		const sort: TableColumn['sort'] = field
 			? SORTABLE_FIELDS.has(field.type)
 				? { by: 'field', field: field.id }
 				: null
-			: BUILTIN_SORT[id]
-				? { by: BUILTIN_SORT[id] }
-				: null;
-		const stored = widths.get(id);
+			: group
+				? { by: 'label_group', group: group.name }
+				: BUILTIN_SORT[id]
+					? { by: BUILTIN_SORT[id] }
+					: null;
+		const px = widths.get(sameFieldKey(id));
 		return {
 			id,
 			label,
 			kind,
 			...(field ? { field } : {}),
-			width: stored === undefined ? defaultWidth(id, kind) : clampWidth(stored),
+			...(group ? { group } : {}),
+			width: px === undefined ? defaultWidth(id, kind) : clampWidth(px),
 			sort,
 			editable: EDITABLE.has(kind),
 			end: kind === 'number' || kind === 'count' || kind === 'duration'
@@ -288,7 +320,7 @@ export function withOrder(table: TableDisplay, order: string[]): TableDisplay | 
 
 /** The table's layout with one column at a new width. */
 export function withWidth(table: TableDisplay, col: string, px: number): TableDisplay | undefined {
-	const widths = (table.widths ?? []).filter((w) => w.col !== col);
+	const widths = (table.widths ?? []).filter((w) => sameFieldKey(w.col) !== sameFieldKey(col));
 	widths.push({ col, px: clampWidth(px) });
 	return tidy({ ...table, widths });
 }
@@ -329,11 +361,13 @@ function tidy(t: TableDisplay): TableDisplay | undefined {
 
 // Sorting from the headings
 
-const keyOf = (r: unknown) => {
-	const rule = r as SortRule;
-	return rule?.by === 'field' ? `field:${rule.field}` : String(rule?.by);
-};
-const ruleKey = (r: Omit<SortRule, 'dir'>) => (r.by === 'field' ? `field:${r.field}` : r.by);
+const keyOf = (r: unknown) => ruleKey(r as SortRule);
+function ruleKey(r: Omit<SortRule, 'dir'> | undefined): string {
+	if (r?.by === 'field') return `field:${r.field}`;
+	if (r?.by === 'label_group')
+		return `label_group:${typeof r.group === 'string' ? groupKey(r.group) : ''}`;
+	return String(r?.by);
+}
 
 /** Where a column stands in the sort: its direction and place, or null. */
 export function columnSort(
@@ -442,14 +476,20 @@ export type GroupWrite =
 	| { category: StatusCategory }
 	| { priority: Priority }
 	| { project: string | null }
-	| { field: string; value: FieldValue };
+	| { field: string; value: FieldValue }
+	| LabelGroupWrite;
 
 /**
  * What a group stands for, to write on a task dropped in it, or null when
  * it stands for nothing a drop can set (labels, assignees, due dates: a
- * task can have several, or the date would be a guess).
+ * task can have several, or the date would be a guess). A label group's
+ * value is one, so a drop gives the task that label of the group alone.
  */
-export function groupWrite(group: Grouping, sectionId: string): GroupWrite | null {
+export function groupWrite(
+	group: Grouping,
+	sectionId: string,
+	labels: Label[] = []
+): GroupWrite | null {
 	const [kind, ...rest] = sectionId.split(':');
 	const value = rest.join(':');
 	switch (group.by) {
@@ -464,6 +504,15 @@ export function groupWrite(group: Grouping, sectionId: string): GroupWrite | nul
 		case 'field':
 			if (kind !== 'f' || !group.field) return null;
 			return { field: group.field, value: value === 'none' ? null : value };
+		case 'label_group': {
+			const g = findGroup(labelGroups(labels), group.group);
+			if (kind !== 'lg' || !g) return null;
+			return {
+				labelGroup: g.key,
+				labels: g.labels.map((l) => l.id),
+				label: value === 'none' ? null : value
+			};
+		}
 	}
 	return null;
 }
@@ -514,6 +563,7 @@ export function summaryChoices(col: TableColumn): SummaryFn[] {
 		case 'people':
 		case 'select':
 		case 'user':
+		case 'group':
 			return ['none', 'bar', 'filled'];
 		default:
 			return ['none', 'filled'];
@@ -531,7 +581,7 @@ export function defaultSummary(col: TableColumn): SummaryFn {
 
 /** The summary a column gives: the table's choice where it can give it, else the default. */
 export function summaryOf(table: TableDisplay, col: TableColumn): SummaryFn {
-	const stored = table.summaries?.find((s) => s.col === col.id)?.fn;
+	const stored = table.summaries?.find((s) => sameFieldKey(s.col) === sameFieldKey(col.id))?.fn;
 	return stored && summaryChoices(col).includes(stored) ? stored : defaultSummary(col);
 }
 
@@ -541,7 +591,9 @@ export function withSummary(
 	col: TableColumn,
 	fn: SummaryFn
 ): TableDisplay | undefined {
-	const summaries = (table.summaries ?? []).filter((s) => s.col !== col.id);
+	const summaries = (table.summaries ?? []).filter(
+		(s) => sameFieldKey(s.col) !== sameFieldKey(col.id)
+	);
 	if (fn !== defaultSummary(col)) summaries.push({ col: col.id, fn });
 	return tidy({ ...table, summaries });
 }
@@ -589,6 +641,10 @@ export function cellValue(
 		if (v === undefined || v === null || v === '' || v === false) return null;
 		if (Array.isArray(v)) return v.length ? v : null;
 		return v;
+	}
+	if (col.group) {
+		const on = labelsIn(col.group, ctx.labels(t.id)).map((l) => l.id);
+		return on.length ? on : null;
 	}
 	switch (col.id) {
 		case 'title':
@@ -742,6 +798,13 @@ function barParts(
 				key: o.id,
 				label: o.name,
 				color: `var(--palette-${o.color})`
+			}));
+			break;
+		case 'group':
+			order = (col.group?.labels ?? []).map((l) => ({
+				key: l.id,
+				label: valueOf(l),
+				color: `var(--palette-${l.color})`
 			}));
 			break;
 		case 'people':

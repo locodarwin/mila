@@ -1,5 +1,5 @@
 {
-	"_comment": "Saved-view filter cases checked by both web/src/lib/filter.ts and server/internal/filter. Each match case starts from the defaults and replaces the task and context fields it names. category is the status category the task's status has; statusId is the task's status itself, or null for none. fieldTypes are the custom fields the viewer knows, by ID; values are the task's stored values by field ID. blocked and blocking say whether the task waits for one not done, and whether it holds one up. inMyDay says whether the viewer picked it for My Day, today or earlier. A task's estimateMinutes is its own estimate; entries are the time logged on it (user, day and minutes, 0 for a timer still running). A match case gives a filter, or a config (a saved view's whole config) to read the filter out of. A part of the wrong JSON type, and a filter or a config that is not an object, match nothing; null leaves a part, or the whole filter, unset.",
+	"_comment": "Saved-view filter cases checked by both web/src/lib/filter.ts and server/internal/filter. Each match case starts from the defaults and replaces the task and context fields it names. category is the status category the task's status has; statusId is the task's status itself, or null for none. fieldTypes are the custom fields the viewer knows, by ID; values are the task's stored values by field ID. blocked and blocking say whether the task waits for one not done, and whether it holds one up. inMyDay says whether the viewer picked it for My Day, today or earlier. A task's estimateMinutes is its own estimate; entries are the time logged on it (user, day and minutes, 0 for a timer still running). A match case gives a filter, or a config (a saved view's whole config) to read the filter out of. labelNames are the names of the labels by ID, which put them in label groups (a label named \"Group: value\"). groups are labels' names with the group and value each side reads from them, or null for a label in no group. A part of the wrong JSON type, and a filter or a config that is not an object, match nothing; null leaves a part, or the whole filter, unset.",
 	"defaults": {
 		"task": {
 			"id": "t1",
@@ -16,6 +16,7 @@
 			"category": "todo",
 			"labels": ["l1"],
 			"assignees": ["u1"],
+			"labelNames": { "l1": "Fence", "l2": "Complexity: Low", "l3": "complexity : High", "l4": "Risk: High", "l5": "Size:Big", "l6": "Size: " },
 			"fieldTypes": { "f-text": "text", "f-url": "url", "f-num": "number", "f-date": "date", "f-sel": "select", "f-multi": "multi_select", "f-check": "checkbox", "f-user": "user" },
 			"values": { "f-text": "Call the Supplier", "f-url": "https://example.com/Seeds", "f-num": 12.5, "f-date": "2026-11-02", "f-sel": "o1", "f-multi": ["o1", "o2"], "f-check": true, "f-user": "u1" }
 		}
@@ -289,7 +290,33 @@
 		{ "name": "a config that is a list matches nothing", "config": [], "want": false },
 		{ "name": "a config that is a number matches nothing", "config": 0, "want": false },
 		{ "name": "a config whose filter is a string matches nothing", "config": { "filter": "x" }, "want": false },
-		{ "name": "a config whose filter has a malformed part matches nothing", "config": { "filter": { "showDone": "no" } }, "want": false }
+		{ "name": "a config whose filter has a malformed part matches nothing", "config": { "filter": { "showDone": "no" } }, "want": false },
+		{ "name": "a label group's any matches a task with a label chosen", "context": { "labels": ["l1", "l2"] }, "filter": { "labelGroups": [{ "group": "Complexity", "op": "any", "value": ["l2", "l3"] }] }, "want": true },
+		{ "name": "a label group's any leaves out a task with none chosen", "context": { "labels": ["l1", "l3"] }, "filter": { "labelGroups": [{ "group": "Complexity", "op": "any", "value": ["l2"] }] }, "want": false },
+		{ "name": "a label group is matched without its case or the spaces around it", "context": { "labels": ["l3"] }, "filter": { "labelGroups": [{ "group": "  cOMPLEXITY ", "op": "any", "value": ["l3"] }] }, "want": true },
+		{ "name": "a label is in a group whatever the spaces around its colon", "context": { "labels": ["l3"] }, "filter": { "labelGroups": [{ "group": "Complexity", "op": "not_empty" }] }, "want": true },
+		{ "name": "a label chosen that is no longer in the group does not count", "context": { "labels": ["l1"] }, "filter": { "labelGroups": [{ "group": "Complexity", "op": "any", "value": ["l1"] }] }, "want": false },
+		{ "name": "a label group's empty matches a task with none of its labels", "context": { "labels": ["l1", "l4"] }, "filter": { "labelGroups": [{ "group": "Complexity", "op": "empty" }] }, "want": true },
+		{ "name": "a label group's empty leaves out a task with one of its labels", "context": { "labels": ["l1", "l2"] }, "filter": { "labelGroups": [{ "group": "Complexity", "op": "empty" }] }, "want": false },
+		{ "name": "a label group's not_empty matches a task with one of its labels", "context": { "labels": ["l2"] }, "filter": { "labelGroups": [{ "group": "Complexity", "op": "not_empty" }] }, "want": true },
+		{ "name": "a label group's not_empty leaves out a task with another group's", "context": { "labels": ["l4"] }, "filter": { "labelGroups": [{ "group": "Complexity", "op": "not_empty" }] }, "want": false },
+		{ "name": "a label group's empty ignores a value", "context": { "labels": ["l2"] }, "filter": { "labelGroups": [{ "group": "Complexity", "op": "empty", "value": ["l9"] }] }, "want": false },
+		{ "name": "a label group's any with nothing chosen is unset", "context": { "labels": [] }, "filter": { "labelGroups": [{ "group": "Complexity", "op": "any", "value": [] }, { "group": "Complexity", "op": "any", "value": null }, { "group": "Complexity", "op": "any" }] }, "want": true },
+		{ "name": "a label group's any whose value is not a list matches nothing", "context": { "labels": ["l2"] }, "filter": { "labelGroups": [{ "group": "Complexity", "op": "any", "value": "l2" }] }, "want": false },
+		{ "name": "a label group's any with a value not a string matches nothing", "context": { "labels": ["l2"] }, "filter": { "labelGroups": [{ "group": "Complexity", "op": "any", "value": ["l2", 5] }] }, "want": false },
+		{ "name": "a label group op other than any, empty and not_empty matches nothing", "context": { "labels": ["l2"] }, "filter": { "labelGroups": [{ "group": "Complexity", "op": "none_of", "value": ["l3"] }] }, "want": false },
+		{ "name": "a label group condition with no string group matches nothing", "filter": { "labelGroups": [{ "group": 5, "op": "empty" }] }, "want": false },
+		{ "name": "a label group condition that is not an object matches nothing", "filter": { "labelGroups": ["Complexity"] }, "want": false },
+		{ "name": "a label group condition's keys are read as written", "filter": { "labelGroups": [{ "Group": "Complexity", "op": "empty" }] }, "want": false },
+		{ "name": "labelGroups that is not a list is malformed", "filter": { "labelGroups": { "group": "Complexity", "op": "empty" } }, "want": false },
+		{ "name": "a group no label has is empty for every task", "context": { "labels": ["l1", "l2"] }, "filter": { "labelGroups": [{ "group": "Size", "op": "empty" }] }, "want": true },
+		{ "name": "a group no label has is had by no task", "context": { "labels": ["l1", "l2"] }, "filter": { "labelGroups": [{ "group": "Size", "op": "not_empty" }] }, "want": false },
+		{ "name": "a colon without a space makes no group", "context": { "labels": ["l5"] }, "filter": { "labelGroups": [{ "group": "Size", "op": "not_empty" }] }, "want": false },
+		{ "name": "a blank group is had by no task", "context": { "labels": ["l2"] }, "filter": { "labelGroups": [{ "group": " ", "op": "empty" }] }, "want": true },
+		{ "name": "a label with nothing after its colon is in no group", "context": { "labels": ["l6"] }, "filter": { "labelGroups": [{ "group": "Size", "op": "not_empty" }] }, "want": false },
+		{ "name": "every label group condition must hold", "context": { "labels": ["l2", "l4"] }, "filter": { "labelGroups": [{ "group": "Complexity", "op": "any", "value": ["l2"] }, { "group": "risk", "op": "empty" }] }, "want": false },
+		{ "name": "label group conditions hold beside the other parts", "context": { "labels": ["l2", "l4"] }, "filter": { "labels": ["l4"], "labelGroups": [{ "group": "Complexity", "op": "any", "value": ["l2"] }, { "group": "risk", "op": "not_empty" }] }, "want": true },
+		{ "name": "a config's label groups are read", "context": { "labels": ["l1"] }, "config": { "filter": { "labelGroups": [{ "group": "Complexity", "op": "not_empty" }] } }, "want": false }
 	],
 	"count": [
 		{ "filter": { "statusIds": ["s1"] }, "want": 1 },
@@ -324,6 +351,22 @@
 		{ "filter": { "fields": null }, "want": 0 },
 		{ "filter": "labels", "want": 1 },
 		{ "filter": [], "want": 1 },
-		{ "filter": null, "want": 0 }
+		{ "filter": null, "want": 0 },
+		{ "filter": { "labelGroups": [{ "group": "Complexity", "op": "any", "value": [] }, { "group": "Risk", "op": "any" }] }, "want": 0 },
+		{ "filter": { "labelGroups": [{ "group": "Complexity", "op": "empty" }, { "group": "Risk", "op": "any", "value": ["l4"] }] }, "want": 2 },
+		{ "filter": { "labelGroups": [5, { "group": "Complexity" }, { "group": "Complexity", "op": "all" }] }, "want": 3 },
+		{ "filter": { "labelGroups": "Complexity" }, "want": 1 },
+		{ "filter": { "labelGroups": null, "labels": ["l1"] }, "want": 1 }
+	],
+	"groups": [
+		{ "name": "Complexity: Low", "group": "Complexity", "key": "complexity", "value": "Low" },
+		{ "name": "complexity : High", "group": "complexity", "key": "complexity", "value": "High" },
+		{ "name": "  Risk:   Very high ", "group": "Risk", "key": "risk", "value": "Very high" },
+		{ "name": "Time: 10: 30", "group": "Time", "key": "time", "value": "10: 30" },
+		{ "name": "Size:Big", "group": null, "key": null, "value": null },
+		{ "name": "Size: ", "group": null, "key": null, "value": null },
+		{ "name": ": Low", "group": null, "key": null, "value": null },
+		{ "name": "No group", "group": null, "key": null, "value": null },
+		{ "name": "Ünïcode Größe: Klein", "group": "Ünïcode Größe", "key": "ünïcode größe", "value": "Klein" }
 	]
 }

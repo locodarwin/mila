@@ -13,6 +13,7 @@ import type {
 	TimeCondition,
 	ViewFilter
 } from './sync/entities';
+import { groupKey } from './labelGroupKey';
 export { filterOf, UNREADABLE } from './viewConfig';
 
 /** What the filter needs to know about a task beyond its own fields. */
@@ -21,6 +22,8 @@ export interface FilterContext {
 	today: string; // YYYY-MM-DD
 	category: (task: Task) => StatusCategory;
 	labels: (taskId: string) => string[];
+	/** The key of the group a label is in (lib/labelGroups.ts), or undefined for none. */
+	labelGroup?: (labelId: string) => string | undefined;
 	assignees: (taskId: string) => string[];
 	/** A custom field's type, or undefined for one deleted or out of sight. */
 	fieldType?: (fieldId: string) => FieldType | undefined;
@@ -161,6 +164,7 @@ interface Parts {
 	dependencies: Part<string[]>;
 	time: Part<string[]>;
 	fields: Part<unknown[]>;
+	labelGroups: Part<unknown[]>;
 }
 
 /** A filter's parts by type; undefined for a filter that is not an object (null is unset). */
@@ -180,7 +184,8 @@ function partsOf(f: unknown): Parts | undefined {
 		myDay: boolPart(f.myDay),
 		dependencies: listPart(f.dependencies),
 		time: listPart(f.time),
-		fields: fieldsPart(f.fields)
+		fields: fieldsPart(f.fields),
+		labelGroups: fieldsPart(f.labelGroups)
 	};
 }
 
@@ -224,7 +229,49 @@ export function matches(task: Task, f: ViewFilter, ctx: FilterContext): boolean 
 	if (text && !`${task.title}\n${task.notes}`.toLowerCase().includes(text)) return false;
 	const fields = p.fields as unknown[] | undefined;
 	if (fields && !fields.every((c) => matchesField(c, task, ctx))) return false;
+	const groups = p.labelGroups as unknown[] | undefined;
+	if (groups && !groups.every((c) => matchesGroup(c, task, ctx))) return false;
 	return true;
+}
+
+// Label group conditions, which the server's copy follows the same way:
+//
+// - A condition is an object with a string group and op, keys as written.
+//   Anything else, an op other than any, empty and not_empty, or an any
+//   whose value is not a list of strings, matches nothing.
+// - any with no labels chosen is unset: ignored and not counted.
+// - The group is matched as its labels are (groupKey); a group no label
+//   has any more is one no task has a label of: empty matches, the rest
+//   match nothing.
+// - any matches a task with one of the labels chosen while it is in the
+//   group; a label renamed out of it no longer counts.
+
+const GROUP_OPS = ['any', 'empty', 'not_empty'];
+
+const wellFormedGroup = (
+	c: unknown
+): c is Record<string, unknown> & { group: string; op: string } =>
+	isObject(c) && typeof c.group === 'string' && typeof c.op === 'string';
+
+const unsetGroup = (c: Record<string, unknown>) =>
+	c.op === 'any' &&
+	(c.value === undefined || c.value === null || (Array.isArray(c.value) && c.value.length === 0));
+
+/** Whether a task passes one label group condition. */
+export function matchesGroup(cond: unknown, task: Task, ctx: FilterContext): boolean {
+	if (!wellFormedGroup(cond)) return false;
+	if (unsetGroup(cond)) return true;
+	if (!GROUP_OPS.includes(cond.op)) return false;
+	const key = groupKey(cond.group);
+	const on = ctx.labels(task.id).filter((l) => key && ctx.labelGroup?.(l) === key);
+	switch (cond.op) {
+		case 'empty':
+			return on.length === 0;
+		case 'not_empty':
+			return on.length > 0;
+	}
+	const v = cond.value;
+	return strings(v) && on.some((l) => v.includes(l));
 }
 
 /**
@@ -433,7 +480,10 @@ export function filterCount(f: ViewFilter): number {
 		set(p.myDay, (on) => on) +
 		(p.fields === BAD
 			? 1
-			: (p.fields ?? []).filter((c: unknown) => !(wellFormed(c) && unset(c))).length)
+			: (p.fields ?? []).filter((c: unknown) => !(wellFormed(c) && unset(c))).length) +
+		(p.labelGroups === BAD
+			? 1
+			: (p.labelGroups ?? []).filter((c: unknown) => !(wellFormedGroup(c) && unsetGroup(c))).length)
 	);
 }
 

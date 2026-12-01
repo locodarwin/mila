@@ -138,6 +138,32 @@ func TestFindingTasksInTheDatabase(t *testing.T) {
 		}
 		expect("view=Stuck&project=Field")
 
+		// A label group: labels named "Size: ...", matched by the group's
+		// name in any case, read for every task looked at.
+		label := func(name string) string {
+			code, out := tokenCall(t, w.s, w.writer, "POST", rows+"/labels", `{"name":"`+name+`","color":"blue"}`, nil)
+			if code != 201 {
+				t.Fatalf("label = %d %v", code, out)
+			}
+			return out["id"].(string)
+		}
+		big := label("Size: Big")
+		label("size :  Small")
+		label("Sized")
+		add(`{"title":"Boulder","project":"Field","labels":["Size: Big"]}`)
+		add(`{"title":"Pebble","project":"Field","labels":["size :  Small","Sized"]}`)
+		add(`{"title":"Sand","project":"Field","labels":["Sized"]}`)
+		for name, filter := range map[string]string{
+			"Big":   `{"labelGroups":[{"group":"SIZE","op":"any","value":["` + big + `"]}]}`,
+			"Sizes": `{"labelGroups":[{"group":"Size","op":"not_empty"}]}`,
+		} {
+			if code, out := tokenCall(t, w.s, w.writer, "POST", rows+"/saved-views", `{"name":"`+name+`","type":"list","config":{"filter":`+filter+`}}`, nil); code != 201 {
+				t.Fatalf("view = %d %v", code, out)
+			}
+		}
+		expect("view=Big&project=Field", "Boulder")
+		expect("view=Sizes&project=Field&words=e", "Boulder", "Pebble")
+
 		// My Day: picked today or before and not done, or done today.
 		_, found := w.find(t, w.reader, "limit=1")
 		today, _ := time.Parse(time.DateOnly, found["today"].(string))

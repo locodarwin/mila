@@ -82,7 +82,8 @@
 		projectId: null,
 		fields: replica?.fields() ?? [],
 		inbox: list === 'inbox',
-		columns: list === 'upcoming' ? { by: 'due' } : undefined
+		columns: list === 'upcoming' ? { by: 'due' } : undefined,
+		labels: replica?.labels() ?? []
 	});
 
 	const types: { id: ListType; label: string; icon: typeof List }[] = [

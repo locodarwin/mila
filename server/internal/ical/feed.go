@@ -314,8 +314,9 @@ func (s *Service) build(feed Feed, workspaceID, owner string, loc *time.Location
 				}
 				return "todo"
 			},
-			Labels:    func(id string) []string { return w.taskLabels[id] },
-			Assignees: func(id string) []string { return w.assignees[id] },
+			Labels:     func(id string) []string { return w.taskLabels[id] },
+			LabelGroup: func(id string) string { return filter.LabelGroupKey(w.labels[id].name) },
+			Assignees:  func(id string) []string { return w.assignees[id] },
 			// A field the owner cannot see is unknown, so its conditions
 			// read as no task having a value, as the app has it.
 			FieldType: func(id string) string { return w.fieldTypes[id] },

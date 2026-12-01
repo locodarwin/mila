@@ -19,6 +19,7 @@
 	import TaskSections from '#lib/components/TaskSections.svelte';
 	import { filterCount, type FilterContext } from '#lib/filter.js';
 	import { filterContextOf, tasksOfView } from '#lib/viewList.js';
+	import { labelSplit } from '#lib/labelGroupKey.js';
 	import { canEditViews } from '#lib/roles.js';
 	import { session } from '#lib/session.svelte.js';
 	import { formatDate } from '#lib/dates.js';
@@ -85,7 +86,8 @@
 		projectId: view?.projectId ?? null,
 		fields: view?.projectId ? (replica?.fields(view.projectId) ?? []) : allFields,
 		// A view of the Inbox alone, as Save as view makes one from it.
-		inbox: !view?.projectId && view?.filter?.projects?.join() === 'inbox'
+		inbox: !view?.projectId && view?.filter?.projects?.join() === 'inbox',
+		labels: replica?.labels() ?? []
 	});
 	const statusById = $derived.by(() => {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- made afresh by each derivation
@@ -125,7 +127,9 @@
 			fields: look.fields,
 			values,
 			memberName: (id) => session.memberName(ws, id),
-			logged: (id) => replica?.logged(id) ?? 0
+			logged: (id) => replica?.logged(id) ?? 0,
+			labels: look.labels,
+			taskLabels: ctx.labels
 		})
 	);
 	const members = $derived(session.members(ws).map((m) => ({ userId: m.userId, name: m.name })));
@@ -163,6 +167,8 @@
 					values,
 					members,
 					nameOf: (id) => session.nameOf(ws, id),
+					labels: look.labels,
+					taskLabels: ctx.labels,
 					today: localToday(),
 					dayName: (day) => formatDate(day, { weekday: 'long', year: false }),
 					// A view of dated tasks, as Save as view makes from Upcoming.
@@ -171,8 +177,10 @@
 			: []
 	);
 	const shown = $derived(new Set(resolved.shown));
+	// Rows and cards split labels for the label groups shown on their own.
+	const labelsOf = $derived(labelSplit(resolved.shown));
 	const manual = $derived(resolved.sort.length === 0);
-	const sortedBy = $derived(sortSaid(resolved.sort, look.fields));
+	const sortedBy = $derived(sortSaid(resolved.sort, look.fields, look.labels));
 	// Sort keys order tasks within their own project (or the inbox), so a
 	// section holding tasks of several projects has no one order to move
 	// a task in: across projects, only grouping by project keeps it.
@@ -419,6 +427,7 @@
 							? 'This board mixes projects, each in its own order. Open a project to move cards within a column.'
 							: undefined}
 						{shown}
+						{labelsOf}
 					/>
 				{/await}
 			{:else if view.type === 'calendar'}
@@ -459,6 +468,7 @@
 						{ws}
 						{sections}
 						{shown}
+						{labelsOf}
 						{fixed}
 						label="Tasks"
 						emptyTitle="Nothing matches"

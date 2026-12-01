@@ -32,19 +32,22 @@
 	import Checkbox from './Checkbox.svelte';
 	import StatusIcon from './StatusIcon.svelte';
 	import FieldChip from './views/FieldChip.svelte';
+	import type { LabelSplit } from '../labelGroupKey';
 
 	interface Props {
 		ws: string;
 		task: Task;
 		status?: Status;
 		/**
-		 * The fields to show, built-in names and custom field IDs (a saved
-		 * view's choice); without it, the usual ones.
+		 * The fields to show, built-in names, custom field IDs and label
+		 * groups (a saved view's choice); without it, the usual ones.
 		 */
 		shown?: Set<string>;
+		/** For a view showing label groups on their own: the labels in their place, and the rest. */
+		labelsOf?: LabelSplit;
 	}
 
-	let { ws, task, status, shown }: Props = $props();
+	let { ws, task, status, shown, labelsOf }: Props = $props();
 	// Parts not shown are not worked out: the markup never reads them.
 	const show = (part: string) => !shown || shown.has(part);
 
@@ -59,7 +62,13 @@
 	const selecting = $derived(selection.on(ws));
 	const picked = $derived(selection.has(ws, task.id));
 	const picking = $derived(selecting && selection.picking);
-	const labels = $derived(replica?.taskLabels(task.id) ?? []);
+	// A label group shown on its own has its own place, and its labels
+	// are not said again among the rest.
+	const parts = $derived.by(() => {
+		const all = replica?.taskLabels(task.id) ?? [];
+		return labelsOf ? labelsOf(all) : { rest: all, grouped: [] };
+	});
+	const labels = $derived(parts.rest);
 	const subtasks = $derived(replica?.subtasks(task.id) ?? []);
 	const checklist = $derived(replica?.checklist(task.id) ?? []);
 	const comments = $derived(replica?.comments(task.id).length ?? 0);
@@ -259,6 +268,11 @@
 						label={`Assigned to ${p.name}`}
 						size={20}
 					/>{/each}{/if}
+			{#each parts.grouped as l (l.id)}<span
+					class="chipmenu"
+					use:menu={() => import('../menus').then((m) => m.labelMenu(ws, task.id, l))}
+					><LabelChip color={l.color as PaletteColor} name={l.name} /></span
+				>{/each}
 			{#each custom as f (f.id)}<FieldChip {ws} field={f} value={values[f.id]} />{/each}
 			{#if shown?.has('start') && task.startDate}<span class="badge tabular"
 					>Starts {formatDate(task.startDate)}</span

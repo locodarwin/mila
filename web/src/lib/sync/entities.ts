@@ -566,6 +566,20 @@ export interface ViewFilter {
 	time?: TimeCondition[];
 	/** Conditions on custom fields; every one must hold (lib/filter.ts). */
 	fields?: FieldCondition[];
+	/** Conditions on label groups; every one must hold (lib/filter.ts). */
+	labelGroups?: LabelGroupCondition[];
+}
+
+/**
+ * A condition on a label group (lib/labelGroups.ts), named as its labels
+ * spell it, matched without regard to case: any has one of the labels
+ * chosen in value, empty has none of the group's, not_empty has one.
+ */
+export interface LabelGroupCondition {
+	group: string;
+	op: 'any' | 'empty' | 'not_empty';
+	/** Label IDs, for any. */
+	value?: string[];
 }
 
 /**
@@ -624,31 +638,49 @@ export type SortBy =
 	| 'estimate'
 	| 'logged'
 	| 'remaining'
-	| 'field';
+	| 'field'
+	| 'label_group';
 
 export interface SortRule {
 	by: SortBy;
 	/** The custom field's ID, for by: 'field'. */
 	field?: string;
+	/** The label group's name, for by: 'label_group' (lib/labelGroups.ts). */
+	group?: string;
 	dir: 'asc' | 'desc';
 }
 
 export type GroupBy =
-	'none' | 'project' | 'status' | 'priority' | 'assignee' | 'label' | 'due' | 'field';
+	| 'none'
+	| 'project'
+	| 'status'
+	| 'priority'
+	| 'assignee'
+	| 'label'
+	| 'due'
+	| 'field'
+	| 'label_group';
 
 export interface Grouping {
 	by: GroupBy;
 	field?: string;
+	/** The label group's name, for by: 'label_group'. */
+	group?: string;
 }
 
-export type ColumnsBy = 'status' | 'priority' | 'due' | 'field';
+export type ColumnsBy = 'status' | 'priority' | 'due' | 'field' | 'label_group';
 
 export interface Columns {
 	by: ColumnsBy;
 	field?: string;
+	/** The label group's name, for by: 'label_group'. */
+	group?: string;
 }
 
-/** Overrides of a view type's default fields: built-in names or custom field IDs. */
+/**
+ * Overrides of a view type's default fields: built-in names, custom field
+ * IDs, or a label group as label_group:<name>.
+ */
 export interface FieldShow {
 	show?: string[];
 	hide?: string[];

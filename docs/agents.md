@@ -213,6 +213,10 @@ Priorities are `none`, `low`, `medium`, `high` and `urgent`. A subtask is a task
 
 **Labels and assignees** are rows of their own: `POST /task-labels {"task_id", "label_id"}` and `POST /task-assignees {"task_id", "user_id"}`. Posting one that exists answers with it; deleting one takes it off. Someone can only be assigned a task they can reach.
 
+**Label groups.** A label named `Group: value` (split on the first `: `) is in the group `Group` with the value `value`, such as `Complexity: Low`, `Complexity: High`. Group names match without regard to case. A group's values are in the order of its labels (`sort_key`). To give a task a value of a group, take off its other labels of that group and put on the one, as moving a card on a board by that group does.
+
+**Saved views** keep their filter in `config` and their sort, grouping, board columns and shown fields in `display`; the API reference (`/api/docs`, the saved view schema) describes both. A label group is named by its name: `{"by": "label_group", "group": "Complexity", "dir": "asc"}` in `sort`, `{"by": "label_group", "group": "Complexity"}` as `group` or `columns`, `"label_group:Complexity"` among the shown fields and table columns, and `{"group": "Complexity", "op": "any", "value": ["<label ID>"]}` (or `"op": "empty"` or `"not_empty"`) in the filter's `labelGroups`.
+
 **Comments and checklists:** `POST /comments {"task_id", "body"}` and `POST /checklist-items {"task_id", "text"}` (then PATCH `done`).
 
 **Move a task to another project:** PATCH its `project_id` and `status_id` (a status of the new project with the same kind, or the first one) together, then do the same for each subtask. A subtask must stay in its parent's project; until it follows, changes to it are refused.

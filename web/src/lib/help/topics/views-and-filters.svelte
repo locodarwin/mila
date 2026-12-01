@@ -142,9 +142,9 @@
 <p>
 	Sort orders tasks by up to three things in turn, such as due date and then priority: title,
 	priority, due date, start date, when a task was made, last changed or completed, status, project,
-	estimate, time logged, time remaining, or one of your custom fields, except multi-select ones,
-	which hold no one value to sort by. Tasks with nothing to sort by, such as no due date, always
-	come last. Without a sort, tasks keep the order you give them.
+	estimate, time logged, time remaining, one of your custom fields, except multi-select ones, which
+	hold no one value to sort by, or a label group. Tasks with nothing to sort by, such as no due
+	date, always come last. Without a sort, tasks keep the order you give them.
 </p>
 <p>
 	A sorted view has no order of its own to change, so moving a task up or down does nothing there<Keys
@@ -159,21 +159,51 @@
 </p>
 <p>
 	Group by puts a list or a table under headings: project, status, priority, assignee, label, due
-	date (Overdue, Today, Tomorrow, This week, Later and No date), or a select or person field. A task
-	with two labels or two assignees shows under each of them.
+	date (Overdue, Today, Tomorrow, This week, Later and No date), a select or person field, or a
+	label group. A task with two labels or two assignees shows under each of them.
 </p>
 <p>
 	Columns sets a board's columns: the project's statuses, the priorities, the due date (Earlier,
-	each day of the coming week, Later and No date), or the choices of a select or person field.
-	Moving a card to another column gives it that status, priority, day or choice, and a task added in
-	a column starts with it. Nothing moves into Earlier. On a sorted board, cards move between columns
-	but not up or down within one.
+	each day of the coming week, Later and No date), the choices of a select or person field, or the
+	values of a label group. Moving a card to another column gives it that status, priority, day or
+	choice, and a task added in a column starts with it. Nothing moves into Earlier. On a sorted
+	board, cards move between columns but not up or down within one.
 </p>
 <p>
 	Show chooses what rows or cards carry beside the title, or a table's columns: status, project,
 	priority, labels, subtasks, checklist, comments, repeat, reminders, assignees, start date, due
-	date, estimate, time logged, time remaining and your custom fields. A table shows every custom
-	field until you hide it. A row with its due date hidden still has its schedule button.
+	date, estimate, time logged, time remaining, your label groups and your custom fields. A table
+	shows every custom field until you hide it. A row with its due date hidden still has its schedule
+	button.
+</p>
+
+<h2 id="label-groups" tabindex="-1">Label groups</h2>
+<p>
+	A label named as a group and a value, with a colon and a space between, such as Complexity: Low,
+	Complexity: Medium and Complexity: High, belongs to the group Complexity. Capitals and spaces
+	around the group's name don't matter, and a group of one label is still a group. A label without
+	the colon and space, such as Size:Big, is in no group.
+</p>
+<p>
+	A group's values are in the order of their labels in Settings, Labels and fields, so sorting by
+	Complexity puts Low first and High last. A task with two labels of a group sorts by the first of
+	them, and tasks with none come last.
+</p>
+<p>
+	Grouped by a label group, a list, table or timeline has a heading for each value and one called
+	None. A task with two of its labels shows under each. On a board with a label group's columns, a
+	task with two of them is in the first one's column. Moving a card to another column takes off its
+	other labels of the group and puts on that column's, and moving it to None takes them all off.
+	Dropping a table row under another heading does the same.
+</p>
+<p>
+	Under Show, a label group can be shown on its own: on rows and cards its labels show in their own
+	place, and in a table it is a column named for the group, showing each task's value, which you can
+	sort by and sum up as a count of each value. Its labels then stay out of the view's Labels.
+</p>
+<p>
+	Rename a label and it moves to the group its new name says. A view that names a group no label has
+	any more shows it as Not available and otherwise leaves it out.
 </p>
 
 <h2 id="filters" tabindex="-1">Filters</h2>
@@ -212,6 +242,11 @@
 	A condition on a field that was deleted, or that you cannot see, treats every task as having no
 	value there, and shows as A deleted field with a Remove button. A choice that was deleted, or a
 	person who left, stays in the condition as its own chip until you take it out.
+</p>
+<p>
+	Each label group has a row of its own, after Label: pick some of its values to keep tasks with any
+	of them, Any Complexity for tasks with one of its values, or No Complexity for tasks with none. A
+	condition on a group no label has any more shows as Not available, with a Remove button.
 </p>
 <p>
 	Finished tasks stay out unless you turn on Show finished tasks, pick the Done or Canceled kind, or

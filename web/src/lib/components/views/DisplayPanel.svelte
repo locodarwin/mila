@@ -17,6 +17,7 @@
 		defaultDir,
 		dirLabel,
 		groupValid,
+		groupsOf,
 		offeredFields,
 		resolveDisplay,
 		shownPatch,
@@ -29,6 +30,7 @@
 		type DisplayPath,
 		type FieldsKind
 	} from '../../viewDisplay';
+	import { findGroup, GROUP_PREFIX } from '../../labelGroups';
 
 	type Patch = Partial<Record<DisplayPath, unknown>>;
 
@@ -62,6 +64,19 @@
 	const sortFields = $derived(look.fields.filter((f) => SORTABLE.includes(f.type)));
 	const groupFields = $derived(look.fields.filter((f) => f.type === 'select' || f.type === 'user'));
 	const keys = $derived(SORT_KEYS.filter((k) => !(k.by === 'project' && look.projectId)));
+	// Label groups ("Complexity: Low", "Complexity: High"), named as their labels spell them now.
+	const labelGroups = $derived(groupsOf(look));
+	const groupValue = (name: unknown) =>
+		GROUP_PREFIX + (findGroup(labelGroups, name)?.name ?? String(name));
+	/** A choice's value back as a by and its field or group. */
+	function parse<B extends string>(
+		value: string
+	): { by: B | 'field' | 'label_group'; field?: string; group?: string } {
+		if (value.startsWith('field:')) return { by: 'field', field: value.slice(6) };
+		if (value.startsWith(GROUP_PREFIX))
+			return { by: 'label_group', group: value.slice(GROUP_PREFIX.length) };
+		return { by: value as B };
+	}
 
 	// Sort: the rules as stored, each shown even when this app cannot use
 	// it ("Not available"), so it can be seen and removed; such a rule may
@@ -70,7 +85,11 @@
 	const rules = $derived(storedSort(display));
 	const keyOf = (r: unknown) => {
 		const rule = r as SortRule;
-		return rule?.by === 'field' ? `field:${rule.field}` : String(rule?.by);
+		return rule?.by === 'field'
+			? `field:${rule.field}`
+			: rule?.by === 'label_group'
+				? groupValue(rule.group)
+				: String(rule?.by);
 	};
 	function setSort(edit: (rules: unknown[]) => unknown[]) {
 		return onchange(
@@ -81,16 +100,20 @@
 			(d) =>
 				sortSaid(
 					storedSort(d).filter((r): r is SortRule => sortRuleValid(r, look)),
-					look.fields
+					look.fields,
+					look.labels
 				)
 		);
 	}
 	function setKey(i: number, key: string) {
 		if (key === 'manual') return setSort((all) => all.slice(0, i));
-		const [by, field] = key.startsWith('field:')
-			? (['field', key.slice(6)] as const)
-			: ([key as SortBy, undefined] as const);
-		const rule: SortRule = { by, ...(field ? { field } : {}), dir: defaultDir(by) };
+		const { by, field, group } = parse<SortBy>(key);
+		const rule: SortRule = {
+			by,
+			...(field ? { field } : {}),
+			...(group ? { group } : {}),
+			dir: defaultDir(by)
+		};
 		return setSort((all) => all.map((r, j) => (j === i ? rule : r)));
 	}
 	function setDir(i: number, dir: 'asc' | 'desc') {
@@ -114,9 +137,13 @@
 	}
 	const SAY_KEY = ['Sort by', 'Then by', 'And then by'];
 
-	// Grouping and columns, as "by" or "field:<id>".
+	// Grouping and columns, as "by", "field:<id>" or "label_group:<name>".
 	const groupKey = $derived(
-		resolved.group.by === 'field' ? `field:${resolved.group.field}` : resolved.group.by
+		resolved.group.by === 'field'
+			? `field:${resolved.group.field}`
+			: resolved.group.by === 'label_group'
+				? groupValue(resolved.group.group)
+				: resolved.group.by
 	);
 	const groupLost = $derived(display.group !== undefined && !groupValid(display.group, look));
 	const groupChoices = $derived([
@@ -126,28 +153,30 @@
 		...groupFields.map((f) => ({ value: `field:${f.id}`, label: f.name }))
 	]);
 	function setGroup(value: string) {
-		const group = value.startsWith('field:')
-			? { by: 'field' as const, field: value.slice(6) }
-			: { by: value as keyof typeof GROUP_LABELS };
-		void onchange({ group }, () => groupSaid(group, look.fields));
+		const group = parse<keyof typeof GROUP_LABELS>(value);
+		void onchange({ group }, () => groupSaid(group, look.fields, look.labels));
 	}
 
 	const columnsKey = $derived(
-		resolved.columns.by === 'field' ? `field:${resolved.columns.field}` : resolved.columns.by
+		resolved.columns.by === 'field'
+			? `field:${resolved.columns.field}`
+			: resolved.columns.by === 'label_group'
+				? groupValue(resolved.columns.group)
+				: resolved.columns.by
 	);
 	const columnsLost = $derived(
 		display.columns !== undefined && !columnsValid(display.columns, look)
 	);
 	function setColumns(value: string) {
-		const columns = value.startsWith('field:')
-			? { by: 'field' as const, field: value.slice(6) }
-			: { by: value as 'status' | 'priority' | 'due' };
+		const columns = parse<'status' | 'priority' | 'due'>(value);
 		const name =
 			columns.by === 'field'
 				? (look.fields.find((f) => f.id === columns.field)?.name ?? 'a field')
-				: columns.by === 'due'
-					? 'due date'
-					: columns.by;
+				: columns.by === 'label_group'
+					? (columns.group ?? 'a label group')
+					: columns.by === 'due'
+						? 'due date'
+						: columns.by;
 		void onchange({ columns }, () => `Columns by ${name}`);
 	}
 
@@ -220,10 +249,15 @@
 						{#if !valid}<option value="" disabled>Not available</option>{/if}
 						{#each keys as k (k.by)}<option value={k.by}>{k.label}</option>{/each}
 						{#each sortFields as f (f.id)}<option value={`field:${f.id}`}>{f.name}</option>{/each}
+						{#if labelGroups.length}<optgroup label="Label groups">
+								{#each labelGroups as g (g.key)}<option value={GROUP_PREFIX + g.name}
+										>{g.name}</option
+									>{/each}
+							</optgroup>{/if}
 					</select>
 					{#if valid}
 						<select
-							aria-label={`Direction of ${sortLabel(r, look.fields)}`}
+							aria-label={`Direction of ${sortLabel(r, look.fields, look.labels)}`}
 							value={r.dir}
 							onchange={(e) => void setDir(i, e.currentTarget.value as 'asc' | 'desc')}
 						>
@@ -235,7 +269,7 @@
 						class="icon"
 						data-remove-sort
 						type="button"
-						aria-label={`Remove sort by ${valid ? sortLabel(r, look.fields) : 'something not available'}`}
+						aria-label={`Remove sort by ${valid ? sortLabel(r, look.fields, look.labels) : 'something not available'}`}
 						title="Remove sort"
 						onclick={() => removeSort(i)}><X size={14} /></button
 					>
@@ -263,6 +297,10 @@
 				{#if groupLost}<option value="" disabled>Not available</option>{/if}
 				{#if ownGroup && type === 'list'}<option value="own">{ownGroup}</option>{/if}
 				{#each groupChoices as g (g.value)}<option value={g.value}>{g.label}</option>{/each}
+				{#if labelGroups.length}<optgroup label="Label groups">
+						{#each labelGroups as g (g.key)}<option value={GROUP_PREFIX + g.name}>{g.name}</option
+							>{/each}
+					</optgroup>{/if}
 			</select>
 		</label>
 	{:else if type === 'board'}
@@ -278,6 +316,10 @@
 				<option value="due">Due date</option>
 				{#each columnFields(look) as f (f.id)}<option value={`field:${f.id}`}>{f.name}</option
 					>{/each}
+				{#if labelGroups.length}<optgroup label="Label groups">
+						{#each labelGroups as g (g.key)}<option value={GROUP_PREFIX + g.name}>{g.name}</option
+							>{/each}
+					</optgroup>{/if}
 			</select>
 		</label>
 	{/if}

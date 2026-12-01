@@ -3,6 +3,7 @@
 // into it writes. Apart from viewDisplay.ts, so a page loads it only once a
 // board shows.
 import { addDays } from './filter';
+import { findGroup, labelGroups, labelsIn, valueOf } from './labelGroups';
 import type { Columns, Task } from './sync/entities';
 import {
 	PRIORITY_ORDER,
@@ -14,11 +15,34 @@ import {
 
 /**
  * A board's columns. Each task belongs to exactly one: a task whose status
- * is gone is in the first status column, and one whose value names no
- * column is under None.
+ * is gone is in the first status column, one whose value names no column
+ * is under None, and one with two labels of a group is in the column of
+ * the first.
  */
 export function boardColumns(columns: Columns, ctx: ColumnContext): BoardColumn[] {
 	if (columns.by === 'due') return dueColumns(ctx);
+	if (columns.by === 'label_group') {
+		const group = findGroup(labelGroups(ctx.labels ?? []), columns.group);
+		if (group) {
+			const labels = group.labels.map((l) => l.id);
+			const first = (t: Task) => labelsIn(group, ctx.taskLabels?.(t.id) ?? [])[0]?.id ?? null;
+			return [
+				...group.labels.map((l): BoardColumn => ({
+					id: `lg:${l.id}`,
+					title: valueOf(l),
+					icon: { kind: 'color', color: l.color },
+					has: (t) => first(t) === l.id,
+					write: { labelGroup: group.key, labels, label: l.id }
+				})),
+				{
+					id: 'lg:none',
+					title: 'None',
+					has: (t) => first(t) === null,
+					write: { labelGroup: group.key, labels, label: null }
+				}
+			];
+		}
+	}
 	if (columns.by === 'priority')
 		return PRIORITY_ORDER.map((p) => ({
 			id: `prio:${p.value}`,

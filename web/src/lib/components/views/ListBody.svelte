@@ -9,6 +9,7 @@
 	import { formatDate } from '../../dates';
 	import { matches } from '../../filter';
 	import { filterContextOf } from '../../viewList';
+	import { labelSplit } from '../../labelGroupKey';
 	import type { FixedList, ListSetup } from '../../listViews.svelte';
 	import { canOrganize } from '../../roles';
 	import { session } from '../../session.svelte';
@@ -78,7 +79,8 @@
 		projectId: null,
 		fields: replica?.fields() ?? [],
 		inbox: list === 'inbox',
-		columns: list === 'upcoming' ? { by: 'due' } : undefined
+		columns: list === 'upcoming' ? { by: 'due' } : undefined,
+		labels: replica?.labels() ?? []
 	});
 	const ctx = $derived(replica ? filterContextOf(replica, me, statusById, values) : undefined);
 	const keep = $derived.by(() => {
@@ -113,7 +115,9 @@
 					fields: look.fields,
 					values,
 					memberName: (id) => session.memberName(ws, id),
-					logged: (id) => replica?.logged(id) ?? 0
+					logged: (id) => replica?.logged(id) ?? 0,
+					labels: look.labels,
+					taskLabels: ctx.labels
 				})
 			: []
 	);
@@ -139,7 +143,8 @@
 		});
 	});
 	const shown = $derived(new Set(resolved.shown));
-	const sortedBy = $derived(sortSaid(resolved.sort, look.fields));
+	const labelsOf = $derived(labelSplit(resolved.shown));
+	const sortedBy = $derived(sortSaid(resolved.sort, look.fields, look.labels));
 	const fixed = $derived(
 		resolved.sort.length > 0
 			? `${sortedBy}. Choose manual order to move tasks in the list.`
@@ -160,6 +165,8 @@
 					values,
 					members,
 					nameOf: (id) => session.nameOf(ws, id),
+					labels: look.labels,
+					taskLabels: ctx?.labels,
 					today: localToday(),
 					dayName: (day) => formatDate(day, { weekday: 'long', year: false }),
 					dated: list === 'upcoming'
@@ -197,6 +204,7 @@
 				? 'This board mixes projects, each in its own order. Open a project to move cards within a column.'
 				: undefined}
 			{shown}
+			{labelsOf}
 			{addTask}
 		/>
 	{/await}
@@ -237,6 +245,7 @@
 		{ws}
 		{sections}
 		{shown}
+		{labelsOf}
 		{fixed}
 		{label}
 		emptyTitle="Nothing matches"

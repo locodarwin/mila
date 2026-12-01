@@ -6,6 +6,7 @@ import { session } from './session.svelte';
 import { localToday } from './sync/data';
 import type { FieldType, SavedView, Status, Task } from './sync/entities';
 import type { Replica } from './sync/replica.svelte';
+import { groupKeyLookup } from './labelGroupKey';
 import { resolveDisplay, sortTasks, type DisplayLookups } from './viewDisplay';
 
 /** Each status by its ID, across the workspace's projects. */
@@ -23,6 +24,7 @@ export function filterContextOf(
 	values = replica.fieldValuesByField()
 ): FilterContext {
 	const types = new Map<string, FieldType>(replica.fields().map((f) => [f.id, f.type]));
+
 	const today = localToday();
 	let myDay: Set<string> | undefined;
 	return {
@@ -31,6 +33,7 @@ export function filterContextOf(
 		category: (t) =>
 			(t.statusId && statusById.get(t.statusId)?.category) || (t.completedAt ? 'done' : 'todo'),
 		labels: (id) => replica.taskLabels(id).map((l) => l.id),
+		labelGroup: groupKeyLookup(replica.labels()),
 		assignees: (id) => replica.assignees(id),
 		blocked: (id) => replica.isBlocked(id),
 		blocking: (id) => replica.isBlocking(id),
@@ -57,7 +60,8 @@ export function viewList(ws: string, replica: Replica, view: SavedView, me: stri
 	const ctx = filterContextOf(replica, me, statusById, values);
 	const look: DisplayLookups = {
 		projectId: view.projectId,
-		fields: view.projectId ? replica.fields(view.projectId) : replica.fields()
+		fields: view.projectId ? replica.fields(view.projectId) : replica.fields(),
+		labels: replica.labels()
 	};
 	const resolved = resolveDisplay(view.display, view.type, look);
 	return sortTasks(tasksOfView(replica, view, ctx), resolved.sort, {
@@ -68,6 +72,8 @@ export function viewList(ws: string, replica: Replica, view: SavedView, me: stri
 		fields: look.fields,
 		values,
 		memberName: (id) => session.memberName(ws, id),
-		logged: (id) => replica.logged(id)
+		logged: (id) => replica.logged(id),
+		labels: look.labels,
+		taskLabels: ctx.labels
 	});
 }

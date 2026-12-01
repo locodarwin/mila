@@ -14,6 +14,7 @@ A project's own page always shows all its tasks. To filter a project, save it as
 | Status | The kind of status (Backlog, To do, In progress, Done or Canceled), each covering every project's statuses of that kind, then the projects' own statuses by name, such as Waiting on review. A status several projects have is one choice. A task matches a kind or a status picked |
 | Priority | The priorities you pick |
 | Label | Tasks with the labels you pick |
+| A label group | Each [label group](saved-views.md#label-groups), such as Complexity, has a row: tasks with any of the values you pick, Any Complexity for tasks with one of its values, or No Complexity for tasks with none |
 | Assignee | Tasks assigned to the people you pick |
 | Due | Any time, Overdue, Due today or before, Due within a week, Has a due date, or No due date |
 | Dependencies | Is blocked: tasks waiting for one not done. Is blocking: unfinished tasks that hold others up |
@@ -49,6 +50,8 @@ Any field except a checkbox can also be empty or not empty.
 A condition on a field that was deleted, or that you cannot see, treats every task as having no value there. It shows as A deleted field, with a Remove button.
 
 A choice that was deleted, or a person who left, stays in the condition as its own chip until you take it out.
+
+A condition on a label group that no label has any more shows as Not available, with a Remove button.
 
 ## Next
 

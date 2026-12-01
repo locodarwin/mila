@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import vectors from '../../../shared/filter-vectors.json';
+import { groupKeyOf, splitLabel } from './labelGroupKey';
 import {
 	filterCount,
 	filterOf,
@@ -180,6 +181,7 @@ describe('shared filter vectors', () => {
 		today: string;
 		category: StatusCategory;
 		labels: string[];
+		labelNames: Record<string, string>;
 		assignees: string[];
 		fieldTypes?: Record<string, FieldType>;
 		values?: Record<string, FieldValue>;
@@ -198,6 +200,11 @@ describe('shared filter vectors', () => {
 			today: v.today,
 			category: () => v.category,
 			labels: () => v.labels,
+			labelGroup: (id) => {
+				const name = v.labelNames[id];
+				if (name === undefined) throw new Error(`no name for label ${id}`);
+				return groupKeyOf(name);
+			},
 			assignees: () => v.assignees,
 			fieldType: (id) => v.fieldTypes?.[id],
 			value: (_, id) => v.values?.[id],
@@ -214,6 +221,15 @@ describe('shared filter vectors', () => {
 	it('counts the parts that are set', () => {
 		for (const c of vectors.count) expect(filterCount(c.filter as ViewFilter)).toBe(c.want);
 	});
+
+	it.each(vectors.groups.map((c) => [c.name, c] as const))(
+		'reads the label group of %j',
+		(name, c) => {
+			const split = splitLabel(name);
+			expect(split).toEqual(c.group === null ? null : { group: c.group, value: c.value });
+			expect(groupKeyOf(name)).toBe(c.key ?? undefined);
+		}
+	);
 });
 
 describe('filterOf', () => {

@@ -41,7 +41,8 @@
 
 	const look = $derived({
 		projectId,
-		fields: engine.replica(ws)?.fields(projectId) ?? []
+		fields: engine.replica(ws)?.fields(projectId) ?? [],
+		labels: engine.replica(ws)?.labels() ?? []
 	});
 	const filter = $derived({ showDone: preferences.current.showCompleted });
 	let displaying = $state(false);

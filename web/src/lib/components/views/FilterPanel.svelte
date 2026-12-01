@@ -9,7 +9,14 @@
 	import { CATEGORY_LABELS, FIELD_OPS, statusChoices } from '../../filter';
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
-	import type { DueFilter, FieldCondition, Priority, ViewFilter } from '../../sync/entities';
+	import type {
+		DueFilter,
+		FieldCondition,
+		LabelGroupCondition,
+		Priority,
+		ViewFilter
+	} from '../../sync/entities';
+	import { groupKey, labelGroups, valueOf, type LabelGroup } from '../../labelGroups';
 
 	interface Props {
 		ws: string;
@@ -76,6 +83,67 @@
 			panel?.querySelector<HTMLElement>('[data-add-condition]') ??
 			panel?.querySelector<HTMLElement>('input');
 		next?.focus();
+	}
+
+	// Label groups ("Complexity: Low"): a row each, whose chips pick its
+	// values, or any or none of it. One condition a group; others it holds
+	// are kept as they are. A condition on a group no label has any more
+	// is shown so it can be removed.
+	const groupsHere = $derived(labelGroups(replica?.labels() ?? []));
+	const groupConditions = (f: ViewFilter): unknown[] =>
+		Array.isArray(f.labelGroups) ? (f.labelGroups as unknown[]) : [];
+	const keyOfCondition = (c: unknown): string | null =>
+		typeof c === 'object' && c !== null && typeof (c as LabelGroupCondition).group === 'string'
+			? groupKey((c as LabelGroupCondition).group)
+			: null;
+	const conditionOf = (f: ViewFilter, g: LabelGroup) =>
+		groupConditions(f).find((c) => keyOfCondition(c) === g.key) as LabelGroupCondition | undefined;
+	const lostGroups = $derived(
+		groupConditions(filter)
+			.map((c, i) => ({ c, i }))
+			.filter(({ c }) => !groupsHere.some((g) => g.key === keyOfCondition(c)))
+	);
+	/** Sets a group's condition (null takes it away), in its place, as the filter stands when saved. */
+	function setGroupCondition(
+		g: LabelGroup,
+		next: (current: LabelGroupCondition | undefined) => LabelGroupCondition | null
+	) {
+		void onchange((f) => {
+			const all = groupConditions(f);
+			const at = all.findIndex((c) => keyOfCondition(c) === g.key);
+			const made = next(at < 0 ? undefined : (all[at] as LabelGroupCondition));
+			const list =
+				at < 0
+					? made
+						? [...all, made]
+						: all
+					: made
+						? all.map((c, i) => (i === at ? made : c))
+						: all.filter((_, i) => i !== at);
+			return { labelGroups: list.length ? (list as LabelGroupCondition[]) : undefined };
+		});
+	}
+	const chosenIn = (c: LabelGroupCondition | undefined): string[] =>
+		c?.op === 'any' && Array.isArray(c.value)
+			? c.value.filter((x): x is string => typeof x === 'string')
+			: [];
+	function toggleGroupValue(g: LabelGroup, labelId: string) {
+		setGroupCondition(g, (c) => {
+			const now = chosenIn(c);
+			const value = now.includes(labelId) ? now.filter((x) => x !== labelId) : [...now, labelId];
+			return value.length ? { group: g.name, op: 'any', value } : null;
+		});
+	}
+	function toggleGroupOp(g: LabelGroup, op: 'empty' | 'not_empty') {
+		setGroupCondition(g, (c) => (c?.op === op ? null : { group: g.name, op }));
+	}
+	/** Takes out a condition shown as not available, if it is still where it was. */
+	function removeLost(i: number, c: unknown) {
+		const was = JSON.stringify(c);
+		void onchange((f) => {
+			const list = groupConditions(f).filter((x, j) => j !== i || JSON.stringify(x) !== was);
+			return { labelGroups: list.length ? (list as LabelGroupCondition[]) : undefined };
+		});
 	}
 
 	type ListKey =
@@ -248,6 +316,47 @@
 				</div>
 			</div>
 		{/if}
+		{#if g.key === 'labels'}
+			{#each groupsHere as lg (lg.key)}
+				{@const c = conditionOf(filter, lg)}
+				{@const picked = chosenIn(c)}
+				<div class="group" role="group" aria-label={lg.name}>
+					<span class="name">{lg.name}</span>
+					<div class="chips">
+						{#each lg.labels as l (l.id)}
+							{@const on = picked.includes(l.id)}
+							<button type="button" aria-pressed={on} onclick={() => toggleGroupValue(lg, l.id)}
+								>{#if on}<Check size={12} />{/if}{valueOf(l)}</button
+							>
+						{/each}
+						{#each [{ op: 'not_empty' as const, label: `Any ${lg.name}` }, { op: 'empty' as const, label: `No ${lg.name}` }] as o (o.op)}
+							{@const on = c?.op === o.op}
+							<button type="button" aria-pressed={on} onclick={() => toggleGroupOp(lg, o.op)}
+								>{#if on}<Check size={12} />{/if}{o.label}</button
+							>
+						{/each}
+					</div>
+				</div>
+			{/each}
+			{#each lostGroups as { c, i } (i)}
+				{@const name =
+					keyOfCondition(c) === null
+						? 'A label group'
+						: (c as LabelGroupCondition).group.trim() || 'A label group'}
+				<div class="group" role="group" aria-label={name}>
+					<span class="name">{name}</span>
+					<div class="chips">
+						<span class="note">Not available</span>
+						<button
+							type="button"
+							class="remove"
+							aria-label={`Remove the condition on ${name}`}
+							onclick={() => removeLost(i, c)}>Remove</button
+						>
+					</div>
+				</div>
+			{/each}
+		{/if}
 	{/each}
 	<label class="search">
 		<span>Due</span>
@@ -374,6 +483,11 @@
 	}
 	.chips button:hover {
 		border-color: var(--border-strong);
+	}
+	.note {
+		align-self: center;
+		font-size: var(--text-sm);
+		color: var(--text-secondary);
 	}
 	.chips button[aria-pressed='true'],
 	.chips button[aria-pressed='mixed'] {

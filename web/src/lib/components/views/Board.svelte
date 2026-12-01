@@ -23,6 +23,7 @@
 	} from '../../selection.svelte';
 	import { toasts } from '../../toasts.svelte';
 	import type { BoardColumn, ColumnWrite } from '../../viewDisplay';
+	import type { LabelSplit } from '../../labelGroupKey';
 	import Check from '@lucide/svelte/icons/check';
 	import PriorityIcon from '../PriorityIcon.svelte';
 	import StatusIcon from '../StatusIcon.svelte';
@@ -47,6 +48,8 @@
 		sortedBy?: string;
 		/** The fields cards show; without it, the usual ones. */
 		shown?: Set<string>;
+		/** How cards split labels, for label groups shown on their own (lib/labelGroupKey.ts). */
+		labelsOf?: LabelSplit;
 		/** Why cards cannot move up or down, when that is not their sort (across projects). */
 		fixed?: string;
 		/**
@@ -65,6 +68,7 @@
 		manual = true,
 		sortedBy,
 		shown,
+		labelsOf,
 		fixed,
 		addTask
 	}: Props = $props();
@@ -475,7 +479,7 @@
 							{#if selecting}<span class="pickmark" aria-hidden="true"
 									>{#if selection.has(ws, task.id)}<Check size={11} strokeWidth={3} />{/if}</span
 								>{/if}
-							<TaskCardBody {ws} {task} {shown} />
+							<TaskCardBody {ws} {task} {shown} {labelsOf} />
 							{#if selection.has(ws, task.id)}<span class="visually-hidden">, selected</span>{/if}
 						</div>
 					</li>

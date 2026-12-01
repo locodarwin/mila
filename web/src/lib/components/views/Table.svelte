@@ -84,6 +84,7 @@
 		type DisplayPath,
 		type Section
 	} from '../../viewDisplay';
+	import { labelIdsOf } from '../../labelGroups';
 	import Checkbox from '../Checkbox.svelte';
 	import EmptyState from '../EmptyState.svelte';
 	import BlockedMark from '../BlockedMark.svelte';
@@ -141,7 +142,9 @@
 
 	const replica = $derived(engine.replica(ws));
 	const table = $derived(readTable(display));
-	const columns = $derived(tableColumns(shown, table, look.fields));
+	const columns = $derived(tableColumns(shown, table, look.fields, look.labels));
+	// Labels in groups with columns of their own, which the Labels column leaves out.
+	const apart = $derived(labelIdsOf(columns.flatMap((c) => (c.group ? [c.group] : []))));
 	const movable = $derived(columns.slice(1).map((c) => c.id));
 	const today = localToday();
 
@@ -175,7 +178,8 @@
 	// drop can set is shown, empty ones too, while a row is dragged.
 	let dragging = $state<{ row: TableRow; pointer: number } | null>(null);
 	const dropGroups = $derived(
-		dragging?.row.depth === 0 && ['status', 'priority', 'project', 'field'].includes(group.by)
+		dragging?.row.depth === 0 &&
+			['status', 'priority', 'project', 'field', 'label_group'].includes(group.by)
 	);
 	const visible = $derived(sections.filter((s) => s.tasks.length || dropGroups));
 	// A long table is drawn a screenful at a time, as it is scrolled.
@@ -271,7 +275,8 @@
 			(d) =>
 				sortSaid(
 					storedSort(d).filter((r): r is SortRule => sortRuleValid(r, look)),
-					look.fields
+					look.fields,
+					look.labels
 				)
 		);
 	}
@@ -483,9 +488,14 @@
 		const row = d.row;
 		if (target.anchor === row.task.id) return;
 		const moved = row.group !== target.group;
-		const write = moved ? groupWrite(group, target.group) : null;
+		const write = moved ? groupWrite(group, target.group, look.labels) : null;
 		if (moved && !write) {
-			const by = group.by === 'field' ? 'that field' : GROUP_LABELS[group.by].toLowerCase();
+			const by =
+				group.by === 'field'
+					? 'that field'
+					: group.by === 'label_group'
+						? 'that label group'
+						: GROUP_LABELS[group.by].toLowerCase();
 			toasts.show(`Tasks grouped by ${by} can only move within their group.`);
 			return;
 		}
@@ -957,7 +967,14 @@
 										onfocus={() => (active = { row: row.key, col: i })}
 										onclick={() => activate(row, c, i)}
 									>
-										<TableCell {ws} task={t} col={c} status={statusOf(t)} value={valueOf(t, c)} />
+										<TableCell
+											{ws}
+											task={t}
+											col={c}
+											status={statusOf(t)}
+											value={valueOf(t, c)}
+											{apart}
+										/>
 									</td>
 								{/if}
 							{/each}

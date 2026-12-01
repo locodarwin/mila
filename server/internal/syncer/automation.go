@@ -428,10 +428,22 @@ func (s *Service) Fits(ctx context.Context, t TaskFacts, config json.RawMessage,
 	}
 	open := func(b TaskBrief) bool { return !b.Completed && !b.Deleted }
 	types := map[string]string{}
+	groups := map[string]string{}
 	return filter.Matches(filter.Task{ID: t.ID, ProjectID: t.ProjectID, StatusID: t.StatusID, Title: t.Title, Notes: t.Notes, Priority: t.Priority, DueDate: t.DueDate, Estimate: t.Estimate}, f, filter.Context{
 		Me: me, Today: today,
-		Category:  func(filter.Task) string { return t.Category },
-		Labels:    func(string) []string { return t.Labels },
+		Category: func(filter.Task) string { return t.Category },
+		Labels:   func(string) []string { return t.Labels },
+		LabelGroup: func(id string) string {
+			if key, ok := groups[id]; ok {
+				return key
+			}
+			var name string
+			if err := d.QueryRowContext(ctx, rebind(d.Dialect, "SELECT name FROM labels WHERE id = ? AND deleted_at IS NULL"), id).Scan(&name); err != nil {
+				name = ""
+			}
+			groups[id] = filter.LabelGroupKey(name)
+			return groups[id]
+		},
 		Assignees: func(string) []string { return t.Assignees },
 		FieldType: func(id string) string {
 			if kind, ok := types[id]; ok {

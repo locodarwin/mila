@@ -74,6 +74,72 @@ func TestJSONShapes(t *testing.T) {
 	})
 }
 
+// TestLabelGroupShapes: a view's filter, sort, grouping, columns and shown
+// fields name a label group in the shapes the app reads, by sync and by
+// REST alike; keys a newer app adds stay.
+func TestLabelGroupShapes(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		view := w.mustWrite("owner", syncer.Write{Entity: "saved_view", Mode: syncer.Create,
+			Fields: fields(map[string]any{"name": "Mine", "type": "board", "config": map[string]any{"filter": map[string]any{}}})})
+		refused := func(part, raw, want string) {
+			t.Helper()
+			_, _, err := w.write("owner", syncer.Write{Entity: "saved_view", ID: view.ID, Mode: syncer.Update,
+				Fields: map[string]json.RawMessage{part: json.RawMessage(raw)}})
+			wantKind(t, err, apperr.Invalid)
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Errorf("%s %s: %v, want %q", part, raw, err, want)
+			}
+			res := w.push("owner", syncer.Op{OpID: uuid.NewString(), Entity: "saved_view", ID: view.ID, HLC: later(0),
+				Fields: map[string]json.RawMessage{part: json.RawMessage(raw)}})[0]
+			if res.Status != "rejected" || !strings.Contains(res.Message, want) {
+				t.Errorf("pushed %s %s: %s %s", part, raw, res.Status, res.Message)
+			}
+		}
+		for raw, want := range map[string]string{
+			`{"filter":{"labelGroups":{}}}`:                                         "filter.labelGroups must be a list",
+			`{"filter":{"labelGroups":["Complexity"]}}`:                             "filter.labelGroups[0] must be an object",
+			`{"filter":{"labelGroups":[{"group":"Complexity"}]}}`:                   "filter.labelGroups[0] must be an object",
+			`{"filter":{"labelGroups":[{"group":5,"op":"empty"}]}}`:                 "filter.labelGroups[0] must be an object",
+			`{"filter":{"labelGroups":[{"group":"Size","op":"any","value":"l1"}]}}`: "filter.labelGroups[0].value must be a list",
+			`{"filter":{"labelGroups":[{"group":"Size","op":"any","value":[5]}]}}`:  "filter.labelGroups[0].value must be a list",
+		} {
+			refused("config", raw, want)
+		}
+		for raw, want := range map[string]string{
+			`{"sort":[{"by":"title","dir":"asc"},{"by":"label_group","dir":"asc"}]}`: "sort[1].group must name the label group",
+			`{"sort":[{"by":"label_group","group":5,"dir":"asc"}]}`:                  "sort[0].group must name the label group",
+			`{"group":{"by":"label_group","group":" "}}`:                             "group.group must name the label group",
+			`{"columns":{"by":"label_group"}}`:                                       "columns.group must name the label group",
+			`{"fields":{"table":{"show":["label_group:"]}}}`:                         `fields.table.show: "label_group:" must name the label group`,
+			`{"fields":{"list":{"hide":["status","label_group: "]}}}`:                "fields.list.hide",
+		} {
+			refused("display", raw, want)
+		}
+		for _, raw := range []string{
+			`{"filter":{"labelGroups":null}}`,
+			`{"filter":{"labelGroups":[]}}`,
+			`{"filter":{"labelGroups":[{"group":"Complexity","op":"any","value":["l1"]},{"group":"Risk","op":"empty","value":null},{"group":"Size","op":"newer","more":1}]}}`,
+		} {
+			w.mustWrite("owner", syncer.Write{Entity: "saved_view", ID: view.ID, Mode: syncer.Update,
+				Fields: map[string]json.RawMessage{"config": json.RawMessage(raw)}})
+		}
+		for _, raw := range []string{
+			`{"sort":[{"by":"label_group","group":"Complexity","dir":"desc"}],"group":{"by":"label_group","group":"complexity"},"columns":{"by":"label_group","group":"Complexity","newer":true}}`,
+			`{"fields":{"board":{"show":["label_group:Complexity"],"hide":["labels"]},"table":{"show":["label_group:Risk"]}},"table":{"order":["label_group:Risk"],"summaries":[{"col":"label_group:Risk","fn":"bar"}]}}`,
+			`{"group":{"by":"label","group":""},"sort":"newer"}`,
+		} {
+			w.mustWrite("owner", syncer.Write{Entity: "saved_view", ID: view.ID, Mode: syncer.Update,
+				Fields: map[string]json.RawMessage{"display": json.RawMessage(raw)}})
+			res := w.push("owner", syncer.Op{OpID: uuid.NewString(), Entity: "saved_view", ID: view.ID, HLC: later(0),
+				Fields: map[string]json.RawMessage{"display": json.RawMessage(raw)}})[0]
+			if res.Status == "rejected" {
+				t.Errorf("pushed display %s: %s", raw, res.Message)
+			}
+		}
+	})
+}
+
 // TestFieldValueShapes: a task's value for a field has the JSON type the
 // field's type gives it.
 func TestFieldValueShapes(t *testing.T) {

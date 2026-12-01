@@ -68,18 +68,79 @@ func configShape(v any) error {
 					return fmt.Errorf("filter.fields[%d] must be an object with a string field and op", i)
 				}
 			}
+		case name == "labelGroups":
+			conditions, ok := part.([]any)
+			if !ok {
+				return errors.New("filter.labelGroups must be a list")
+			}
+			for i, c := range conditions {
+				cond, ok := c.(map[string]any)
+				_, group := cond["group"].(string)
+				_, op := cond["op"].(string)
+				if !ok || !group || !op {
+					return fmt.Errorf("filter.labelGroups[%d] must be an object with a string group and op", i)
+				}
+				if v, ok := cond["value"]; ok && v != nil && !isStringList(v) {
+					return fmt.Errorf("filter.labelGroups[%d].value must be a list of label IDs", i)
+				}
+			}
 		}
+	}
+	return nil
+}
+
+// groupPrefix names a label group among a view's shown fields and table
+// columns (web/src/lib/labelGroups.ts).
+const groupPrefix = "label_group:"
+
+// labelGroupShape: a sort rule, grouping or columns by a label group names
+// the group, as {"by": "label_group", "group": <name>}. Other forms are the
+// app's to judge.
+func labelGroupShape(path string, v any) error {
+	o, ok := v.(map[string]any)
+	if !ok || o["by"] != "label_group" {
+		return nil
+	}
+	if g, ok := o["group"].(string); !ok || strings.TrimSpace(g) == "" {
+		return fmt.Errorf("%s.group must name the label group, such as \"Complexity\"", path)
 	}
 	return nil
 }
 
 // displayShape: a view's display is an object (null, the defaults, is
 // handled before). Its parts are the app's to judge: what it cannot use
-// it shows as not available.
+// it shows as not available. What names a label group must name one.
 func displayShape(v any) error {
 	d, ok := v.(map[string]any)
 	if !ok {
 		return errors.New("must be an object, or null")
+	}
+	// A label group named by a sort rule, the grouping, the columns or a
+	// shown field: its name, which no app could match if it were blank.
+	if rules, ok := d["sort"].([]any); ok {
+		for i, r := range rules {
+			if err := labelGroupShape(fmt.Sprintf("sort[%d]", i), r); err != nil {
+				return err
+			}
+		}
+	}
+	for _, k := range []string{"group", "columns"} {
+		if err := labelGroupShape(k, d[k]); err != nil {
+			return err
+		}
+	}
+	if fields, ok := d["fields"].(map[string]any); ok {
+		for kind, over := range fields {
+			o, _ := over.(map[string]any)
+			for _, k := range []string{"show", "hide"} {
+				list, _ := o[k].([]any)
+				for _, id := range list {
+					if s, ok := id.(string); ok && strings.HasPrefix(s, groupPrefix) && strings.TrimSpace(s[len(groupPrefix):]) == "" {
+						return fmt.Errorf("fields.%s.%s: %q must name the label group, such as %q", kind, k, s, groupPrefix+"Complexity")
+					}
+				}
+			}
+		}
 	}
 	// A report view's setup: the app reads each part it knows and takes
 	// anything else as the page comes, so only its own shape is checked.

@@ -3,6 +3,7 @@
 	// grouped as the display says, each task's subtasks under it, at the
 	// zoom the display keeps. Loaded only when a timeline is shown.
 	import { keepsMatches, matches, type FilterContext } from '../../filter';
+	import { groupKeyLookup } from '../../labelGroupKey';
 	import { session } from '../../session.svelte';
 	import { localToday, type ViewEdit } from '../../sync/data';
 	import { engine } from '../../sync/engine.svelte';
@@ -56,7 +57,8 @@
 	const allFields = $derived(replica?.fields() ?? []);
 	const look = $derived<DisplayLookups>({
 		projectId,
-		fields: projectId ? (replica?.fields(projectId) ?? []) : allFields
+		fields: projectId ? (replica?.fields(projectId) ?? []) : allFields,
+		labels: replica?.labels() ?? []
 	});
 	const statusById = $derived.by(() => {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- made afresh by each derivation
@@ -73,6 +75,7 @@
 			category: (t) =>
 				(t.statusId && statusById.get(t.statusId)?.category) || (t.completedAt ? 'done' : 'todo'),
 			labels: (id) => (replica?.taskLabels(id) ?? []).map((l) => l.id),
+			labelGroup: groupKeyLookup(look.labels ?? []),
 			assignees: (id) => replica?.assignees(id) ?? [],
 			blocked: (id) => replica?.isBlocked(id) ?? false,
 			blocking: (id) => replica?.isBlocking(id) ?? false,
@@ -90,7 +93,9 @@
 		fields: look.fields,
 		values,
 		memberName: (id) => session.memberName(ws, id),
-		logged: (id) => replica?.logged(id) ?? 0
+		logged: (id) => replica?.logged(id) ?? 0,
+		labels: look.labels,
+		taskLabels: ctx.labels
 	});
 	// The filter and context are read here, not only when a task is asked about, so a
 	// change to either makes a new matcher, and keepsMatches a fresh memory of answers.

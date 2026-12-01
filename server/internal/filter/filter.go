@@ -51,6 +51,9 @@ type Filter struct {
 	// ReadCondition); one malformed condition matches nothing rather than
 	// failing the whole filter.
 	Fields []Condition `json:"-"`
+	// LabelGroups are conditions on label groups, each read once (see
+	// ReadGroupCondition); like Fields, every one must hold.
+	LabelGroups []GroupCondition `json:"-"`
 	// malformed counts the parts of the wrong JSON type (a list that is
 	// not a list of strings, text or due that is not a string, showDone
 	// that is not a boolean, fields that is not a list). Each is set, and
@@ -97,7 +100,7 @@ func (f *Filter) UnmarshalJSON(b []byte) error {
 		f.unreadable = true
 		return nil
 	}
-	parts, err := exact(b, append(filterKeys, "fields")...)
+	parts, err := exact(b, append(filterKeys, "fields", "labelGroups")...)
 	if err != nil {
 		return err
 	}
@@ -161,6 +164,17 @@ func (f *Filter) UnmarshalJSON(b []byte) error {
 			}
 		}
 	}
+	if raw, ok := given("labelGroups"); ok {
+		var conditions []json.RawMessage
+		if !bytes.HasPrefix(raw, []byte("[")) || json.Unmarshal(raw, &conditions) != nil {
+			f.malformed++
+		} else {
+			f.LabelGroups = make([]GroupCondition, len(conditions))
+			for i, r := range conditions {
+				f.LabelGroups[i] = ReadGroupCondition(r)
+			}
+		}
+	}
 	return nil
 }
 
@@ -216,6 +230,9 @@ type Context struct {
 	Category  func(Task) string
 	Labels    func(taskID string) []string
 	Assignees func(taskID string) []string
+	// LabelGroup is the key of the group a label is in (LabelGroupKey of
+	// its name), or "" for none. Nil reads as no label in a group.
+	LabelGroup func(labelID string) string
 	// FieldType is a custom field's type, or "" for a field this viewer
 	// does not know (deleted, or in a project they cannot see).
 	FieldType func(fieldID string) string
@@ -330,6 +347,11 @@ func Matches(t Task, f Filter, ctx Context) bool {
 			return false
 		}
 	}
+	for _, c := range f.LabelGroups {
+		if !matchesGroup(c, t, ctx) {
+			return false
+		}
+	}
 	return true
 }
 
@@ -392,7 +414,128 @@ func Count(f Filter) int {
 			n++
 		}
 	}
+	for _, c := range f.LabelGroups {
+		if !c.ok || !c.unset() {
+			n++
+		}
+	}
 	return n
+}
+
+// Label groups, as web/src/lib/labelGroups.ts has them: a label named
+// "Group: value" is in the group Group, split on the first ": ", with
+// both sides trimmed and neither empty. Groups match without regard to
+// case or the spaces around them.
+
+// SplitLabel is a label's group and value, or false for a label in no
+// group.
+func SplitLabel(name string) (group, value string, ok bool) {
+	at := strings.Index(name, ": ")
+	if at < 0 {
+		return "", "", false
+	}
+	group, value = trim(name[:at]), trim(name[at+2:])
+	return group, value, group != "" && value != ""
+}
+
+// GroupKey is how a group's name is matched.
+func GroupKey(name string) string {
+	return lower(trim(name))
+}
+
+// LabelGroupKey is the key of the group a label's name puts it in, or ""
+// for none.
+func LabelGroupKey(name string) string {
+	group, _, ok := SplitLabel(name)
+	if !ok {
+		return ""
+	}
+	return GroupKey(group)
+}
+
+// Conditions on label groups, the rules web/src/lib/filter.ts follows:
+//
+//   - A condition is an object with a string "group" and "op" (exact
+//     names). Anything else, an op other than any, empty and not_empty,
+//     or an any whose value is not a list of strings, matches nothing.
+//   - any with no labels chosen is unset: ignored and not counted.
+//   - A group no label has any more is one no task has a label of: empty
+//     matches, the rest match nothing.
+//   - any matches a task with one of the labels chosen while it is in the
+//     group; a label renamed out of it no longer counts.
+
+// GroupCondition is one element of a filter's "labelGroups", read once.
+type GroupCondition struct {
+	// ok: an object with a string "group" and "op" (exact names).
+	ok        bool
+	group, op string
+	// value is decoded with UseNumber; nil when missing or null.
+	value any
+}
+
+// ReadGroupCondition reads one element of "labelGroups".
+func ReadGroupCondition(raw json.RawMessage) GroupCondition {
+	if !bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{")) {
+		return GroupCondition{}
+	}
+	parts, err := exact(raw, "group", "op", "value")
+	if err != nil {
+		return GroupCondition{}
+	}
+	var c GroupCondition
+	str := func(name string, to *string) bool {
+		v := bytes.TrimSpace(parts[name])
+		return bytes.HasPrefix(v, []byte(`"`)) && json.Unmarshal(v, to) == nil
+	}
+	if !str("group", &c.group) || !str("op", &c.op) {
+		return GroupCondition{}
+	}
+	if v, ok := parts["value"]; ok {
+		d := json.NewDecoder(bytes.NewReader(v))
+		d.UseNumber()
+		if d.Decode(&c.value) != nil {
+			c.value = nil
+		}
+	}
+	c.ok = true
+	return c
+}
+
+func (c GroupCondition) unset() bool {
+	if c.op != "any" {
+		return false
+	}
+	list, isList := c.value.([]any)
+	return c.value == nil || (isList && len(list) == 0)
+}
+
+func matchesGroup(c GroupCondition, t Task, ctx Context) bool {
+	if !c.ok {
+		return false
+	}
+	if c.unset() {
+		return true
+	}
+	if c.op != "any" && c.op != "empty" && c.op != "not_empty" {
+		return false
+	}
+	key := GroupKey(c.group)
+	var on []string
+	if key != "" && ctx.LabelGroup != nil {
+		for _, l := range ctx.Labels(t.ID) {
+			if ctx.LabelGroup(l) == key {
+				on = append(on, l)
+			}
+		}
+	}
+	switch c.op {
+	case "empty":
+		return len(on) == 0
+	case "not_empty":
+		return len(on) > 0
+	}
+	chosen, ok := stringList(c.value)
+	return ok && slices.ContainsFunc(on, func(l string) bool { return slices.Contains(chosen, l) })
 }
 
 // Conditions on custom fields. Every condition must hold, as every other

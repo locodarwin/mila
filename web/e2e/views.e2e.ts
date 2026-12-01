@@ -769,3 +769,222 @@ test("a deleted label's Undo brings back that label, not the newest change", asy
 	await expect(labels.getByLabel('Name of Renamed')).toBeVisible();
 	await context.close();
 });
+
+/**
+ * A workspace of its own, since labels are the whole workspace's, with a
+ * project and the labels Complexity: Low, Complexity: High and Home made
+ * in Settings as a person makes them: Spike has none, Refactor is High,
+ * Typo is Low and Home.
+ */
+async function labelGroupSeed(page: Page) {
+	await page.goto('/');
+	const ws: string = (await apiCall(page, 'POST', '/workspaces', { name: `Groups ${Date.now()}` }))
+		.body.id;
+	const make = async (entity: string, body: unknown) => {
+		const res = await apiCall(page, 'POST', `/workspaces/${ws}/${entity}`, body);
+		expect(res.status, `${entity} ${JSON.stringify(res.body)}`).toBe(201);
+		return res.body.id as string;
+	};
+	const project = await make('projects', { name: 'Refit' });
+	const todo = await make('statuses', {
+		project_id: project,
+		name: 'To do',
+		category: 'todo',
+		sort_key: 'a0'
+	});
+	await make('statuses', { project_id: project, name: 'Done', category: 'done', sort_key: 'a1' });
+	await page.goto(`/settings/w/${ws}/labels`);
+	await expect(page.getByText(/Name labels as a group and a value/)).toBeVisible();
+	const list = page.getByRole('list', { name: 'Labels' });
+	for (const name of ['Complexity: Low', 'Complexity: High', 'Home']) {
+		await page.getByLabel('New label', { exact: true }).fill(name);
+		await page.getByRole('button', { name: 'Add label' }).click();
+		await expect(list.getByLabel(`Name of ${name}`)).toBeVisible();
+	}
+	await expect
+		.poll(async () => (await apiCall(page, 'GET', `/workspaces/${ws}/labels`)).body.items.length)
+		.toBe(3);
+	const labels: { id: string; name: string }[] = (
+		await apiCall(page, 'GET', `/workspaces/${ws}/labels`)
+	).body.items;
+	const label = (name: string) => labels.find((l) => l.name === name)!.id;
+	const tasks: Record<string, string> = {};
+	for (const [title, key, on] of [
+		['Spike', 'a0', []],
+		['Refactor', 'a1', ['Complexity: High']],
+		['Typo', 'a2', ['Complexity: Low', 'Home']]
+	] as const) {
+		tasks[title] = await make('tasks', {
+			project_id: project,
+			status_id: todo,
+			title,
+			sort_key: key
+		});
+		for (const l of on) await make('task-labels', { task_id: tasks[title], label_id: label(l) });
+	}
+	/** A task's labels by name, as the server has them. */
+	const labelsOf = async (title: string) =>
+		(
+			(await apiCall(page, 'GET', `/workspaces/${ws}/task-labels?task_id=${tasks[title]}`)).body
+				.items as { label_id: string; deleted_at: string | null }[]
+		)
+			.filter((r) => r.deleted_at === null)
+			.map((r) => labels.find((l) => l.id === r.label_id)?.name)
+			.sort();
+	return { ws, project, make, label, labelsOf };
+}
+
+test('a saved view sorts, groups, filters and shows by a label group', async ({ page }) => {
+	const { ws, project, make, label } = await labelGroupSeed(page);
+	const view = await make('saved-views', {
+		project_id: project,
+		name: 'Refit list',
+		type: 'list',
+		config: { filter: {} }
+	});
+	await page.goto(`/views/${view}?ws=${ws}`);
+	await expect(titles(page)).toHaveText(['Spike', 'Refactor', 'Typo']);
+
+	await page.getByRole('button', { name: 'Display' }).click();
+	const display = page.getByRole('group', { name: 'Display' });
+	await display.getByRole('button', { name: 'Add a sort' }).click();
+	await display.getByLabel('Sort by', { exact: true }).selectOption({ label: 'Complexity' });
+	await expect(page.locator('#announcer')).toHaveText(/Sorted by Complexity, first to last/);
+	await expect(titles(page)).toHaveText(['Typo', 'Refactor', 'Spike']);
+	await display.getByLabel('Group by').selectOption({ label: 'Complexity' });
+	await expect(headings(page)).toHaveText([/^Low/, /^High/, /^None/]);
+
+	// Shown on its own, the group's label is not said again among the labels.
+	const show = display.getByRole('group', { name: 'Show' });
+	await show.getByText('Complexity', { exact: true }).click();
+	await expect(display.getByRole('checkbox', { name: 'Complexity' })).toBeChecked();
+	await expect(row(page, 'Typo').getByText('Complexity: Low', { exact: true })).toHaveCount(1);
+	await expect(row(page, 'Typo')).toContainText('Home');
+	await show.getByText('Labels', { exact: true }).click();
+	await expect(row(page, 'Typo')).not.toContainText('Home');
+	await expect(row(page, 'Typo')).toContainText('Complexity: Low');
+	await axe(page); // with the display panel open
+
+	await page.getByRole('button', { name: 'Filter', exact: true }).click();
+	const group = page.getByRole('group', { name: 'Filter' }).getByRole('group', {
+		name: 'Complexity',
+		exact: true
+	});
+	await group.getByRole('button', { name: 'High', exact: true }).click();
+	await expect(titles(page)).toHaveText(['Refactor']);
+	await group.getByRole('button', { name: 'Low', exact: true }).click();
+	await expect(titles(page)).toHaveText(['Typo', 'Refactor']);
+	await group.getByRole('button', { name: 'No Complexity' }).click();
+	await expect(titles(page)).toHaveText(['Spike']);
+	await expect(group.getByRole('button', { name: 'No Complexity' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await axe(page); // with the filter panel open
+	await page.reload();
+	await expect(titles(page)).toHaveText(['Spike']);
+	await expect(headings(page)).toHaveText([/^None/]);
+
+	// Renamed out of the group, its labels leave the view's group behind:
+	// not available, and otherwise left out.
+	for (const [name, to] of [
+		['Complexity: Low', 'Effort: Low'],
+		['Complexity: High', 'Effort: High']
+	])
+		expect(
+			(await apiCall(page, 'PATCH', `/workspaces/${ws}/labels/${label(name)}`, { name: to })).status
+		).toBe(200);
+	await page.reload();
+	await page.getByRole('button', { name: /^Filter/ }).click();
+	const lost = page.getByRole('group', { name: 'Filter' }).getByRole('group', {
+		name: 'Complexity',
+		exact: true
+	});
+	await expect(lost).toContainText('Not available');
+	await lost.getByRole('button', { name: 'Remove the condition on Complexity' }).click();
+	await expect(titles(page)).toHaveText(['Spike', 'Refactor', 'Typo']);
+	await page.getByRole('button', { name: 'Display' }).click();
+	await expect(display.getByLabel('Group by')).toHaveValue('');
+	await expect(display.getByLabel('Sort by', { exact: true })).toHaveValue('');
+	// The group shown on its own is gone too; Labels, turned off above, stay off.
+	await expect(display.getByRole('checkbox', { name: 'Complexity' })).toHaveCount(0);
+	await expect(display.getByRole('checkbox', { name: 'Effort' })).not.toBeChecked();
+	await expect(row(page, 'Typo')).not.toContainText('Low');
+});
+
+test('a board by a label group swaps the label as a card moves, and a table shows it as a column', async ({
+	page,
+	isMobile
+}) => {
+	test.skip(isMobile, 'cards are dragged with a mouse, and phones show a table as list rows');
+	const { ws, project, make, labelsOf } = await labelGroupSeed(page);
+
+	// A table: a column named for the group, its values as label chips,
+	// sorted from its heading and counted under it; Labels leaves them out.
+	const table = await make('saved-views', {
+		project_id: project,
+		name: 'Refit table',
+		type: 'table',
+		config: { filter: {} },
+		display: {
+			fields: { table: { show: ['label_group:complexity', 'labels'] } },
+			table: { summaries: [{ col: 'label_group:Complexity', fn: 'bar' }] }
+		}
+	});
+	await page.goto(`/views/${table}?ws=${ws}`);
+	const grid = page.getByRole('treegrid', { name: 'Tasks' });
+	const heading = grid.getByRole('columnheader', { name: /^Complexity/ });
+	await expect(heading).toBeVisible();
+	const cells = async (title: string) =>
+		(
+			await grid
+				.locator('tr[data-key]')
+				.filter({ has: page.getByRole('button', { name: title, exact: true }) })
+				.locator('td')
+				.allTextContents()
+		).map((t) => t.trim());
+	await expect.poll(() => cells('Typo')).toContain('Low');
+	await expect.poll(() => cells('Typo')).toContain('Home');
+	expect((await cells('Typo')).join('|')).not.toContain('Complexity: Low');
+	await expect(grid).toContainText('1 Low, 1 High, 1 None');
+	await heading.click();
+	await expect(heading).toHaveAttribute('aria-sort', 'ascending');
+	await expect(grid.locator('tr[data-key] .titletext')).toHaveText(['Typo', 'Refactor', 'Spike']);
+	await axe(page);
+
+	// A board: a column for each value and one for none.
+	const board = await make('saved-views', {
+		project_id: project,
+		name: 'Refit board',
+		type: 'board',
+		config: { filter: {} }
+	});
+	await page.goto(`/views/${board}?ws=${ws}`);
+	await page.getByRole('button', { name: 'Display' }).click();
+	await page
+		.getByRole('group', { name: 'Display' })
+		.getByLabel('Columns')
+		.selectOption({ label: 'Complexity' });
+	const column = (name: string) => page.getByRole('region', { name, exact: true });
+	await expect(column('Low')).toContainText('Typo');
+	await expect(column('High')).toContainText('Refactor');
+	await expect(column('None')).toContainText('Spike');
+
+	// Moving a card takes off its other value and puts on the column's.
+	await column('Low').getByRole('button', { name: /Typo/ }).dragTo(column('High').locator('ol'));
+	await expect(column('High')).toContainText('Typo');
+	await expect(column('Low')).not.toContainText('Typo');
+	await expect.poll(() => labelsOf('Typo')).toEqual(['Complexity: High', 'Home']);
+	// None takes the group's labels off; a card moved out of it gets one.
+	await column('High')
+		.getByRole('button', { name: /Refactor/ })
+		.dragTo(column('None').locator('ol'));
+	await expect(column('None')).toContainText('Refactor');
+	await expect.poll(() => labelsOf('Refactor')).toEqual([]);
+	await column('None').getByRole('button', { name: /Spike/ }).dragTo(column('Low').locator('ol'));
+	await expect.poll(() => labelsOf('Spike')).toEqual(['Complexity: Low']);
+	await page.reload();
+	await expect(column('High')).toContainText('Typo');
+	await expect(column('None')).toContainText('Refactor');
+	await expect(column('Low')).toContainText('Spike');
+});

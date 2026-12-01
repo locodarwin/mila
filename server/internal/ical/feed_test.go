@@ -280,6 +280,22 @@ func TestFeeds(t *testing.T) {
 		if got := keys(w.events(vt)); !slices.Equal(got, []string{"Groceries"}) {
 			t.Errorf("Errands = %v", got)
 		}
+		// A label group, from the label's name, as the view page has it.
+		w.push("owner", "label", errand, map[string]any{"name": "Trip : Errand"})
+		for _, c := range []struct {
+			cond map[string]any
+			want []string
+		}{
+			{map[string]any{"group": "TRIP", "op": "not_empty"}, []string{"Groceries"}},
+			{map[string]any{"group": "trip", "op": "any", "value": []string{errand}}, []string{"Groceries"}},
+			{map[string]any{"group": "Big, heavy; awkward", "op": "not_empty"}, nil},
+		} {
+			w.push("owner", "saved_view", view, map[string]any{"config": map[string]any{"filter": map[string]any{"labelGroups": []any{c.cond}}}})
+			if got := keys(w.events(vt)); !slices.Equal(got, c.want) {
+				t.Errorf("label group %v = %v, want %v", c.cond, got, c.want)
+			}
+		}
+		w.push("owner", "saved_view", view, map[string]any{"config": map[string]any{"filter": map[string]any{"labels": []string{errand}}}})
 		// A label in the trash is on no task, as the view page has it,
 		// though the rows that put it there are still live.
 		w.push("owner", "label", errand, map[string]any{"deleted_at": "2026-10-29T10:00:00Z"})

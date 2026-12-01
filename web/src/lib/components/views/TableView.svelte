@@ -4,6 +4,7 @@
 	// phone it shows as list rows, with the same sort, grouping and fields.
 	// Loaded only when a table is shown.
 	import { keepsMatches, matches, type FilterContext } from '../../filter';
+	import { groupKeyLookup, labelSplit } from '../../labelGroupKey';
 	import { session } from '../../session.svelte';
 	import { localToday, type ViewEdit } from '../../sync/data';
 	import { engine } from '../../sync/engine.svelte';
@@ -58,7 +59,8 @@
 	const allFields = $derived(replica?.fields() ?? []);
 	const look = $derived<DisplayLookups>({
 		projectId,
-		fields: projectId ? (replica?.fields(projectId) ?? []) : allFields
+		fields: projectId ? (replica?.fields(projectId) ?? []) : allFields,
+		labels: replica?.labels() ?? []
 	});
 	const statusById = $derived.by(() => {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- made afresh by each derivation
@@ -75,6 +77,7 @@
 			category: (t) =>
 				(t.statusId && statusById.get(t.statusId)?.category) || (t.completedAt ? 'done' : 'todo'),
 			labels: (id) => (replica?.taskLabels(id) ?? []).map((l) => l.id),
+			labelGroup: groupKeyLookup(look.labels ?? []),
 			assignees: (id) => replica?.assignees(id) ?? [],
 			blocked: (id) => replica?.isBlocked(id) ?? false,
 			blocking: (id) => replica?.isBlocking(id) ?? false,
@@ -92,7 +95,9 @@
 		fields: look.fields,
 		values,
 		memberName: (id) => session.memberName(ws, id),
-		logged: (id) => replica?.logged(id) ?? 0
+		logged: (id) => replica?.logged(id) ?? 0,
+		labels: look.labels,
+		taskLabels: ctx.labels
 	});
 	// The filter and context are read here, not only when a task is asked about, so a
 	// change to either makes a new matcher, and keepsMatches a fresh memory of answers.
@@ -142,7 +147,7 @@
 	const manual = $derived(resolved.sort.length === 0);
 	const fixed = $derived(
 		!manual
-			? `${sortSaid(resolved.sort, look.fields)}. Clear the sort to move tasks.`
+			? `${sortSaid(resolved.sort, look.fields, look.labels)}. Clear the sort to move tasks.`
 			: !projectId && resolved.group.by !== 'project'
 				? 'This table mixes projects, each in its own order. Group by project to move tasks.'
 				: undefined
@@ -162,7 +167,16 @@
 
 {#if phone}
 	<div class="list">
-		<TaskSections {ws} {sections} shown={shownSet} {fixed} {label} {emptyTitle} {emptyHint} />
+		<TaskSections
+			{ws}
+			{sections}
+			shown={shownSet}
+			labelsOf={labelSplit(resolved.shown)}
+			{fixed}
+			{label}
+			{emptyTitle}
+			{emptyHint}
+		/>
 	</div>
 {:else}
 	<Table

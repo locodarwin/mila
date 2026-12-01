@@ -7,6 +7,7 @@
 	import { taskKeys } from '../taskKeys';
 	import EmptyState from './EmptyState.svelte';
 	import TaskItem from './TaskItem.svelte';
+	import type { LabelSplit } from '../labelGroupKey';
 
 	interface Section {
 		id: string;
@@ -24,6 +25,8 @@
 		emptyHint: string;
 		/** The fields rows show (a saved view's); without it, the usual ones. */
 		shown?: Set<string>;
+		/** How rows split labels, for label groups shown on their own (lib/labelGroupKey.ts). */
+		labelsOf?: LabelSplit;
 		/**
 		 * What the move commands say instead of moving, when the list has
 		 * no order of its own to change (a sorted view, or one mixing projects).
@@ -31,7 +34,16 @@
 		fixed?: string;
 	}
 
-	let { ws, sections, label, emptyTitle, emptyHint, shown: fields, fixed }: Props = $props();
+	let {
+		ws,
+		sections,
+		label,
+		emptyTitle,
+		emptyHint,
+		shown: fields,
+		labelsOf,
+		fixed
+	}: Props = $props();
 	const replica = $derived(engine.replica(ws));
 	const visible = $derived(sections.filter((s) => s.tasks.length));
 	// A long list is drawn a screenful at a time, as it is scrolled.
@@ -76,7 +88,7 @@
 					class="focusable"
 					transition:collapse
 				>
-					<TaskItem {ws} {task} status={replica?.status(task.statusId)} shown={fields} />
+					<TaskItem {ws} {task} status={replica?.status(task.statusId)} shown={fields} {labelsOf} />
 				</div>
 			{/each}
 		{/each}

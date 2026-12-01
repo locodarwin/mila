@@ -3,6 +3,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import LabelChip from '#lib/components/LabelChip.svelte';
 	import CustomFields from '#lib/components/settings/CustomFields.svelte';
+	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import { createLabel, deleteLabel, updateLabel } from '#lib/sync/data.js';
 	import { engine } from '#lib/sync/engine.svelte.js';
 	import { PALETTE, type PaletteColor } from '#lib/theme/palette.js';
@@ -33,6 +34,11 @@
 	<h2>Labels in {settingsWorkspace()?.name}</h2>
 	<p class="hint">
 		Labels belong to the whole workspace, so one label can mark tasks in any project.
+	</p>
+	<p class="hint">
+		Name labels as a group and a value, such as Complexity: Low and Complexity: High, and views can
+		sort, group, filter and show tasks by the group, its values in the order of the labels here.
+		<HelpLink topic="views-and-filters" section="label-groups" label="How label groups work" />
 	</p>
 	{#if labels.length}
 		<ul class="rows" aria-label="Labels">
