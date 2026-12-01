@@ -369,17 +369,25 @@ DELETE FROM app_code_tries WHERE email = sqlc.arg(email);
 -- name: DeleteOldAppCodeTries :execrows
 DELETE FROM app_code_tries WHERE since < sqlc.arg(before);
 
+-- AppCodeWrong counts a wrong code at signing in with an app's code
+-- against the person, and says how many in a row.
+-- name: AppCodeWrong :one
+INSERT INTO app_code_people (user_id, wrong_in_a_row) VALUES (sqlc.arg(user_id), 1)
+ON CONFLICT (user_id) DO UPDATE SET wrong_in_a_row = app_code_people.wrong_in_a_row + 1
+RETURNING wrong_in_a_row;
+
 -- name: PauseAppCode :exec
-INSERT INTO app_code_pauses (user_id, paused_at) VALUES (sqlc.arg(user_id), sqlc.arg(now))
-ON CONFLICT (user_id) DO NOTHING;
+UPDATE app_code_people SET paused_at = sqlc.arg(now) WHERE user_id = sqlc.arg(user_id) AND paused_at IS NULL;
 
 -- AppCodePaused counts 1 when wrong codes paused signing in with an app's
 -- code for the person, else 0.
 -- name: AppCodePaused :one
-SELECT COUNT(*) FROM app_code_pauses WHERE user_id = sqlc.arg(user_id);
+SELECT COUNT(*) FROM app_code_people WHERE user_id = sqlc.arg(user_id) AND paused_at IS NOT NULL;
 
--- name: DeleteUserAppCodePause :exec
-DELETE FROM app_code_pauses WHERE user_id = sqlc.arg(user_id);
+-- DeleteUserAppCodeState forgets the person's wrong codes in a row and any
+-- pause: a code that worked, signing in another way, a new address.
+-- name: DeleteUserAppCodeState :exec
+DELETE FROM app_code_people WHERE user_id = sqlc.arg(user_id);
 
 -- name: DeleteUserSecondStepFailures :exec
 DELETE FROM second_step_failures WHERE user_id = sqlc.arg(user_id);

@@ -46,7 +46,7 @@ func (q *Queries) AnonymizeUser(ctx context.Context, arg AnonymizeUserParams) er
 }
 
 const appCodePaused = `-- name: AppCodePaused :one
-SELECT COUNT(*) FROM app_code_pauses WHERE user_id = $1
+SELECT COUNT(*) FROM app_code_people WHERE user_id = $1 AND paused_at IS NOT NULL
 `
 
 // AppCodePaused counts 1 when wrong codes paused signing in with an app's
@@ -68,6 +68,21 @@ WHERE email = $1
 func (q *Queries) AppCodeWorked(ctx context.Context, email string) error {
 	_, err := q.db.ExecContext(ctx, appCodeWorked, email)
 	return err
+}
+
+const appCodeWrong = `-- name: AppCodeWrong :one
+INSERT INTO app_code_people (user_id, wrong_in_a_row) VALUES ($1, 1)
+ON CONFLICT (user_id) DO UPDATE SET wrong_in_a_row = app_code_people.wrong_in_a_row + 1
+RETURNING wrong_in_a_row
+`
+
+// AppCodeWrong counts a wrong code at signing in with an app's code
+// against the person, and says how many in a row.
+func (q *Queries) AppCodeWrong(ctx context.Context, userID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, appCodeWrong, userID)
+	var wrong_in_a_row int64
+	err := row.Scan(&wrong_in_a_row)
+	return wrong_in_a_row, err
 }
 
 const automationStatusCategory = `-- name: AutomationStatusCategory :one
@@ -1525,12 +1540,14 @@ func (q *Queries) DeleteUserApiTokens(ctx context.Context, userID string) error 
 	return err
 }
 
-const deleteUserAppCodePause = `-- name: DeleteUserAppCodePause :exec
-DELETE FROM app_code_pauses WHERE user_id = $1
+const deleteUserAppCodeState = `-- name: DeleteUserAppCodeState :exec
+DELETE FROM app_code_people WHERE user_id = $1
 `
 
-func (q *Queries) DeleteUserAppCodePause(ctx context.Context, userID string) error {
-	_, err := q.db.ExecContext(ctx, deleteUserAppCodePause, userID)
+// DeleteUserAppCodeState forgets the person's wrong codes in a row and any
+// pause: a code that worked, signing in another way, a new address.
+func (q *Queries) DeleteUserAppCodeState(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deleteUserAppCodeState, userID)
 	return err
 }
 
@@ -6556,17 +6573,16 @@ func (q *Queries) MarkOIDCTried(ctx context.Context, arg MarkOIDCTriedParams) er
 }
 
 const pauseAppCode = `-- name: PauseAppCode :exec
-INSERT INTO app_code_pauses (user_id, paused_at) VALUES ($1, $2)
-ON CONFLICT (user_id) DO NOTHING
+UPDATE app_code_people SET paused_at = $1 WHERE user_id = $2 AND paused_at IS NULL
 `
 
 type PauseAppCodeParams struct {
+	Now    sql.NullTime
 	UserID string
-	Now    time.Time
 }
 
 func (q *Queries) PauseAppCode(ctx context.Context, arg PauseAppCodeParams) error {
-	_, err := q.db.ExecContext(ctx, pauseAppCode, arg.UserID, arg.Now)
+	_, err := q.db.ExecContext(ctx, pauseAppCode, arg.Now, arg.UserID)
 	return err
 }
 

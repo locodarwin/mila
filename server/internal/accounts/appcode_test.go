@@ -236,11 +236,17 @@ func TestAppCodesCappedADay(t *testing.T) {
 				if _, err := d.ExecContext(ctx, rebind(d, "UPDATE app_code_tries SET in_a_row = 0 WHERE email = ?"), owner.Email); err != nil {
 					t.Fatal(err)
 				}
+				if _, err := d.ExecContext(ctx, "DELETE FROM app_code_people"); err != nil {
+					t.Fatal(err)
+				}
 			}
 			_, err := f.svc.SignInWithAppCode(ctx, owner.Email, wrong, accounts.Client{})
 			wantKind(t, err, accounts.Invalid)
 		}
 		if _, err := d.ExecContext(ctx, rebind(d, "UPDATE app_code_tries SET in_a_row = 0 WHERE email = ?"), owner.Email); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.ExecContext(ctx, "DELETE FROM app_code_people"); err != nil {
 			t.Fatal(err)
 		}
 		right := accounts.AppCodeAt(secret, time.Now().Add(30*time.Second))
@@ -287,7 +293,8 @@ func TestAppCodeTriesRacing(t *testing.T) {
 			wg.Wait()
 		}
 		race()
-		if n := checked.Load(); n != 5 {
+		// At most five; fewer when the person's pause lands first.
+		if n := checked.Load(); n > 5 {
 			t.Fatalf("%d codes checked in a row", n)
 		}
 		if n := f.mail.countTo(owner.Email, "is paused"); n != 1 {
@@ -298,11 +305,11 @@ func TestAppCodeTriesRacing(t *testing.T) {
 		if _, err := d.ExecContext(ctx, rebind(d, "UPDATE app_code_tries SET in_a_row = 0, failed = 28 WHERE email = ?"), owner.Email); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := d.ExecContext(ctx, "DELETE FROM app_code_pauses"); err != nil {
+		if _, err := d.ExecContext(ctx, "DELETE FROM app_code_people"); err != nil {
 			t.Fatal(err)
 		}
 		race()
-		if n := checked.Load(); n != 2 {
+		if n := checked.Load(); n > 2 {
 			t.Fatalf("%d codes checked with 2 left of the day", n)
 		}
 	})
@@ -607,5 +614,59 @@ func TestOldResetsGetFourteenDays(t *testing.T) {
 		if diff := row.EndsAt.Time.Sub(at.Add(14 * 24 * time.Hour)); diff < -time.Millisecond || diff > time.Millisecond {
 			t.Fatalf("ends %v, %v after reset_at + 14 days", row.EndsAt.Time, diff)
 		}
+	})
+}
+
+// A few wrong codes a day add up: tidying forgets the address's counts, not
+// the person's, so the fifth wrong in a row pauses this way, once, however
+// many days apart. A code that works starts the person's count again.
+func TestAppCodeWrongCodesAddUpOverDays(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d)
+		f.svc.StepTries(1000, 1000)
+		owner := f.setup(t).User
+		secret, _ := addApp(t, f, owner, "Phone")
+		wrong := wrongCode(secret)
+		const paused = "is paused"
+		tryWrong := func(n int) {
+			t.Helper()
+			for range n {
+				_, err := f.svc.SignInWithAppCode(ctx, owner.Email, wrong, accounts.Client{})
+				wantMessage(t, err, "That code didn't work. Check the app, or use the email link.")
+			}
+		}
+		nextDay := func() {
+			t.Helper()
+			if _, err := d.ExecContext(ctx, "UPDATE app_code_tries SET since = "+map[bool]string{true: "$1", false: "?"}[d.Dialect == db.Postgres], time.Now().Add(-25*time.Hour).UTC()); err != nil {
+				t.Fatal(err)
+			}
+			if tidied, err := f.svc.Tidy(ctx, time.Now()); err != nil || tidied.AppCodeTries != 1 {
+				t.Fatalf("tidied %+v, %v", tidied, err)
+			}
+		}
+
+		// Four, then a code that works: the count starts again.
+		tryWrong(4)
+		if _, err := f.svc.SignInWithAppCode(ctx, owner.Email, accounts.AppCodeAt(secret, time.Now().Add(30*time.Second)), accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
+		tryWrong(4)
+		if f.mail.countTo(owner.Email, paused) != 0 {
+			t.Fatal("paused after 4 since the code that worked")
+		}
+		nextDay()
+		tryWrong(1)
+		if n := f.mail.countTo(owner.Email, paused); n != 1 {
+			t.Fatalf("%d emails at the fifth wrong in a row, a day apart", n)
+		}
+		tryWrong(3)
+		nextDay()
+		tryWrong(4)
+		if n := f.mail.countTo(owner.Email, paused); n != 1 {
+			t.Fatalf("%d emails while paused", n)
+		}
+		_, err := f.svc.SignInWithAppCode(ctx, owner.Email, accounts.AppCodeAt(secret, time.Now().Add(60*time.Second)), accounts.Client{})
+		wantMessage(t, err, "That code didn't work. Check the app, or use the email link.")
 	})
 }

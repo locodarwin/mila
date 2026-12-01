@@ -188,7 +188,7 @@ func (s *Service) startSessionEnding(ctx context.Context, user store.User, c Cli
 			if err := q.ReopenAppCode(ctx, user.Email); err != nil {
 				return err
 			}
-			if err := q.DeleteUserAppCodePause(ctx, user.ID); err != nil {
+			if err := q.DeleteUserAppCodeState(ctx, user.ID); err != nil {
 				return err
 			}
 		}

@@ -19,6 +19,9 @@ type Querier interface {
 	// AppCodeWorked takes back the count of a try whose code worked, and starts
 	// the count in a row again.
 	AppCodeWorked(ctx context.Context, email string) error
+	// AppCodeWrong counts a wrong code at signing in with an app's code
+	// against the person, and says how many in a row.
+	AppCodeWrong(ctx context.Context, userID string) (int64, error)
 	AutomationStatusCategory(ctx context.Context, id string) (string, error)
 	AutomationTaskProject(ctx context.Context, id string) (sql.NullString, error)
 	AutomationWasFired(ctx context.Context, arg AutomationWasFiredParams) (int64, error)
@@ -153,7 +156,9 @@ type Querier interface {
 	// one person could fill the registry by saying yes to their own apps.
 	DeleteUnusedOAuthClients(ctx context.Context, arg DeleteUnusedOAuthClientsParams) error
 	DeleteUserApiTokens(ctx context.Context, userID string) error
-	DeleteUserAppCodePause(ctx context.Context, userID string) error
+	// DeleteUserAppCodeState forgets the person's wrong codes in a row and any
+	// pause: a code that worked, signing in another way, a new address.
+	DeleteUserAppCodeState(ctx context.Context, userID string) error
 	DeleteUserChallenges(ctx context.Context, userID sql.NullString) error
 	DeleteUserCopies(ctx context.Context, userID string) error
 	DeleteUserDesktopCodes(ctx context.Context, userID string) error

@@ -26,9 +26,11 @@ import (
 // the same, and every address takes the same work: the tries are counted by
 // the address typed, whether it has an account or not, before the code is
 // checked, each in a transaction of its own that returns its counts, so
-// tries made at once can't pass a limit between them. The fifth wrong in a
-// row pauses this way for the address's person, until they sign in another
-// way or change their address; 30 in a day close it until the day ends.
+// tries made at once can't pass a limit between them. Five wrong in a
+// row for the person, however far apart, pause this way for them until
+// they sign in another way or change their address; 30 in a day at the
+// address close it until the day ends, and five in a row there hold back a
+// burst of tries before their count catches up.
 
 // MethodAppCode is a sign-in with an address and an authenticator app's
 // code; its event's detail is the app's name.
@@ -147,8 +149,8 @@ func (s *Service) SignInWithAppCode(ctx context.Context, rawEmail, rawCode strin
 	}
 
 	refused := func() (*SignedIn, error) {
-		if found && tries.InARow == appCodeInARow {
-			s.pauseAppCode(ctx, user, apps > 0, c)
+		if found {
+			s.appCodeWrong(ctx, user, apps > 0, c)
 		}
 		return nil, appCodeRefused
 	}
@@ -166,19 +168,32 @@ func (s *Service) SignInWithAppCode(ctx context.Context, rawEmail, rawCode strin
 	if err := s.st.AppCodeWorked(ctx, email); err != nil {
 		return nil, err
 	}
+	if err := s.st.DeleteUserAppCodeState(ctx, user.ID); err != nil {
+		return nil, err
+	}
 	return s.startSessionWith(ctx, user, c, MethodAppCode, app.Name)
 }
 
-// pauseAppCode pauses sign-in by an app's code for the person after wrong
-// codes, and when they have an app, notes it in their security log and
-// emails them; without one the pause changes nothing they could see. On the
-// server it does so after answering, as sign-in links are sent: the writes
-// and the email would otherwise say, by the time they take, that the
-// address has an account. Meanwhile the address's count in a row, past
-// appCodeInARow, refuses every try.
-func (s *Service) pauseAppCode(ctx context.Context, user store.User, hasApp bool, c Client) {
+// appCodeWrong counts a refused code against the person, however long
+// since the last: the address's counts go with its day, this stays until a
+// code works or they sign in another way. The appCodeInARow-th pauses
+// sign-in by an app's code for them, and when they have an app, notes it
+// in their security log and emails them; without one the pause changes
+// nothing they could see. On the server it does so after answering, as
+// sign-in links are sent: the writes and the email would otherwise say, by
+// the time they take, that the address has an account. Meanwhile the
+// address's own count in a row holds back a burst of tries.
+func (s *Service) appCodeWrong(ctx context.Context, user store.User, hasApp bool, c Client) {
 	tell := func(ctx context.Context) {
-		if err := s.st.PauseAppCode(ctx, sqlitedb.PauseAppCodeParams{UserID: user.ID, Now: store.Now()}); err != nil {
+		n, err := s.st.AppCodeWrong(ctx, user.ID)
+		if err != nil {
+			s.log.Warn("counting a wrong app code", "err", err)
+			return
+		}
+		if n != appCodeInARow {
+			return
+		}
+		if err := s.st.PauseAppCode(ctx, sqlitedb.PauseAppCodeParams{UserID: user.ID, Now: store.NullNow()}); err != nil {
 			s.log.Warn("pausing sign-in by app code", "err", err)
 		}
 		if !hasApp {

@@ -33,6 +33,10 @@ func (p pgQueries) AppCodeWorked(ctx context.Context, email string) error {
 	return p.q.AppCodeWorked(ctx, email)
 }
 
+func (p pgQueries) AppCodeWrong(ctx context.Context, userID string) (int64, error) {
+	return p.q.AppCodeWrong(ctx, userID)
+}
+
 func (p pgQueries) AutomationStatusCategory(ctx context.Context, id string) (string, error) {
 	return p.q.AutomationStatusCategory(ctx, id)
 }
@@ -399,8 +403,8 @@ func (p pgQueries) DeleteUserApiTokens(ctx context.Context, userID string) error
 	return p.q.DeleteUserApiTokens(ctx, userID)
 }
 
-func (p pgQueries) DeleteUserAppCodePause(ctx context.Context, userID string) error {
-	return p.q.DeleteUserAppCodePause(ctx, userID)
+func (p pgQueries) DeleteUserAppCodeState(ctx context.Context, userID string) error {
+	return p.q.DeleteUserAppCodeState(ctx, userID)
 }
 
 func (p pgQueries) DeleteUserChallenges(ctx context.Context, userID sql.NullString) error {

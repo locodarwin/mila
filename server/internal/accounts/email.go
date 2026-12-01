@@ -139,7 +139,7 @@ func (s *Service) ConfirmEmailChange(ctx context.Context, token string, c Client
 		if err := q.DeleteAppCodeTries(ctx, change.Email); err != nil {
 			return err
 		}
-		if err := q.DeleteUserAppCodePause(ctx, user.ID); err != nil {
+		if err := q.DeleteUserAppCodeState(ctx, user.ID); err != nil {
 			return err
 		}
 		ev, err = record(ctx, q, user.ID, EventEmailChanged, MethodSelf, old+"\n"+change.Email, c, false, now)
