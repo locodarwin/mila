@@ -928,7 +928,7 @@ export const HELP: Topic[] = [
 		slug: 'signing-in',
 		title: 'Signing in and your second step',
 		summary:
-			'A code from an authenticator app, a passkey or a recovery code after the email link, and what admins can require.',
+			'A code from an authenticator app, a security key, a passkey or a recovery code after the email link, and what admins can require.',
 		keywords: [
 			'sign in',
 			'second step',
@@ -942,6 +942,8 @@ export const HELP: Topic[] = [
 			'google authenticator',
 			'recovery',
 			'passkey',
+			'security key',
+			'yubikey',
 			'security'
 		],
 		sections: [
@@ -954,6 +956,11 @@ export const HELP: Topic[] = [
 				id: 'authenticator',
 				title: 'Adding an authenticator app',
 				keywords: ['qr', 'scan', 'key', 'microsoft', 'google', '1password', 'totp']
+			},
+			{
+				id: 'security-key',
+				title: 'Adding a security key',
+				keywords: ['yubikey', 'security key', 'webauthn', 'fido', 'touch', 'usb', 'nfc']
 			},
 			{
 				id: 'using-it',

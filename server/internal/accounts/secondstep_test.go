@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/locodarwin/mila/server/internal/accounts"
 	"github.com/locodarwin/mila/server/internal/apperr"
 	"github.com/locodarwin/mila/server/internal/db"
@@ -412,3 +414,48 @@ func (o *outbox) sentTo(to, subject string) string {
 }
 
 func quietLog() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
+
+// A security key counts as a second step, and a passkey stands for one where
+// it is required; neither can be the only one removed then.
+func TestSecondStepKeysAndPasskeys(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d)
+		owner := f.setup(t).User
+		now := store.Now()
+		if err := f.st.CreateSecondStep(ctx, sqlitedb.CreateSecondStepParams{
+			ID: uuid.NewString(), UserID: owner.ID, Kind: accounts.StepKey, Name: "YubiKey", CredentialID: []byte("key-1"), Credential: "{}", Now: now,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		in, err := linkFor(t, f, "shawn@example.com")
+		if err != nil || in.Step == nil || strings.Join(in.Step.Methods, ",") != "key" {
+			t.Fatalf("with a key: %+v, %v", in, err)
+		}
+		steps, _ := f.st.ListSecondSteps(ctx, owner.ID)
+		if err := f.svc.DeleteSecondStep(ctx, owner, steps[0].ID, accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
+		if got := kinds(t, f, owner.ID); got[0] != "security_key_removed/" {
+			t.Errorf("log = %v", got)
+		}
+
+		// Only a passkey: the link alone works, until a second step is required.
+		passkey := uuid.NewString()
+		if _, err := d.ExecContext(ctx, rebind(d, "INSERT INTO passkeys (id, user_id, credential_id, credential, name, created_at) VALUES (?, ?, ?, ?, ?, ?)"),
+			passkey, owner.ID, []byte("pk-1"), "{}", "Laptop", now); err != nil {
+			t.Fatal(err)
+		}
+		if in, err := linkFor(t, f, "shawn@example.com"); err != nil || in.Step != nil {
+			t.Fatalf("a passkey alone: %+v, %v", in, err)
+		}
+		if _, err := f.svc.SetSecondStepRule(ctx, owner.ID, accounts.SecondStepRule{Who: accounts.RequireAdmins, Days: 3}, accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
+		if in, err := linkFor(t, f, "shawn@example.com"); err != nil || in.Step == nil || strings.Join(in.Step.Methods, ",") != "passkey" {
+			t.Fatalf("required, with a passkey: %+v, %v", in, err)
+		}
+		err = f.svc.DeletePasskey(ctx, owner.ID, passkey, accounts.Client{})
+		wantKind(t, err, accounts.Conflict)
+	})
+}

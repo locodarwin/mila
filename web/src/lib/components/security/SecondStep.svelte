@@ -4,12 +4,14 @@
 	import Smartphone from '@lucide/svelte/icons/smartphone';
 	import ListOrdered from '@lucide/svelte/icons/list-ordered';
 	import { api, call, messageOf, type Schemas } from '../../api/client';
+	import { browserSupportsWebAuthn } from '../../api/passkeys';
 	import { formatDate } from '../../dates';
 	import { session } from '../../session.svelte';
 	import { showFailure } from '../../signInAgain';
 	import { relative } from '../../time';
 	import { toasts } from '../../toasts.svelte';
 	import Button from '../Button.svelte';
+	import KeyFob from './KeyFob.svelte';
 
 	interface Props {
 		/** Open the authenticator app's setup at once (from ?add=app). */
@@ -23,6 +25,7 @@
 	let { adding = false, onchange, sample }: Props = $props();
 	let status = $state<Schemas['SecondStepStatus'] | null>(null);
 	let setup = $state(false);
+	let keySetup = $state(false);
 	let codes = $state<string[] | null>(null);
 	let confirming = $state<string | null>(null);
 	let busy = $state(false);
@@ -30,6 +33,8 @@
 	const uid = $props.id();
 
 	const apps = $derived(status?.steps.filter((s) => s.kind === 'app') ?? []);
+	const keys = $derived(status?.steps.filter((s) => s.kind === 'key') ?? []);
+	const canKey = $derived(session.passkeys && browserSupportsWebAuthn());
 	const on = $derived((status?.steps.length ?? 0) > 0);
 
 	async function load() {
@@ -50,6 +55,7 @@
 
 	async function added(result: Schemas['SecondStepAdded']) {
 		setup = false;
+		keySetup = false;
 		toasts.show(`${result.step.name} is on`);
 		if (result.recoveryCodes) codes = result.recoveryCodes;
 		await changed();
@@ -106,12 +112,30 @@
 
 	function setupFailed(err: unknown) {
 		setup = false;
+		keySetup = false;
 		showFailure(err);
 	}
 
 	const daysLeft = (at: string) =>
 		Math.max(1, Math.ceil((Date.parse(at) - Date.now()) / 86_400_000));
 </script>
+
+{#snippet item(step: Schemas['SecondStep'], what: string)}
+	<li class="item">
+		<span class="grow">
+			{step.name}
+			<span class="sub">
+				Added {relative(step.createdAt)}{step.lastUsedAt
+					? ` · last used ${relative(step.lastUsedAt)}`
+					: ''}
+			</span>
+		</span>
+		<Button title="Rename it" size="sm" variant="ghost" onclick={() => rename(step)}>Rename</Button>
+		<Button size="sm" variant="danger" title="Remove this {what}" onclick={() => remove(step)}>
+			{confirming === step.id ? 'Confirm remove' : 'Remove'}
+		</Button>
+	</li>
+{/snippet}
 
 <section aria-labelledby="{uid}-title">
 	<div class="head">
@@ -143,29 +167,17 @@
 			<strong class="grow">Authenticator apps</strong>
 			<Button size="sm" onclick={() => (setup = !sample)}>Add an authenticator app</Button>
 		</li>
-		{#each apps as app (app.id)}
-			<li class="item">
-				<span class="grow">
-					{app.name}
-					<span class="sub">
-						Added {relative(app.createdAt)}{app.lastUsedAt
-							? ` · last used ${relative(app.lastUsedAt)}`
-							: ''}
-					</span>
-				</span>
-				<Button title="Rename it" size="sm" variant="ghost" onclick={() => rename(app)}
-					>Rename</Button
-				>
-				<Button
-					size="sm"
-					variant="danger"
-					title="Remove this authenticator app"
-					onclick={() => remove(app)}
-				>
-					{confirming === app.id ? 'Confirm remove' : 'Remove'}
-				</Button>
-			</li>
-		{/each}
+		{#each apps as app (app.id)}{@render item(app, 'authenticator app')}{/each}
+		<li>
+			<KeyFob />
+			<strong class="grow">Security keys</strong>
+			{#if canKey}
+				<Button size="sm" onclick={() => (keySetup = !sample)}>Add a security key</Button>
+			{:else if !session.passkeys}
+				<span class="left">Need this Mila to be served from a domain name</span>
+			{/if}
+		</li>
+		{#each keys as key (key.id)}{@render item(key, 'security key')}{/each}
 		<li>
 			<ListOrdered size={16} />
 			<strong class="grow">Recovery codes</strong>
@@ -191,6 +203,11 @@
 			onadded={added}
 			oncancel={() => (setup = false)}
 		/>
+	{/await}
+{/if}
+{#if keySetup}
+	{#await import('./SecurityKeySetup.svelte') then { default: SecurityKeySetup }}
+		<SecurityKeySetup onfail={setupFailed} onadded={added} oncancel={() => (keySetup = false)} />
 	{/await}
 {/if}
 {#if codes}

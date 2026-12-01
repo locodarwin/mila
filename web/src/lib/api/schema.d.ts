@@ -1092,6 +1092,44 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/me/second-step/keys/begin': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * @description Starts adding a security key as a second step: a WebAuthn credential
+		 *     the key need not keep, user verification preferred. Needs a sign-in
+		 *     from the last 10 minutes.
+		 */
+		post: operations['beginSecurityKeyRegistration'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/me/second-step/keys/finish': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Keeps the security key, given the browser's answer. The caller's first second step comes with their recovery codes, returned only here. */
+		post: operations['finishSecurityKeyRegistration'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/me/second-step/steps/{stepId}': {
 		parameters: {
 			query?: never;
@@ -9093,6 +9131,47 @@ export interface operations {
 				'application/json': {
 					code: string;
 					/** @description Its name; "Authenticator app" when empty. */
+					name?: string;
+				};
+			};
+		};
+		responses: {
+			/** @description Added. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SecondStepAdded'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	beginSecurityKeyRegistration: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			200: components['responses']['Ceremony'];
+			default: components['responses']['Error'];
+		};
+	};
+	finishSecurityKeyRegistration: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['CeremonyResponse'] & {
+					/** @description Its name; "Security key" when empty. */
 					name?: string;
 				};
 			};

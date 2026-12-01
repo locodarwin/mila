@@ -1,8 +1,8 @@
 <h2 id="second-step" tabindex="-1">A second step after the email link</h2>
 <p>
 	An email link signs you in to Mila by proving you can read your email. A second step asks for one
-	more thing after the link: a code from an authenticator app on your phone, or one of your
-	passkeys. Then someone who gets into your email still can't get into Mila.
+	more thing after the link: a code from an authenticator app on your phone, a security key you
+	touch, or one of your passkeys. Then someone who gets into your email still can't get into Mila.
 </p>
 <p>
 	Set it up in Settings, Security, under Second step. Once you have one, every sign-in by email link
@@ -26,6 +26,16 @@
 </p>
 <p>Adding or removing one needs a sign-in from the last 10 minutes, as adding a passkey does.</p>
 
+<h2 id="security-key" tabindex="-1">Adding a security key</h2>
+<p>
+	A security key, such as a YubiKey, is a small device you plug in or hold to your phone and touch.
+	Choose Add a security key, name it if you like, choose Add, and touch the key when it blinks.
+</p>
+<p>
+	It works only as your second step, never as a sign-in by itself, so older keys, and keys with no
+	room left for passkeys, work too. You can add several, and rename or remove each one.
+</p>
+
 <h2 id="using-it" tabindex="-1">Signing in with it</h2>
 <p>
 	After you open an email link, Mila shows One more step. Type the code your app shows now and
@@ -36,8 +46,9 @@
 	clock is right. After five wrong codes, or ten minutes, ask for a new email link.
 </p>
 <p>
-	The page also offers the other ways you have set up: a passkey, or a recovery code. The one you
-	used last comes first.
+	With a security key, Mila shows Touch your security key: choose Use my security key and touch it.
+	The page also offers the other ways you have set up: a code, a passkey, or a recovery code. The
+	one you used last comes first.
 </p>
 
 <h2 id="recovery" tabindex="-1">Recovery codes</h2>
@@ -52,8 +63,8 @@
 
 <h2 id="lost" tabindex="-1">If you lose your phone</h2>
 <p>
-	Sign in with an email link and a recovery code, or with a passkey, then remove the lost phone's
-	app in Settings, Security and add one on your new phone.
+	Sign in with an email link and a recovery code, a security key or a passkey, then remove the lost
+	phone's app in Settings, Security and add one on your new phone. A lost key goes the same way.
 </p>
 <p>
 	With no recovery codes and no passkey, ask an admin of your Mila to reset your second step. That

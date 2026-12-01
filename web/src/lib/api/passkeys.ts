@@ -64,3 +64,25 @@ export async function secondStepWithKey(): Promise<User> {
 		})
 	);
 }
+
+/** Adds a security key as a second step: one it need not keep, touched to use. */
+export async function registerSecurityKey(name: string) {
+	const ceremony = await call(api.POST('/me/second-step/keys/begin'));
+	const options = ceremony.options.publicKey as PublicKeyCredentialCreationOptionsJSON;
+	const credential = await startRegistration({ optionsJSON: options }).catch((err) => {
+		if (err instanceof Error && err.name === 'InvalidStateError')
+			throw new Error(
+				'That key is set up for your account already, as a passkey or a security key.'
+			);
+		return explain(err);
+	});
+	return call(
+		api.POST('/me/second-step/keys/finish', {
+			body: {
+				ceremonyId: ceremony.ceremonyId,
+				credential: credential as unknown as Credential,
+				name
+			}
+		})
+	);
+}

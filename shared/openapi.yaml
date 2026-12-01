@@ -1290,6 +1290,41 @@ paths:
               schema: { $ref: "#/components/schemas/SecondStepAdded" }
         default: { $ref: "#/components/responses/Error" }
 
+  /me/second-step/keys/begin:
+    post:
+      tags: [me]
+      operationId: beginSecurityKeyRegistration
+      description: |
+        Starts adding a security key as a second step: a WebAuthn credential
+        the key need not keep, user verification preferred. Needs a sign-in
+        from the last 10 minutes.
+      responses:
+        "200": { $ref: "#/components/responses/Ceremony" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /me/second-step/keys/finish:
+    post:
+      tags: [me]
+      operationId: finishSecurityKeyRegistration
+      description: Keeps the security key, given the browser's answer. The caller's first second step comes with their recovery codes, returned only here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/CeremonyResponse" }
+                - type: object
+                  properties:
+                    name: { type: string, description: "Its name; \"Security key\" when empty." }
+      responses:
+        "200":
+          description: Added.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecondStepAdded" }
+        default: { $ref: "#/components/responses/Error" }
+
   /me/second-step/steps/{stepId}:
     patch:
       tags: [me]

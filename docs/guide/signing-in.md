@@ -42,7 +42,7 @@ Passkeys need your Mila to have a domain name. If it is reached by an IP address
 
 ## A second step after the email link
 
-An email link proves only that you can read your email. A second step asks for one more thing after the link, so someone who gets into your email still can't get into Mila: a code from an authenticator app on your phone, or one of your passkeys. Signing in with a passkey never asks for it, since a passkey is a second step already.
+An email link proves only that you can read your email. A second step asks for one more thing after the link, so someone who gets into your email still can't get into Mila: a code from an authenticator app on your phone, a security key you touch, or one of your passkeys. Signing in with a passkey never asks for it, since a passkey is a second step already.
 
 ### Adding an authenticator app
 
@@ -56,17 +56,21 @@ Your first second step comes with ten recovery codes, shown once. Each signs you
 
 You can add more apps, and rename or remove each one. Adding or removing one needs a recent sign-in (see [Signing in again for sensitive changes](#signing-in-again-for-sensitive-changes)), and Mila emails you about each. Removing the last turns the second step off, and its recovery codes stop working.
 
+### Adding a security key
+
+A security key, such as a YubiKey, is a small device you plug in or hold to your phone and touch. In Settings, Security, choose Add a security key, name it if you like (YubiKey on my keyring, say), choose Add, and touch the key when it blinks. It works only as your second step, never as a sign-in on its own, so older keys and keys with no room left for passkeys work too. Add as many as you like; each can be renamed or removed. A key needs your Mila to have a domain name, as passkeys do.
+
 ### Signing in with it
 
 After you open an email link, Mila shows One more step. Type the code your app shows now and choose Continue. Each code works once; if one fails, wait for the next and check your phone's clock. After five wrong codes, or ten minutes, ask for a new link.
 
 ![One more step, after the email link](images/second-step-code-light.webp)
 
-The page offers your other ways too: Use a passkey instead, or Use a recovery code. The one you used last comes first. A recovery code is used up, Mila emails you that it was, and Settings, Security shows how many are left. Make new codes there; the old ones stop working.
+With a security key, the page says Touch your security key: choose Use my security key and touch it when it blinks. The page offers your other ways too: Use a code instead, Use a passkey instead, Use a security key instead, or Use a recovery code. The one you used last comes first. A recovery code is used up, Mila emails you that it was, and Settings, Security shows how many are left. Make new codes there; the old ones stop working.
 
 ### If you lose your phone
 
-Sign in with an email link and a recovery code, or with a passkey, then remove the lost phone's app and add one on the new phone. With neither, ask an admin of your Mila to reset your second step: your apps and recovery codes go, and an email link alone signs you in until you set one up again. Your passkeys stay.
+Sign in with an email link and a recovery code, a security key or a passkey, then remove the lost phone's app and add one on the new phone. A lost key goes the same way. With neither, ask an admin of your Mila to reset your second step: your apps and recovery codes go, and an email link alone signs you in until you set one up again. Your passkeys stay.
 
 ### When your Mila requires one
 
@@ -94,7 +98,7 @@ When a session ends, push notifications to that device stop too. See [Phone push
 
 Some actions need a sign-in from the last 10 minutes:
 
-- adding or removing a passkey, an authenticator app or recovery codes
+- adding or removing a passkey, an authenticator app, a security key or recovery codes
 - changing your email address
 - deleting your account
 - making a calendar feed or an API token

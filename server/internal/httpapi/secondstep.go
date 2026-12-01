@@ -293,3 +293,39 @@ func (h *handlers) FinishSecondStepKey(w http.ResponseWriter, r *http.Request) {
 	in, err := h.acc.FinishStepKey(r.Context(), h.stepToken(r), body.CeremonyId, cred, clientOf(r))
 	h.stepDone(w, r, in, err)
 }
+
+func (h *handlers) BeginSecurityKeyRegistration(w http.ResponseWriter, r *http.Request) {
+	a := h.requireUser(w, r)
+	if a == nil || !h.requireRecentSignIn(w, r, a) {
+		return
+	}
+	c, err := h.acc.BeginKeyRegistration(r.Context(), a.User)
+	h.writeCeremony(w, r, c, err)
+}
+
+func (h *handlers) FinishSecurityKeyRegistration(w http.ResponseWriter, r *http.Request) {
+	a := h.requireUser(w, r)
+	var body api.FinishSecurityKeyRegistrationJSONBody
+	if a == nil || !h.requireRecentSignIn(w, r, a) || !h.decode(w, r, &body) {
+		return
+	}
+	cred, err := json.Marshal(body.Credential)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	name := ""
+	if body.Name != nil {
+		name = *body.Name
+	}
+	step, codes, err := h.acc.FinishKeyRegistration(r.Context(), a.User, body.CeremonyId, cred, name, clientOf(r))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	out := api.SecondStepAdded{Step: secondStepJSON(step)}
+	if codes != nil {
+		out.RecoveryCodes = &codes
+	}
+	writeJSON(w, http.StatusOK, out)
+}

@@ -16,7 +16,14 @@
 	const status: Schemas['SecondStepStatus'] = {
 		steps: [
 			{ id: 'a1', kind: 'app', name: 'Phone', createdAt: hoursAgo(400), lastUsedAt: hoursAgo(3) },
-			{ id: 'a2', kind: 'app', name: 'Old tablet', createdAt: hoursAgo(900) }
+			{ id: 'a2', kind: 'app', name: 'Old tablet', createdAt: hoursAgo(900) },
+			{
+				id: 'k1',
+				kind: 'key',
+				name: 'YubiKey on my keyring',
+				createdAt: hoursAgo(200),
+				lastUsedAt: hoursAgo(30)
+			}
 		],
 		passkeys: 1,
 		recoveryLeft: 8,
@@ -80,6 +87,8 @@
 	};
 	const events: Schemas['SecurityEvent'][] = [
 		['sign_in', 'second_step', 'app\nPhone', 1],
+		['sign_in', 'second_step', 'key\nYubiKey on my keyring', 30],
+		['security_key_added', '', 'YubiKey on my keyring', 200],
 		['recovery_code_used', '', '8', 20],
 		['sign_in', 'second_step', 'recovery', 20],
 		['authenticator_added', '', 'Phone', 400],
@@ -122,8 +131,8 @@
 <section>
 	<h2>Second step, Settings</h2>
 	<p class="note">
-		Settings, Security: authenticator apps and recovery codes, with the second step required by this
-		Mila; and below, someone who has none yet, with the days left.
+		Settings, Security: authenticator apps, security keys and recovery codes, with the second step
+		required by this Mila; and below, someone who has none yet, with the days left.
 	</p>
 	<div class="settings-like">
 		<SecondStep sample={status} />

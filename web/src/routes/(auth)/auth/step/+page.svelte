@@ -10,6 +10,7 @@
 	import { browserSupportsWebAuthn, secondStepWithKey } from '#lib/api/passkeys.js';
 	import Button from '#lib/components/Button.svelte';
 	import TextInput from '#lib/components/TextInput.svelte';
+	import KeyFob from '#lib/components/security/KeyFob.svelte';
 	import { takeNext } from '#lib/next.js';
 	import { session } from '#lib/session.svelte.js';
 
@@ -113,7 +114,12 @@
 	{:else if need}
 		<h1>One more step</h1>
 		<p class="lead">Signing in as <strong>{need.email}</strong>.</p>
-		{#if method === 'passkey' || method === 'key'}
+		{#if method === 'key'}
+			<h2 class="sub-title">Touch your security key</h2>
+			<div class="fob"><KeyFob size={92} /></div>
+			<p>Insert your key and touch it when it blinks. Your browser shows its own prompt too.</p>
+			<Button variant="primary" onclick={withKey} disabled={busy}>Use my security key</Button>
+		{:else if method === 'passkey'}
 			<p>
 				Use one of your passkeys. Your browser asks for it: your fingerprint, face or screen lock,
 				or a security key you touch.
@@ -195,6 +201,15 @@
 	}
 	.others .link {
 		min-height: var(--tap-min);
+	}
+	.sub-title {
+		font-size: var(--text-lg);
+	}
+	.fob {
+		display: flex;
+		justify-content: center;
+		padding: var(--space-3) 0;
+		color: var(--accent-text);
 	}
 	.hint {
 		font-size: var(--text-xs);

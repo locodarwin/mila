@@ -7130,6 +7130,17 @@ type FinishAuthenticatorSetupJSONBody struct {
 	Name *string `json:"name,omitempty"`
 }
 
+// FinishSecurityKeyRegistrationJSONBody defines parameters for FinishSecurityKeyRegistration.
+type FinishSecurityKeyRegistrationJSONBody struct {
+	CeremonyId string `json:"ceremonyId"`
+
+	// Credential The browser's PublicKeyCredential, as JSON.
+	Credential map[string]interface{} `json:"credential"`
+
+	// Name Its name; "Security key" when empty.
+	Name *string `json:"name,omitempty"`
+}
+
 // ListSecurityEventsParams defines parameters for ListSecurityEvents.
 type ListSecurityEventsParams struct {
 	// Before The ID of the last event of the page before; omitted for the newest.
@@ -8883,6 +8894,9 @@ type UnsubscribePushJSONRequestBody UnsubscribePushJSONBody
 // FinishAuthenticatorSetupJSONRequestBody defines body for FinishAuthenticatorSetup for application/json ContentType.
 type FinishAuthenticatorSetupJSONRequestBody FinishAuthenticatorSetupJSONBody
 
+// FinishSecurityKeyRegistrationJSONRequestBody defines body for FinishSecurityKeyRegistration for application/json ContentType.
+type FinishSecurityKeyRegistrationJSONRequestBody FinishSecurityKeyRegistrationJSONBody
+
 // RenameSecondStepJSONRequestBody defines body for RenameSecondStep for application/json ContentType.
 type RenameSecondStepJSONRequestBody = NameRequest
 
@@ -9968,6 +9982,12 @@ type ServerInterface interface {
 
 	// (POST /me/second-step/apps/{setupId})
 	FinishAuthenticatorSetup(w http.ResponseWriter, r *http.Request, setupId string)
+
+	// (POST /me/second-step/keys/begin)
+	BeginSecurityKeyRegistration(w http.ResponseWriter, r *http.Request)
+
+	// (POST /me/second-step/keys/finish)
+	FinishSecurityKeyRegistration(w http.ResponseWriter, r *http.Request)
 
 	// (POST /me/second-step/recovery-codes)
 	MakeRecoveryCodes(w http.ResponseWriter, r *http.Request)
@@ -11886,6 +11906,34 @@ func (siw *ServerInterfaceWrapper) FinishAuthenticatorSetup(w http.ResponseWrite
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.FinishAuthenticatorSetup(w, r, setupId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BeginSecurityKeyRegistration operation middleware
+func (siw *ServerInterfaceWrapper) BeginSecurityKeyRegistration(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BeginSecurityKeyRegistration(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishSecurityKeyRegistration operation middleware
+func (siw *ServerInterfaceWrapper) FinishSecurityKeyRegistration(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishSecurityKeyRegistration(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -24823,6 +24871,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/second-step", wrapper.GetSecondStep)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/second-step/apps", wrapper.BeginAuthenticatorSetup)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/second-step/apps/{setupId}", wrapper.FinishAuthenticatorSetup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/second-step/keys/begin", wrapper.BeginSecurityKeyRegistration)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/second-step/keys/finish", wrapper.FinishSecurityKeyRegistration)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/second-step/steps/{stepId}", wrapper.DeleteSecondStep)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me/second-step/steps/{stepId}", wrapper.RenameSecondStep)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/second-step/recovery-codes", wrapper.MakeRecoveryCodes)

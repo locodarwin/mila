@@ -124,3 +124,58 @@ test('a passkey works as the second step', async ({ browser }) => {
 	);
 	await context.close();
 });
+
+// A security key, as a YubiKey with no PIN: kept as a credential the key
+// doesn't store, so it is only ever the second step.
+test('a security key as the second step', async ({ browser }) => {
+	const { page, context, email } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Yuki');
+	const cdp = await context.newCDPSession(page);
+	await cdp.send('WebAuthn.enable');
+	const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+		options: {
+			protocol: 'ctap2',
+			transport: 'usb',
+			hasResidentKey: true,
+			hasUserVerification: false,
+			automaticPresenceSimulation: true
+		}
+	});
+	await page.goto('/settings/security');
+	await page.getByRole('button', { name: 'Add a security key' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Add a security key' });
+	await dialog.getByLabel('Name it (optional)').fill('YubiKey');
+	await dialog.getByRole('button', { name: 'Add' }).click();
+	const saved = page.getByRole('dialog', { name: 'Save your recovery codes' });
+	await saved.getByText("I've saved them").click();
+	await saved.getByRole('button', { name: 'Done' }).click();
+	const section = page.getByRole('region', { name: 'Second step' });
+	await expect(section.getByRole('listitem').filter({ hasText: 'YubiKey' })).toBeVisible();
+	await expect(page.getByRole('list', { name: 'Recent activity' })).toContainText(
+		'Added the security key YubiKey'
+	);
+	// The key keeps nothing of it: it can't be found without Mila naming it.
+	const { credentials } = await cdp.send('WebAuthn.getCredentials', { authenticatorId });
+	expect(credentials.map((c) => c.isResidentCredential)).toEqual([false]);
+
+	// Signed out, the email link asks for the key.
+	await page
+		.getByRole('list', { name: 'Signed-in devices' })
+		.getByRole('listitem')
+		.filter({ hasText: 'This device' })
+		.getByRole('button', { name: 'Sign out' })
+		.click();
+	await expect(page).toHaveURL(/\/login/);
+	await page.getByLabel('Email').fill(email);
+	await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+	await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+	await page.goto(await linkFromEmail(email));
+	await expect(page.getByRole('heading', { name: 'Touch your security key' })).toBeVisible();
+	await axe(page);
+	await page.getByRole('button', { name: 'Use my security key' }).click();
+	await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
+	await page.goto('/settings/security');
+	await expect(page.getByRole('list', { name: 'Recent activity' })).toContainText(
+		'Signed in with an email link and the security key YubiKey'
+	);
+	await context.close();
+});
