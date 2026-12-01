@@ -48,12 +48,21 @@
 	const resetBy = (e: Event) =>
 		e.method === 'command' ? 'from the server' : `by ${e.detail}, an admin`;
 
+	/** A sign-in with the organization, named by its button's words. */
+	function organization(button: string): string {
+		const name = button.replace(/^sign in with\s+/i, '');
+		return name && name !== button
+			? `Signed in with ${name}`
+			: `Signed in with your organization${button ? ` (${button})` : ''}`;
+	}
+
 	/** What happened, in words. */
 	function says(e: Event): string {
 		switch (e.kind) {
 			case 'sign_in':
 				if (e.method === 'second_step')
 					return `Signed in with an email link and ${secondStep(e.detail)}`;
+				if (e.method === 'organization') return organization(e.detail);
 				return `Signed in ${METHODS[e.method] ?? ''}`.trim();
 			case 'authenticator_added':
 				return `Added the authenticator app ${e.detail}`;
@@ -115,6 +124,10 @@
 				return `Let another sender use an address for email to task, in ${e.detail}`;
 			case 'webhook_changed':
 				return `Set a webhook's address or secret, for ${e.detail}`;
+			case 'org_sign_in_changed':
+				return e.detail
+					? `Turned on or changed signing in with your organization (${e.detail})`
+					: 'Turned off signing in with your organization';
 		}
 		return e.kind;
 	}
@@ -143,7 +156,8 @@
 		recovery_code_used: ShieldCheck,
 		second_step_reset: ShieldCheck,
 		reset_second_step_of: ShieldCheck,
-		second_step_rule: ShieldCheck
+		second_step_rule: ShieldCheck,
+		org_sign_in_changed: ShieldCheck
 	};
 
 	function when(at: string): string {

@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Settings, Admin, Sign-in: how people sign in to this Mila. Each part
-	// is a component of its own.
+	// is a component of its own: the second step, then the organization's
+	// sign-in.
 	import SecondStepAdmin from '#lib/components/admin/SecondStepAdmin.svelte';
 	import { session } from '#lib/session.svelte.js';
 </script>
@@ -14,4 +15,8 @@
 	</section>
 {:else}
 	<SecondStepAdmin />
+	<!-- Loaded only here: the admin pages are near nobody's first load. -->
+	{#await import('#lib/components/admin/OrgSignIn.svelte') then { default: OrgSignIn }}
+		<OrgSignIn />
+	{/await}
 {/if}

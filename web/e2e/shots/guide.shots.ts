@@ -151,6 +151,19 @@ const SHOTS: Shot[] = [
 		}
 	},
 	{
+		// Filled in, not saved: the shots' server has no provider to try.
+		name: 'org-sign-in',
+		take: async (page) => {
+			await at(page, '/settings/admin/sign-in');
+			await page.getByLabel('Button says').fill('Sign in with Okta');
+			await page.getByLabel('Issuer').fill('https://roastery.okta.com');
+			await page.getByLabel('Client ID').fill('0oa9x2mila7q4cw1d5d7');
+			await page.getByLabel('Client secret').fill('a client secret');
+			await page.getByLabel('Email addresses at').fill('roastery.example');
+			return body(page);
+		}
+	},
+	{
 		name: 'phone',
 		viewport: { width: 390, height: 780 },
 		take: whole(() => '/upcoming')

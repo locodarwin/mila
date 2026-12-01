@@ -988,7 +988,48 @@ export const HELP: Topic[] = [
 				keywords: ['require', 'reset', 'remind', 'server', 'command']
 			}
 		],
-		related: ['desktop-app', 'api']
+		related: ['organization-sign-in', 'desktop-app', 'api']
+	},
+	{
+		slug: 'organization-sign-in',
+		title: 'Signing in with your organization',
+		summary: 'Okta, Microsoft Entra ID, Google Workspace or Authentik: one button to sign in.',
+		keywords: [
+			'okta',
+			'entra',
+			'azure',
+			'google workspace',
+			'authentik',
+			'openid connect',
+			'oidc',
+			'sso',
+			'single sign-on',
+			'organization',
+			'sign in'
+		],
+		sections: [
+			{
+				id: 'signing-in',
+				title: 'Signing in with your organization',
+				keywords: ['button', 'invite', 'desktop', 'oauth']
+			},
+			{
+				id: 'email-link',
+				title: 'Addresses at your organization',
+				keywords: ['email link', 'domain', 'guests']
+			},
+			{
+				id: 'setting-up',
+				title: 'Setting it up',
+				keywords: ['admin', 'issuer', 'client id', 'secret', 'try signing in', 'redirect']
+			},
+			{
+				id: 'turning-off',
+				title: 'Turning it off',
+				keywords: ['off', 'locked out', 'command', 'server']
+			}
+		],
+		related: ['signing-in', 'desktop-app']
 	}
 ];
 
@@ -1031,7 +1072,7 @@ export const HELP_GROUPS: HelpGroup[] = [
 		topics: ['themes', 'touch-gestures', 'right-click-menus']
 	},
 	{ id: 'beyond', title: 'Beyond the browser', topics: ['desktop-app', 'api'] },
-	{ id: 'account', title: 'Your account', topics: ['signing-in'] }
+	{ id: 'account', title: 'Your account', topics: ['signing-in', 'organization-sign-in'] }
 ];
 
 const loaders = import.meta.glob<{ default: Component }>('./topics/*.svelte');

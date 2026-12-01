@@ -6,7 +6,9 @@
 </p>
 <p>
 	Set it up in Settings, Security, under Second step. Once you have one, every sign-in by email link
-	asks for it. Signing in with a passkey doesn't ask: a passkey is a second step already.
+	asks for it. Signing in with a passkey doesn't ask: a passkey is a second step already. Where your
+	Mila has a button to sign in with your organization, such as Sign in with Okta, that doesn't ask
+	either: your organization's own sign-in counts.
 </p>
 
 <h2 id="authenticator" tabindex="-1">Adding an authenticator app</h2>
@@ -80,7 +82,7 @@
 <p>
 	Until then, each sign-in by email link reminds you, with Set one up now and Later. After the last
 	day, an email link alone no longer signs you in. A passkey still does, and counts as your second
-	step.
+	step, and so does your organization's button where your Mila has one.
 </p>
 <p>While it is required, you can't remove your only second step: add another first.</p>
 

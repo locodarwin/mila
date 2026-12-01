@@ -33,8 +33,8 @@
 <h2 id="signing-in" tabindex="-1">Signing in to a server</h2>
 <p>
 	Give the app your server's address, and your own browser opens for you to sign in the way you
-	usually do, with a passkey or an emailed link. Say yes there, and the app's window is signed in.
-	It shows in your security log like any other device.
+	usually do, with a passkey, an emailed link or your organization's button. Say yes there, and the
+	app's window is signed in. It shows in your security log like any other device.
 </p>
 <p>
 	The window then says which server it signed in to and as whom. If that isn't you, choose Not you?

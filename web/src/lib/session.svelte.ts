@@ -118,6 +118,8 @@ class Session {
 	loaded = $state(false);
 	setupRequired = $state(false);
 	passkeys = $state(true);
+	/** The organization sign-in button's words; empty while that sign-in is off. */
+	organization = $state('');
 	/** The desktop app's mode: one person on this computer, no sign-in, nobody else. */
 	local = $state(false);
 	user = $state<User | null>(null);
@@ -134,6 +136,7 @@ class Session {
 			const state = await call(early('/auth/state') ?? api.GET('/auth/state'));
 			this.setupRequired = state.setupRequired;
 			this.passkeys = state.passkeys;
+			this.organization = state.organizationButton ?? '';
 			this.local = state.local ?? false;
 			this.user = state.user ?? null;
 			if (!this.user) {

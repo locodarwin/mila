@@ -120,7 +120,7 @@
 	<h2 id="{uid}-require">Require a second step</h2>
 	<p class="hint">
 		For signing in by email link. An authenticator app, a security key or a passkey counts. Passkey
-		sign-ins already count.
+		sign-ins, and sign-ins with the organization, already count.
 	</p>
 	<form class="rule" onsubmit={save}>
 		<fieldset>

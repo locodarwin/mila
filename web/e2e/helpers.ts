@@ -188,7 +188,8 @@ export async function newMember(
 export async function newPerson(
 	newContext: () => Promise<BrowserContext>,
 	name: string,
-	role = 'member'
+	role = 'member',
+	email = uniqueEmail(name.toLowerCase())
 ) {
 	const baseURL = test.info().project.use.baseURL!;
 	const api = await request.newContext({
@@ -199,7 +200,6 @@ export async function newPerson(
 	const ws = await api.post('/api/v1/workspaces', { data: { name: `${name}'s team` } });
 	expect(ws.status()).toBe(201);
 	const workspace = (await ws.json()) as { id: string; name: string };
-	const email = uniqueEmail(name.toLowerCase());
 	const inv = await api.post(`/api/v1/workspaces/${workspace.id}/invites`, {
 		data: { email, role }
 	});

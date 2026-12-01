@@ -1,6 +1,6 @@
 # Signing in
 
-Mila has no passwords. You sign in with a link sent to your email, or with a passkey on a device you have set up.
+Mila has no passwords. You sign in with a link sent to your email, with a passkey on a device you have set up, or, where your Mila's admins have set it up, with your organization's own sign-in.
 
 ## Getting an account
 
@@ -42,7 +42,7 @@ Passkeys need your Mila to have a domain name. If it is reached by an IP address
 
 ## A second step after the email link
 
-An email link proves only that you can read your email. A second step asks for one more thing after the link, so someone who gets into your email still can't get into Mila: a code from an authenticator app on your phone, a security key you touch, or one of your passkeys. Signing in with a passkey never asks for it, since a passkey is a second step already.
+An email link proves only that you can read your email. A second step asks for one more thing after the link, so someone who gets into your email still can't get into Mila: a code from an authenticator app on your phone, a security key you touch, or one of your passkeys. Signing in with a passkey never asks for it, since a passkey is a second step already, and neither does signing in with your organization's button (see [Signing in with your organization](#signing-in-with-your-organization)), since your organization's own sign-in stands for one.
 
 ### Adding an authenticator app
 
@@ -74,19 +74,43 @@ Sign in with an email link and a recovery code, a security key or a passkey, the
 
 ### When your Mila requires one
 
-An admin can require a second step of the admins, or of everyone, guests included. Mila emails you when that starts, with the date to set one up by, and Settings, Security shows it as Required by this Mila. Until then, each sign-in by email link reminds you, with Set one up now and Later. After that date, an email link alone no longer signs you in; a passkey still does.
+An admin can require a second step of the admins, or of everyone, guests included. Mila emails you when that starts, with the date to set one up by, and Settings, Security shows it as Required by this Mila. Until then, each sign-in by email link reminds you, with Set one up now and Later. After that date, an email link alone no longer signs you in; a passkey, or your organization's button where your Mila has one, still does.
 
 While it is required, your only second step can't be removed, and neither can a passkey that is your only one: add another first.
 
 ### For admins
 
-Settings, Admin has two tabs, General and Sign-in. Sign-in holds Require a second step: not required, required for admins, or required for everyone, with the days people have to set one up (1 to 90). Choose Save. Everyone it newly asks, who has none yet, is emailed, and their days begin then.
+Settings, Admin has two tabs, General and Sign-in. Sign-in holds Require a second step, People's second steps and, below them, Sign in with your organization (see [Setting it up](#setting-it-up)). Require a second step offers three choices: not required, required for admins, or required for everyone, with the days people have to set one up (1 to 90). Choose Save. Everyone it newly asks, who has none yet, is emailed, and their days begin then.
 
 ![Settings, Admin, Sign-in, with who must use a second step and everyone's](images/admin-sign-in-light.webp)
 
 People's second steps lists each person with what they have set up and how many recovery codes are left. Remind emails someone who has none yet (once an hour at most). Reset takes away someone's authenticator apps, security keys and recovery codes, for a lost phone, and gives them the days to set one up again; it takes a second click, and goes in both of your security logs. Signing someone out everywhere takes their second step away too, since whoever took the account may have added one of their own.
 
 If the admins themselves are locked out, someone at the server can run `mila user reset-second-step` with the person's email address (see [the self-hosting notes](../self-hosting.md#the-first-account)).
+
+## Signing in with your organization
+
+If your Mila's admins have set it up, the sign-in page has a button with your organization's name, such as Sign in with Okta, above the email link. It takes you to your organization's sign-in (Okta, Microsoft Entra ID, Google Workspace, Authentik or another) and back to Mila, signed in, to the page you were going to. Your organization's own sign-in, with whatever it asks of you, is all Mila asks for.
+
+It works for people already on this Mila: your organization gives Mila your email address, and Mila signs in whoever here has it. If nobody does, the page says to ask someone here to invite you. If your organization hasn't verified your address, it says that instead.
+
+An address at your organization's domain signs in with the button only. Ask for an email link with one, and the page says to use the button. So when your organization turns you off, your access to Mila ends too. Guests and people with an address elsewhere keep the email link.
+
+The [desktop app](desktop-app.md) and apps that connect over OAuth sign in through your browser, so the button works for them as well. Recent activity in Settings, Security names a sign-in this way, such as Signed in with Okta.
+
+### Setting it up
+
+Instance admins set it up in Settings, Admin, Sign-in:
+
+![Settings, Admin, Sign-in, with an Okta app's issuer, client ID and secret filled in and the organization's domain](images/org-sign-in-light.webp)
+
+1. At the provider, make a web app that signs in with OpenID Connect, with the sign-in address shown on the page (Copy copies it) as its redirect address.
+2. Choose the provider, and fill in the issuer, the client ID and the client secret the provider gave. The button's words start as Sign in with and the provider's name; change them if you like.
+3. Under Email addresses at, enter your organization's domain, or several separated by commas. Leave it empty to keep the email link for everyone.
+4. Choose Try signing in. A new tab goes through the whole sign-in without saving anything, and says whom the provider signed in and who that is on this Mila. If something is wrong, it says what: a wrong secret, an issuer that doesn't match, an address the provider hasn't verified.
+5. Choose Save. It asks for a try of the same issuer, client ID and secret that worked within the hour, and if your own address is at one of the domains, a try as yourself, so a mistake can't lock anyone out. Changing only the button's words or the domains needs no new try, unless you add your own domain.
+
+The secret is kept sealed and never shown again; leave its field empty to keep it. Turn off takes the button away and gives everyone the email link back, keeping the settings. If the provider stops working and nobody can get in, whoever runs the server can run `mila oidc off` there. [Self-hosting](../self-hosting.md#signing-in-with-your-organization) has each provider's settings.
 
 ## How long you stay signed in
 
@@ -107,7 +131,7 @@ Some actions need a sign-in from the last 10 minutes:
 - signing in the [desktop app](desktop-app.md)
 - making someone an instance admin
 
-If your account has a passkey, that sign-in must have been with a passkey, or with an email link and your second step.
+If your account has a passkey, that sign-in must have been with a passkey, your organization's button, or an email link and your second step.
 
 If you were signed in longer ago, Mila refuses and says why. The message offers Sign in again, which brings you back to where you were. Making someone an instance admin shows the message without that button: sign in again, then come back to Settings, Admin.
 

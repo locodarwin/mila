@@ -136,7 +136,13 @@
 		</p>
 		<Button variant="primary" onclick={setUpNow}>Set one up now</Button>
 		<Button onclick={later}>Later</Button>
-		<p class="hint">Signing in with a passkey doesn't ask: a passkey counts already.</p>
+		<p class="hint">
+			{#if session.organization}
+				Signing in with a passkey or your organization's button doesn't ask: either counts already.
+			{:else}
+				Signing in with a passkey doesn't ask: a passkey counts already.
+			{/if}
+		</p>
 	{:else}
 		<h1>Signing you in…</h1>
 	{/if}

@@ -273,6 +273,34 @@ docker compose exec mila mila user reset-second-step you@example.com
 
 That takes away their authenticator apps, security keys and recovery codes, so an email link alone signs them in until they set one up again; their passkeys stay. It works with Mila running, goes in their security log, and emails them. If this Mila requires a second step, their days to set one up begin again.
 
+## Signing in with your organization
+
+Mila can let people sign in with your organization's OpenID Connect provider: Okta, Microsoft Entra ID, Google Workspace, Authentik or any other. An admin sets it up in Settings, Admin, Sign-in, with nothing to add to `.env`. It signs in people who are on this Mila already, matched by the verified email address the provider gives; anyone else is told to ask for an invitation. Addresses at the organization's domains (an Admin setting beside the issuer) must sign in this way, so turning someone off at the provider ends their access to Mila. Everyone else keeps the email link. A sign-in this way never asks for Mila's second step: the provider's own sign-in policy stands for it.
+
+Mila reaches the provider over HTTPS from the server, for its discovery document, its keys and to finish each sign-in; the provider never needs to reach Mila. Each sign-in is the authorization code flow with PKCE, a state and a nonce, and Mila checks the ID token's issuer, audience, expiry and signature against the provider's published keys.
+
+1. At the provider, make a web app (a confidential client) that signs in with OpenID Connect, with the authorization code grant. Give it Mila's sign-in address as its redirect address: `https://mila.example.com/auth/oidc/callback`, which Settings, Admin, Sign-in shows with a Copy button. Ask for the scopes `openid`, `email` and `profile`, and let the people who will use Mila use the app.
+2. In Settings, Admin, Sign-in, choose the provider and enter the issuer, the client ID and the client secret. Change the button's words if you like, and under Email addresses at, enter your organization's domains, separated by commas.
+3. Choose Try signing in. A new tab runs the whole sign-in without saving and says whom the provider signed in. Then choose Save, which asks for a try of those settings that worked within the hour, and if your own address is at one of the domains, a try as yourself.
+
+| Provider | Issuer | What to know |
+| --- | --- | --- |
+| Okta | `https://<your-org>.okta.com` (or a custom authorization server's, such as `https://<your-org>.okta.com/oauth2/default`) | Applications, Create App Integration, OIDC, Web Application. Put the sign-in address under Sign-in redirect URIs, and assign the app to the people or groups who use Mila. Okta's own sign-in policy (its multifactor rules) decides what people go through. |
+| Microsoft Entra ID | `https://login.microsoftonline.com/<tenant ID>/v2.0` | App registrations, New registration, a Web redirect URI. Make a client secret under Certificates and secrets. Entra ID sends no `email_verified`: under Token configuration, add the optional claims `email` and `xms_edov` to the ID token, or Mila won't trust the address. |
+| Google Workspace | `https://accounts.google.com` | In Google Cloud, APIs and Services, Credentials, make an OAuth client ID of type Web application with the sign-in address as an authorized redirect URI, and make the consent screen Internal so only your Workspace's accounts can use it. |
+| Authentik | The provider's OpenID Configuration Issuer, such as `https://authentik.example.com/application/o/mila/` (with its slash) | Make an OAuth2/OpenID Provider, Confidential, with the sign-in address as a redirect URI, and an application for it. If Mila says an address isn't verified, make the `email` scope mapping say `email_verified` is true for the addresses you trust. |
+
+Mila keeps the client secret in its database sealed with `secret.key` in the data directory, as it does a Microsoft mailbox's sign-in, and never shows it again. Restored on another server without that key, the settings stay, the sign-in stops, and Settings, Admin, Sign-in asks for the secret again.
+
+If the provider stops working, or a setting keeps everyone out, turn it off at the server. Everyone, admins included, gets the email link back, and the settings stay for when it is fixed:
+
+```sh
+docker compose exec mila mila oidc off
+docker compose exec mila mila oidc status
+```
+
+(For option 3, run them with the same settings as the service.) `mila user login-link` still makes a sign-in link for any address, at the organization's domains too.
+
 ## Email
 
 Set two lines in `.env`, then run `docker compose up -d` again:
@@ -436,6 +464,6 @@ SQLite suits Mila well, for one person or a team. To use Postgres instead, set `
 
 - Serve Mila over HTTPS whenever people reach it from the internet. Every option above can do this, through a reverse proxy or with Mila's own certificate, and the base URL must then start with `https://`. Plain HTTP on port 8080 is only for a home network you trust.
 - Set `MILA_TRUSTED_PROXIES` to your proxy's own address and nothing wider. Mila takes a trusted proxy's word for where each visitor comes from, so a wide range lets any machine in it fake that address and get around the sign-in limits.
-- Keep the data directory and its backups private. The backups hold sign-in secrets. The data directory also holds `secret.key`, which unlocks Mila's sign-in to a Microsoft mailbox and the keys of people's authenticator apps. A database backup on its own can't use them, but a copy of the whole data directory can, so store those copies as carefully as the mailbox's password.
+- Keep the data directory and its backups private. The backups hold sign-in secrets. The data directory also holds `secret.key`, which unlocks Mila's sign-in to a Microsoft mailbox, the keys of people's authenticator apps and the client secret of signing in with your organization. A database backup on its own can't use them, but a copy of the whole data directory can, so store those copies as carefully as the mailbox's password.
 - Upgrade when a new version comes out. Settings, Admin tells you when one is available; [Upgrading](#upgrading) above has the steps.
 - Each person can see which devices their account is signed in on, and sign any of them out, in Settings, Security. An admin can sign someone out of every device at once from Settings, Admin.

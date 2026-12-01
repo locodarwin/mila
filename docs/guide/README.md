@@ -15,7 +15,7 @@ Read it from start to finish, or go straight to what you need. Each page stands 
 ### Getting started
 
 1. [What Mila is](what-is-mila.md): workspaces, projects, tasks, views, wikis, members and guests
-2. [Signing in](signing-in.md): email links, passkeys, how long you stay signed in, your account
+2. [Signing in](signing-in.md): email links, passkeys, your organization's sign-in, how long you stay signed in, your account
 3. [Your first project](first-project.md): a short walk through the app
 4. [Offline and sync](offline-and-sync.md): working without a connection, the sync dot, when two people edit
 5. [The desktop app](desktop-app.md): Mila in a window on Windows and Linux, connected to a server or kept on your own computer

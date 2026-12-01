@@ -148,6 +148,7 @@
 	<p class="hint">
 		After the email link, Mila asks for one of these. Signing in with a passkey doesn't ask again: a
 		passkey counts as one, and works as the second step too.
+		{#if session.organization}Signing in with your organization's button doesn't ask either.{/if}
 	</p>
 	{#if status?.required && status.dueAt && !status.pastDue}
 		<p class="due">

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import Building from '@lucide/svelte/icons/building';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import { api, call, messageOf } from '#lib/api/client.js';
 	import { browserSupportsWebAuthn, signInWithPasskey } from '#lib/api/passkeys.js';
@@ -19,6 +20,8 @@
 	let error = $state('');
 	let busy = $state(false);
 	let canPasskey = $state(false);
+	// The organization's button, when an admin set one up: its words.
+	let organization = $state('');
 	// The form is replaced once the link is sent; focus moves to what
 	// replaced it, which a screen reader then reads.
 	const focusNow = (el: HTMLElement) => el.focus();
@@ -26,6 +29,7 @@
 	$effect(() => {
 		session.load().then(() => {
 			canPasskey = session.passkeys && browserSupportsWebAuthn();
+			organization = session.organization;
 			if (session.user && again) email ||= session.user.email;
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- next is a checked same-site path
 			else if (session.user) goto(next, { replaceState: true });
@@ -42,6 +46,20 @@
 		} catch (err) {
 			error = messageOf(err);
 		} finally {
+			busy = false;
+		}
+	}
+
+	// Off to the organization's provider, which sends the browser back to
+	// /auth/oidc/callback; the server keeps where to go after.
+	async function withOrganization() {
+		error = '';
+		busy = true;
+		try {
+			const { url } = await call(api.POST('/auth/oidc/begin', { body: { next } }));
+			location.assign(url);
+		} catch (err) {
+			error = messageOf(err);
 			busy = false;
 		}
 	}
@@ -82,7 +100,13 @@
 	{:else}
 		<h1>Sign in</h1>
 	{/if}
-	{#if canPasskey}
+	{#if organization}
+		<!-- The organization's button first, then the email link and a passkey. -->
+		<Button variant="primary" onclick={withOrganization} disabled={busy}>
+			<Building size={16} />{organization}
+		</Button>
+		<div class="divider">or</div>
+	{:else if canPasskey}
 		<Button variant="primary" onclick={withPasskey} disabled={busy}>
 			<KeyRound size={16} />Sign in with a passkey
 		</Button>
@@ -90,9 +114,18 @@
 	{/if}
 	<form onsubmit={sendLink}>
 		<TextInput label="Email" type="email" autocomplete="email" required bind:value={email} />
-		<Button type="submit" variant={canPasskey ? 'secondary' : 'primary'} disabled={busy}>
+		<Button
+			type="submit"
+			variant={canPasskey || organization ? 'secondary' : 'primary'}
+			disabled={busy}
+		>
 			Email me a sign-in link
 		</Button>
 	</form>
+	{#if organization && canPasskey}
+		<Button onclick={withPasskey} disabled={busy}>
+			<KeyRound size={16} />Sign in with a passkey
+		</Button>
+	{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 {/if}
