@@ -25,9 +25,10 @@ import (
 // Anyone may try any address here, so every answer that refuses a code is
 // the same, and every address takes the same work: the tries are counted by
 // the address typed, whether it has an account or not, before the code is
-// checked, in one statement each, so tries made at once can't pass a limit
-// between them. Five wrong in a row close this way for the address until
-// its person signs in another way; 30 in a day close it until the day ends.
+// checked, each in a transaction of its own that returns its counts, so
+// tries made at once can't pass a limit between them. The fifth wrong in a
+// row pauses this way for the address's person, until they sign in another
+// way or change their address; 30 in a day close it until the day ends.
 
 // MethodAppCode is a sign-in with an address and an authenticator app's
 // code; its event's detail is the app's name.
@@ -80,18 +81,24 @@ func (s *Service) SignInWithAppCode(ctx context.Context, rawEmail, rawCode strin
 		return nil, fail(apperr.TooMany, "Too many codes tried for this address. Wait a few minutes, or use the email link.")
 	}
 
-	// The try is counted before anything else, for every address alike.
+	// The try is counted before anything else, for every address alike, in
+	// one transaction: the row is held from its making to its count, so
+	// tidying can't take it between.
 	now := store.Now()
-	if err := s.st.StartAppCodeTries(ctx, sqlitedb.StartAppCodeTriesParams{Email: email, Now: now}); err != nil {
-		return nil, err
-	}
-	tries, err := s.st.TryAppCode(ctx, sqlitedb.TryAppCodeParams{Email: email, Now: now, WindowStart: now.Add(-24 * time.Hour)})
+	var tries sqlitedb.TryAppCodeRow
+	err = s.st.InTx(ctx, func(q store.Queries) error {
+		if err := q.StartAppCodeTries(ctx, sqlitedb.StartAppCodeTriesParams{Email: email, Now: now}); err != nil {
+			return err
+		}
+		if s.appCodeCounting != nil {
+			s.appCodeCounting()
+		}
+		var err error
+		tries, err = q.TryAppCode(ctx, sqlitedb.TryAppCodeParams{Email: email, Now: now, WindowStart: now.Add(-24 * time.Hour)})
+		return err
+	})
 	if err != nil {
 		return nil, err
-	}
-	open := tries.InARow <= appCodeInARow && tries.Failed <= stepFailuresADay
-	if open && s.appCodeTried != nil {
-		s.appCodeTried()
 	}
 
 	// The same reads for every address; with no account they find nothing.
@@ -103,17 +110,26 @@ func (s *Service) SignInWithAppCode(ctx context.Context, rawEmail, rawCode strin
 	if !found {
 		user = store.User{}
 	}
+	paused, err := s.st.AppCodePaused(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	open := tries.InARow <= appCodeInARow && tries.Failed <= stepFailuresADay && paused == 0
+	if open && s.appCodeTried != nil {
+		s.appCodeTried()
+	}
 	steps, err := s.st.ListSecondSteps(ctx, user.ID)
 	if err != nil {
 		return nil, err
 	}
 	var app sqlitedb.SecondStep
 	step := int64(-1)
-	checked := 0
+	checked, apps := 0, 0
 	for _, st := range steps {
 		if st.Kind != StepApp {
 			continue
 		}
+		apps++
 		// A key that can't be opened is the server's trouble, logged here;
 		// the answer is the same as for any other code that didn't work.
 		secret, err := s.openAppSecret(st)
@@ -132,7 +148,7 @@ func (s *Service) SignInWithAppCode(ctx context.Context, rawEmail, rawCode strin
 
 	refused := func() (*SignedIn, error) {
 		if found && tries.InARow == appCodeInARow {
-			s.appCodeClosed(ctx, user, c)
+			s.pauseAppCode(ctx, user, apps > 0, c)
 		}
 		return nil, appCodeRefused
 	}
@@ -153,15 +169,23 @@ func (s *Service) SignInWithAppCode(ctx context.Context, rawEmail, rawCode strin
 	return s.startSessionWith(ctx, user, c, MethodAppCode, app.Name)
 }
 
-// appCodeClosed notes in the person's security log, and emails them, that
-// wrong codes closed sign-in by an app's code. On the server it does so
-// after answering, as sign-in links are sent: the writes and the email
-// would otherwise say, by the time they take, that the address has an
-// account.
-func (s *Service) appCodeClosed(ctx context.Context, user store.User, c Client) {
+// pauseAppCode pauses sign-in by an app's code for the person after wrong
+// codes, and when they have an app, notes it in their security log and
+// emails them; without one the pause changes nothing they could see. On the
+// server it does so after answering, as sign-in links are sent: the writes
+// and the email would otherwise say, by the time they take, that the
+// address has an account. Meanwhile the address's count in a row, past
+// appCodeInARow, refuses every try.
+func (s *Service) pauseAppCode(ctx context.Context, user store.User, hasApp bool, c Client) {
 	tell := func(ctx context.Context) {
+		if err := s.st.PauseAppCode(ctx, sqlitedb.PauseAppCodeParams{UserID: user.ID, Now: store.Now()}); err != nil {
+			s.log.Warn("pausing sign-in by app code", "err", err)
+		}
+		if !hasApp {
+			return
+		}
 		if _, err := record(ctx, s.st, user.ID, EventAppCodePaused, "", fmt.Sprint(appCodeInARow), c, false, store.Now()); err != nil {
-			s.log.Warn("noting sign-in by app code closed", "err", err)
+			s.log.Warn("noting sign-in by app code paused", "err", err)
 		}
 		s.tell(ctx, mailer.Message{
 			To:      user.Email,

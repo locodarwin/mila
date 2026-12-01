@@ -294,7 +294,11 @@ func TestAppCodeTriesRacing(t *testing.T) {
 			t.Fatalf("%d emails", n)
 		}
 		checked.Store(0)
+		// Opened again, with 2 of the day's 30 left.
 		if _, err := d.ExecContext(ctx, rebind(d, "UPDATE app_code_tries SET in_a_row = 0, failed = 28 WHERE email = ?"), owner.Email); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.ExecContext(ctx, "DELETE FROM app_code_pauses"); err != nil {
 			t.Fatal(err)
 		}
 		race()
@@ -432,5 +436,176 @@ func TestAppCodeCountedAfterAnswering(t *testing.T) {
 	waitFor(t, func() bool {
 		events, _, err := svc.SecurityEvents(ctx, owner.ID, "", 1)
 		return err == nil && len(events) == 1 && events[0].Kind == accounts.EventAppCodePaused
+	})
+}
+
+// Tidying while a try is being counted waits for it: the row an address's
+// try made is held until its count, so the try never finds it gone.
+func TestAppCodeTidiedWhileCounting(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d)
+		f.svc.StepTries(1000, 1000)
+		owner := f.setup(t).User
+		secret, _ := addApp(t, f, owner, "Phone")
+		wrong := wrongCode(secret)
+		if _, err := f.svc.SignInWithAppCode(ctx, owner.Email, wrong, accounts.Client{}); accounts.KindOf(err) != accounts.Invalid {
+			t.Fatal(err)
+		}
+		// Its day is over, so tidying would remove it.
+		if _, err := d.ExecContext(ctx, rebind(d, "UPDATE app_code_tries SET since = ? WHERE email = ?"), time.Now().Add(-48*time.Hour).UTC(), owner.Email); err != nil {
+			t.Fatal(err)
+		}
+		tidied := make(chan error, 1)
+		f.svc.AppCodeCounting(func() {
+			go func() {
+				_, err := f.svc.Tidy(context.Background(), time.Now())
+				tidied <- err
+			}()
+			// Give tidying the time to take the row, were it free to.
+			select {
+			case err := <-tidied:
+				tidied <- err
+			case <-time.After(300 * time.Millisecond):
+			}
+		})
+		_, err := f.svc.SignInWithAppCode(ctx, owner.Email, wrong, accounts.Client{})
+		wantMessage(t, err, "That code didn't work. Check the app, or use the email link.")
+		f.svc.AppCodeCounting(nil)
+		if err := <-tidied; err != nil {
+			t.Fatalf("tidying = %v", err)
+		}
+		var inARow int
+		if err := d.QueryRowContext(ctx, rebind(d, "SELECT in_a_row FROM app_code_tries WHERE email = ?"), owner.Email).Scan(&inARow); err != nil || inARow != 2 {
+			t.Fatalf("in a row = %d, %v", inARow, err)
+		}
+	})
+}
+
+// Tidying forgets every address's tries by their age alone, with an account
+// or not; a pause is kept with the person, and stays.
+func TestAppCodePauseOutlivesTidying(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d)
+		f.svc.StepTries(1000, 1000)
+		owner := f.setup(t).User
+		secret, codes := addApp(t, f, owner, "Phone")
+		wrong := wrongCode(secret)
+		for _, email := range []string{owner.Email, "nobody@example.com"} {
+			for range 5 {
+				if _, err := f.svc.SignInWithAppCode(ctx, email, wrong, accounts.Client{}); accounts.KindOf(err) != accounts.Invalid {
+					t.Fatal(err)
+				}
+			}
+		}
+		if _, err := d.ExecContext(ctx, rebind(d, "UPDATE app_code_tries SET since = ?"), time.Now().Add(-25*time.Hour).UTC()); err != nil {
+			t.Fatal(err)
+		}
+		tidied, err := f.svc.Tidy(ctx, time.Now())
+		if err != nil || tidied.AppCodeTries != 2 {
+			t.Fatalf("tidied %+v, %v", tidied, err)
+		}
+		// The count in a row went with the address's row; the pause didn't.
+		right := accounts.AppCodeAt(secret, time.Now().Add(30*time.Second))
+		_, err = f.svc.SignInWithAppCode(ctx, owner.Email, right, accounts.Client{})
+		wantMessage(t, err, "That code didn't work. Check the app, or use the email link.")
+		stage, err := linkFor(t, f, owner.Email)
+		if err != nil || stage.Step == nil {
+			t.Fatalf("link = %+v, %v", stage, err)
+		}
+		if _, err := f.svc.FinishWithRecoveryCode(ctx, stage.Step.Token, codes[0], accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.svc.SignInWithAppCode(ctx, owner.Email, right, accounts.Client{}); err != nil {
+			t.Fatalf("after the email link = %v", err)
+		}
+	})
+}
+
+// Someone with no authenticator app hears nothing of a pause, which changes
+// nothing they could see.
+func TestAppCodePauseUntoldWithoutAnApp(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d)
+		f.svc.StepTries(1000, 1000)
+		owner := f.setup(t).User
+		dana := f.member(t, owner, "dana@example.com", "Dana")
+		for range 6 {
+			if _, err := f.svc.SignInWithAppCode(ctx, dana.Email, "123456", accounts.Client{}); accounts.KindOf(err) != accounts.Invalid {
+				t.Fatal(err)
+			}
+		}
+		if n := f.mail.countTo(dana.Email, "is paused"); n != 0 {
+			t.Errorf("%d emails", n)
+		}
+		for _, k := range kinds(t, f, dana.ID) {
+			if strings.HasPrefix(k, accounts.EventAppCodePaused) {
+				t.Errorf("logged %s", k)
+			}
+		}
+	})
+}
+
+// Moving to a new address leaves behind what a stranger tried there before,
+// and the pause of the old one.
+func TestAppCodeAfterAnEmailChange(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d)
+		f.svc.StepTries(1000, 1000)
+		owner := f.setup(t).User
+		secret, _ := addApp(t, f, owner, "Phone")
+		wrong := wrongCode(secret)
+		for _, email := range []string{owner.Email, "new@example.com"} {
+			for range 6 {
+				if _, err := f.svc.SignInWithAppCode(ctx, email, wrong, accounts.Client{}); accounts.KindOf(err) != accounts.Invalid {
+					t.Fatal(err)
+				}
+			}
+		}
+		if err := f.svc.RequestEmailChange(ctx, owner.ID, "", "new@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.svc.ConfirmEmailChange(ctx, f.mail.lastToken(t), accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.svc.SignInWithAppCode(ctx, "new@example.com", accounts.AppCodeAt(secret, time.Now().Add(30*time.Second)), accounts.Client{}); err != nil {
+			t.Fatalf("at the new address = %v", err)
+		}
+	})
+}
+
+// A reset made before resets were given their end gets 14 days.
+func TestOldResetsGetFourteenDays(t *testing.T) {
+	dbtest.EachURL(t, func(t *testing.T, url string) {
+		ctx := context.Background()
+		d, err := db.Open(ctx, url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = d.Close() }()
+		if _, err := d.MigrateTo(ctx, 52); err != nil {
+			t.Fatal(err)
+		}
+		at := time.Now().Add(-3 * 24 * time.Hour).UTC().Truncate(time.Microsecond)
+		if _, err := d.ExecContext(ctx, rebind(d, "INSERT INTO users (id, email, name, is_instance_admin, settings, created_at, updated_at) VALUES (?, ?, ?, ?, '{}', ?, ?)"),
+			"u1", "old@example.com", "Old", false, at, at); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.ExecContext(ctx, rebind(d, "INSERT INTO second_step_resets (user_id, reset_at) VALUES (?, ?)"), "u1", at); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.Migrate(ctx); err != nil {
+			t.Fatal(err)
+		}
+		row, err := store.New(d).GetSecondStepReset(ctx, "u1")
+		if err != nil || !row.EndsAt.Valid {
+			t.Fatalf("reset = %+v, %v", row, err)
+		}
+		if diff := row.EndsAt.Time.Sub(at.Add(14 * 24 * time.Hour)); diff < -time.Millisecond || diff > time.Millisecond {
+			t.Fatalf("ends %v, %v after reset_at + 14 days", row.EndsAt.Time, diff)
+		}
 	})
 }

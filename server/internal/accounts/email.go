@@ -134,6 +134,14 @@ func (s *Service) ConfirmEmailChange(ctx context.Context, token string, c Client
 		if err := q.DeleteMagicLinks(ctx, old); err != nil {
 			return err
 		}
+		// Tries at signing in with an app's code at the new address were a
+		// stranger's, and a pause was for the old one: neither holds now.
+		if err := q.DeleteAppCodeTries(ctx, change.Email); err != nil {
+			return err
+		}
+		if err := q.DeleteUserAppCodePause(ctx, user.ID); err != nil {
+			return err
+		}
 		ev, err = record(ctx, q, user.ID, EventEmailChanged, MethodSelf, old+"\n"+change.Email, c, false, now)
 		if err != nil {
 			return err

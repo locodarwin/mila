@@ -35,6 +35,11 @@ type ApiToken struct {
 	OauthClientID sql.NullString
 }
 
+type AppCodePause struct {
+	UserID   string
+	PausedAt time.Time
+}
+
 type AppCodeTry struct {
 	Email  string
 	Since  time.Time

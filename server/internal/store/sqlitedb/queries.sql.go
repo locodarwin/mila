@@ -45,6 +45,19 @@ func (q *Queries) AnonymizeUser(ctx context.Context, arg AnonymizeUserParams) er
 	return err
 }
 
+const appCodePaused = `-- name: AppCodePaused :one
+SELECT COUNT(*) FROM app_code_pauses WHERE user_id = ?1
+`
+
+// AppCodePaused counts 1 when wrong codes paused signing in with an app's
+// code for the person, else 0.
+func (q *Queries) AppCodePaused(ctx context.Context, userID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, appCodePaused, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const appCodeWorked = `-- name: AppCodeWorked :exec
 UPDATE app_code_tries SET in_a_row = 0, failed = CASE WHEN failed > 0 THEN failed - 1 ELSE 0 END
 WHERE email = ?1
@@ -1007,6 +1020,15 @@ func (q *Queries) DeleteAllSecondStepDue(ctx context.Context) error {
 	return err
 }
 
+const deleteAppCodeTries = `-- name: DeleteAppCodeTries :exec
+DELETE FROM app_code_tries WHERE email = ?1
+`
+
+func (q *Queries) DeleteAppCodeTries(ctx context.Context, email string) error {
+	_, err := q.db.ExecContext(ctx, deleteAppCodeTries, email)
+	return err
+}
+
 const deleteChangesThrough = `-- name: DeleteChangesThrough :execrows
 DELETE FROM change_log WHERE workspace_id = ?1 AND seq <= ?2
 `
@@ -1267,11 +1289,9 @@ func (q *Queries) DeleteOAuthClient(ctx context.Context, id string) (int64, erro
 
 const deleteOldAppCodeTries = `-- name: DeleteOldAppCodeTries :execrows
 DELETE FROM app_code_tries WHERE since < ?1
-AND (in_a_row = 0 OR NOT EXISTS (SELECT 1 FROM users WHERE users.email = app_code_tries.email))
 `
 
-// DeleteOldAppCodeTries forgets the tries of a day gone by, except an
-// account's count in a row, which only signing in another way ends.
+// DeleteOldAppCodeTries forgets the tries whose day is over.
 func (q *Queries) DeleteOldAppCodeTries(ctx context.Context, before time.Time) (int64, error) {
 	result, err := q.db.ExecContext(ctx, deleteOldAppCodeTries, before)
 	if err != nil {
@@ -1502,6 +1522,15 @@ DELETE FROM api_tokens WHERE user_id = ?1
 
 func (q *Queries) DeleteUserApiTokens(ctx context.Context, userID string) error {
 	_, err := q.db.ExecContext(ctx, deleteUserApiTokens, userID)
+	return err
+}
+
+const deleteUserAppCodePause = `-- name: DeleteUserAppCodePause :exec
+DELETE FROM app_code_pauses WHERE user_id = ?1
+`
+
+func (q *Queries) DeleteUserAppCodePause(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deleteUserAppCodePause, userID)
 	return err
 }
 
@@ -6526,6 +6555,21 @@ func (q *Queries) MarkOIDCTried(ctx context.Context, arg MarkOIDCTriedParams) er
 	return err
 }
 
+const pauseAppCode = `-- name: PauseAppCode :exec
+INSERT INTO app_code_pauses (user_id, paused_at) VALUES (?1, ?2)
+ON CONFLICT (user_id) DO NOTHING
+`
+
+type PauseAppCodeParams struct {
+	UserID string
+	Now    time.Time
+}
+
+func (q *Queries) PauseAppCode(ctx context.Context, arg PauseAppCodeParams) error {
+	_, err := q.db.ExecContext(ctx, pauseAppCode, arg.UserID, arg.Now)
+	return err
+}
+
 const pauseMemberWebhooks = `-- name: PauseMemberWebhooks :execrows
 UPDATE webhooks SET paused_at = ?1
 WHERE created_by = ?2 AND workspace_id = ?3 AND paused_at IS NULL
@@ -6791,7 +6835,7 @@ UPDATE app_code_tries SET in_a_row = 0 WHERE email = ?1 AND in_a_row > 0
 `
 
 // ReopenAppCode starts the count in a row again for an address whose
-// person signed in another way, opening sign-in by app code if it closed.
+// person signed in another way.
 func (q *Queries) ReopenAppCode(ctx context.Context, email string) error {
 	_, err := q.db.ExecContext(ctx, reopenAppCode, email)
 	return err
@@ -7393,7 +7437,7 @@ func (q *Queries) ShowWorkspace(ctx context.Context, arg ShowWorkspaceParams) er
 
 const startAppCodeTries = `-- name: StartAppCodeTries :exec
 INSERT INTO app_code_tries (email, since) VALUES (?1, ?2)
-ON CONFLICT (email) DO NOTHING
+ON CONFLICT (email) DO UPDATE SET email = excluded.email
 `
 
 type StartAppCodeTriesParams struct {
@@ -7402,7 +7446,8 @@ type StartAppCodeTriesParams struct {
 }
 
 // StartAppCodeTries makes an address's count of tries at signing in with
-// an authenticator app's code, unless it has one.
+// an authenticator app's code, or takes the one it has, holding it for the
+// transaction, so tidying can't remove it before TryAppCode.
 func (q *Queries) StartAppCodeTries(ctx context.Context, arg StartAppCodeTriesParams) error {
 	_, err := q.db.ExecContext(ctx, startAppCodeTries, arg.Email, arg.Now)
 	return err

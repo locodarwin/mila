@@ -334,10 +334,11 @@ RETURNING *;
 UPDATE second_step_failures SET in_a_row = 0 WHERE user_id = sqlc.arg(user_id);
 
 -- StartAppCodeTries makes an address's count of tries at signing in with
--- an authenticator app's code, unless it has one.
+-- an authenticator app's code, or takes the one it has, holding it for the
+-- transaction, so tidying can't remove it before TryAppCode.
 -- name: StartAppCodeTries :exec
 INSERT INTO app_code_tries (email, since) VALUES (sqlc.arg(email), sqlc.arg(now))
-ON CONFLICT (email) DO NOTHING;
+ON CONFLICT (email) DO UPDATE SET email = excluded.email;
 
 -- TryAppCode counts a try, before its code is checked, and says the counts
 -- with it: one statement, so tries made at once each get a count of their
@@ -357,15 +358,28 @@ UPDATE app_code_tries SET in_a_row = 0, failed = CASE WHEN failed > 0 THEN faile
 WHERE email = sqlc.arg(email);
 
 -- ReopenAppCode starts the count in a row again for an address whose
--- person signed in another way, opening sign-in by app code if it closed.
+-- person signed in another way.
 -- name: ReopenAppCode :exec
 UPDATE app_code_tries SET in_a_row = 0 WHERE email = sqlc.arg(email) AND in_a_row > 0;
 
--- DeleteOldAppCodeTries forgets the tries of a day gone by, except an
--- account's count in a row, which only signing in another way ends.
+-- name: DeleteAppCodeTries :exec
+DELETE FROM app_code_tries WHERE email = sqlc.arg(email);
+
+-- DeleteOldAppCodeTries forgets the tries whose day is over.
 -- name: DeleteOldAppCodeTries :execrows
-DELETE FROM app_code_tries WHERE since < sqlc.arg(before)
-AND (in_a_row = 0 OR NOT EXISTS (SELECT 1 FROM users WHERE users.email = app_code_tries.email));
+DELETE FROM app_code_tries WHERE since < sqlc.arg(before);
+
+-- name: PauseAppCode :exec
+INSERT INTO app_code_pauses (user_id, paused_at) VALUES (sqlc.arg(user_id), sqlc.arg(now))
+ON CONFLICT (user_id) DO NOTHING;
+
+-- AppCodePaused counts 1 when wrong codes paused signing in with an app's
+-- code for the person, else 0.
+-- name: AppCodePaused :one
+SELECT COUNT(*) FROM app_code_pauses WHERE user_id = sqlc.arg(user_id);
+
+-- name: DeleteUserAppCodePause :exec
+DELETE FROM app_code_pauses WHERE user_id = sqlc.arg(user_id);
 
 -- name: DeleteUserSecondStepFailures :exec
 DELETE FROM second_step_failures WHERE user_id = sqlc.arg(user_id);

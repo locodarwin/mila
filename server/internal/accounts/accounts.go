@@ -165,6 +165,9 @@ type Service struct {
 	// appCodeTried, when set, runs for each try at signing in with an app's
 	// code that its counts leave open: for tests that race tries.
 	appCodeTried func()
+	// appCodeCounting, when set, runs between making an address's count of
+	// tries and counting one: for the test that tidies there.
+	appCodeCounting func()
 }
 
 // SetEvents connects a listener for account changes.

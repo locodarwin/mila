@@ -25,6 +25,10 @@ func (p pgQueries) AnonymizeUser(ctx context.Context, arg sqlitedb.AnonymizeUser
 	return p.q.AnonymizeUser(ctx, pgdb.AnonymizeUserParams(arg))
 }
 
+func (p pgQueries) AppCodePaused(ctx context.Context, userID string) (int64, error) {
+	return p.q.AppCodePaused(ctx, userID)
+}
+
 func (p pgQueries) AppCodeWorked(ctx context.Context, email string) error {
 	return p.q.AppCodeWorked(ctx, email)
 }
@@ -239,6 +243,10 @@ func (p pgQueries) DeleteAllSecondStepDue(ctx context.Context) error {
 	return p.q.DeleteAllSecondStepDue(ctx)
 }
 
+func (p pgQueries) DeleteAppCodeTries(ctx context.Context, email string) error {
+	return p.q.DeleteAppCodeTries(ctx, email)
+}
+
 func (p pgQueries) DeleteChangesThrough(ctx context.Context, arg sqlitedb.DeleteChangesThroughParams) (int64, error) {
 	return p.q.DeleteChangesThrough(ctx, pgdb.DeleteChangesThroughParams(arg))
 }
@@ -389,6 +397,10 @@ func (p pgQueries) DeleteUnusedOAuthClients(ctx context.Context, arg sqlitedb.De
 
 func (p pgQueries) DeleteUserApiTokens(ctx context.Context, userID string) error {
 	return p.q.DeleteUserApiTokens(ctx, userID)
+}
+
+func (p pgQueries) DeleteUserAppCodePause(ctx context.Context, userID string) error {
+	return p.q.DeleteUserAppCodePause(ctx, userID)
 }
 
 func (p pgQueries) DeleteUserChallenges(ctx context.Context, userID sql.NullString) error {
@@ -1393,6 +1405,10 @@ func (p pgQueries) MarkNotificationRead(ctx context.Context, arg sqlitedb.MarkNo
 
 func (p pgQueries) MarkOIDCTried(ctx context.Context, arg sqlitedb.MarkOIDCTriedParams) error {
 	return p.q.MarkOIDCTried(ctx, pgdb.MarkOIDCTriedParams(arg))
+}
+
+func (p pgQueries) PauseAppCode(ctx context.Context, arg sqlitedb.PauseAppCodeParams) error {
+	return p.q.PauseAppCode(ctx, pgdb.PauseAppCodeParams(arg))
 }
 
 func (p pgQueries) PauseMemberWebhooks(ctx context.Context, arg sqlitedb.PauseMemberWebhooksParams) (int64, error) {

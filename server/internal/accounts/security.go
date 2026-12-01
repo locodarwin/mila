@@ -188,6 +188,9 @@ func (s *Service) startSessionEnding(ctx context.Context, user store.User, c Cli
 			if err := q.ReopenAppCode(ctx, user.Email); err != nil {
 				return err
 			}
+			if err := q.DeleteUserAppCodePause(ctx, user.ID); err != nil {
+				return err
+			}
 		}
 		ev, err = record(ctx, q, user.ID, EventSignIn, method, detail, c, newDevice, now)
 		return err
@@ -229,8 +232,7 @@ type Tidied struct {
 // changes and passkey ceremonies, security events older than a year, and devices not
 // signed in from for longer than their cookie lasts, stages between an
 // email link and a second step that ran out, and tries at signing in with
-// an app's code from a day gone by (DeleteOldAppCodeTries keeps a count in a
-// row that closed it for an account). The server runs it
+// an app's code whose day is over. The server runs it
 // hourly.
 func (s *Service) Tidy(ctx context.Context, now time.Time) (Tidied, error) {
 	var t Tidied

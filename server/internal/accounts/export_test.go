@@ -28,5 +28,9 @@ func (s *Service) StepTried(f func()) { s.stepTried = f }
 // its counts leave open.
 func (s *Service) AppCodeTried(f func()) { s.appCodeTried = f }
 
+// AppCodeCounting runs f between making an address's count of tries and
+// counting one.
+func (s *Service) AppCodeCounting(f func()) { s.appCodeCounting = f }
+
 // StepTries lifts the limit on codes per person, for tests that try many.
 func (s *Service) StepTries(perHour, burst int) { s.stepTries = ratelimit.NewPerHour(perHour, burst) }

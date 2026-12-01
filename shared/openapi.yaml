@@ -307,10 +307,11 @@ paths:
         step), a passkey or the organization's button. A wrong code, a code
         used already, an address with no account and an account with no
         authenticator app all get the same 400. Five wrong codes in a row
-        close this way for the address, with the same 400 even for the
-        right code, until its person signs in by email link, passkey or the
-        organization's button; they are emailed, and it goes in their
-        security log as app_code_paused. 30 wrong codes a day close it until
+        pause this way for the address's person, with the same 400 even
+        for the right code, until they sign in by email link, passkey or the
+        organization's button, or change their address; when they have an
+        authenticator app they are emailed, and it goes in their security
+        log as app_code_paused. 30 wrong codes a day close it until
         the day is over. Each address also takes a few codes at once, then
         one every five minutes (429 past that). An address at the
         organization's domains, while signing in with it is on, gets 403

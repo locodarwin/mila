@@ -13,6 +13,9 @@ import (
 type Querier interface {
 	AcceptInvite(ctx context.Context, arg AcceptInviteParams) (int64, error)
 	AnonymizeUser(ctx context.Context, arg AnonymizeUserParams) error
+	// AppCodePaused counts 1 when wrong codes paused signing in with an app's
+	// code for the person, else 0.
+	AppCodePaused(ctx context.Context, userID string) (int64, error)
 	// AppCodeWorked takes back the count of a try whose code worked, and starts
 	// the count in a row again.
 	AppCodeWorked(ctx context.Context, email string) error
@@ -98,6 +101,7 @@ type Querier interface {
 	// Workspaces
 	CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams) error
 	DeleteAllSecondStepDue(ctx context.Context) error
+	DeleteAppCodeTries(ctx context.Context, email string) error
 	DeleteChangesThrough(ctx context.Context, arg DeleteChangesThroughParams) (int64, error)
 	DeleteClosedInvites(ctx context.Context, before time.Time) (int64, error)
 	// Subscriptions whose session has ended.
@@ -127,8 +131,7 @@ type Querier interface {
 	DeleteMembership(ctx context.Context, arg DeleteMembershipParams) error
 	// Its codes and tokens go with it.
 	DeleteOAuthClient(ctx context.Context, id string) (int64, error)
-	// DeleteOldAppCodeTries forgets the tries of a day gone by, except an
-	// account's count in a row, which only signing in another way ends.
+	// DeleteOldAppCodeTries forgets the tries whose day is over.
 	DeleteOldAppCodeTries(ctx context.Context, before time.Time) (int64, error)
 	DeleteOldAppliedOps(ctx context.Context, before time.Time) (int64, error)
 	DeleteOldBatchChanges(ctx context.Context, before time.Time) (int64, error)
@@ -150,6 +153,7 @@ type Querier interface {
 	// one person could fill the registry by saying yes to their own apps.
 	DeleteUnusedOAuthClients(ctx context.Context, arg DeleteUnusedOAuthClientsParams) error
 	DeleteUserApiTokens(ctx context.Context, userID string) error
+	DeleteUserAppCodePause(ctx context.Context, userID string) error
 	DeleteUserChallenges(ctx context.Context, userID sql.NullString) error
 	DeleteUserCopies(ctx context.Context, userID string) error
 	DeleteUserDesktopCodes(ctx context.Context, userID string) error
@@ -422,6 +426,7 @@ type Querier interface {
 	MarkAutomationFired(ctx context.Context, arg MarkAutomationFiredParams) (int64, error)
 	MarkNotificationRead(ctx context.Context, arg MarkNotificationReadParams) (int64, error)
 	MarkOIDCTried(ctx context.Context, arg MarkOIDCTriedParams) error
+	PauseAppCode(ctx context.Context, arg PauseAppCodeParams) error
 	// Pauses what someone made in a workspace, as they stop being able to manage it:
 	// a webhook they set up must not go on sending the workspace's work to them.
 	PauseMemberWebhooks(ctx context.Context, arg PauseMemberWebhooksParams) (int64, error)
@@ -449,7 +454,7 @@ type Querier interface {
 	RenameSecondStep(ctx context.Context, arg RenameSecondStepParams) (int64, error)
 	RenameWorkspace(ctx context.Context, arg RenameWorkspaceParams) error
 	// ReopenAppCode starts the count in a row again for an address whose
-	// person signed in another way, opening sign-in by app code if it closed.
+	// person signed in another way.
 	ReopenAppCode(ctx context.Context, email string) error
 	// ReplaceInstanceSetting changes a setting only if it still holds what was
 	// read, and says whether it did: a write made from a stale read loses.
@@ -503,7 +508,8 @@ type Querier interface {
 	// Brings an imported workspace into sight once it is complete.
 	ShowWorkspace(ctx context.Context, arg ShowWorkspaceParams) error
 	// StartAppCodeTries makes an address's count of tries at signing in with
-	// an authenticator app's code, unless it has one.
+	// an authenticator app's code, or takes the one it has, holding it for the
+	// transaction, so tidying can't remove it before TryAppCode.
 	StartAppCodeTries(ctx context.Context, arg StartAppCodeTriesParams) error
 	StartCopy(ctx context.Context, id string) error
 	StartExport(ctx context.Context, id string) error
