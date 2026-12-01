@@ -60,6 +60,8 @@ You can add more apps, and rename or remove each one. Adding or removing one nee
 
 A security key, such as a YubiKey, is a small device you plug in or hold to your phone and touch. In Settings, Security, choose Add a security key, name it if you like (YubiKey on my keyring, say), choose Add, and touch the key when it blinks. It works only as your second step, never as a sign-in on its own, so older keys and keys with no room left for passkeys work too. Add as many as you like; each can be renamed or removed. A key needs your Mila to have a domain name, as passkeys do.
 
+If you're asked for a PIN, it's the security key's own PIN, set on the key itself, not your computer's or your Windows PIN. Windows asks for it whenever the key has one, even though Mila doesn't need it, and its prompt may say Save your passkey. Don't guess: after 8 wrong tries the key locks, and the only way back erases every sign-in stored on it. A YubiKey's PIN can be checked or changed in Yubico's Yubico Authenticator app, under Passkeys.
+
 A key that can hold passkeys, such as a YubiKey 5, can sign you in on its own instead: add it under Passkeys (Add a passkey), not Security keys. Then Sign in with a passkey asks you to touch the key and type its PIN, with no email link at all. Under Security keys, a key is only ever your second step.
 
 ### Signing in with it

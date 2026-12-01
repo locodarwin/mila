@@ -41,6 +41,10 @@
 		A YubiKey or any key that works with WebAuthn. Insert it and choose Add, then touch it when it
 		blinks. Your browser shows its own prompt too.
 	</p>
+	<p class="hint">
+		If it asks for a PIN, that's the key's own PIN, set on the key, not your computer's. Windows
+		asks whenever the key has one. Don't guess: a key locks after 8 wrong tries.
+	</p>
 	<TextInput
 		label="Name it (optional)"
 		placeholder="YubiKey on my keyring"
@@ -59,6 +63,10 @@
 		display: flex;
 		justify-content: center;
 		color: var(--accent-text);
+	}
+	.hint {
+		color: var(--text-muted);
+		font-size: 0.875rem;
 	}
 	.error {
 		color: var(--danger) !important;

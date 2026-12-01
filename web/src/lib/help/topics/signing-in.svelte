@@ -34,6 +34,13 @@
 	Choose Add a security key, name it if you like, choose Add, and touch the key when it blinks.
 </p>
 <p>
+	If you're asked for a PIN, it's the security key's own PIN, set on the key itself, not your
+	computer's or your Windows PIN. Windows asks for it whenever the key has one, even though Mila
+	doesn't need it, and its prompt may say Save your passkey. Don't guess: after 8 wrong tries the
+	key locks, and the only way back erases every sign-in stored on it. A YubiKey's PIN can be checked
+	or changed in Yubico's Yubico Authenticator app, under Passkeys.
+</p>
+<p>
 	It works only as your second step, never as a sign-in by itself, so older keys, and keys with no
 	room left for passkeys, work too. You can add several, and rename or remove each one.
 </p>
