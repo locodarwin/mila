@@ -72,7 +72,9 @@
 	With no recovery codes and no passkey to hand, ask an admin of your Mila to reset your second
 	step. That takes away your authenticator apps, security keys and recovery codes, so an email link
 	alone signs you in until you set up a new second step or add a passkey. Your passkeys stay, and
-	still sign you in on their own.
+	still sign you in on their own, unless the admin removed them too. Signed in by that email link,
+	you can set up a new second step or passkey, and remove a passkey that was on the lost device,
+	without signing in with a passkey first.
 </p>
 <p>
 	Codes are tried a few at a time: after too many wrong ones, Mila asks you to wait, and refuses
@@ -107,8 +109,9 @@
 	People's second steps lists what each person has, and how many recovery codes are left. Remind
 	emails someone who has none yet. Reset takes away someone's authenticator apps, security keys and
 	recovery codes, for a lost phone, and gives them the days to set one up again. Their passkeys
-	stay, but until they set up a new second step or add a passkey, an email link signs them in
-	without one. It goes in both of your security logs.
+	stay, unless you check Remove their passkeys too, for a lost device that held one. Until they set
+	up a new second step or add a passkey, an email link signs them in without one and lets them set
+	one up. It goes in both of your security logs.
 </p>
 <p>
 	Changing who must use a second step, and Reset, need a sign-in from the last 10 minutes. Every

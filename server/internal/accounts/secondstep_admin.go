@@ -211,10 +211,12 @@ func (s *Service) SecondStepPeople(ctx context.Context, adminID string) ([]Secon
 // and set one up again, with their days to do it begun again if this Mila
 // requires one. Their passkeys stay, and still sign in on their own, but
 // until they set up a new second step or add a passkey, an email link asks
-// for none. It goes in both people's security logs, and they are emailed.
-func (s *Service) ResetSecondStep(ctx context.Context, adminID, targetID string, c Client) (store.User, error) {
+// for none; with removePasskeys, for a lost device that held one, they go
+// too. It goes in both people's security logs, and they are emailed.
+func (s *Service) ResetSecondStep(ctx context.Context, adminID, targetID string, removePasskeys bool, c Client) (store.User, error) {
 	var target store.User
 	var actor store.User
+	keys := 0
 	err := s.st.InTx(ctx, func(q store.Queries) error {
 		var err error
 		if actor, err = s.admin(ctx, q, adminID, authz.ManageSecondSteps); err != nil {
@@ -223,7 +225,7 @@ func (s *Service) ResetSecondStep(ctx context.Context, adminID, targetID string,
 		if target, err = liveUser(ctx, q, targetID); err != nil {
 			return err
 		}
-		if _, err := s.resetSecondStep(ctx, q, target, MethodAdmin, actor.Name, c, false); err != nil {
+		if keys, err = s.resetSecondStep(ctx, q, target, MethodAdmin, actor.Name, c, removePasskeys); err != nil {
 			return err
 		}
 		_, err = record(ctx, q, adminID, EventResetSecondStepOf, MethodAdmin, target.Name+" ("+target.Email+")", c, false, store.Now())
@@ -232,7 +234,11 @@ func (s *Service) ResetSecondStep(ctx context.Context, adminID, targetID string,
 	if err != nil {
 		return target, err
 	}
-	s.tellReset(ctx, target, actor.Name+", an admin of Mila,", -1)
+	removed := -1
+	if removePasskeys {
+		removed = keys
+	}
+	s.tellReset(ctx, target, actor.Name+", an admin of Mila,", removed)
 	return target, nil
 }
 
@@ -323,6 +329,23 @@ func (s *Service) resetSecondStep(ctx context.Context, q store.Queries, target s
 	}
 	_, err = record(ctx, q, target.ID, EventSecondStepReset, method, by, c, false, now)
 	return len(keys), err
+}
+
+// ResetOpen says whether someone's second step was reset and they have set
+// up nothing since: no second step, and no passkey added after it. Their
+// email link then counts as recent enough to set one up, or to remove a
+// passkey from the lost device, though they have passkeys from before.
+func (s *Service) ResetOpen(ctx context.Context, userID string) (bool, error) {
+	h, err := heldBy(ctx, s.st, userID)
+	if err != nil {
+		return false, err
+	}
+	if _, err := s.st.GetSecondStepReset(ctx, userID); errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	return !h.meets(), nil
 }
 
 // tellReset emails someone that their second step was reset; removed is

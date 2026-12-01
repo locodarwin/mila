@@ -7166,6 +7166,12 @@ type UpdateAdminUserJSONBody struct {
 	IsInstanceAdmin bool `json:"isInstanceAdmin"`
 }
 
+// ResetSecondStepJSONBody defines parameters for ResetSecondStep.
+type ResetSecondStepJSONBody struct {
+	// RemovePasskeys Remove their passkeys too.
+	RemovePasskeys *bool `json:"removePasskeys,omitempty"`
+}
+
 // CreateDesktopCodeJSONBody defines parameters for CreateDesktopCode.
 type CreateDesktopCodeJSONBody struct {
 	// Challenge The base64url SHA-256 of a secret only the app holds.
@@ -8974,6 +8980,9 @@ type TryOrgSignInJSONRequestBody = OrgSignInSettings
 
 // UpdateAdminUserJSONRequestBody defines body for UpdateAdminUser for application/json ContentType.
 type UpdateAdminUserJSONRequestBody UpdateAdminUserJSONBody
+
+// ResetSecondStepJSONRequestBody defines body for ResetSecondStep for application/json ContentType.
+type ResetSecondStepJSONRequestBody ResetSecondStepJSONBody
 
 // CreateDesktopCodeJSONRequestBody defines body for CreateDesktopCode for application/json ContentType.
 type CreateDesktopCodeJSONRequestBody CreateDesktopCodeJSONBody

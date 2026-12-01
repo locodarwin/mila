@@ -21,6 +21,8 @@
 	let people = $state<Person[]>([]);
 	let saving = $state(false);
 	let confirming = $state<string | null>(null);
+	/** Reset takes the person's passkeys too: for a lost device that held one. */
+	let removePasskeys = $state(false);
 	const uid = $props.id();
 
 	const CHOICES: { value: Who; label: string; more?: string }[] = [
@@ -95,14 +97,23 @@
 		if (sample) return;
 		if (confirming !== p.id) {
 			confirming = p.id;
+			removePasskeys = false;
 			return;
 		}
 		confirming = null;
+		const andPasskeys = removePasskeys && p.kinds.includes('passkey');
 		try {
 			await call(
-				api.POST('/admin/users/{userId}/second-step/reset', { params: { path: { userId: p.id } } })
+				api.POST('/admin/users/{userId}/second-step/reset', {
+					params: { path: { userId: p.id } },
+					body: { removePasskeys: andPasskeys }
+				})
 			);
-			toasts.show(`Reset ${p.name}'s second step`);
+			toasts.show(
+				andPasskeys
+					? `Reset ${p.name}'s second step and removed their passkeys`
+					: `Reset ${p.name}'s second step`
+			);
 			await load();
 		} catch (err) {
 			showFailure(err);
@@ -183,6 +194,12 @@
 						onclick={() => remind(p)}>Remind</Button
 					>
 				{/if}
+				{#if resettable(p) && confirming === p.id && p.kinds.includes('passkey')}
+					<label class="also">
+						<input type="checkbox" bind:checked={removePasskeys} />
+						Remove their passkeys too
+					</label>
+				{/if}
 				{#if resettable(p)}
 					<Button
 						size="sm"
@@ -197,9 +214,10 @@
 	</ul>
 	<p class="hint">
 		Reset removes someone's authenticator apps, security keys and recovery codes, for a lost phone.
-		Their passkeys stay and still sign in on their own, but until they set up a new second step or
-		add a passkey, an email link signs them in without one. It's written to both of your security
-		logs. Someone locked out of every admin account can run
+		Their passkeys stay, unless you choose Remove their passkeys too, and still sign in on their
+		own; until they set up a new second step or add a passkey, an email link signs them in without
+		one and lets them set one up. It's written to both of your security logs. Someone locked out of
+		every admin account can run
 		<code>mila user reset-second-step</code> at the server.
 	</p>
 </section>
@@ -270,5 +288,18 @@
 	}
 	.person .badge {
 		margin-left: var(--space-2);
+	}
+	.also {
+		min-height: var(--tap-min);
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		font-size: var(--text-sm);
+		cursor: pointer;
+	}
+	.also input {
+		width: 18px;
+		height: 18px;
+		accent-color: var(--accent);
 	}
 </style>

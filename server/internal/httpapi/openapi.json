@@ -5685,12 +5685,28 @@
           "admin"
         ],
         "operationId": "resetSecondStep",
-        "description": "Removes the person's authenticator apps, security keys and recovery\ncodes, for a lost phone; their days to set one up begin again. Their\npasskeys stay, but until they set up a new second step or add a\npasskey, an email link signs them in without one. In both people's\nsecurity logs; the person is emailed. Needs a sign-in from the last\nten minutes (403 sign_in_again).\n",
+        "description": "Removes the person's authenticator apps, security keys and recovery\ncodes, for a lost phone; their days to set one up begin again. Their\npasskeys stay unless removePasskeys says to remove them too (for a\nlost device that held one); until they set up a new second step or\nadd a passkey, an email link signs them in without one, and counts as\nrecent enough to set one up or remove a passkey. In both people's\nsecurity logs; the person is emailed. Needs a sign-in from the last\nten minutes (403 sign_in_again).\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/UserId"
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "removePasskeys": {
+                    "type": "boolean",
+                    "description": "Remove their passkeys too."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": "Reset."

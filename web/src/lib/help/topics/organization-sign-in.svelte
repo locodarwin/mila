@@ -28,9 +28,9 @@
 </p>
 <p>
 	A sign-in with the button lasts at most 7 days, however much you use Mila, and then you sign in
-	again. So when your organization turns you off, your access here ends within a week. API tokens
-	keep working, since agents use them: when someone leaves, an admin removes their tokens, or them,
-	in Mila.
+	again; a desktop app signed in through it ends with it. So when your organization turns you off,
+	your access here ends within a week. API tokens keep working, since agents use them: when someone
+	leaves, an admin removes their tokens, or them, in Mila.
 </p>
 <p>
 	While it's on, an address can't be changed into or out of your organization's domains here.

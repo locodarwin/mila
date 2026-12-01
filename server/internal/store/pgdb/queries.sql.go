@@ -880,8 +880,8 @@ func (q *Queries) CreateSecondStep(ctx context.Context, arg CreateSecondStepPara
 
 const createSession = `-- name: CreateSession :exec
 
-INSERT INTO sessions (id, token_hash, user_id, user_agent, created_at, last_seen_at, expires_at, ip, method)
-VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8)
+INSERT INTO sessions (id, token_hash, user_id, user_agent, created_at, last_seen_at, expires_at, ip, method, ends_at)
+VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8, $9)
 `
 
 type CreateSessionParams struct {
@@ -893,6 +893,7 @@ type CreateSessionParams struct {
 	ExpiresAt time.Time
 	Ip        string
 	Method    string
+	EndsAt    sql.NullTime
 }
 
 // Sessions
@@ -906,6 +907,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 		arg.ExpiresAt,
 		arg.Ip,
 		arg.Method,
+		arg.EndsAt,
 	)
 	return err
 }
@@ -1996,7 +1998,7 @@ func (q *Queries) FinishJob(ctx context.Context, arg FinishJobParams) error {
 }
 
 const getActiveSession = `-- name: GetActiveSession :one
-SELECT id, token_hash, user_id, user_agent, created_at, last_seen_at, expires_at, revoked_at, ip, method FROM sessions
+SELECT id, token_hash, user_id, user_agent, created_at, last_seen_at, expires_at, revoked_at, ip, method, ends_at FROM sessions
 WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > $2
 `
 
@@ -2019,6 +2021,7 @@ func (q *Queries) GetActiveSession(ctx context.Context, arg GetActiveSessionPara
 		&i.RevokedAt,
 		&i.Ip,
 		&i.Method,
+		&i.EndsAt,
 	)
 	return i, err
 }
@@ -2649,7 +2652,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 }
 
 const getUserSession = `-- name: GetUserSession :one
-SELECT id, token_hash, user_id, user_agent, created_at, last_seen_at, expires_at, revoked_at, ip, method FROM sessions WHERE id = $1 AND user_id = $2
+SELECT id, token_hash, user_id, user_agent, created_at, last_seen_at, expires_at, revoked_at, ip, method, ends_at FROM sessions WHERE id = $1 AND user_id = $2
 `
 
 type GetUserSessionParams struct {
@@ -2671,6 +2674,7 @@ func (q *Queries) GetUserSession(ctx context.Context, arg GetUserSessionParams) 
 		&i.RevokedAt,
 		&i.Ip,
 		&i.Method,
+		&i.EndsAt,
 	)
 	return i, err
 }
@@ -3010,8 +3014,8 @@ func (q *Queries) InsertCopy(ctx context.Context, arg InsertCopyParams) error {
 
 const insertDesktopCode = `-- name: InsertDesktopCode :exec
 
-INSERT INTO desktop_codes (code_hash, user_id, challenge, created_at, expires_at)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO desktop_codes (code_hash, user_id, challenge, created_at, expires_at, ends_at)
+VALUES ($1, $2, $3, $4, $5, $6)
 `
 
 type InsertDesktopCodeParams struct {
@@ -3020,6 +3024,7 @@ type InsertDesktopCodeParams struct {
 	Challenge string
 	Now       time.Time
 	ExpiresAt time.Time
+	EndsAt    sql.NullTime
 }
 
 // Signing in to the desktop app
@@ -3030,6 +3035,7 @@ func (q *Queries) InsertDesktopCode(ctx context.Context, arg InsertDesktopCodePa
 		arg.Challenge,
 		arg.Now,
 		arg.ExpiresAt,
+		arg.EndsAt,
 	)
 	return err
 }
@@ -3628,7 +3634,7 @@ func (q *Queries) ListAccessibleProjects(ctx context.Context, arg ListAccessible
 }
 
 const listActiveSessions = `-- name: ListActiveSessions :many
-SELECT id, token_hash, user_id, user_agent, created_at, last_seen_at, expires_at, revoked_at, ip, method FROM sessions
+SELECT id, token_hash, user_id, user_agent, created_at, last_seen_at, expires_at, revoked_at, ip, method, ends_at FROM sessions
 WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > $2
 ORDER BY last_seen_at DESC
 `
@@ -3658,6 +3664,7 @@ func (q *Queries) ListActiveSessions(ctx context.Context, arg ListActiveSessions
 			&i.RevokedAt,
 			&i.Ip,
 			&i.Method,
+			&i.EndsAt,
 		); err != nil {
 			return nil, err
 		}
@@ -7468,7 +7475,7 @@ func (q *Queries) TakeChallenge(ctx context.Context, arg TakeChallengeParams) (W
 
 const takeDesktopCode = `-- name: TakeDesktopCode :one
 DELETE FROM desktop_codes WHERE code_hash = $1 AND expires_at > $2
-RETURNING user_id, challenge
+RETURNING user_id, challenge, ends_at
 `
 
 type TakeDesktopCodeParams struct {
@@ -7479,13 +7486,14 @@ type TakeDesktopCodeParams struct {
 type TakeDesktopCodeRow struct {
 	UserID    string
 	Challenge string
+	EndsAt    sql.NullTime
 }
 
 // A code is spent by trying it, right or wrong, so it can't be guessed at.
 func (q *Queries) TakeDesktopCode(ctx context.Context, arg TakeDesktopCodeParams) (TakeDesktopCodeRow, error) {
 	row := q.db.QueryRowContext(ctx, takeDesktopCode, arg.CodeHash, arg.Now)
 	var i TakeDesktopCodeRow
-	err := row.Scan(&i.UserID, &i.Challenge)
+	err := row.Scan(&i.UserID, &i.Challenge, &i.EndsAt)
 	return i, err
 }
 

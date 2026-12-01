@@ -35,15 +35,12 @@ func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Authenti
 	if err != nil {
 		return nil, err
 	}
-	maxAge := sessionMaxAge(sess.Method)
-	if now.Sub(sess.CreatedAt) > maxAge {
+	limit := sessionLimit(sess.CreatedAt, sess.Method, sess.EndsAt, sess.CreatedAt.Add(SessionMaxAge))
+	if !now.Before(limit) {
 		return nil, fail(Unauthenticated, "Not signed in.")
 	}
 	if ip = clip(ip, 64); now.Sub(sess.LastSeenAt) > sessionTouchEvery || (ip != "" && ip != sess.Ip) {
-		sess.LastSeenAt, sess.ExpiresAt = now, now.Add(SessionLifetime)
-		if limit := sess.CreatedAt.Add(maxAge); sess.ExpiresAt.After(limit) {
-			sess.ExpiresAt = limit
-		}
+		sess.LastSeenAt, sess.ExpiresAt = now, earliest(now.Add(SessionLifetime), limit)
 		if ip != "" {
 			sess.Ip = ip
 		}
@@ -58,13 +55,25 @@ func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Authenti
 	return &Authenticated{User: user, Session: sess}, nil
 }
 
-// sessionMaxAge is how long a session made by a way of signing in lasts at
-// most from then.
-func sessionMaxAge(method string) time.Duration {
+// sessionLimit is the earliest of upTo, the end a session made at created
+// by a way of signing in has (7 days for the organization's), and its own
+// end, ends.
+func sessionLimit(created time.Time, method string, ends sql.NullTime, upTo time.Time) time.Time {
+	limit := upTo
 	if method == MethodOrganization {
-		return OrgSessionMaxAge
+		limit = earliest(limit, created.Add(OrgSessionMaxAge))
 	}
-	return SessionMaxAge
+	if ends.Valid {
+		limit = earliest(limit, ends.Time)
+	}
+	return limit
+}
+
+func earliest(a, b time.Time) time.Time {
+	if b.Before(a) {
+		return b
+	}
+	return a
 }
 
 // SignOut ends the session behind a cookie token.

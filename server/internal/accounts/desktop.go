@@ -27,9 +27,11 @@ var desktopChallenge = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 // desktop app on the same computer. The app asked with the hash of a secret only
 // it holds, so a code that goes astray is no use to anyone else. Only a browser's
 // session can do this: one that came from a code can't make another, or a session
-// taken while recent could stay recent for good by making more of itself.
-func (s *Service) CreateDesktopCode(ctx context.Context, userID, method, challenge string) (string, error) {
-	if method == MethodDesktop {
+// taken while recent could stay recent for good by making more of itself. The code
+// carries the browser session's end, so a sign-in with the organization (7 days)
+// can't become an app's that lasts longer.
+func (s *Service) CreateDesktopCode(ctx context.Context, userID string, sess store.Session, challenge string) (string, error) {
+	if sess.Method == MethodDesktop {
 		return "", fail(Forbidden, "Sign in to the app from your browser.")
 	}
 	if !desktopChallenge.MatchString(challenge) {
@@ -39,6 +41,7 @@ func (s *Service) CreateDesktopCode(ctx context.Context, userID, method, challen
 	now := store.Now()
 	err := s.st.InsertDesktopCode(ctx, sqlitedb.InsertDesktopCodeParams{
 		CodeHash: hash, UserID: userID, Challenge: challenge, Now: now, ExpiresAt: now.Add(desktopCodeLifetime),
+		EndsAt: sql.NullTime{Time: sessionLimit(sess.CreatedAt, sess.Method, sess.EndsAt, sess.CreatedAt.Add(SessionMaxAge)), Valid: sess.Method == MethodOrganization || sess.EndsAt.Valid},
 	})
 	if err != nil {
 		return "", err
@@ -75,7 +78,7 @@ func (s *Service) FinishDesktopSignIn(ctx context.Context, code, verifier string
 	if err != nil {
 		return nil, err
 	}
-	return s.startSession(ctx, user, c, MethodDesktop)
+	return s.startSessionEnding(ctx, user, c, MethodDesktop, "", taken.EndsAt)
 }
 
 const (

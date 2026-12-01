@@ -2,6 +2,8 @@ package accounts_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
 	"net/url"
 	"strings"
 	"sync"
@@ -533,7 +535,7 @@ func TestResetIsAWayBackPastPasskeys(t *testing.T) {
 		if in, err := linkFor(t, f, owner.Email); err != nil || in.Step == nil {
 			t.Fatalf("with an app = %+v, %v", in, err)
 		}
-		if _, err := f.svc.ResetSecondStep(ctx, owner.ID, owner.ID, accounts.Client{}); err != nil {
+		if _, err := f.svc.ResetSecondStep(ctx, owner.ID, owner.ID, false, accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		if in, err := linkFor(t, f, owner.Email); err != nil || in.Step != nil || in.Due == nil {
@@ -566,6 +568,96 @@ func TestOrgProviderChecks(t *testing.T) {
 		wantMessage(t, err, "500 Internal Server Error")
 		if strings.Contains(err.Error(), "hunter2") {
 			t.Fatalf("the provider's answer came back: %v", err)
+		}
+	})
+}
+
+// A desktop app's sign-in made from a sign-in with the organization keeps
+// its end: 7 days after the organization's sign-in, not renewed, and it
+// ends with the person's other sessions when the domains change.
+func TestDesktopSignInKeepsTheOrgEnd(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f, p := orgFixture(t, d)
+		owner := f.setup(t)
+		f.member(t, owner.User, "dana@acme.test", "Dana")
+		turnOn(t, f, p, *owner, orgSettings(p, "acme.test"))
+		done, err := orgSignIn(t, f, p, "dana@acme.test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		browser, err := f.svc.Authenticate(ctx, done.SignedIn.SessionToken, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		const verifier = "a-secret-only-the-app-holds-0123456789abcdef"
+		sum := sha256.Sum256([]byte(verifier))
+		challenge := base64.RawURLEncoding.EncodeToString(sum[:])
+		desktop := func() string {
+			t.Helper()
+			code, err := f.svc.CreateDesktopCode(ctx, browser.User.ID, browser.Session, challenge)
+			if err != nil {
+				t.Fatal(err)
+			}
+			in, err := f.svc.FinishDesktopSignIn(ctx, code, verifier, accounts.Client{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return in.SessionToken
+		}
+		app := desktop()
+		auth, err := f.svc.Authenticate(ctx, app, "")
+		if err != nil || auth.Session.Method != accounts.MethodDesktop || auth.Session.ExpiresAt.After(browser.Session.CreatedAt.Add(accounts.OrgSessionMaxAge+time.Second)) {
+			t.Fatalf("app = %+v, %v", auth, err)
+		}
+
+		// Other domains end it with her other sessions; the organization's stays.
+		turnOn(t, f, p, *owner, orgSettings(p, "acme.test, beta.test"))
+		_, err = f.svc.Authenticate(ctx, app, "")
+		wantKind(t, err, accounts.Unauthenticated)
+		if _, err := f.svc.Authenticate(ctx, done.SignedIn.SessionToken, ""); err != nil {
+			t.Fatalf("the organization's session: %v", err)
+		}
+
+		// Eight days on, both are over, however used.
+		app = desktop()
+		eightDaysAgo := time.Now().Add(-8 * 24 * time.Hour).UTC()
+		if _, err := d.ExecContext(ctx, rebind(d, "UPDATE sessions SET created_at = ?, last_seen_at = ?, ends_at = ?, expires_at = ? WHERE user_id = ? AND revoked_at IS NULL"),
+			eightDaysAgo, eightDaysAgo, eightDaysAgo.Add(accounts.OrgSessionMaxAge), time.Now().Add(20*24*time.Hour).UTC(), browser.User.ID); err != nil {
+			t.Fatal(err)
+		}
+		for _, token := range []string{done.SignedIn.SessionToken, app} {
+			_, err = f.svc.Authenticate(ctx, token, "")
+			wantKind(t, err, accounts.Unauthenticated)
+		}
+	})
+}
+
+// Sign-ins under way when the organization's sign-in is turned on don't
+// finish for an address at its domains: an email link asked for before, or
+// a second step begun before, which spends no recovery code.
+func TestSignInsUnderWayWhenOrgTurnsOn(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f, p := orgFixture(t, d)
+		owner := f.setup(t)
+		dana := f.member(t, owner.User, "dana@acme.test", "Dana")
+		eli := f.member(t, owner.User, "eli@acme.test", "Eli")
+		_, codes := addApp(t, f, eli, "Phone")
+
+		if err := f.svc.RequestMagicLink(ctx, dana.Email); err != nil {
+			t.Fatal(err)
+		}
+		link := f.mail.lastToken(t)
+		stage := newStage(t, f, eli.Email)
+		turnOn(t, f, p, *owner, orgSettings(p, "acme.test"))
+
+		_, err := f.svc.VerifyMagicLink(ctx, link, accounts.Client{})
+		wantCode(t, err, "use_organization")
+		_, err = f.svc.FinishWithRecoveryCode(ctx, stage, codes[0], accounts.Client{})
+		wantCode(t, err, "use_organization")
+		if left, _ := f.st.ListUnusedRecoveryCodes(ctx, eli.ID); len(left) != len(codes) {
+			t.Fatalf("a code was spent: %d left", len(left))
 		}
 	})
 }

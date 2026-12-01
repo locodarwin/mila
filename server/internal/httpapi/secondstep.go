@@ -132,7 +132,7 @@ func (h *handlers) GetSecondStep(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) BeginAuthenticatorSetup(w http.ResponseWriter, r *http.Request) {
 	a := h.requireUser(w, r)
-	if a == nil || !h.requireRecentSignIn(w, r, a) {
+	if a == nil || !h.requireRecentForSetup(w, r, a) {
 		return
 	}
 	setup, err := h.acc.BeginAppSetup(r.Context(), a.User)
@@ -146,7 +146,7 @@ func (h *handlers) BeginAuthenticatorSetup(w http.ResponseWriter, r *http.Reques
 func (h *handlers) FinishAuthenticatorSetup(w http.ResponseWriter, r *http.Request, setupID string) {
 	a := h.requireUser(w, r)
 	var body api.FinishAuthenticatorSetupJSONBody
-	if a == nil || !h.requireRecentSignIn(w, r, a) || !h.decode(w, r, &body) {
+	if a == nil || !h.requireRecentForSetup(w, r, a) || !h.decode(w, r, &body) {
 		return
 	}
 	name := ""
@@ -180,7 +180,7 @@ func (h *handlers) RenameSecondStep(w http.ResponseWriter, r *http.Request, step
 
 func (h *handlers) DeleteSecondStep(w http.ResponseWriter, r *http.Request, stepID string) {
 	a := h.requireUser(w, r)
-	if a == nil || !h.requireRecentSignIn(w, r, a) {
+	if a == nil || !h.requireRecentForSetup(w, r, a) {
 		return
 	}
 	if err := h.acc.DeleteSecondStep(r.Context(), a.User, stepID, clientOf(r)); err != nil {
@@ -256,7 +256,13 @@ func (h *handlers) ResetSecondStep(w http.ResponseWriter, r *http.Request, userI
 	if a == nil || !h.requireRecentSignIn(w, r, a) {
 		return
 	}
-	if _, err := h.acc.ResetSecondStep(r.Context(), a.User.ID, userID, clientOf(r)); err != nil {
+	// The body is optional: none keeps the person's passkeys.
+	var body api.ResetSecondStepJSONBody
+	if r.ContentLength != 0 && !h.decode(w, r, &body) {
+		return
+	}
+	remove := body.RemovePasskeys != nil && *body.RemovePasskeys
+	if _, err := h.acc.ResetSecondStep(r.Context(), a.User.ID, userID, remove, clientOf(r)); err != nil {
 		h.fail(w, r, err)
 		return
 	}
@@ -299,7 +305,7 @@ func (h *handlers) FinishSecondStepKey(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) BeginSecurityKeyRegistration(w http.ResponseWriter, r *http.Request) {
 	a := h.requireUser(w, r)
-	if a == nil || !h.requireRecentSignIn(w, r, a) {
+	if a == nil || !h.requireRecentForSetup(w, r, a) {
 		return
 	}
 	c, err := h.acc.BeginKeyRegistration(r.Context(), a.User)
@@ -309,7 +315,7 @@ func (h *handlers) BeginSecurityKeyRegistration(w http.ResponseWriter, r *http.R
 func (h *handlers) FinishSecurityKeyRegistration(w http.ResponseWriter, r *http.Request) {
 	a := h.requireUser(w, r)
 	var body api.FinishSecurityKeyRegistrationJSONBody
-	if a == nil || !h.requireRecentSignIn(w, r, a) || !h.decode(w, r, &body) {
+	if a == nil || !h.requireRecentForSetup(w, r, a) || !h.decode(w, r, &body) {
 		return
 	}
 	cred, err := json.Marshal(body.Credential)

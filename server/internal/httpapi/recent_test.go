@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -132,4 +133,105 @@ func TestRemovingAPasskeyNeedsARecentSignIn(t *testing.T) {
 	if text := s.mail.lastText(); !strings.Contains(text, `"Phone"`) || !strings.Contains(text, "/settings/security") {
 		t.Errorf("the email about the removed passkey reads %q", text)
 	}
+}
+
+// After a reset, a recent email link is enough to set up a second step or
+// a passkey, and to remove a passkey from before (the lost device's), while
+// the person has passkeys from before; nothing else it guards loosens.
+// Reset can take the passkeys too.
+func TestAResetLetsAnEmailLinkSetUp(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		s := newServerOn(t, d)
+		owner := s.browser(t)
+		s.setup(t, owner)
+		exec := func(q string, args ...any) {
+			t.Helper()
+			if _, err := d.ExecContext(context.Background(), rebindQ(d, q), args...); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, me := owner.do("GET", "/me", nil)
+		addPasskey := func(id string) {
+			t.Helper()
+			exec("INSERT INTO passkeys (id, user_id, credential_id, credential, name, created_at) VALUES (?, ?, ?, '{}', 'Lost phone', ?)",
+				id, me["id"], []byte(id), time.Now().Add(-time.Hour).UTC())
+		}
+		addPasskey("pk")
+		emailLink := func() {
+			t.Helper()
+			if resp, _ := owner.do("POST", "/auth/magic-link", map[string]string{"email": "shawn@example.com"}); resp.StatusCode != 204 {
+				t.Fatalf("magic link = %d", resp.StatusCode)
+			}
+			if resp, body := owner.do("POST", "/auth/magic-link/verify", map[string]string{"token": s.mail.token(t)}); resp.StatusCode != 200 {
+				t.Fatalf("verify = %d %v", resp.StatusCode, body)
+			}
+		}
+		setup := []struct{ method, path string }{
+			{"POST", "/me/second-step/apps"},
+			{"POST", "/me/second-step/keys/begin"},
+			{"POST", "/me/passkeys/begin"},
+		}
+		emailLink()
+		for _, c := range setup {
+			if resp, body := owner.do(c.method, c.path, nil); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
+				t.Errorf("before a reset, %s = %d %v", c.path, resp.StatusCode, body)
+			}
+		}
+
+		// The admin resets (as a passkey sign-in), keeping the passkeys.
+		exec("UPDATE sessions SET method = 'passkey'")
+		if resp, body := owner.do("POST", "/admin/users/"+me["id"].(string)+"/second-step/reset", nil); resp.StatusCode != 204 {
+			t.Fatalf("reset = %d %v", resp.StatusCode, body)
+		}
+		emailLink()
+		for _, c := range setup {
+			if resp, body := owner.do(c.method, c.path, nil); resp.StatusCode != 200 {
+				t.Errorf("after a reset, %s = %d %v", c.path, resp.StatusCode, body)
+			}
+		}
+		for _, c := range []struct {
+			path string
+			body any
+		}{
+			{"/me/email", map[string]string{"email": "new@example.com"}},
+			{"/me/tokens", map[string]any{"name": "Agent", "canWrite": true}},
+		} {
+			if resp, body := owner.do("POST", c.path, c.body); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
+				t.Errorf("after a reset, %s = %d %v", c.path, resp.StatusCode, body)
+			}
+		}
+		if resp, body := owner.do("DELETE", "/me/passkeys/pk", nil); resp.StatusCode != 204 {
+			t.Fatalf("removing the lost phone's passkey = %d %v", resp.StatusCode, body)
+		}
+
+		// Reset with the passkeys.
+		addPasskey("pk2")
+		exec("UPDATE sessions SET method = 'passkey'")
+		if resp, body := owner.do("POST", "/admin/users/"+me["id"].(string)+"/second-step/reset", map[string]bool{"removePasskeys": true}); resp.StatusCode != 204 {
+			t.Fatalf("reset with passkeys = %d %v", resp.StatusCode, body)
+		}
+		if _, list := owner.doList("GET", "/me/passkeys"); len(list) != 0 {
+			t.Fatalf("passkeys left = %v", list)
+		}
+		if text := s.mail.lastText(); !strings.Contains(text, "Your passkey was removed too") {
+			t.Errorf("reset email = %q", text)
+		}
+	})
+}
+
+func rebindQ(d *db.DB, q string) string {
+	if d.Dialect != db.Postgres {
+		return q
+	}
+	var b strings.Builder
+	n := 0
+	for _, r := range q {
+		if r == '?' {
+			n++
+			b.WriteString("$" + strconv.Itoa(n))
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
 }

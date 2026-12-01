@@ -2,6 +2,7 @@ package accounts
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -141,6 +142,17 @@ func (s *Service) startSession(ctx context.Context, user store.User, c Client, m
 // entry: after a second step, what was used; after an organization
 // sign-in, its button.
 func (s *Service) startSessionWith(ctx context.Context, user store.User, c Client, method, detail string) (*SignedIn, error) {
+	var ends sql.NullTime
+	if method == MethodOrganization {
+		ends = sql.NullTime{Time: store.Now().Add(OrgSessionMaxAge), Valid: true}
+	}
+	return s.startSessionEnding(ctx, user, c, method, detail, ends)
+}
+
+// startSessionEnding is startSessionWith for a session that ends by ends at
+// the latest, however it is used: a desktop app's sign-in made from one
+// with the organization keeps its end.
+func (s *Service) startSessionEnding(ctx context.Context, user store.User, c Client, method, detail string, ends sql.NullTime) (*SignedIn, error) {
 	token, hash := newToken()
 	device := c.Device
 	if !validDevice(device) {
@@ -151,7 +163,7 @@ func (s *Service) startSessionWith(ctx context.Context, user store.User, c Clien
 	err := s.st.InTx(ctx, func(q store.Queries) error {
 		err := q.CreateSession(ctx, sqlitedb.CreateSessionParams{
 			ID: newID(), TokenHash: hash, UserID: user.ID, UserAgent: clip(c.UserAgent, 300), Ip: clip(c.IP, 64),
-			Now: now, ExpiresAt: now.Add(min(SessionLifetime, sessionMaxAge(method))), Method: method,
+			Now: now, ExpiresAt: sessionLimit(now, method, ends, now.Add(SessionLifetime)), Method: method, EndsAt: ends,
 		})
 		if err != nil {
 			return err

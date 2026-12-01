@@ -2431,8 +2431,10 @@ export interface paths {
 		/**
 		 * @description Removes the person's authenticator apps, security keys and recovery
 		 *     codes, for a lost phone; their days to set one up begin again. Their
-		 *     passkeys stay, but until they set up a new second step or add a
-		 *     passkey, an email link signs them in without one. In both people's
+		 *     passkeys stay unless removePasskeys says to remove them too (for a
+		 *     lost device that held one); until they set up a new second step or
+		 *     add a passkey, an email link signs them in without one, and counts as
+		 *     recent enough to set one up or remove a passkey. In both people's
 		 *     security logs; the person is emailed. Needs a sign-in from the last
 		 *     ten minutes (403 sign_in_again).
 		 */
@@ -11693,7 +11695,14 @@ export interface operations {
 			};
 			cookie?: never;
 		};
-		requestBody?: never;
+		requestBody?: {
+			content: {
+				'application/json': {
+					/** @description Remove their passkeys too. */
+					removePasskeys?: boolean;
+				};
+			};
+		};
 		responses: {
 			/** @description Reset. */
 			204: {

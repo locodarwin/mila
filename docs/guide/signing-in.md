@@ -70,7 +70,7 @@ With a security key, the page says Touch your security key: choose Use my securi
 
 ### If you lose your phone
 
-Sign in with an email link and a recovery code, a security key or a passkey, then remove the lost phone's app and add one on the new phone. A lost key goes the same way. With neither, ask an admin of your Mila to reset your second step: your apps, keys and recovery codes go, and an email link alone signs you in until you set up a new second step or add a passkey. Your passkeys stay, and still sign you in on their own.
+Sign in with an email link and a recovery code, a security key or a passkey, then remove the lost phone's app and add one on the new phone. A lost key goes the same way. With neither, ask an admin of your Mila to reset your second step: your apps, keys and recovery codes go, and an email link alone signs you in until you set up a new second step or add a passkey. Your passkeys stay, and still sign you in on their own, unless the admin removed them too. Signed in by that email link, you can set up a new second step or passkey, and remove the lost device's passkey, without signing in with a passkey first.
 
 Mila asks you to wait after a few wrong codes, and takes no more than 30 wrong codes for your account in a day. After 5 in a row it emails you, since whoever is trying them has your email link.
 
@@ -86,7 +86,7 @@ Settings, Admin has two tabs, General and Sign-in. Sign-in holds Require a secon
 
 ![Settings, Admin, Sign-in, with who must use a second step and everyone's](images/admin-sign-in-light.webp)
 
-People's second steps lists each person with what they have set up and how many recovery codes are left. Remind emails someone who has none yet (once an hour at most). Reset takes away someone's authenticator apps, security keys and recovery codes, for a lost phone, and gives them the days to set one up again. Their passkeys stay, but until they set up a new second step or add a passkey, an email link signs them in without one. It takes a second click, and goes in both of your security logs. Signing someone out everywhere takes their second step away too, since whoever took the account may have added one of their own.
+People's second steps lists each person with what they have set up and how many recovery codes are left. Remind emails someone who has none yet (once an hour at most). Reset takes away someone's authenticator apps, security keys and recovery codes, for a lost phone, and gives them the days to set one up again. Their passkeys stay, unless you check Remove their passkeys too (for a lost device that held one); until they set up a new second step or add a passkey, an email link signs them in without one and lets them set one up. It takes a second click, and goes in both of your security logs. Signing someone out everywhere takes their second step away too, since whoever took the account may have added one of their own.
 
 If the admins themselves are locked out, someone at the server can run `mila user reset-second-step` with the person's email address, adding `--remove-passkeys` when the lost device held a passkey (see [the self-hosting notes](../self-hosting.md#the-first-account)).
 
@@ -96,7 +96,7 @@ If your Mila's admins have set it up, the sign-in page has a button with your or
 
 It works for people already on this Mila with an address at your organization's domains: your organization gives Mila your email address, and Mila signs in whoever here has it. If nobody does, the page says to ask someone here to invite you. If your organization hasn't verified your address, it says that instead. An address anywhere else is told to use the email link.
 
-An address at your organization's domain signs in with the button only: ask for an email link, or use a passkey, and the page says to use the button. An invitation to such an address makes your account and then points you to the button. A sign-in with the button lasts at most 7 days, so when your organization turns you off, your access to Mila ends within a week. Your address can't be changed into or out of the domains here while it is on. API tokens keep working; when someone leaves, an admin removes their tokens, or them, in Mila. Guests and people with an address elsewhere keep the email link and passkeys.
+An address at your organization's domain signs in with the button only: ask for an email link, or use a passkey, and the page says to use the button. An invitation to such an address makes your account and then points you to the button. A sign-in with the button lasts at most 7 days, and the desktop app signed in through it ends with it, so when your organization turns you off, your access to Mila ends within a week. Your address can't be changed into or out of the domains here while it is on. API tokens keep working; when someone leaves, an admin removes their tokens, or them, in Mila. Guests and people with an address elsewhere keep the email link and passkeys.
 
 The [desktop app](desktop-app.md) and apps that connect over OAuth sign in through your browser, so the button works for them as well. Recent activity in Settings, Security names a sign-in this way, such as Signed in with Okta.
 

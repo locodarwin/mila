@@ -460,7 +460,7 @@ func (h *handlers) CreateDesktopCode(w http.ResponseWriter, r *http.Request) {
 	if a == nil || !h.requireRecentSignIn(w, r, a) || !h.decode(w, r, &body) {
 		return
 	}
-	code, err := h.acc.CreateDesktopCode(r.Context(), a.User.ID, a.Session.Method, body.Challenge)
+	code, err := h.acc.CreateDesktopCode(r.Context(), a.User.ID, a.Session, body.Challenge)
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -675,6 +675,18 @@ const recentSignIn = 10 * time.Minute
 // against someone who can read the mailbox for a moment. The app offers
 // to sign in again.
 func (h *handlers) requireRecentSignIn(w http.ResponseWriter, r *http.Request, a *accounts.Authenticated) bool {
+	return h.requireRecent(w, r, a, false)
+}
+
+// requireRecentForSetup is requireRecentSignIn for setting up or removing a
+// second step or a passkey. After a reset, until the person sets one up,
+// their passkeys from before (perhaps on the lost device) don't count, so a
+// recent email link is enough here; nowhere else.
+func (h *handlers) requireRecentForSetup(w http.ResponseWriter, r *http.Request, a *accounts.Authenticated) bool {
+	return h.requireRecent(w, r, a, true)
+}
+
+func (h *handlers) requireRecent(w http.ResponseWriter, r *http.Request, a *accounts.Authenticated, setup bool) bool {
 	if h.local {
 		return true // Nobody signs in here: the computer is the door.
 	}
@@ -688,7 +700,14 @@ func (h *handlers) requireRecentSignIn(w http.ResponseWriter, r *http.Request, a
 			h.fail(w, r, err)
 			return false
 		}
-		if len(keys) > 0 {
+		open := false
+		if len(keys) > 0 && setup && a.Session.Method == accounts.MethodMagicLink {
+			if open, err = h.acc.ResetOpen(r.Context(), a.User.ID); err != nil {
+				h.fail(w, r, err)
+				return false
+			}
+		}
+		if len(keys) > 0 && !open {
 			writeError(w, http.StatusForbidden, "sign_in_again",
 				"For your account's safety, this needs a sign-in with one of your passkeys from the last 10 minutes. Sign in again with a passkey, then try once more.")
 			return false
@@ -703,7 +722,7 @@ func (h *handlers) requireRecentSignIn(w http.ResponseWriter, r *http.Request, a
 
 func (h *handlers) BeginPasskeyRegistration(w http.ResponseWriter, r *http.Request) {
 	a := h.requireUser(w, r)
-	if a == nil || !h.requireRecentSignIn(w, r, a) {
+	if a == nil || !h.requireRecentForSetup(w, r, a) {
 		return
 	}
 	c, err := h.acc.BeginPasskeyRegistration(r.Context(), a.User)
@@ -713,7 +732,7 @@ func (h *handlers) BeginPasskeyRegistration(w http.ResponseWriter, r *http.Reque
 func (h *handlers) FinishPasskeyRegistration(w http.ResponseWriter, r *http.Request) {
 	a := h.requireUser(w, r)
 	var body api.FinishPasskeyRegistrationJSONBody
-	if a == nil || !h.requireRecentSignIn(w, r, a) || !h.decode(w, r, &body) {
+	if a == nil || !h.requireRecentForSetup(w, r, a) || !h.decode(w, r, &body) {
 		return
 	}
 	cred, err := json.Marshal(body.Credential)
@@ -750,7 +769,7 @@ func (h *handlers) DeletePasskey(w http.ResponseWriter, r *http.Request, passkey
 	// Without a passkey, a sign-in by email link would do for all that a
 	// passkey guards, so taking one away needs what adding one does.
 	a := h.requireUser(w, r)
-	if a == nil || !h.requireRecentSignIn(w, r, a) {
+	if a == nil || !h.requireRecentForSetup(w, r, a) {
 		return
 	}
 	if err := h.acc.DeletePasskey(r.Context(), a.User.ID, passkeyID, clientOf(r)); err != nil {

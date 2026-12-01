@@ -100,8 +100,8 @@ DELETE FROM passkeys WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);
 -- Sessions
 
 -- name: CreateSession :exec
-INSERT INTO sessions (id, token_hash, user_id, user_agent, created_at, last_seen_at, expires_at, ip, method)
-VALUES (sqlc.arg(id), sqlc.arg(token_hash), sqlc.arg(user_id), sqlc.arg(user_agent), sqlc.arg(now), sqlc.arg(now), sqlc.arg(expires_at), sqlc.arg(ip), sqlc.arg(method));
+INSERT INTO sessions (id, token_hash, user_id, user_agent, created_at, last_seen_at, expires_at, ip, method, ends_at)
+VALUES (sqlc.arg(id), sqlc.arg(token_hash), sqlc.arg(user_id), sqlc.arg(user_agent), sqlc.arg(now), sqlc.arg(now), sqlc.arg(expires_at), sqlc.arg(ip), sqlc.arg(method), sqlc.arg(ends_at));
 
 -- name: GetActiveSession :one
 SELECT * FROM sessions
@@ -1538,13 +1538,13 @@ WHERE id = sqlc.arg(id) AND workspace_id = sqlc.arg(workspace_id) AND deleted_at
 -- Signing in to the desktop app
 
 -- name: InsertDesktopCode :exec
-INSERT INTO desktop_codes (code_hash, user_id, challenge, created_at, expires_at)
-VALUES (sqlc.arg(code_hash), sqlc.arg(user_id), sqlc.arg(challenge), sqlc.arg(now), sqlc.arg(expires_at));
+INSERT INTO desktop_codes (code_hash, user_id, challenge, created_at, expires_at, ends_at)
+VALUES (sqlc.arg(code_hash), sqlc.arg(user_id), sqlc.arg(challenge), sqlc.arg(now), sqlc.arg(expires_at), sqlc.arg(ends_at));
 
 -- name: TakeDesktopCode :one
 -- A code is spent by trying it, right or wrong, so it can't be guessed at.
 DELETE FROM desktop_codes WHERE code_hash = sqlc.arg(code_hash) AND expires_at > sqlc.arg(now)
-RETURNING user_id, challenge;
+RETURNING user_id, challenge, ends_at;
 
 -- name: PurgeDesktopCodes :exec
 DELETE FROM desktop_codes WHERE expires_at <= sqlc.arg(now);

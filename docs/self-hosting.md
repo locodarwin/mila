@@ -272,7 +272,7 @@ docker compose exec mila mila user reset-second-step you@example.com
 docker compose exec mila mila user reset-second-step you@example.com --remove-passkeys
 ```
 
-That takes away their authenticator apps, security keys and recovery codes. Until they set up a new second step or add a passkey, an email link alone signs them in, even where a passkey stood for the second step. Their passkeys stay and still sign in on their own; add `--remove-passkeys` when the lost device held one, and those go too. It works with Mila running, goes in their security log, and emails them. If this Mila requires a second step, their days to set one up begin again from the reset.
+That takes away their authenticator apps, security keys and recovery codes. Until they set up a new second step or add a passkey, an email link alone signs them in, even where a passkey stood for the second step, and lets them set up a new one or remove an old passkey without a passkey sign-in first. Settings, Admin, Sign-in's Reset has the same choice, Remove their passkeys too. Their passkeys stay and still sign in on their own; add `--remove-passkeys` when the lost device held one, and those go too. It works with Mila running, goes in their security log, and emails them. If this Mila requires a second step, their days to set one up begin again from the reset.
 
 ## Signing in with your organization
 
@@ -284,7 +284,8 @@ Who can sign in: existing people at these domains. The organization's domains (a
 - an invitation makes the account and then sends the person to the button;
 - an address can't be changed into or out of the domains in the app, by the person or an admin;
 - when it is turned on, or its domains change, the sessions they had from an email link or a passkey end, and they sign in with the button next time;
-- a session from the button lasts at most 7 days from that sign-in, however it is used, so someone turned off at the provider loses Mila within a week;
+- a session from the button lasts at most 7 days from that sign-in, however it is used, and a desktop app signed in through it ends with it, so someone turned off at the provider loses Mila within a week;
+- an email link asked for before it was turned on, or a second step begun before, no longer signs them in;
 - their API tokens keep working, since agents use them: when someone leaves, remove their tokens in Mila, or remove them from Mila.
 
 Everyone else (guests, people with an address elsewhere) keeps the email link and passkeys. Trying and saving the settings, the second step rule, and resetting someone's second step need a sign-in from the last 10 minutes; turning it off doesn't. Every admin is emailed when it is turned on or off, when its issuer, client ID or domains change, and when the second step rule changes.
@@ -313,7 +314,7 @@ docker compose exec mila mila oidc off
 docker compose exec mila mila oidc status
 ```
 
-(For option 3, run them with the same settings as the service.) `mila user login-link` still makes a sign-in link for any address, at the organization's domains too.
+(For option 3, run them with the same settings as the service.) While it is on, a sign-in link for an address at the organization's domains, `mila user login-link`'s included, is refused when opened: turn it off first.
 
 ## Email
 

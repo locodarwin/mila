@@ -320,7 +320,7 @@ func TestSecondStepRequired(t *testing.T) {
 		wantKind(t, err, accounts.Conflict)
 
 		// An admin's reset takes it, in both logs.
-		if _, err := f.svc.ResetSecondStep(ctx, owner.ID, dana.ID, accounts.Client{}); err != nil {
+		if _, err := f.svc.ResetSecondStep(ctx, owner.ID, dana.ID, false, accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		if got := kinds(t, f, dana.ID); got[0] != "second_step_reset/admin" || got[1] != "authenticator_removed/admin" {

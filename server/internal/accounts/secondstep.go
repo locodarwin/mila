@@ -320,8 +320,15 @@ type EmailSignIn struct {
 	Step *PendingStep
 }
 
-// finishEmailLink is the one way an email link ends.
+// finishEmailLink is the one way an email link ends. A link asked for
+// before signing in with the organization was turned on is refused to an
+// address at its domains, as asking for one now would be.
 func (s *Service) finishEmailLink(ctx context.Context, user store.User, c Client) (*EmailSignIn, error) {
+	if button, must, err := s.orgMustUse(ctx, user.Email); err != nil {
+		return nil, err
+	} else if must {
+		return nil, useOrgError(user.Email, button, "by email link")
+	}
 	need, err := s.secondStepNeeded(ctx, s.st, user)
 	if err != nil {
 		return nil, err
@@ -400,6 +407,17 @@ func (s *Service) tryStep(ctx context.Context, token string) (store.User, error)
 	user, err := s.st.GetUser(ctx, row.UserID)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && user.DeletedAt.Valid {
 		return user, stepExpired
+	}
+	if err != nil {
+		return user, err
+	}
+	// A stage begun before signing in with the organization was turned on
+	// ends for an address at its domains, before any code is spent.
+	if button, must, err := s.orgMustUse(ctx, user.Email); err != nil {
+		return user, err
+	} else if must {
+		_, _ = s.st.TakeSignInStep(ctx, hashToken(token))
+		return user, useOrgError(user.Email, button, "by email link")
 	}
 	if s.stepTried != nil {
 		s.stepTried()

@@ -190,6 +190,7 @@ type DesktopCode struct {
 	Challenge string
 	CreatedAt time.Time
 	ExpiresAt time.Time
+	EndsAt    sql.NullTime
 }
 
 type Digest struct {
@@ -761,6 +762,7 @@ type Session struct {
 	RevokedAt  sql.NullTime
 	Ip         string
 	Method     string
+	EndsAt     sql.NullTime
 }
 
 type SignInStep struct {

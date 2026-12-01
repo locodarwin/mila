@@ -296,17 +296,18 @@ func (s *Service) DeletePasskey(ctx context.Context, userID, id string, c Client
 		}
 		// Where a second step is required, a last passkey that stands for it
 		// stays until another is set up: without it, an email link alone
-		// would no longer sign them in.
+		// would no longer sign them in. One from before a reset stands for
+		// nothing, so it can go (the lost device's, say).
 		if len(keys) == 1 && name != "" {
 			rule, err := s.secondStepRule(ctx, q)
 			if err != nil {
 				return err
 			}
-			steps, err := q.ListSecondSteps(ctx, userID)
+			h, err := heldBy(ctx, q, userID)
 			if err != nil {
 				return err
 			}
-			if rule.appliesTo(user) && len(steps) == 0 {
+			if rule.appliesTo(user) && !h.any() && len(h.fresh) > 0 {
 				return fail(Conflict, "This Mila requires a second step, and this passkey is your only one. Add an authenticator app or another passkey before removing it.")
 			}
 		}
