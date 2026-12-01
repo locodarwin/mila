@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, request, test, type Browser, type Page } from '@playwright/test';
 import { execFile } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { axe } from './axe';
 import { standInProvider, type StandIn } from './fixtures/oidc';
-import { DATA, newPerson, OWNER, SIGNED_OUT } from './helpers';
+import { DATA, serverSignIn, INVITER, linkFromEmail, OWNER, SIGNED_OUT } from './helpers';
 
 // Signing in with the organization is the whole instance's: one admin sets it
 // up and every sign-in page shows its button. So these run one after another,
@@ -41,7 +41,40 @@ async function signInPage(browser: Browser, path = '/login'): Promise<Page> {
 	return page;
 }
 
-test('an admin sets it up, trying it before saving', async ({ page }) => {
+/**
+ * Someone at the organization joins by an invitation, in a browser of their
+ * own: the account is made, and they are sent to the button rather than
+ * signed in. Returns that browser's page, at the sign-in page.
+ */
+async function joinAtOrganization(browser: Browser, name: string, email: string): Promise<Page> {
+	const baseURL = test.info().project.use.baseURL!;
+	const api = await request.newContext({
+		baseURL,
+		storageState: INVITER,
+		extraHTTPHeaders: { Origin: baseURL }
+	});
+	const ws = await api.post('/api/v1/workspaces', { data: { name: `${name}'s team` } });
+	expect(ws.status()).toBe(201);
+	const { id } = (await ws.json()) as { id: string };
+	const inv = await api.post(`/api/v1/workspaces/${id}/invites`, {
+		data: { email, role: 'member' }
+	});
+	expect(inv.status()).toBe(201);
+	await api.dispose();
+	const page = await (await browser.newContext(SIGNED_OUT)).newPage();
+	await page.goto(await linkFromEmail(email));
+	await page.getByLabel('Your name').fill(name);
+	await page.getByRole('button', { name: /^Join/ }).click();
+	await expect(page.getByRole('heading', { name: "You're in" })).toBeVisible();
+	await expect(page.getByText(`choose ${BUTTON} on the sign-in page`)).toBeVisible();
+	await page.getByRole('link', { name: BUTTON }).click();
+	await expect(page.getByRole('button', { name: BUTTON })).toBeVisible();
+	return page;
+}
+
+test('an admin sets it up, trying it before saving', async ({ browser }) => {
+	// Trying and saving need a sign-in from the last 10 minutes.
+	const page = await serverSignIn(await browser.newContext(SIGNED_OUT), 'owner@example.com');
 	await page.goto('/settings/admin');
 	await page
 		.getByRole('navigation', { name: 'Admin' })
@@ -81,7 +114,8 @@ test('an admin sets it up, trying it before saving', async ({ page }) => {
 	await expect(said(tab)).toContainText('invalid_client');
 	await tab.close();
 
-	// The try runs the whole sign-in in a new tab, and says whom it found.
+	// The try runs the whole sign-in in a new tab, and says whom it found:
+	// here someone outside the domain, whom the button won't sign in.
 	await page.getByLabel('Client secret').fill(provider.clientSecret);
 	provider.as({ email: 'owner@example.com', name: 'Shawn at Acme' });
 	[tab] = await Promise.all([
@@ -89,7 +123,7 @@ test('an admin sets it up, trying it before saving', async ({ page }) => {
 		page.getByRole('button', { name: 'Try signing in' }).click()
 	]);
 	await expect(tab.getByRole('heading', { name: 'The try worked' })).toBeVisible();
-	await expect(tab.getByText("That's Shawn on this Mila")).toBeVisible();
+	await expect(tab.getByText("That address isn't at the domains entered")).toBeVisible();
 	await expect(tab).toHaveURL(/\/auth\/oidc\/callback$/); // the code left the address bar
 	await axe(tab);
 	await tab.close();
@@ -104,16 +138,19 @@ test('an admin sets it up, trying it before saving', async ({ page }) => {
 	await expect(page.getByLabel('Client secret')).toHaveValue('');
 	await expect(page.getByLabel('Client secret')).toHaveAttribute('placeholder', /Saved/);
 	await expect(page.getByLabel('Email addresses at')).toHaveValue(DOMAIN);
+	// Another client ID needs the secret typed again.
+	await page.getByLabel('Client ID').fill('another-client');
+	await expect(page.getByLabel('Client secret')).not.toHaveAttribute('placeholder', /Saved/);
+	await expect(
+		page.getByText('Type it again if you change the issuer or client ID.')
+	).toBeVisible();
+	await page.context().close();
 });
 
-test('someone at the organization signs in with its button', async ({ browser }) => {
+test('someone at the organization joins, and signs in with its button', async ({ browser }) => {
 	const email = `dana@${DOMAIN}`;
-	const dana = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana', 'member', email);
-	await dana.context.close();
-
-	const page = await signInPage(browser);
+	const page = await joinAtOrganization(browser, 'Dana', email);
 	const button = page.getByRole('button', { name: BUTTON });
-	await expect(button).toBeVisible();
 	await axe(page);
 	provider.as({ email: email.toUpperCase(), name: 'Dana D' });
 	await button.click();
@@ -139,6 +176,50 @@ test('the email link at the organization says to use its button; others keep it'
 	await page.getByLabel('Email').fill(`guest-${Date.now()}@elsewhere.test`);
 	await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
 	await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+	await page.context().close();
+});
+
+test('an address outside the domain is sent to the email link', async ({ browser }) => {
+	const page = await signInPage(browser);
+	provider.as({ email: 'owner@example.com' });
+	await page.getByRole('button', { name: BUTTON }).click();
+	await expect(page.getByRole('heading', { name: "Signing in didn't work" })).toBeVisible();
+	await expect(said(page)).toContainText(
+		`This button is for addresses at ${DOMAIN}. Sign in with the email link instead.`
+	);
+	await page.context().close();
+});
+
+test('a passkey at the organization is refused, pointing to its button', async ({ browser }) => {
+	const email = `pia@${DOMAIN}`;
+	const page = await joinAtOrganization(browser, 'Pia', email);
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send('WebAuthn.enable');
+	await cdp.send('WebAuthn.addVirtualAuthenticator', {
+		options: {
+			protocol: 'ctap2',
+			transport: 'internal',
+			hasResidentKey: true,
+			hasUserVerification: true,
+			isUserVerified: true,
+			automaticPresenceSimulation: true
+		}
+	});
+	provider.as({ email });
+	await page.getByRole('button', { name: BUTTON }).click();
+	await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
+	await page.goto('/settings/security');
+	await page.getByRole('button', { name: 'Add a passkey' }).click();
+	await expect(page.getByRole('list', { name: 'Passkeys' }).getByRole('listitem')).toHaveCount(1);
+	const current = page
+		.getByRole('list', { name: 'Signed-in devices' })
+		.getByRole('listitem')
+		.filter({ hasText: 'This device' });
+	await current.getByRole('button', { name: 'Sign out' }).click();
+	await expect(page).toHaveURL(/\/login/);
+	await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+	await expect(said(page)).toContainText(`Addresses at ${DOMAIN} sign in with their organization`);
+	await expect(said(page)).toContainText('not with a passkey');
 	await page.context().close();
 });
 
@@ -182,7 +263,7 @@ test('a state Mila never gave, or one used already, does nothing', async ({ brow
 	await expect(said(page)).toContainText('expired or was already used');
 
 	// A real one, opened a second time.
-	provider.as({ email: 'owner@example.com' });
+	provider.as({ email: `dana@${DOMAIN}` });
 	await page.goto('/login');
 	let returned = '';
 	page.on('request', (r) => {
@@ -197,8 +278,7 @@ test('a state Mila never gave, or one used already, does nothing', async ({ brow
 
 test('the desktop app signs in through it', async ({ browser }) => {
 	const email = `wren@${DOMAIN}`;
-	const wren = await newPerson(() => browser.newContext(SIGNED_OUT), 'Wren', 'member', email);
-	await wren.context.close();
+	await (await joinAtOrganization(browser, 'Wren', email)).context().close();
 	// The app listens on a port of this computer for its code.
 	let got: URL | null = null;
 	const server = createServer((req, res) => {

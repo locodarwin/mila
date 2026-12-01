@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/locodarwin/mila/server/internal/apperr"
 	mailer "github.com/locodarwin/mila/server/internal/mail"
 	"github.com/locodarwin/mila/server/internal/store"
 	"github.com/locodarwin/mila/server/internal/store/sqlitedb"
@@ -29,6 +30,9 @@ func (s *Service) RequestEmailChange(ctx context.Context, userID, sessionID, raw
 	}
 	if email == user.Email {
 		return fail(Invalid, "%s is already your email address.", email)
+	}
+	if err := s.orgKeepsEmail(ctx, s.st, user.Email, email); err != nil {
+		return err
 	}
 	if _, err := s.st.GetUserByEmail(ctx, email); err == nil {
 		return fail(Conflict, "Another account uses %s.", email)
@@ -68,6 +72,20 @@ func (s *Service) RequestEmailChange(ctx context.Context, userID, sessionID, raw
 	})
 }
 
+// orgKeepsEmail refuses a change of address into or out of the
+// organization's domains while signing in with it is on: into them would
+// make someone's way in their organization's account, and out of them
+// would keep someone their organization turned off. The server's command
+// line is the way to make such a change.
+func (s *Service) orgKeepsEmail(ctx context.Context, q store.Queries, from, to string) error {
+	o, ok, err := s.loadOrg(ctx, q)
+	if err != nil || !ok || !o.On || atDomain(from, o.Domains) == atDomain(to, o.Domains) {
+		return err
+	}
+	return &apperr.Error{Kind: Forbidden, Code: "use_organization",
+		Message: "While signing in with your organization is on, an address can't move into or out of " + domainWords(o.Domains) + " here. Ask whoever runs this Mila's server."}
+}
+
 // ConfirmEmailChange makes the address a link was sent to the account's
 // own. The link proves the address is the person's; it needs no session.
 // Sign-in links still open for the old address stop working, the change
@@ -100,6 +118,9 @@ func (s *Service) ConfirmEmailChange(ctx context.Context, token string, c Client
 			if err != nil {
 				return err
 			}
+		}
+		if err := s.orgKeepsEmail(ctx, q, user.Email, change.Email); err != nil {
+			return err
 		}
 		if other, err := q.GetUserByEmail(ctx, change.Email); err == nil && other.ID != user.ID {
 			return fail(Conflict, "Another account has started using %s since the link was sent.", change.Email)

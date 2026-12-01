@@ -938,8 +938,9 @@ func (h *handlers) PreviewInvite(w http.ResponseWriter, r *http.Request) {
 }
 
 type acceptResult struct {
-	WorkspaceID string `json:"workspaceId"`
-	SignedIn    bool   `json:"signedIn"`
+	WorkspaceID        string `json:"workspaceId"`
+	SignedIn           bool   `json:"signedIn"`
+	OrganizationButton string `json:"organizationButton,omitempty"`
 }
 
 func (h *handlers) AcceptInvite(w http.ResponseWriter, r *http.Request) {
@@ -964,7 +965,7 @@ func (h *handlers) AcceptInvite(w http.ResponseWriter, r *http.Request) {
 		h.setSessionCookie(w, in.SessionToken)
 		h.setDeviceCookie(w, in.DeviceToken)
 	}
-	writeJSON(w, http.StatusOK, acceptResult{WorkspaceID: workspaceID, SignedIn: current != nil || in.SessionToken != ""})
+	writeJSON(w, http.StatusOK, acceptResult{WorkspaceID: workspaceID, SignedIn: current != nil || in.SessionToken != "", OrganizationButton: in.OrgButton})
 }
 
 // userAgent is the request's User-Agent as text worth storing: Go lets a

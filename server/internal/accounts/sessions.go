@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"github.com/locodarwin/mila/server/internal/store"
 	"github.com/locodarwin/mila/server/internal/store/sqlitedb"
@@ -18,9 +19,10 @@ type Authenticated struct {
 }
 
 // Authenticate looks up the session for a cookie token, renewing its
-// 30-day expiry as it is used, but never past 90 days from signing in,
-// and noting the address it was last used from. It returns an Unauthenticated error for a missing, expired or
-// revoked session.
+// 30-day expiry as it is used, but never past 90 days from signing in (7
+// for a sign-in with the organization, which never renews), and noting the
+// address it was last used from. It returns an Unauthenticated error for a
+// missing, expired or revoked session.
 func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Authenticated, error) {
 	if token == "" {
 		return nil, fail(Unauthenticated, "Not signed in.")
@@ -33,12 +35,13 @@ func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Authenti
 	if err != nil {
 		return nil, err
 	}
-	if now.Sub(sess.CreatedAt) > SessionMaxAge {
+	maxAge := sessionMaxAge(sess.Method)
+	if now.Sub(sess.CreatedAt) > maxAge {
 		return nil, fail(Unauthenticated, "Not signed in.")
 	}
 	if ip = clip(ip, 64); now.Sub(sess.LastSeenAt) > sessionTouchEvery || (ip != "" && ip != sess.Ip) {
 		sess.LastSeenAt, sess.ExpiresAt = now, now.Add(SessionLifetime)
-		if limit := sess.CreatedAt.Add(SessionMaxAge); sess.ExpiresAt.After(limit) {
+		if limit := sess.CreatedAt.Add(maxAge); sess.ExpiresAt.After(limit) {
 			sess.ExpiresAt = limit
 		}
 		if ip != "" {
@@ -53,6 +56,15 @@ func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Authenti
 		return nil, err
 	}
 	return &Authenticated{User: user, Session: sess}, nil
+}
+
+// sessionMaxAge is how long a session made by a way of signing in lasts at
+// most from then.
+func sessionMaxAge(method string) time.Duration {
+	if method == MethodOrganization {
+		return OrgSessionMaxAge
+	}
+	return SessionMaxAge
 }
 
 // SignOut ends the session behind a cookie token.

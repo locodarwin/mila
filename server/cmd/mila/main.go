@@ -55,9 +55,10 @@ Commands:
                             email server and mailbox, and check the address reaches Mila
   user login-link <email>   print a one-time sign-in link for a user
   user make-admin <email>   make a user an admin of this Mila
-  user reset-second-step <email>
+  user reset-second-step <email> [--remove-passkeys]
                             take away a user's second step and recovery codes, so an
                             email link alone signs them in until they set one up again
+                            or add a passkey; --remove-passkeys takes their passkeys too
   oauth list                list the apps registered by OAuth
   oauth delete <app ID>...  delete apps, ending their tokens
   mailbox connect           sign Mila in to a Microsoft mailbox for email to task

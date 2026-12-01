@@ -126,13 +126,17 @@ func (h *handlers) GetOrgSignIn(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, orgSignInJSON(o))
 }
 
+// Saving and trying need a recent strong sign-in, as making someone an
+// admin does: they decide how everyone at the domains signs in. Turning it
+// off doesn't: it only gives the email link back, and is the rescue.
+
 func (h *handlers) SaveOrgSignIn(w http.ResponseWriter, r *http.Request) {
 	a := h.requireUser(w, r)
 	var body api.OrgSignInSettings
-	if a == nil || !h.decode(w, r, &body) {
+	if a == nil || !h.requireRecentSignIn(w, r, a) || !h.decode(w, r, &body) {
 		return
 	}
-	o, err := h.acc.SaveOrgSignIn(r.Context(), a.User.ID, orgSettingsOf(body), clientOf(r))
+	o, err := h.acc.SaveOrgSignIn(r.Context(), a.User.ID, a.Session.ID, orgSettingsOf(body), clientOf(r))
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -143,7 +147,7 @@ func (h *handlers) SaveOrgSignIn(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) TryOrgSignIn(w http.ResponseWriter, r *http.Request) {
 	a := h.requireUser(w, r)
 	var body api.OrgSignInSettings
-	if a == nil || !h.decode(w, r, &body) {
+	if a == nil || !h.requireRecentSignIn(w, r, a) || !h.decode(w, r, &body) {
 		return
 	}
 	address, browser, err := h.acc.TryOrgSignIn(r.Context(), a.User.ID, orgSettingsOf(body))

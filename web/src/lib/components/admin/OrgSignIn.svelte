@@ -1,15 +1,18 @@
 <script lang="ts">
 	// Settings, Admin, Sign-in: signing in with the organization's OpenID
 	// Connect provider (Okta, Microsoft Entra ID, Google Workspace, Authentik
-	// or any other). People already on this Mila sign in with it, matched by
-	// the verified address the provider gives; addresses at the organization's
-	// domains must. Try signing in runs the whole sign-in in a new tab with the
-	// settings as typed, and saving asks for a try that worked, so a mistake
-	// can't lock anyone out. The client secret is never sent back here.
+	// or any other). People already on this Mila with an address at the
+	// organization's domains sign in with it, and only with it, matched by the
+	// verified address the provider gives. Try signing in runs the whole
+	// sign-in in a new tab with the settings as typed, and saving asks for a
+	// try that worked, so a mistake can't lock anyone out. The client secret
+	// is never sent back here, and is kept only for the issuer and client ID
+	// it was saved with.
 	import Copy from '@lucide/svelte/icons/copy';
 	import { announce } from '../../announce.svelte';
 	import { api, ApiError, call, messageOf, type Schemas } from '../../api/client';
 	import { copyText } from '../../clipboard';
+	import { showFailure } from '../../signInAgain';
 	import { toasts } from '../../toasts.svelte';
 	import { uuid } from '../../uuid';
 	import Button from '../Button.svelte';
@@ -55,6 +58,17 @@
 	const example = $derived(PROVIDERS.find((p) => p.id === provider)?.issuer ?? '');
 	/** The domain's people sign in with the button's words, said back. */
 	const using = $derived(button.trim() || buttonFor(provider));
+	const usingName = $derived(using.replace(/^Sign in with /i, ''));
+	/** The saved secret goes only with the issuer and client ID it was saved with. */
+	const keepsSecret = $derived(
+		!!saved?.secretSaved && issuer.trim() === saved.issuer && clientId.trim() === saved.clientId
+	);
+
+	/** Says a failure; one asking for a recent sign-in offers it too. */
+	function failed(err: unknown) {
+		error = messageOf(err);
+		if (err instanceof ApiError && err.code === 'sign_in_again') showFailure(err);
+	}
 
 	function fill(o: Schemas['OrgSignIn']) {
 		saved = o;
@@ -121,7 +135,7 @@
 			announce(status);
 		} catch (err) {
 			tab?.close();
-			error = messageOf(err);
+			failed(err);
 		} finally {
 			busy = false;
 		}
@@ -136,7 +150,7 @@
 			fill(await call(api.PUT('/admin/sign-in/organization', { body: settings() })));
 			toasts.show(`Signing in with ${named(provider)} is on`);
 		} catch (err) {
-			error = messageOf(err);
+			failed(err);
 			if (err instanceof ApiError && err.code === 'try_first') announce(error);
 		} finally {
 			busy = false;
@@ -217,17 +231,23 @@
 					<span>Client ID</span>
 					<input bind:value={clientId} autocomplete="off" spellcheck="false" required />
 				</label>
-				<label class="field">
-					<span>Client secret</span>
+				<div class="field">
+					<label for="{id}-secret-field">Client secret</label>
 					<input
+						id="{id}-secret-field"
 						bind:value={secret}
 						type="password"
 						autocomplete="new-password"
-						placeholder={saved.secretSaved ? 'Saved; leave empty to keep it' : ''}
-						required={!saved.secretSaved}
-						aria-describedby={saved.secretProblem ? `${id}-secret` : undefined}
+						placeholder={keepsSecret ? 'Saved; leave empty to keep it' : ''}
+						required={!keepsSecret}
+						aria-describedby="{id}-secret-note{saved.secretProblem ? ` ${id}-secret` : ''}"
 					/>
-				</label>
+					<span class="note" id="{id}-secret-note"
+						>{saved.secretSaved
+							? 'Type it again if you change the issuer or client ID.'
+							: 'Kept sealed, and never shown again.'}</span
+					>
+				</div>
 			</div>
 			{#if saved.secretProblem}
 				<p class="problem" id="{id}-secret">{saved.secretProblem}</p>
@@ -239,8 +259,9 @@
 				</p>
 			{/if}
 			<p class="who">
-				<strong>Who can sign in:</strong> people already on this Mila, matched by the email address {giver}
-				gives. Anyone else is told to ask for an invite.
+				<strong>Who can sign in:</strong> people already on this Mila with an address at the domains
+				below, matched by the email address {giver} gives. Anyone else there is told to ask for an invite;
+				addresses elsewhere sign in by email link.
 			</p>
 
 			<h3>Who must use it</h3>
@@ -251,13 +272,15 @@
 					autocomplete="off"
 					spellcheck="false"
 					placeholder="example.com"
+					required
 					aria-describedby="{id}-domain"
 				/>
 			</label>
 			<p class="hint" id="{id}-domain">
-				People with an address there sign in with {using.replace(/^Sign in with /i, '')} only, so turning
-				someone off there ends their access. Everyone else (guests, people outside the organization) keeps
-				the email link. Separate more than one domain with commas.
+				At least one domain. People with an address there sign in with {usingName} only, not by email
+				link or passkey, and stay signed in for at most 7 days, so turning someone off there ends their
+				access within a week. Everyone else (guests, people outside the organization) keeps the email
+				link. Separate more than one domain with commas.
 			</p>
 
 			{#if error}<p class="problem" role="alert">{error}</p>{/if}
@@ -272,7 +295,7 @@
 			<p class="hint">
 				Try signing in runs the whole sign-in in a new tab without saving, so a mistake can't lock
 				anyone out. Saving asks for a try that worked first{saved.on
-					? ', unless only the button or the domains changed'
+					? ", unless only the button's words changed"
 					: ''}.
 			</p>
 			{#if tryAt}
@@ -352,15 +375,20 @@
 	}
 	.field {
 		display: grid;
+		align-content: start;
 		gap: var(--space-1);
 	}
 	.field.wide {
 		grid-column: 1 / -1;
 	}
-	.field span {
+	.field span,
+	.field label {
 		color: var(--text-secondary);
 		font-size: var(--text-xs);
 		font-weight: 600;
+	}
+	.field .note {
+		font-weight: 400;
 	}
 	.field input,
 	.field select {

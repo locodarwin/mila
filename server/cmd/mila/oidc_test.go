@@ -49,7 +49,7 @@ func TestOIDCCommand(t *testing.T) {
 		if _, err := acc.FinishOrgSignIn(ctx, back.Query().Get("state"), back.Query().Get("code"), browser, owner.User.ID, accounts.Client{}); err != nil {
 			return err
 		}
-		if _, err := acc.SaveOrgSignIn(ctx, owner.User.ID, in, accounts.Client{}); err != nil {
+		if _, err := acc.SaveOrgSignIn(ctx, owner.User.ID, "", in, accounts.Client{}); err != nil {
 			return err
 		}
 		// Locked out of the email link, as the domain says.

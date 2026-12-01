@@ -128,6 +128,14 @@ UPDATE sessions SET revoked_at = sqlc.arg(now)
 WHERE user_id = sqlc.arg(user_id) AND revoked_at IS NULL AND expires_at > sqlc.arg(now)
 RETURNING id;
 
+-- name: RevokeUserSessionsByOthers :many
+-- Ends a user's sessions made any way but method, except the one keep
+-- names, returning the sessions that ended.
+UPDATE sessions SET revoked_at = sqlc.arg(now)
+WHERE user_id = sqlc.arg(user_id) AND revoked_at IS NULL AND expires_at > sqlc.arg(now)
+  AND method <> sqlc.arg(method) AND id <> sqlc.arg(keep)
+RETURNING id;
+
 -- name: ListSessionActivity :many
 -- Every session still kept, for the admin page's last-active times and
 -- counts of signed-in devices.
@@ -294,6 +302,39 @@ DELETE FROM second_step_due;
 
 -- name: DeleteUserSecondStepDue :exec
 DELETE FROM second_step_due WHERE user_id = sqlc.arg(user_id);
+
+-- name: GetSecondStepReset :one
+SELECT reset_at FROM second_step_resets WHERE user_id = sqlc.arg(user_id);
+
+-- name: SetSecondStepReset :exec
+INSERT INTO second_step_resets (user_id, reset_at) VALUES (sqlc.arg(user_id), sqlc.arg(reset_at))
+ON CONFLICT (user_id) DO UPDATE SET reset_at = excluded.reset_at;
+
+-- name: DeleteUserSecondStepReset :exec
+DELETE FROM second_step_resets WHERE user_id = sqlc.arg(user_id);
+
+-- name: GetSecondStepFailures :one
+SELECT * FROM second_step_failures WHERE user_id = sqlc.arg(user_id);
+
+-- name: StartSecondStepFailures :exec
+INSERT INTO second_step_failures (user_id, since) VALUES (sqlc.arg(user_id), sqlc.arg(now))
+ON CONFLICT (user_id) DO NOTHING;
+
+-- FailSecondStep counts a code refused at the second step: a new day's
+-- window begins when the last began before window_start.
+-- name: FailSecondStep :one
+UPDATE second_step_failures SET
+    failed = CASE WHEN since < sqlc.arg(window_start) THEN 1 ELSE failed + 1 END,
+    since = CASE WHEN since < sqlc.arg(window_start) THEN sqlc.arg(now) ELSE since END,
+    in_a_row = in_a_row + 1
+WHERE user_id = sqlc.arg(user_id)
+RETURNING *;
+
+-- name: ClearSecondStepFailuresInARow :exec
+UPDATE second_step_failures SET in_a_row = 0 WHERE user_id = sqlc.arg(user_id);
+
+-- name: DeleteUserSecondStepFailures :exec
+DELETE FROM second_step_failures WHERE user_id = sqlc.arg(user_id);
 
 -- Workspaces
 

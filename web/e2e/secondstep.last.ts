@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { axe } from './axe';
 import { addApp, emailLink } from './fixtures/secondstep';
-import { OWNER, SIGNED_OUT, emailTo, newPerson } from './helpers';
+import { OWNER, SIGNED_OUT, emailTo, serverSignIn, newPerson } from './helpers';
 
 // Requiring a second step changes how everyone signs in, so this runs after
 // the other tests (the last project in playwright.config.ts), and turns it
@@ -9,11 +9,10 @@ import { OWNER, SIGNED_OUT, emailTo, newPerson } from './helpers';
 
 test.use({ storageState: OWNER });
 
-test('an admin requires a second step, reminds someone, and resets theirs', async ({
-	page,
-	browser
-}) => {
+test('an admin requires a second step, reminds someone, and resets theirs', async ({ browser }) => {
 	const { context, email } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ida');
+	// Changing the rule and Reset need a sign-in from the last 10 minutes.
+	const page = await serverSignIn(await browser.newContext(SIGNED_OUT), 'owner@example.com');
 
 	await page.goto('/settings/admin');
 	await page
@@ -85,5 +84,5 @@ test('an admin requires a second step, reminds someone, and resets theirs', asyn
 	await rule.getByText('Not required').click();
 	await rule.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByText('A second step is not required')).toBeVisible();
-	for (const c of [context, next.context(), third.context()]) await c.close();
+	for (const c of [context, next.context(), third.context(), page.context()]) await c.close();
 });

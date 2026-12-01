@@ -34,7 +34,11 @@ const (
 	SessionLifetime = 30 * 24 * time.Hour
 	// SessionMaxAge is how long a session lasts however often it is used:
 	// a stolen cookie used now and then would otherwise never expire.
-	SessionMaxAge     = 90 * 24 * time.Hour
+	SessionMaxAge = 90 * 24 * time.Hour
+	// OrgSessionMaxAge is how long a session made by signing in with the
+	// organization lasts, used or not: someone turned off at the provider
+	// loses this Mila within it.
+	OrgSessionMaxAge  = 7 * 24 * time.Hour
 	sessionTouchEvery = time.Hour // sliding renewal writes at most this often
 	magicLinkLifetime = 15 * time.Minute
 	magicLinksPerHour = 5
@@ -154,6 +158,9 @@ type Service struct {
 	// stepTries counts codes tried at the second step and while setting
 	// one up, per person.
 	stepTries *ratelimit.Limiter
+	// stepTried, when set, runs once a try at the second step is counted:
+	// for tests that race two tries on one stage.
+	stepTried func()
 }
 
 // SetEvents connects a listener for account changes.
@@ -212,13 +219,36 @@ func hashToken(token string) string {
 
 func newID() string { return uuid.Must(uuid.NewV7()).String() }
 
-// normalizeEmail lowercases and validates an address.
+// normalizeEmail lowercases and validates an address. Only ASCII letters
+// are lowercased: Unicode's rules would make other letters one (the Kelvin
+// sign is a k), so two addresses that mail servers tell apart would be one
+// account here.
 func normalizeEmail(raw string) (string, error) {
 	a, err := mail.ParseAddress(strings.TrimSpace(raw))
 	if err != nil || a.Name != "" || !strings.Contains(a.Address, "@") {
 		return "", fail(Invalid, "%q is not an email address", raw)
 	}
-	return strings.ToLower(a.Address), nil
+	return lowerASCII(a.Address), nil
+}
+
+// lowerASCII lowercases A to Z and leaves everything else as it is.
+func lowerASCII(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			return r + ('a' - 'A')
+		}
+		return r
+	}, s)
+}
+
+// isASCII says whether s holds nothing but ASCII.
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
 }
 
 // cleanName trims a display name and checks its length.

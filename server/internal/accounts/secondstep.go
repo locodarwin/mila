@@ -99,6 +99,12 @@ const (
 	MaxSecondStepDays = 90
 	// remindEvery is how often an admin may remind one person.
 	remindEvery = time.Hour
+	// stepFailuresADay is how many codes one person may have refused at the
+	// second step in a day, across every stage, kept in the database so a
+	// restart forgets none; stepFailuresTold is how many in a row email the
+	// person.
+	stepFailuresADay = 30
+	stepFailuresTold = 5
 )
 
 // SecondStepRule is who this Mila asks for a second step after the email
@@ -161,6 +167,11 @@ func (s *Service) secondStepRule(ctx context.Context, q store.Queries) (SecondSt
 type held struct {
 	steps    []sqlitedb.SecondStep
 	passkeys []store.Passkey
+	// fresh are the passkeys that meet a rule: all of them, but after a
+	// reset only those added since. A reset is the way back in for a lost
+	// phone, so a passkey from before (on that phone, perhaps) mustn't be
+	// asked for at the email link; it still signs in on its own.
+	fresh    []store.Passkey
 	recovery int
 }
 
@@ -169,8 +180,8 @@ type held struct {
 func (h held) any() bool { return len(h.steps) > 0 }
 
 // meets says whether they meet a rule that requires a second step; a
-// passkey meets it too.
-func (h held) meets() bool { return h.any() || len(h.passkeys) > 0 }
+// passkey meets it too, unless it is from before a reset.
+func (h held) meets() bool { return h.any() || len(h.fresh) > 0 }
 
 func heldBy(ctx context.Context, q store.Queries, userID string) (held, error) {
 	var h held
@@ -180,6 +191,19 @@ func heldBy(ctx context.Context, q store.Queries, userID string) (held, error) {
 	}
 	if h.passkeys, err = q.ListPasskeys(ctx, userID); err != nil {
 		return h, err
+	}
+	h.fresh = h.passkeys
+	reset, err := q.GetSecondStepReset(ctx, userID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return h, err
+	}
+	if err == nil {
+		h.fresh = nil
+		for _, k := range h.passkeys {
+			if k.CreatedAt.After(reset) {
+				h.fresh = append(h.fresh, k)
+			}
+		}
 	}
 	codes, err := q.ListUnusedRecoveryCodes(ctx, userID)
 	h.recovery = len(codes)
@@ -239,8 +263,8 @@ type stepNeed struct {
 // secondStepNeeded decides, in one place, what an email link's sign-in
 // needs: someone with a second step is asked for it (their passkeys count
 // as one then too); someone this Mila requires one of is asked for a
-// passkey if they have one, reminded while their days to set one up run,
-// and refused after.
+// passkey if they have one (added since their last reset, if any),
+// reminded while their days to set one up run, and refused after.
 func (s *Service) secondStepNeeded(ctx context.Context, q store.Queries, user store.User) (stepNeed, error) {
 	h, err := heldBy(ctx, q, user.ID)
 	if err != nil {
@@ -253,7 +277,7 @@ func (s *Service) secondStepNeeded(ctx context.Context, q store.Queries, user st
 	if err != nil || !rule.appliesTo(user) {
 		return stepNeed{}, err
 	}
-	if len(h.passkeys) > 0 && s.webauthn != nil {
+	if len(h.fresh) > 0 && s.webauthn != nil {
 		return stepNeed{methods: h.methods(true)}, nil
 	}
 	due, err := startDue(ctx, q, user.ID, rule)
@@ -366,9 +390,19 @@ func (s *Service) tryStep(ctx context.Context, token string) (store.User, error)
 	if !s.stepTries.Allow(row.UserID) {
 		return store.User{}, fail(apperr.TooMany, "Too many codes tried for this account. Wait a few minutes, then try again.")
 	}
+	failed, err := s.st.GetSecondStepFailures(ctx, row.UserID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return store.User{}, err
+	}
+	if err == nil && failed.Failed >= stepFailuresADay && store.Now().Sub(failed.Since) < 24*time.Hour {
+		return store.User{}, fail(apperr.TooMany, "Too many codes were refused for this account today. Try again tomorrow, sign in with a passkey, or ask an admin of this Mila to reset your second step.")
+	}
 	user, err := s.st.GetUser(ctx, row.UserID)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && user.DeletedAt.Valid {
 		return user, stepExpired
+	}
+	if s.stepTried != nil {
+		s.stepTried()
 	}
 	return user, err
 }
@@ -383,11 +417,46 @@ func (s *Service) finishStep(ctx context.Context, token string, user store.User,
 	if n == 0 {
 		return nil, stepExpired
 	}
+	return s.stepSession(ctx, user, c, kind, name)
+}
+
+// stepSession signs in someone whose stage was taken, noting what they
+// used, and starts their count of codes refused in a row again.
+func (s *Service) stepSession(ctx context.Context, user store.User, c Client, kind, name string) (*SignedIn, error) {
+	if err := s.st.ClearSecondStepFailuresInARow(ctx, user.ID); err != nil {
+		return nil, err
+	}
 	detail := kind
 	if name != "" {
 		detail += "\n" + name
 	}
 	return s.startSessionWith(ctx, user, c, MethodSecondStep, detail)
+}
+
+// stepFailed counts a code refused at the second step against the person,
+// across every stage, and emails them after several in a row: whoever is
+// trying has their email link.
+func (s *Service) stepFailed(ctx context.Context, user store.User) {
+	now := store.Now()
+	if err := s.st.StartSecondStepFailures(ctx, sqlitedb.StartSecondStepFailuresParams{UserID: user.ID, Now: now}); err != nil {
+		s.log.Warn("counting a refused code", "err", err)
+		return
+	}
+	row, err := s.st.FailSecondStep(ctx, sqlitedb.FailSecondStepParams{UserID: user.ID, Now: now, WindowStart: now.Add(-24 * time.Hour)})
+	if err != nil {
+		s.log.Warn("counting a refused code", "err", err)
+		return
+	}
+	if row.InARow != stepFailuresTold {
+		return
+	}
+	s.tell(ctx, mailer.Message{
+		To:      user.Email,
+		Subject: "Someone is trying codes to sign in to your Mila account",
+		Text: fmt.Sprintf("Hi %s,\n\n%d codes in a row were just refused at the second step of signing in to your Mila account. Someone who has your email link is trying codes.\n\n", user.Name, stepFailuresTold) +
+			"If this was you, type the newest code your authenticator app shows, or use a recovery code. If it was not, someone can open the sign-in links sent to your email: change your email password, and sign out the devices you do not know in Settings, Security:\n\n" +
+			s.cfg.BaseURL + "/settings/security\n\n" + fmt.Sprintf("Mila refuses more than %d codes a day for your account.\n", stepFailuresADay),
+	})
 }
 
 var wrongCode = fail(Invalid, "That code didn't work. Type the newest code your authenticator app shows; if it still fails, check that your phone's clock is right.")
@@ -433,6 +502,7 @@ func (s *Service) FinishWithAppCode(ctx context.Context, token, rawCode string, 
 			return nil, err
 		}
 		if taken == 0 {
+			s.stepFailed(ctx, user)
 			return nil, fail(Invalid, "That code was used already. Wait for the next one your app shows.")
 		}
 		return s.finishStep(ctx, token, user, c, StepApp, st.Name)
@@ -440,6 +510,7 @@ func (s *Service) FinishWithAppCode(ctx context.Context, token, rawCode string, 
 	if apps > 0 && unreadable == apps {
 		return nil, fail(Invalid, "Mila can't check codes from your authenticator app here: the key it was set up with is missing from this server, as when Mila moves to another server without its secret.key. Use a recovery code, or ask an admin of this Mila to reset your second step.")
 	}
+	s.stepFailed(ctx, user)
 	return nil, wrongCode
 }
 
@@ -450,11 +521,15 @@ func (s *Service) FinishWithRecoveryCode(ctx context.Context, token, raw string,
 	if err != nil {
 		return nil, err
 	}
-	left, err := s.useRecoveryCode(ctx, user, raw, c)
+	left, err := s.useRecoveryCode(ctx, token, user, raw, c)
+	if errors.Is(err, errNotRecoveryCode) {
+		s.stepFailed(ctx, user)
+		return nil, fail(Invalid, "That isn't one of your recovery codes, or it was used already.")
+	}
 	if err != nil {
 		return nil, err
 	}
-	in, err := s.finishStep(ctx, token, user, c, StepRecovery, "")
+	in, err := s.stepSession(ctx, user, c, StepRecovery, "")
 	if err != nil {
 		return nil, err
 	}
@@ -475,17 +550,29 @@ func (s *Service) FinishWithRecoveryCode(ctx context.Context, token, raw string,
 	return in, nil
 }
 
-// useRecoveryCode spends one of a person's recovery codes and says how
-// many are left; each is compared in constant time.
-func (s *Service) useRecoveryCode(ctx context.Context, user store.User, raw string, c Client) (int, error) {
+// errNotRecoveryCode is a code that isn't one of the person's unused
+// recovery codes.
+var errNotRecoveryCode = errors.New("not a recovery code of theirs")
+
+// useRecoveryCode takes the stage a step cookie names and spends one of the
+// person's recovery codes, in one transaction, and says how many codes are
+// left; each is compared in constant time. A wrong code takes neither, and
+// a stage taken meanwhile by another request spends no code.
+func (s *Service) useRecoveryCode(ctx context.Context, token string, user store.User, raw string, c Client) (int, error) {
 	code := recoveryCode(raw)
-	refused := fail(Invalid, "That isn't one of your recovery codes, or it was used already.")
 	if code == "" {
-		return 0, refused
+		return 0, errNotRecoveryCode
 	}
 	want := recoveryHash(user.ID, code)
 	left := 0
 	err := s.st.InTx(ctx, func(q store.Queries) error {
+		n, err := q.TakeSignInStep(ctx, hashToken(token))
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return stepExpired
+		}
 		hashes, err := q.ListUnusedRecoveryCodes(ctx, user.ID)
 		if err != nil {
 			return err
@@ -497,15 +584,15 @@ func (s *Service) useRecoveryCode(ctx context.Context, user store.User, raw stri
 			}
 		}
 		if match == "" {
-			return refused
+			return errNotRecoveryCode
 		}
 		now := store.Now()
-		n, err := q.UseRecoveryCode(ctx, sqlitedb.UseRecoveryCodeParams{UserID: user.ID, CodeHash: match, Now: sql.NullTime{Time: now, Valid: true}})
+		n, err = q.UseRecoveryCode(ctx, sqlitedb.UseRecoveryCodeParams{UserID: user.ID, CodeHash: match, Now: sql.NullTime{Time: now, Valid: true}})
 		if err != nil {
 			return err
 		}
 		if n == 0 {
-			return refused
+			return errNotRecoveryCode
 		}
 		left = len(hashes) - 1
 		_, err = record(ctx, q, user.ID, EventRecoveryCodeUsed, "", fmt.Sprint(left), c, false, now)

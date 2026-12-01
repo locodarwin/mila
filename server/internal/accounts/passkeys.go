@@ -232,6 +232,13 @@ func (s *Service) FinishPasskeyLogin(ctx context.Context, ceremonyID string, res
 		s.log.Info("passkey sign-in rejected", "err", err)
 		return nil, fail(Unauthenticated, "That passkey is not registered here, or could not be verified.")
 	}
+	// An address at the organization's domains signs in with it alone, so
+	// turning someone off there ends their access here.
+	if button, must, err := s.orgMustUse(ctx, found.Email); err != nil {
+		return nil, err
+	} else if must {
+		return nil, useOrgError(found.Email, button, "with a passkey")
+	}
 	raw, err := json.Marshal(cred)
 	if err != nil {
 		return nil, err

@@ -70,6 +70,10 @@ func (p pgQueries) ClearNotificationsThrough(ctx context.Context, arg sqlitedb.C
 	return p.q.ClearNotificationsThrough(ctx, pgdb.ClearNotificationsThroughParams(arg))
 }
 
+func (p pgQueries) ClearSecondStepFailuresInARow(ctx context.Context, userID string) error {
+	return p.q.ClearSecondStepFailuresInARow(ctx, userID)
+}
+
 func (p pgQueries) CompactionFloor(ctx context.Context, arg sqlitedb.CompactionFloorParams) (int64, error) {
 	return p.q.CompactionFloor(ctx, pgdb.CompactionFloorParams(arg))
 }
@@ -467,6 +471,14 @@ func (p pgQueries) DeleteUserSecondStepDue(ctx context.Context, userID string) e
 	return p.q.DeleteUserSecondStepDue(ctx, userID)
 }
 
+func (p pgQueries) DeleteUserSecondStepFailures(ctx context.Context, userID string) error {
+	return p.q.DeleteUserSecondStepFailures(ctx, userID)
+}
+
+func (p pgQueries) DeleteUserSecondStepReset(ctx context.Context, userID string) error {
+	return p.q.DeleteUserSecondStepReset(ctx, userID)
+}
+
 func (p pgQueries) DeleteUserSecondSteps(ctx context.Context, userID string) error {
 	return p.q.DeleteUserSecondSteps(ctx, userID)
 }
@@ -525,6 +537,11 @@ func (p pgQueries) FailExport(ctx context.Context, arg sqlitedb.FailExportParams
 
 func (p pgQueries) FailImport(ctx context.Context, arg sqlitedb.FailImportParams) error {
 	return p.q.FailImport(ctx, pgdb.FailImportParams(arg))
+}
+
+func (p pgQueries) FailSecondStep(ctx context.Context, arg sqlitedb.FailSecondStepParams) (sqlitedb.SecondStepFailure, error) {
+	v, err := p.q.FailSecondStep(ctx, pgdb.FailSecondStepParams(arg))
+	return sqlitedb.SecondStepFailure(v), err
 }
 
 func (p pgQueries) FinishCopy(ctx context.Context, arg sqlitedb.FinishCopyParams) error {
@@ -670,6 +687,15 @@ func (p pgQueries) GetSecondStepByCredentialID(ctx context.Context, credentialID
 func (p pgQueries) GetSecondStepDue(ctx context.Context, userID string) (sqlitedb.SecondStepDue, error) {
 	v, err := p.q.GetSecondStepDue(ctx, userID)
 	return sqlitedb.SecondStepDue(v), err
+}
+
+func (p pgQueries) GetSecondStepFailures(ctx context.Context, userID string) (sqlitedb.SecondStepFailure, error) {
+	v, err := p.q.GetSecondStepFailures(ctx, userID)
+	return sqlitedb.SecondStepFailure(v), err
+}
+
+func (p pgQueries) GetSecondStepReset(ctx context.Context, userID string) (time.Time, error) {
+	return p.q.GetSecondStepReset(ctx, userID)
 }
 
 func (p pgQueries) GetSignInStep(ctx context.Context, arg sqlitedb.GetSignInStepParams) (sqlitedb.SignInStep, error) {
@@ -1509,6 +1535,10 @@ func (p pgQueries) RevokeUserSessions(ctx context.Context, arg sqlitedb.RevokeUs
 	return p.q.RevokeUserSessions(ctx, pgdb.RevokeUserSessionsParams(arg))
 }
 
+func (p pgQueries) RevokeUserSessionsByOthers(ctx context.Context, arg sqlitedb.RevokeUserSessionsByOthersParams) ([]string, error) {
+	return p.q.RevokeUserSessionsByOthers(ctx, pgdb.RevokeUserSessionsByOthersParams(arg))
+}
+
 func (p pgQueries) SetInboundAddressToken(ctx context.Context, arg sqlitedb.SetInboundAddressTokenParams) error {
 	return p.q.SetInboundAddressToken(ctx, pgdb.SetInboundAddressTokenParams(arg))
 }
@@ -1535,6 +1565,10 @@ func (p pgQueries) SetOAuthCodeToken(ctx context.Context, arg sqlitedb.SetOAuthC
 
 func (p pgQueries) SetPushSubscriptionWarned(ctx context.Context, arg sqlitedb.SetPushSubscriptionWarnedParams) error {
 	return p.q.SetPushSubscriptionWarned(ctx, pgdb.SetPushSubscriptionWarnedParams(arg))
+}
+
+func (p pgQueries) SetSecondStepReset(ctx context.Context, arg sqlitedb.SetSecondStepResetParams) error {
+	return p.q.SetSecondStepReset(ctx, pgdb.SetSecondStepResetParams(arg))
 }
 
 func (p pgQueries) SetUserAvatar(ctx context.Context, arg sqlitedb.SetUserAvatarParams) error {
@@ -1571,6 +1605,10 @@ func (p pgQueries) StartImport(ctx context.Context, arg sqlitedb.StartImportPara
 
 func (p pgQueries) StartSecondStepDue(ctx context.Context, arg sqlitedb.StartSecondStepDueParams) error {
 	return p.q.StartSecondStepDue(ctx, pgdb.StartSecondStepDueParams(arg))
+}
+
+func (p pgQueries) StartSecondStepFailures(ctx context.Context, arg sqlitedb.StartSecondStepFailuresParams) error {
+	return p.q.StartSecondStepFailures(ctx, pgdb.StartSecondStepFailuresParams(arg))
 }
 
 func (p pgQueries) SumInboundBytesSince(ctx context.Context, arg sqlitedb.SumInboundBytesSinceParams) (int64, error) {

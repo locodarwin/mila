@@ -726,6 +726,18 @@ type SecondStepDue struct {
 	RemindedAt sql.NullTime
 }
 
+type SecondStepFailure struct {
+	UserID string
+	Since  time.Time
+	Failed int64
+	InARow int64
+}
+
+type SecondStepReset struct {
+	UserID  string
+	ResetAt time.Time
+}
+
 type SecurityEvent struct {
 	ID        string
 	UserID    string

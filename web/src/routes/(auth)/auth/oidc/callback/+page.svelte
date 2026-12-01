@@ -72,16 +72,22 @@
 				? ` (${trial.name})`
 				: ''}.
 		</p>
-		{#if trial.person}
-			<p>That's {trial.person} on this Mila, who can sign in this way.</p>
+		{#if !trial.mustUse}
+			<p>
+				That address isn't at the domains entered, so the button won't sign {trial.person ||
+					'its owner'} in: addresses elsewhere keep the email link. Try as someone at the domains to see
+				a whole sign-in.
+			</p>
+		{:else if trial.person}
+			<p>
+				That's {trial.person} on this Mila, who will sign in this way only, since the address is at one
+				of the domains.
+			</p>
 		{:else}
 			<p>
 				Nobody on this Mila has that address yet, so they would be asked to get an invitation. Try
 				as someone who is here to see a whole sign-in.
 			</p>
-		{/if}
-		{#if trial.mustUse}
-			<p>That address is at one of the domains, so its owner will sign in this way only.</p>
 		{/if}
 		<p>
 			Nobody was signed in. Go back to Settings, Admin, Sign-in and save. You can close this tab.

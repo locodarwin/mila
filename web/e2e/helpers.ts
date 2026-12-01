@@ -1,6 +1,8 @@
 import { expect, request, test, type BrowserContext, type Page } from '@playwright/test';
+import { execFile } from 'node:child_process';
 import { readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { deflateSync } from 'node:zlib';
 
 export const DATA = join(import.meta.dirname, '../../tmp/e2e');
@@ -76,6 +78,29 @@ export async function freshSignIn(context: BrowserContext, email: string): Promi
 		.poll(() => newestLink(email), { message: `a new link to ${email}` })
 		.not.toBe(before);
 	await page.goto(newestLink(email));
+	await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
+	return page;
+}
+
+/**
+ * Signs an existing account in afresh with a link made at the server
+ * (`mila user login-link`), for what needs a sign-in from the last ten
+ * minutes when the address may have used up its five emailed links this
+ * hour, as the shared owner's does in a whole run.
+ */
+export async function serverSignIn(context: BrowserContext, email: string): Promise<Page> {
+	const { stdout } = await promisify(execFile)(join(import.meta.dirname, '../../bin/mila'), [
+		'user',
+		'login-link',
+		email,
+		'--data-dir',
+		join(DATA, 'data')
+	]);
+	const token = new URL(stdout.trim()).searchParams.get('token');
+	const page = await context.newPage();
+	await page.goto(`/auth/link?token=${token}`);
+	// This browser didn't ask for it, so the page asks first.
+	await page.getByRole('button', { name: `Sign in to ${email}` }).click();
 	await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
 	return page;
 }

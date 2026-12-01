@@ -240,7 +240,7 @@ func (h *handlers) GetAdminSecondStep(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) SetSecondStepRule(w http.ResponseWriter, r *http.Request) {
 	a := h.requireUser(w, r)
 	var body api.SecondStepRule
-	if a == nil || !h.decode(w, r, &body) {
+	if a == nil || !h.requireRecentSignIn(w, r, a) || !h.decode(w, r, &body) {
 		return
 	}
 	rule, err := h.acc.SetSecondStepRule(r.Context(), a.User.ID, accounts.SecondStepRule{Who: string(body.Who), Days: body.Days}, clientOf(r))
@@ -253,7 +253,7 @@ func (h *handlers) SetSecondStepRule(w http.ResponseWriter, r *http.Request) {
 
 func (h *handlers) ResetSecondStep(w http.ResponseWriter, r *http.Request, userID api.UserId) {
 	a := h.requireUser(w, r)
-	if a == nil {
+	if a == nil || !h.requireRecentSignIn(w, r, a) {
 		return
 	}
 	if _, err := h.acc.ResetSecondStep(r.Context(), a.User.ID, userID, clientOf(r)); err != nil {

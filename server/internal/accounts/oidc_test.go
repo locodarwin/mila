@@ -75,7 +75,7 @@ func turnOn(t *testing.T, f *fixture, p *oidctest.Provider, admin accounts.Signe
 	if err != nil || done.Trial == nil {
 		t.Fatalf("try = %+v, %v", done, err)
 	}
-	if _, err := f.svc.SaveOrgSignIn(ctx, admin.User.ID, in, accounts.Client{}); err != nil {
+	if _, err := f.svc.SaveOrgSignIn(ctx, admin.User.ID, "", in, accounts.Client{}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -243,7 +243,7 @@ func TestOrgTryAndSave(t *testing.T) {
 		// Only admins.
 		_, _, err := f.svc.TryOrgSignIn(ctx, dana.User.ID, in)
 		wantKind(t, err, accounts.Forbidden)
-		_, err = f.svc.SaveOrgSignIn(ctx, dana.User.ID, in, accounts.Client{})
+		_, err = f.svc.SaveOrgSignIn(ctx, dana.User.ID, "", in, accounts.Client{})
 		wantKind(t, err, accounts.Forbidden)
 		_, err = f.svc.OrgSignInSettings(ctx, dana.User.ID)
 		wantKind(t, err, accounts.Forbidden)
@@ -251,7 +251,7 @@ func TestOrgTryAndSave(t *testing.T) {
 		wantKind(t, err, accounts.Forbidden)
 
 		// Saving needs a try first.
-		_, err = f.svc.SaveOrgSignIn(ctx, owner.User.ID, in, accounts.Client{})
+		_, err = f.svc.SaveOrgSignIn(ctx, owner.User.ID, "", in, accounts.Client{})
 		wantCode(t, err, "try_first")
 
 		// Settings that can't work say why at once.
@@ -313,9 +313,9 @@ func TestOrgTryAndSave(t *testing.T) {
 		// A try of other settings doesn't count for these.
 		other := in
 		other.ClientID = "another"
-		_, err = f.svc.SaveOrgSignIn(ctx, owner.User.ID, other, accounts.Client{UserAgent: "admin's"})
+		_, err = f.svc.SaveOrgSignIn(ctx, owner.User.ID, "", other, accounts.Client{UserAgent: "admin's"})
 		wantCode(t, err, "try_first")
-		saved, err := f.svc.SaveOrgSignIn(ctx, owner.User.ID, in, accounts.Client{UserAgent: "admin's"})
+		saved, err := f.svc.SaveOrgSignIn(ctx, owner.User.ID, "", in, accounts.Client{UserAgent: "admin's"})
 		if err != nil || !saved.On || saved.Domain != "acme.test, eu.acme.test" || !saved.SecretSaved || saved.Secret != "" {
 			t.Fatalf("saved = %+v, %v", saved, err)
 		}
@@ -335,13 +335,13 @@ func TestOrgTryAndSave(t *testing.T) {
 		// While on, the button's words change without a try, the secret left
 		// empty keeping the one saved.
 		in.Button, in.Secret = "Sign in with Acme SSO", ""
-		if saved, err := f.svc.SaveOrgSignIn(ctx, owner.User.ID, in, accounts.Client{}); err != nil || saved.Button != "Sign in with Acme SSO" {
+		if saved, err := f.svc.SaveOrgSignIn(ctx, owner.User.ID, "", in, accounts.Client{}); err != nil || saved.Button != "Sign in with Acme SSO" {
 			t.Fatalf("button change = %+v, %v", saved, err)
 		}
 
 		// The admin's own domain: a try as someone else isn't enough.
 		in.Domain = "acme.test, example.com"
-		_, err = f.svc.SaveOrgSignIn(ctx, owner.User.ID, in, accounts.Client{})
+		_, err = f.svc.SaveOrgSignIn(ctx, owner.User.ID, "", in, accounts.Client{})
 		wantCode(t, err, "try_first")
 		p.Set(func(p *oidctest.Provider) { p.Email = "shawn@example.com" })
 		turnOn(t, f, p, *owner, in)
@@ -411,7 +411,7 @@ func TestOrgSignInEntraVerifiedDomain(t *testing.T) {
 		ctx := context.Background()
 		f, p := orgFixture(t, d)
 		owner := f.setup(t)
-		in := orgSettings(p, "")
+		in := orgSettings(p, "example.com")
 		in.Provider, in.Button = "entra", ""
 		// Entra ID sends no email_verified; xms_edov says it owns the domain.
 		p.Set(func(p *oidctest.Provider) { p.Email, p.Verified = "shawn@example.com", nil })

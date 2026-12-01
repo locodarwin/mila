@@ -253,14 +253,18 @@ func TestSecondStepRequired(t *testing.T) {
 		_, err = f.svc.SetSecondStepRule(ctx, owner.ID, accounts.SecondStepRule{Who: accounts.RequireEveryone, Days: 0}, accounts.Client{})
 		wantKind(t, err, accounts.Invalid)
 
-		sent := f.mail.count()
+		const dueSubject = "Set up a second step"
 		if _, err := f.svc.SetSecondStepRule(ctx, owner.ID, accounts.SecondStepRule{Who: accounts.RequireAdmins, Days: 14}, accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		// The admin is told (in the background).
-		waitFor(t, func() bool { return f.mail.count() == sent+1 })
-		if m := f.mail.last(); m.To != "shawn@example.com" || !strings.Contains(m.Text, "Settings, Security") {
-			t.Errorf("email = %+v", m)
+		waitFor(t, func() bool { return f.mail.countTo("", dueSubject) == 1 })
+		if text := f.mail.sentTo("shawn@example.com", dueSubject); !strings.Contains(text, "Settings, Security") {
+			t.Errorf("email = %q", text)
+		}
+		// Every admin hears of the change itself.
+		if text := f.mail.sentTo("shawn@example.com", "Who must use a second step for Mila changed"); !strings.Contains(text, "from nobody to admins, 14 days") {
+			t.Errorf("admins' email = %q", text)
 		}
 
 		// Dana isn't asked; the admin is reminded, and signs in.
@@ -273,13 +277,12 @@ func TestSecondStepRequired(t *testing.T) {
 		}
 
 		// Widening the rule tells Dana, and not the admin again.
-		sent = f.mail.count()
 		if _, err := f.svc.SetSecondStepRule(ctx, owner.ID, accounts.SecondStepRule{Who: accounts.RequireEveryone, Days: 14}, accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
-		waitFor(t, func() bool { return f.mail.count() == sent+1 })
-		if f.mail.last().To != "dana@example.com" {
-			t.Errorf("told %s", f.mail.last().To)
+		waitFor(t, func() bool { return f.mail.countTo("", dueSubject) == 2 })
+		if f.mail.countTo("dana@example.com", dueSubject) != 1 {
+			t.Errorf("Dana wasn't told")
 		}
 		people, err := f.svc.SecondStepPeople(ctx, owner.ID)
 		if err != nil || len(people) != 2 || people[0].DueAt == nil || !people[0].Required {
@@ -300,7 +303,7 @@ func TestSecondStepRequired(t *testing.T) {
 		wantKind(t, err, accounts.Conflict)
 
 		// The way back: a reset from the server's command line gives the days again.
-		if _, err := f.svc.ResetSecondStepByEmail(ctx, "Dana@Example.com"); err != nil {
+		if _, _, err := f.svc.ResetSecondStepByEmail(ctx, "Dana@Example.com", false); err != nil {
 			t.Fatal(err)
 		}
 		if in, err := linkFor(t, f, "dana@example.com"); err != nil || in.Due == nil {
@@ -411,6 +414,20 @@ func (o *outbox) sentTo(to, subject string) string {
 		}
 	}
 	return ""
+}
+
+// countTo is how many emails went to an address ("" for any) whose subject
+// has the words.
+func (o *outbox) countTo(to, subject string) int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	n := 0
+	for _, m := range o.sent {
+		if (to == "" || m.To == to) && strings.Contains(m.Subject, subject) {
+			n++
+		}
+	}
+	return n
 }
 
 func quietLog() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }

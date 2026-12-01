@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/locodarwin/mila/server/internal/authz"
 	mailer "github.com/locodarwin/mila/server/internal/mail"
@@ -478,7 +477,7 @@ func (s *Service) AcceptInvite(ctx context.Context, token string, current *store
 		}
 		switch {
 		case current != nil:
-			if role := authz.Role(inv.Role); role != authz.Member && role != authz.Guest && !strings.EqualFold(current.Email, inv.Email) {
+			if role := authz.Role(inv.Role); role != authz.Member && role != authz.Guest && lowerASCII(current.Email) != lowerASCII(inv.Email) {
 				return fail(Forbidden, "This invitation is for %s, to help run %s. Sign in as %s to accept it, or ask for one to your own address.", inv.Email, inv.WorkspaceName, inv.Email)
 			}
 			user = *current
@@ -525,8 +524,16 @@ func (s *Service) AcceptInvite(ctx context.Context, token string, current *store
 	s.events.AccessChanged(workspaceID, user.ID)
 	s.notices.InviteAccepted(ctx, workspaceID, inviterID, user.ID)
 	// An existing user who is not signed in proves themselves the usual
-	// way; only a brand-new account is signed in by the invite itself.
+	// way; only a brand-new account is signed in by the invite itself, and
+	// not one at the organization's domains, which signs in with it alone.
 	if current == nil && created {
+		button, must, err := s.orgMustUse(ctx, user.Email)
+		if err != nil {
+			return nil, workspaceID, err
+		}
+		if must {
+			return &SignedIn{User: user, OrgButton: button}, workspaceID, nil
+		}
 		in, err := s.startSession(ctx, user, c, MethodInvite)
 		return in, workspaceID, err
 	}

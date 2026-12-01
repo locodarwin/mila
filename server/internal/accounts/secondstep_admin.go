@@ -38,18 +38,20 @@ func (s *Service) SetSecondStepRule(ctx context.Context, adminID string, rule Se
 	}
 	var told []store.User
 	var actor store.User
+	var was SecondStepRule
+	changed := false
 	err := s.st.InTx(ctx, func(q store.Queries) error {
 		var err error
 		if actor, err = s.admin(ctx, q, adminID, authz.ManageSecondSteps); err != nil {
 			return err
 		}
-		was, err := s.secondStepRule(ctx, q)
-		if err != nil {
+		if was, err = s.secondStepRule(ctx, q); err != nil {
 			return err
 		}
 		if was.same(rule) {
 			return nil
 		}
+		changed = true
 		rule.orgDomains = was.orgDomains
 		now := store.Now()
 		raw, _ := json.Marshal(rule)
@@ -89,6 +91,10 @@ func (s *Service) SetSecondStepRule(ctx context.Context, adminID string, rule Se
 	})
 	if err != nil {
 		return SecondStepRule{}, err
+	}
+	if changed {
+		s.tellAdmins(ctx, "Who must use a second step for Mila changed",
+			actor.Name+", an admin of Mila, changed who must use a second step after the email link, from "+was.String()+" to "+rule.String()+".")
 	}
 	if len(told) > 0 {
 		// Each sends on its own, after the answer: a Mila of many people
@@ -179,17 +185,18 @@ func (s *Service) SecondStepPeople(ctx context.Context, adminID string) ([]Secon
 	for _, u := range users {
 		p := SecondStepPerson{User: u, Kinds: kinds[u.ID], RecoveryLeft: codes[u.ID], Required: rule.appliesTo(u),
 			Organization: atDomain(u.Email, rule.orgDomains)}
-		keys, err := s.st.ListPasskeys(ctx, u.ID)
+		h, err := heldBy(ctx, s.st, u.ID)
 		if err != nil {
 			return nil, err
 		}
-		if len(keys) > 0 {
+		if len(h.passkeys) > 0 {
 			p.Kinds = append(p.Kinds, StepPasskey)
 		}
 		if p.Kinds == nil {
 			p.Kinds = []string{}
 		}
-		if t, ok := since[u.ID]; ok && p.Required && len(p.Kinds) == 0 {
+		// Passkeys from before a reset don't meet the rule: their days run.
+		if t, ok := since[u.ID]; ok && p.Required && !h.meets() {
 			due := t.Add(time.Duration(rule.Days) * 24 * time.Hour)
 			p.DueAt = &due
 			p.PastDue = !now.Before(due)
@@ -202,8 +209,9 @@ func (s *Service) SecondStepPeople(ctx context.Context, adminID string) ([]Secon
 // ResetSecondStep removes someone's authenticator apps, security keys and
 // recovery codes, as an admin, for a lost phone: they sign in by email link
 // and set one up again, with their days to do it begun again if this Mila
-// requires one. It goes in both people's security logs, and they are
-// emailed. Their passkeys stay.
+// requires one. Their passkeys stay, and still sign in on their own, but
+// until they set up a new second step or add a passkey, an email link asks
+// for none. It goes in both people's security logs, and they are emailed.
 func (s *Service) ResetSecondStep(ctx context.Context, adminID, targetID string, c Client) (store.User, error) {
 	var target store.User
 	var actor store.User
@@ -215,7 +223,7 @@ func (s *Service) ResetSecondStep(ctx context.Context, adminID, targetID string,
 		if target, err = liveUser(ctx, q, targetID); err != nil {
 			return err
 		}
-		if err := s.resetSecondStep(ctx, q, target, MethodAdmin, actor.Name, c); err != nil {
+		if _, err := s.resetSecondStep(ctx, q, target, MethodAdmin, actor.Name, c, false); err != nil {
 			return err
 		}
 		_, err = record(ctx, q, adminID, EventResetSecondStepOf, MethodAdmin, target.Name+" ("+target.Email+")", c, false, store.Now())
@@ -224,32 +232,41 @@ func (s *Service) ResetSecondStep(ctx context.Context, adminID, targetID string,
 	if err != nil {
 		return target, err
 	}
-	s.tellReset(ctx, target, actor.Name+", an admin of Mila,")
+	s.tellReset(ctx, target, actor.Name+", an admin of Mila,", -1)
 	return target, nil
 }
 
 // ResetSecondStepByEmail is ResetSecondStep from the server's command line
 // (`mila user reset-second-step`): the way back in for anyone, admins
-// included, who lost their second step and their recovery codes.
-func (s *Service) ResetSecondStepByEmail(ctx context.Context, rawEmail string) (store.User, error) {
+// included, who lost their second step and their recovery codes. With
+// removePasskeys their passkeys go too, for a lost device that holds one.
+// It says how many passkeys they have, or how many were removed.
+func (s *Service) ResetSecondStepByEmail(ctx context.Context, rawEmail string, removePasskeys bool) (store.User, int, error) {
 	email, err := normalizeEmail(rawEmail)
 	if err != nil {
-		return store.User{}, err
+		return store.User{}, 0, err
 	}
 	u, err := s.st.GetUserByEmail(ctx, email)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && u.DeletedAt.Valid {
-		return u, fail(NotFound, "No user has the email %s.", email)
+		return u, 0, fail(NotFound, "No user has the email %s.", email)
 	}
 	if err != nil {
-		return u, err
+		return u, 0, err
 	}
+	keys := 0
 	if err := s.st.InTx(ctx, func(q store.Queries) error {
-		return s.resetSecondStep(ctx, q, u, MethodCommand, "", Client{})
+		var err error
+		keys, err = s.resetSecondStep(ctx, q, u, MethodCommand, "", Client{}, removePasskeys)
+		return err
 	}); err != nil {
-		return u, err
+		return u, 0, err
 	}
-	s.tellReset(ctx, u, "Someone at the server Mila runs on")
-	return u, nil
+	removed := -1
+	if removePasskeys {
+		removed = keys
+	}
+	s.tellReset(ctx, u, "Someone at the server Mila runs on", removed)
+	return u, keys, nil
 }
 
 func liveUser(ctx context.Context, q store.Queries, id string) (store.User, error) {
@@ -262,37 +279,91 @@ func liveUser(ctx context.Context, q store.Queries, id string) (store.User, erro
 
 // resetSecondStep takes away a person's second step and recovery codes, and
 // any stage between an email link and a second step they are at, noting
-// each in their log; their days to set one up begin again.
-func (s *Service) resetSecondStep(ctx context.Context, q store.Queries, target store.User, method, by string, c Client) error {
+// each in their log, and notes the time: until they set up a new second
+// step or add a passkey, an email link asks for none, so passkeys from
+// before (perhaps on the lost phone) can't hold them at the step. Their
+// days to set one up begin again. With removePasskeys their passkeys go
+// too. It says how many passkeys they have, or had.
+func (s *Service) resetSecondStep(ctx context.Context, q store.Queries, target store.User, method, by string, c Client, removePasskeys bool) (int, error) {
 	steps, err := q.ListSecondSteps(ctx, target.ID)
 	if err != nil {
-		return err
+		return 0, err
 	}
-	for _, del := range []func(context.Context, string) error{q.DeleteUserSecondSteps, q.DeleteUserRecoveryCodes, q.DeleteUserSignInSteps} {
+	keys, err := q.ListPasskeys(ctx, target.ID)
+	if err != nil {
+		return 0, err
+	}
+	dels := []func(context.Context, string) error{q.DeleteUserSecondSteps, q.DeleteUserRecoveryCodes, q.DeleteUserSignInSteps}
+	if removePasskeys {
+		dels = append(dels, q.DeleteUserPasskeys)
+	}
+	for _, del := range dels {
 		if err := del(ctx, target.ID); err != nil {
-			return err
+			return 0, err
 		}
 	}
 	now := store.Now()
 	if err := q.RestartSecondStepDue(ctx, sqlitedb.RestartSecondStepDueParams{UserID: target.ID, Since: now}); err != nil {
-		return err
+		return 0, err
+	}
+	if err := q.SetSecondStepReset(ctx, sqlitedb.SetSecondStepResetParams{UserID: target.ID, ResetAt: now}); err != nil {
+		return 0, err
 	}
 	for _, st := range steps {
 		if _, err := record(ctx, q, target.ID, removedEvent(st.Kind), method, st.Name, c, false, now); err != nil {
-			return err
+			return 0, err
+		}
+	}
+	if removePasskeys {
+		for _, k := range keys {
+			if _, err := record(ctx, q, target.ID, EventPasskeyRemoved, method, k.Name, c, false, now); err != nil {
+				return 0, err
+			}
 		}
 	}
 	_, err = record(ctx, q, target.ID, EventSecondStepReset, method, by, c, false, now)
-	return err
+	return len(keys), err
 }
 
-func (s *Service) tellReset(ctx context.Context, u store.User, who string) {
+// tellReset emails someone that their second step was reset; removed is
+// how many passkeys went with it, or -1 when they were kept.
+func (s *Service) tellReset(ctx context.Context, u store.User, who string, removed int) {
+	passkeys := " Your passkeys still sign you in on their own."
+	switch {
+	case removed == 1:
+		passkeys = " Your passkey was removed too, so it no longer signs you in."
+	case removed > 1:
+		passkeys = " Your passkeys were removed too, so they no longer sign you in."
+	case removed == 0:
+		passkeys = ""
+	}
 	s.tell(ctx, mailer.Message{
 		To:      u.Email,
 		Subject: "Your second step for Mila was reset",
-		Text: "Hi " + u.Name + ",\n\n" + who + " reset your second step: your authenticator apps, security keys and recovery codes no longer sign you in, and an email link alone does until you set one up again. Your passkeys still work.\n\n" +
+		Text: "Hi " + u.Name + ",\n\n" + who + " reset your second step: your authenticator apps, security keys and recovery codes no longer sign you in. Until you set up a new second step or add a passkey, an email link signs you in without one." + passkeys + "\n\n" +
 			"Set a second step up again in Settings, Security:\n\n" + s.cfg.BaseURL + "/settings/security\n\nIf you did not ask for this, tell an admin of your Mila.\n",
 	})
+}
+
+// tellAdmins emails every admin of this Mila about a change to how people
+// sign in; it is in the acting admin's security log already.
+func (s *Service) tellAdmins(ctx context.Context, subject, what string) {
+	users, err := s.st.ListLiveUsers(ctx)
+	if err != nil {
+		s.log.Warn("telling the admins", "subject", subject, "err", err)
+		return
+	}
+	for _, u := range users {
+		if !u.IsInstanceAdmin {
+			continue
+		}
+		s.tell(ctx, mailer.Message{
+			To:      u.Email,
+			Subject: subject,
+			Text: "Hi " + u.Name + ",\n\n" + what + "\n\nSee it in Settings, Admin, Sign-in:\n\n" + s.cfg.BaseURL + "/settings/admin/sign-in\n\n" +
+				"You are told as an admin of this Mila. If nobody meant to change it, look at the admins' security logs.\n",
+		})
+	}
 }
 
 // RemindSecondStep emails someone who has no second step to set one up,
@@ -355,5 +426,6 @@ func secondStepGone(ctx context.Context, q store.Queries, s *Service, target sto
 	if len(steps) == 0 && len(codes) == 0 {
 		return 0, q.DeleteUserSignInSteps(ctx, target.ID)
 	}
-	return len(steps), s.resetSecondStep(ctx, q, target, MethodAdmin, by, c)
+	_, err = s.resetSecondStep(ctx, q, target, MethodAdmin, by, c, false)
+	return len(steps), err
 }

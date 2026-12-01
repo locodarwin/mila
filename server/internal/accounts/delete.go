@@ -178,7 +178,7 @@ func (s *Service) DeleteAccount(ctx context.Context, userID, typedEmail string) 
 			q.DeleteUserDueNotices, q.DeleteUserIcalTokens, q.DeleteUserApiTokens, q.DeleteUserOAuthCodes, q.DeleteUserDesktopCodes, q.DeleteUserInboundAddresses, q.DeleteUserInboundMail, q.DeleteUserPushSubscriptions, q.DeleteUserExports,
 			q.DeleteUserImports, q.DeleteUserCopies, q.DeleteUserPasskeys, q.DeleteUserSessions, q.DeleteUserSecurityEvents,
 			q.DeleteUserKnownDevices, q.DeleteUserThemes, q.DeleteUserEmailChanges,
-			q.DeleteUserSecondSteps, q.DeleteUserRecoveryCodes, q.DeleteUserSignInSteps, q.DeleteUserSecondStepDue,
+			q.DeleteUserSecondSteps, q.DeleteUserRecoveryCodes, q.DeleteUserSignInSteps, q.DeleteUserSecondStepDue, q.DeleteUserSecondStepReset, q.DeleteUserSecondStepFailures,
 		} {
 			if err := del(ctx, userID); err != nil {
 				return err

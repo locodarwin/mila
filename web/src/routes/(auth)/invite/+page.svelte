@@ -14,6 +14,8 @@
 	let error = $state('');
 	let busy = $state(false);
 	let joinedNeedsSignIn = $state(false);
+	/** The organization's button, when the new account signs in with it only. */
+	let orgButton = $state('');
 	// Joining replaces the form; focus moves to what replaced it.
 	const focusNow = (el: HTMLElement) => el.focus();
 
@@ -49,7 +51,10 @@
 			);
 			session.select(result.workspaceId);
 			if (result.signedIn) await goto(resolve('/(app)'), { replaceState: true });
-			else joinedNeedsSignIn = true;
+			else {
+				orgButton = result.organizationButton ?? '';
+				joinedNeedsSignIn = true;
+			}
 		} catch (err) {
 			error = messageOf(err);
 		} finally {
@@ -99,10 +104,18 @@
 {#if joinedNeedsSignIn}
 	<div class="stack">
 		<h1 tabindex="-1" {@attach focusNow}>You're in</h1>
-		<p class="lead">
-			You joined {preview?.workspaceName}. Sign in as {preview?.email} to get started.
-		</p>
-		<a class="link" href={resolve('/(auth)/login')}>Sign in</a>
+		{#if orgButton}
+			<p class="lead">
+				You joined {preview?.workspaceName}. Addresses at your organization sign in with it: choose
+				{orgButton} on the sign-in page to get started.
+			</p>
+			<a class="link" href={resolve('/(auth)/login')}>{orgButton}</a>
+		{:else}
+			<p class="lead">
+				You joined {preview?.workspaceName}. Sign in as {preview?.email} to get started.
+			</p>
+			<a class="link" href={resolve('/(auth)/login')}>Sign in</a>
+		{/if}
 	</div>
 {:else if preview}
 	<h1>Join {preview.workspaceName}</h1>

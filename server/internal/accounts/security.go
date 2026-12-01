@@ -151,7 +151,7 @@ func (s *Service) startSessionWith(ctx context.Context, user store.User, c Clien
 	err := s.st.InTx(ctx, func(q store.Queries) error {
 		err := q.CreateSession(ctx, sqlitedb.CreateSessionParams{
 			ID: newID(), TokenHash: hash, UserID: user.ID, UserAgent: clip(c.UserAgent, 300), Ip: clip(c.IP, 64),
-			Now: now, ExpiresAt: now.Add(SessionLifetime), Method: method,
+			Now: now, ExpiresAt: now.Add(min(SessionLifetime, sessionMaxAge(method))), Method: method,
 		})
 		if err != nil {
 			return err

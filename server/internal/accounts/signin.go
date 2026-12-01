@@ -42,6 +42,9 @@ type SignedIn struct {
 	// DeviceToken is the browser's device cookie: the one it sent, or a
 	// new one when it had none.
 	DeviceToken string
+	// OrgButton is set, with no session, when an invitation made someone's
+	// account at the organization's domains: they sign in with its button.
+	OrgButton string
 }
 
 // CompleteSetup creates the first user as instance admin, with a personal
@@ -118,7 +121,7 @@ func (s *Service) RequestMagicLink(ctx context.Context, rawEmail string) error {
 	if button, must, err := s.orgMustUse(ctx, email); err != nil {
 		return err
 	} else if must {
-		return useOrgError(email, button)
+		return useOrgError(email, button, "by email link")
 	}
 	user, err := s.st.GetUserByEmail(ctx, email)
 	if errors.Is(err, sql.ErrNoRows) {

@@ -35,6 +35,7 @@ type Querier interface {
 	// Clears those up to and including a cursor (the newest the user has seen),
 	// so one that arrived meanwhile stays.
 	ClearNotificationsThrough(ctx context.Context, arg ClearNotificationsThroughParams) error
+	ClearSecondStepFailuresInARow(ctx context.Context, userID string) error
 	// The last change number logged before the cutoff.
 	CompactionFloor(ctx context.Context, arg CompactionFloorParams) (int64, error)
 	CountApiTokens(ctx context.Context, userID string) (int64, error)
@@ -165,6 +166,8 @@ type Querier interface {
 	DeleteUserPushSubscriptions(ctx context.Context, userID string) error
 	DeleteUserRecoveryCodes(ctx context.Context, userID string) error
 	DeleteUserSecondStepDue(ctx context.Context, userID string) error
+	DeleteUserSecondStepFailures(ctx context.Context, userID string) error
+	DeleteUserSecondStepReset(ctx context.Context, userID string) error
 	DeleteUserSecondSteps(ctx context.Context, userID string) error
 	DeleteUserSecurityEvents(ctx context.Context, userID string) error
 	DeleteUserSessions(ctx context.Context, userID string) error
@@ -183,6 +186,9 @@ type Querier interface {
 	FailCopy(ctx context.Context, arg FailCopyParams) error
 	FailExport(ctx context.Context, arg FailExportParams) error
 	FailImport(ctx context.Context, arg FailImportParams) error
+	// FailSecondStep counts a code refused at the second step: a new day's
+	// window begins when the last began before window_start.
+	FailSecondStep(ctx context.Context, arg FailSecondStepParams) (SecondStepFailure, error)
 	FinishCopy(ctx context.Context, arg FinishCopyParams) error
 	FinishExport(ctx context.Context, arg FinishExportParams) error
 	FinishImport(ctx context.Context, arg FinishImportParams) error
@@ -221,6 +227,8 @@ type Querier interface {
 	GetPendingInvite(ctx context.Context, arg GetPendingInviteParams) (GetPendingInviteRow, error)
 	GetSecondStepByCredentialID(ctx context.Context, credentialID []byte) (SecondStep, error)
 	GetSecondStepDue(ctx context.Context, userID string) (SecondStepDue, error)
+	GetSecondStepFailures(ctx context.Context, userID string) (SecondStepFailure, error)
+	GetSecondStepReset(ctx context.Context, userID string) (time.Time, error)
 	GetSignInStep(ctx context.Context, arg GetSignInStepParams) (SignInStep, error)
 	GetUser(ctx context.Context, id string) (User, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
@@ -467,6 +475,9 @@ type Querier interface {
 	RevokeUserIcalTokens(ctx context.Context, arg RevokeUserIcalTokensParams) error
 	// Signs a user out everywhere, returning the sessions that ended.
 	RevokeUserSessions(ctx context.Context, arg RevokeUserSessionsParams) ([]string, error)
+	// Ends a user's sessions made any way but method, except the one keep
+	// names, returning the sessions that ended.
+	RevokeUserSessionsByOthers(ctx context.Context, arg RevokeUserSessionsByOthersParams) ([]string, error)
 	SetInboundAddressToken(ctx context.Context, arg SetInboundAddressTokenParams) error
 	SetInstanceAdmin(ctx context.Context, arg SetInstanceAdminParams) error
 	SetMemberResetSeq(ctx context.Context, arg SetMemberResetSeqParams) error
@@ -474,6 +485,7 @@ type Querier interface {
 	SetNotificationPushed(ctx context.Context, arg SetNotificationPushedParams) error
 	SetOAuthCodeToken(ctx context.Context, arg SetOAuthCodeTokenParams) error
 	SetPushSubscriptionWarned(ctx context.Context, arg SetPushSubscriptionWarnedParams) error
+	SetSecondStepReset(ctx context.Context, arg SetSecondStepResetParams) error
 	// Null removes the picture.
 	SetUserAvatar(ctx context.Context, arg SetUserAvatarParams) error
 	SetWebhookDeliveryResult(ctx context.Context, arg SetWebhookDeliveryResultParams) error
@@ -485,6 +497,7 @@ type Querier interface {
 	StartExport(ctx context.Context, id string) error
 	StartImport(ctx context.Context, arg StartImportParams) error
 	StartSecondStepDue(ctx context.Context, arg StartSecondStepDueParams) error
+	StartSecondStepFailures(ctx context.Context, arg StartSecondStepFailuresParams) error
 	// How much an address has taken in lately, for its daily limit.
 	SumInboundBytesSince(ctx context.Context, arg SumInboundBytesSinceParams) (int64, error)
 	// TakeAppStep notes the 30-second step a code was taken for, and says

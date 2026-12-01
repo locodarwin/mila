@@ -269,25 +269,39 @@ Someone who lost their second step (the phone with their authenticator app, and 
 
 ```sh
 docker compose exec mila mila user reset-second-step you@example.com
+docker compose exec mila mila user reset-second-step you@example.com --remove-passkeys
 ```
 
-That takes away their authenticator apps, security keys and recovery codes, so an email link alone signs them in until they set one up again; their passkeys stay. It works with Mila running, goes in their security log, and emails them. If this Mila requires a second step, their days to set one up begin again.
+That takes away their authenticator apps, security keys and recovery codes. Until they set up a new second step or add a passkey, an email link alone signs them in, even where a passkey stood for the second step. Their passkeys stay and still sign in on their own; add `--remove-passkeys` when the lost device held one, and those go too. It works with Mila running, goes in their security log, and emails them. If this Mila requires a second step, their days to set one up begin again from the reset.
 
 ## Signing in with your organization
 
-Mila can let people sign in with your organization's OpenID Connect provider: Okta, Microsoft Entra ID, Google Workspace, Authentik or any other. An admin sets it up in Settings, Admin, Sign-in, with nothing to add to `.env`. It signs in people who are on this Mila already, matched by the verified email address the provider gives; anyone else is told to ask for an invitation. Addresses at the organization's domains (an Admin setting beside the issuer) must sign in this way, so turning someone off at the provider ends their access to Mila. Everyone else keeps the email link. A sign-in this way never asks for Mila's second step: the provider's own sign-in policy stands for it.
+Mila can let people sign in with your organization's OpenID Connect provider: Okta, Microsoft Entra ID, Google Workspace, Authentik or any other. An admin sets it up in Settings, Admin, Sign-in, with nothing to add to `.env`. A sign-in this way never asks for Mila's second step: the provider's own sign-in policy stands for it.
+
+Who can sign in: existing people at these domains. The organization's domains (at least one, an Admin setting beside the issuer) say who it is for. Someone on this Mila with an address there signs in with the button, matched by the verified email address the provider gives; someone there who isn't on this Mila yet is told to ask for an invitation; any other address is refused and told to use the email link. While it is on, for addresses at its domains:
+
+- the email link and passkeys are refused, with a message pointing to the button;
+- an invitation makes the account and then sends the person to the button;
+- an address can't be changed into or out of the domains in the app, by the person or an admin;
+- when it is turned on, or its domains change, the sessions they had from an email link or a passkey end, and they sign in with the button next time;
+- a session from the button lasts at most 7 days from that sign-in, however it is used, so someone turned off at the provider loses Mila within a week;
+- their API tokens keep working, since agents use them: when someone leaves, remove their tokens in Mila, or remove them from Mila.
+
+Everyone else (guests, people with an address elsewhere) keeps the email link and passkeys. Trying and saving the settings, the second step rule, and resetting someone's second step need a sign-in from the last 10 minutes; turning it off doesn't. Every admin is emailed when it is turned on or off, when its issuer, client ID or domains change, and when the second step rule changes.
 
 Mila reaches the provider over HTTPS from the server, for its discovery document, its keys and to finish each sign-in; the provider never needs to reach Mila. Each sign-in is the authorization code flow with PKCE, a state and a nonce, and Mila checks the ID token's issuer, audience, expiry and signature against the provider's published keys.
 
 1. At the provider, make a web app (a confidential client) that signs in with OpenID Connect, with the authorization code grant. Give it Mila's sign-in address as its redirect address: `https://mila.example.com/auth/oidc/callback`, which Settings, Admin, Sign-in shows with a Copy button. Ask for the scopes `openid`, `email` and `profile`, and let the people who will use Mila use the app.
 2. In Settings, Admin, Sign-in, choose the provider and enter the issuer, the client ID and the client secret. Change the button's words if you like, and under Email addresses at, enter your organization's domains, separated by commas.
-3. Choose Try signing in. A new tab runs the whole sign-in without saving and says whom the provider signed in. Then choose Save, which asks for a try of those settings that worked within the hour, and if your own address is at one of the domains, a try as yourself.
+3. Choose Try signing in. A new tab runs the whole sign-in without saving and says whom the provider signed in. Then choose Save, which asks for a try of those settings (provider, issuer, client ID, secret and domains) that worked within the hour, and if your own address is at one of the domains, a try as yourself.
+
+Mila sends the client secret only to a token endpoint on the issuer's host or over HTTPS. A saved secret is kept for the issuer and client ID it was saved with: change either and type the secret again.
 
 | Provider | Issuer | What to know |
 | --- | --- | --- |
 | Okta | `https://<your-org>.okta.com` (or a custom authorization server's, such as `https://<your-org>.okta.com/oauth2/default`) | Applications, Create App Integration, OIDC, Web Application. Put the sign-in address under Sign-in redirect URIs, and assign the app to the people or groups who use Mila. Okta's own sign-in policy (its multifactor rules) decides what people go through. |
 | Microsoft Entra ID | `https://login.microsoftonline.com/<tenant ID>/v2.0` | App registrations, New registration, a Web redirect URI. Make a client secret under Certificates and secrets. Entra ID sends no `email_verified`: under Token configuration, add the optional claims `email` and `xms_edov` to the ID token, or Mila won't trust the address. |
-| Google Workspace | `https://accounts.google.com` | In Google Cloud, APIs and Services, Credentials, make an OAuth client ID of type Web application with the sign-in address as an authorized redirect URI, and make the consent screen Internal so only your Workspace's accounts can use it. |
+| Google Workspace | `https://accounts.google.com` | In Google Cloud, APIs and Services, Credentials, make an OAuth client ID of type Web application with the sign-in address as an authorized redirect URI, and make the consent screen Internal so only your Workspace's accounts can use it. Mila also wants the ID token's `hd` (the Workspace's domain) to be one of the domains entered. |
 | Authentik | The provider's OpenID Configuration Issuer, such as `https://authentik.example.com/application/o/mila/` (with its slash) | Make an OAuth2/OpenID Provider, Confidential, with the sign-in address as a redirect URI, and an application for it. If Mila says an address isn't verified, make the `email` scope mapping say `email_verified` is true for the addresses you trust. |
 
 Mila keeps the client secret in its database sealed with `secret.key` in the data directory, as it does a Microsoft mailbox's sign-in, and never shows it again. Restored on another server without that key, the settings stay, the sign-in stops, and Settings, Admin, Sign-in asks for the secret again.

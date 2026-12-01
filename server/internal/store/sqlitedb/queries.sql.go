@@ -267,6 +267,15 @@ func (q *Queries) ClearNotificationsThrough(ctx context.Context, arg ClearNotifi
 	return err
 }
 
+const clearSecondStepFailuresInARow = `-- name: ClearSecondStepFailuresInARow :exec
+UPDATE second_step_failures SET in_a_row = 0 WHERE user_id = ?1
+`
+
+func (q *Queries) ClearSecondStepFailuresInARow(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, clearSecondStepFailuresInARow, userID)
+	return err
+}
+
 const compactionFloor = `-- name: CompactionFloor :one
 SELECT CAST(COALESCE(MAX(seq), 0) AS BIGINT) FROM change_log
 WHERE workspace_id = ?1 AND created_at < ?2
@@ -1670,6 +1679,24 @@ func (q *Queries) DeleteUserSecondStepDue(ctx context.Context, userID string) er
 	return err
 }
 
+const deleteUserSecondStepFailures = `-- name: DeleteUserSecondStepFailures :exec
+DELETE FROM second_step_failures WHERE user_id = ?1
+`
+
+func (q *Queries) DeleteUserSecondStepFailures(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deleteUserSecondStepFailures, userID)
+	return err
+}
+
+const deleteUserSecondStepReset = `-- name: DeleteUserSecondStepReset :exec
+DELETE FROM second_step_resets WHERE user_id = ?1
+`
+
+func (q *Queries) DeleteUserSecondStepReset(ctx context.Context, userID string) error {
+	_, err := q.db.ExecContext(ctx, deleteUserSecondStepReset, userID)
+	return err
+}
+
 const deleteUserSecondSteps = `-- name: DeleteUserSecondSteps :exec
 DELETE FROM second_steps WHERE user_id = ?1
 `
@@ -1871,6 +1898,35 @@ func (q *Queries) FailImport(ctx context.Context, arg FailImportParams) error {
 		arg.ID,
 	)
 	return err
+}
+
+const failSecondStep = `-- name: FailSecondStep :one
+UPDATE second_step_failures SET
+    failed = CASE WHEN since < ?1 THEN 1 ELSE failed + 1 END,
+    since = CASE WHEN since < ?1 THEN ?2 ELSE since END,
+    in_a_row = in_a_row + 1
+WHERE user_id = ?3
+RETURNING user_id, since, failed, in_a_row
+`
+
+type FailSecondStepParams struct {
+	WindowStart time.Time
+	Now         time.Time
+	UserID      string
+}
+
+// FailSecondStep counts a code refused at the second step: a new day's
+// window begins when the last began before window_start.
+func (q *Queries) FailSecondStep(ctx context.Context, arg FailSecondStepParams) (SecondStepFailure, error) {
+	row := q.db.QueryRowContext(ctx, failSecondStep, arg.WindowStart, arg.Now, arg.UserID)
+	var i SecondStepFailure
+	err := row.Scan(
+		&i.UserID,
+		&i.Since,
+		&i.Failed,
+		&i.InARow,
+	)
+	return i, err
 }
 
 const finishCopy = `-- name: FinishCopy :exec
@@ -2499,6 +2555,33 @@ func (q *Queries) GetSecondStepDue(ctx context.Context, userID string) (SecondSt
 	var i SecondStepDue
 	err := row.Scan(&i.UserID, &i.Since, &i.RemindedAt)
 	return i, err
+}
+
+const getSecondStepFailures = `-- name: GetSecondStepFailures :one
+SELECT user_id, since, failed, in_a_row FROM second_step_failures WHERE user_id = ?1
+`
+
+func (q *Queries) GetSecondStepFailures(ctx context.Context, userID string) (SecondStepFailure, error) {
+	row := q.db.QueryRowContext(ctx, getSecondStepFailures, userID)
+	var i SecondStepFailure
+	err := row.Scan(
+		&i.UserID,
+		&i.Since,
+		&i.Failed,
+		&i.InARow,
+	)
+	return i, err
+}
+
+const getSecondStepReset = `-- name: GetSecondStepReset :one
+SELECT reset_at FROM second_step_resets WHERE user_id = ?1
+`
+
+func (q *Queries) GetSecondStepReset(ctx context.Context, userID string) (time.Time, error) {
+	row := q.db.QueryRowContext(ctx, getSecondStepReset, userID)
+	var reset_at time.Time
+	err := row.Scan(&reset_at)
+	return reset_at, err
 }
 
 const getSignInStep = `-- name: GetSignInStep :one
@@ -7006,6 +7089,50 @@ func (q *Queries) RevokeUserSessions(ctx context.Context, arg RevokeUserSessions
 	return items, nil
 }
 
+const revokeUserSessionsByOthers = `-- name: RevokeUserSessionsByOthers :many
+UPDATE sessions SET revoked_at = ?1
+WHERE user_id = ?2 AND revoked_at IS NULL AND expires_at > ?1
+  AND method <> ?3 AND id <> ?4
+RETURNING id
+`
+
+type RevokeUserSessionsByOthersParams struct {
+	Now    sql.NullTime
+	UserID string
+	Method string
+	Keep   string
+}
+
+// Ends a user's sessions made any way but method, except the one keep
+// names, returning the sessions that ended.
+func (q *Queries) RevokeUserSessionsByOthers(ctx context.Context, arg RevokeUserSessionsByOthersParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, revokeUserSessionsByOthers,
+		arg.Now,
+		arg.UserID,
+		arg.Method,
+		arg.Keep,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setInboundAddressToken = `-- name: SetInboundAddressToken :exec
 UPDATE inbound_addresses SET token = ?1 WHERE id = ?2
 `
@@ -7104,6 +7231,21 @@ type SetPushSubscriptionWarnedParams struct {
 
 func (q *Queries) SetPushSubscriptionWarned(ctx context.Context, arg SetPushSubscriptionWarnedParams) error {
 	_, err := q.db.ExecContext(ctx, setPushSubscriptionWarned, arg.Now, arg.ID)
+	return err
+}
+
+const setSecondStepReset = `-- name: SetSecondStepReset :exec
+INSERT INTO second_step_resets (user_id, reset_at) VALUES (?1, ?2)
+ON CONFLICT (user_id) DO UPDATE SET reset_at = excluded.reset_at
+`
+
+type SetSecondStepResetParams struct {
+	UserID  string
+	ResetAt time.Time
+}
+
+func (q *Queries) SetSecondStepReset(ctx context.Context, arg SetSecondStepResetParams) error {
+	_, err := q.db.ExecContext(ctx, setSecondStepReset, arg.UserID, arg.ResetAt)
 	return err
 }
 
@@ -7242,6 +7384,21 @@ type StartSecondStepDueParams struct {
 
 func (q *Queries) StartSecondStepDue(ctx context.Context, arg StartSecondStepDueParams) error {
 	_, err := q.db.ExecContext(ctx, startSecondStepDue, arg.UserID, arg.Since)
+	return err
+}
+
+const startSecondStepFailures = `-- name: StartSecondStepFailures :exec
+INSERT INTO second_step_failures (user_id, since) VALUES (?1, ?2)
+ON CONFLICT (user_id) DO NOTHING
+`
+
+type StartSecondStepFailuresParams struct {
+	UserID string
+	Now    time.Time
+}
+
+func (q *Queries) StartSecondStepFailures(ctx context.Context, arg StartSecondStepFailuresParams) error {
+	_, err := q.db.ExecContext(ctx, startSecondStepFailures, arg.UserID, arg.Now)
 	return err
 }
 

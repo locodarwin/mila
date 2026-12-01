@@ -45,8 +45,11 @@ type Provider struct {
 	OtherKey    bool
 	WrongNonce  bool
 	// IssuerInDiscovery, when set, is the issuer the discovery document
-	// names instead of its own.
+	// names instead of its own; TokenEndpoint the token endpoint. With
+	// DiscoveryFails set, the discovery document is a 500 with that body.
 	IssuerInDiscovery string
+	TokenEndpoint     string
+	DiscoveryFails    string
 
 	key, other *rsa.PrivateKey
 	codes      map[string]grant
@@ -95,11 +98,20 @@ func (p *Provider) discovery(w http.ResponseWriter, r *http.Request) {
 	if p.IssuerInDiscovery != "" {
 		iss = p.IssuerInDiscovery
 	}
+	token := p.Issuer + "/token"
+	if p.TokenEndpoint != "" {
+		token = p.TokenEndpoint
+	}
+	fails := p.DiscoveryFails
 	p.mu.Unlock()
+	if fails != "" {
+		http.Error(w, fails, http.StatusInternalServerError)
+		return
+	}
 	writeJSON(w, map[string]any{
 		"issuer":                                iss,
 		"authorization_endpoint":                p.Issuer + "/authorize",
-		"token_endpoint":                        p.Issuer + "/token",
+		"token_endpoint":                        token,
 		"jwks_uri":                              p.Issuer + "/keys",
 		"response_types_supported":              []string{"code"},
 		"subject_types_supported":               []string{"public"},

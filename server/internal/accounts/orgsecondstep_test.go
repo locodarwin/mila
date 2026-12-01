@@ -40,11 +40,11 @@ func TestOrgSignInAndTheSecondStep(t *testing.T) {
 
 		// Required of everyone before the organization's sign-in is on:
 		// everyone's days begin.
-		sent := f.mail.count()
+		const dueSubject = "Set up a second step"
 		if _, err := f.svc.SetSecondStepRule(ctx, owner.User.ID, accounts.SecondStepRule{Who: accounts.RequireEveryone, Days: 14}, accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
-		waitFor(t, func() bool { return f.mail.count() == sent+3 })
+		waitFor(t, func() bool { return f.mail.countTo("", dueSubject) == 3 })
 		addApp(t, f, dana, "Phone")
 		hasDays := func(u store.User) bool {
 			t.Helper()
@@ -100,15 +100,14 @@ func TestOrgSignInAndTheSecondStep(t *testing.T) {
 		wantCode(t, f.svc.RequestMagicLink(ctx, "dana@acme.test"), "use_organization")
 
 		// Turned on afresh, the rule asks the owner again, and not Eli.
-		sent = f.mail.count()
 		for _, who := range []string{accounts.RequireNobody, accounts.RequireEveryone} {
 			if _, err := f.svc.SetSecondStepRule(ctx, owner.User.ID, accounts.SecondStepRule{Who: who, Days: 14}, accounts.Client{}); err != nil {
 				t.Fatal(err)
 			}
 		}
-		waitFor(t, func() bool { return f.mail.count() == sent+1 })
-		if f.mail.last().To != "shawn@example.com" || hasDays(eli) || !hasDays(owner.User) {
-			t.Fatalf("told %s; Eli's days %v", f.mail.last().To, hasDays(eli))
+		waitFor(t, func() bool { return f.mail.countTo("", dueSubject) == 4 })
+		if f.mail.countTo("shawn@example.com", dueSubject) != 2 || f.mail.countTo("eli@acme.test", dueSubject) != 1 || hasDays(eli) || !hasDays(owner.User) {
+			t.Fatalf("told Shawn %d, Eli %d; Eli's days %v", f.mail.countTo("shawn@example.com", dueSubject), f.mail.countTo("eli@acme.test", dueSubject), hasDays(eli))
 		}
 
 		// Days long over from before (as if begun before it was on) don't

@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -47,7 +48,8 @@ func orgOver(t *testing.T, c *client, path string, body any) (*http.Response, ma
 }
 
 // orgWorld is a server whose admin, shawn@example.com, has set up signing in
-// with the stand-in provider for acme.test, trying it first as Mila asks.
+// with the stand-in provider for acme.test and example.com, trying it first
+// (as himself, since his address is at one of them) as Mila asks.
 func orgWorld(t *testing.T, d *db.DB, oauth bool) (*testServer, *client, *oidctest.Provider) {
 	t.Helper()
 	s := newServerWith(t, d, func(d *Deps) { d.OAuth = oauth })
@@ -55,7 +57,7 @@ func orgWorld(t *testing.T, d *db.DB, oauth bool) (*testServer, *client, *oidcte
 	s.setup(t, owner)
 	p := oidctest.New(t)
 	settings := map[string]any{"provider": "okta", "button": "", "issuer": p.Issuer, "clientId": p.ClientID,
-		"clientSecret": p.ClientSecret, "domain": "acme.test"}
+		"clientSecret": p.ClientSecret, "domain": "acme.test, example.com"}
 	if resp, out := owner.do("PUT", "/admin/sign-in/organization", settings); resp.StatusCode != 409 || out["error"] != "try_first" {
 		t.Fatalf("save before a try = %d %v", resp.StatusCode, out)
 	}
@@ -84,12 +86,21 @@ func TestOrgSignInOverHTTP(t *testing.T) {
 
 		// The sign-in page offers the button.
 		visitor := s.browser(t)
+
+		// An address outside the domains is refused, and told to use the
+		// email link: the button is no way past the second step.
+		p.Set(func(p *oidctest.Provider) { p.Email = "guest@elsewhere.test" })
+		resp, out := orgOver(t, visitor, "/auth/oidc/begin", map[string]string{"next": "/"})
+		if resp.StatusCode != 403 || out["error"] != "outside_organization" ||
+			out["message"] != "This button is for addresses at acme.test or example.com. Sign in with the email link instead." {
+			t.Fatalf("outside the domains = %d %v", resp.StatusCode, out)
+		}
 		if _, state := visitor.do("GET", "/auth/state", nil); state["organizationButton"] != "Sign in with Okta" {
 			t.Fatalf("state = %v", state)
 		}
 
 		// Decision 3: an address at the domain is told to use the button.
-		resp, out := visitor.do("POST", "/auth/magic-link", map[string]string{"email": "dana@acme.test"})
+		resp, out = visitor.do("POST", "/auth/magic-link", map[string]string{"email": "dana@acme.test"})
 		if resp.StatusCode != 403 || out["error"] != "use_organization" || !strings.Contains(out["message"].(string), "Sign in with Okta") {
 			t.Fatalf("email link at the domain = %d %v", resp.StatusCode, out)
 		}
@@ -143,6 +154,42 @@ func TestOrgSignInOverHTTP(t *testing.T) {
 		if resp, _ := visitor.do("POST", "/auth/magic-link", map[string]string{"email": "dana@acme.test"}); resp.StatusCode != 204 {
 			t.Fatalf("email link after off = %d", resp.StatusCode)
 		}
+	})
+}
+
+// Trying, saving, the second step rule and a reset need a recent sign-in,
+// as making someone an admin does; turning the organization's sign-in off
+// doesn't, since it only gives the email link back.
+func TestSignInAdminNeedsRecentSignIn(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		s, owner, p := orgWorld(t, d, false)
+		q := "UPDATE sessions SET created_at = ?"
+		if d.Dialect == db.Postgres {
+			q = "UPDATE sessions SET created_at = $1"
+		}
+		if _, err := d.ExecContext(context.Background(), q, time.Now().Add(-11*time.Minute).UTC()); err != nil {
+			t.Fatal(err)
+		}
+		_, me := owner.do("GET", "/me", nil)
+		settings := map[string]any{"provider": "okta", "button": "", "issuer": p.Issuer, "clientId": p.ClientID,
+			"clientSecret": p.ClientSecret, "domain": "acme.test, example.com"}
+		for _, c := range []struct {
+			method, path string
+			body         any
+		}{
+			{"POST", "/admin/sign-in/organization/try", settings},
+			{"PUT", "/admin/sign-in/organization", settings},
+			{"PUT", "/admin/second-step", map[string]any{"who": "everyone", "days": 14}},
+			{"POST", "/admin/users/" + me["id"].(string) + "/second-step/reset", nil},
+		} {
+			if resp, body := owner.do(c.method, c.path, c.body); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
+				t.Errorf("%s %s with an old sign-in = %d %v", c.method, c.path, resp.StatusCode, body)
+			}
+		}
+		if resp, body := owner.do("POST", "/admin/sign-in/organization/off", nil); resp.StatusCode != 204 {
+			t.Fatalf("off with an old sign-in = %d %v", resp.StatusCode, body)
+		}
+		_ = s
 	})
 }
 

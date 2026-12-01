@@ -200,6 +200,10 @@ func (s *Service) FinishAppSetup(ctx context.Context, user store.User, setupID, 
 		if ev, err = record(ctx, q, user.ID, EventAppAdded, "", name, c, false, now); err != nil {
 			return err
 		}
+		// A new second step ends what a reset left.
+		if err := q.DeleteUserSecondStepReset(ctx, user.ID); err != nil {
+			return err
+		}
 		if !h.any() && h.recovery == 0 {
 			if codes, err = makeRecoveryCodes(ctx, q, user.ID, now); err != nil {
 				return err

@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -129,9 +130,13 @@ type orgConn struct {
 	Domains  []string `json:"domains"`
 }
 
-// fingerprint is the hash of what makes the connection: what a try proves.
+// fingerprint is the hash of what a try proves: the connection (issuer,
+// client ID, secret), the kind of provider (which decides which claims are
+// checked) and the domains (who signs in this way), in any order.
 func (c orgConn) fingerprint() string {
-	sum := sha256.Sum256([]byte(c.Issuer + "\x00" + c.ClientID + "\x00" + c.Secret))
+	domains := slices.Clone(c.Domains)
+	slices.Sort(domains)
+	sum := sha256.Sum256([]byte(c.Issuer + "\x00" + c.ClientID + "\x00" + c.Secret + "\x00" + c.Provider + "\x00" + strings.Join(domains, ",")))
 	return hex.EncodeToString(sum[:])
 }
 
@@ -236,17 +241,29 @@ func (s *Service) orgMustUse(ctx context.Context, email string) (string, bool, e
 
 func atDomain(email string, domains []string) bool {
 	at := strings.LastIndexByte(email, '@')
-	return at >= 0 && slices.Contains(domains, strings.ToLower(email[at+1:]))
+	return at >= 0 && slices.Contains(domains, lowerASCII(email[at+1:]))
 }
 
-// useOrgError is the email link refused to an address at the organization's
-// domains (decision 3), with its own code so the app can point to the button.
-func useOrgError(email, button string) error {
+// useOrgError is the email link (or a passkey, how) refused to an address
+// at the organization's domains (decision 3), with its own code so the app
+// can point to the button.
+func useOrgError(email, button, how string) error {
 	domain := email[strings.LastIndexByte(email, '@')+1:]
 	return &apperr.Error{
 		Kind: Forbidden, Code: "use_organization",
-		Message: "Addresses at " + domain + " sign in with their organization here, not by email link. Use the " + button + " button instead.",
+		Message: "Addresses at " + domain + " sign in with their organization here, not " + how + ". Use the " + button + " button instead.",
 	}
+}
+
+// domainWords names the domains in a sentence: "a.com", "a.com or b.com".
+func domainWords(domains []string) string {
+	switch len(domains) {
+	case 0:
+		return "the organization's domains"
+	case 1:
+		return domains[0]
+	}
+	return strings.Join(domains[:len(domains)-1], ", ") + " or " + domains[len(domains)-1]
 }
 
 var domainPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
@@ -284,7 +301,7 @@ func cleanOrg(in OrgSettings) (orgConn, error) {
 	}
 	c.Secret = strings.TrimSpace(in.Secret)
 	seen := map[string]bool{}
-	for _, d := range strings.FieldsFunc(strings.ToLower(in.Domain), func(r rune) bool { return r == ',' || r == ';' || r == ' ' || r == '\t' || r == '\n' }) {
+	for _, d := range strings.FieldsFunc(lowerASCII(in.Domain), func(r rune) bool { return r == ',' || r == ';' || r == ' ' || r == '\t' || r == '\n' }) {
 		d = strings.TrimSuffix(strings.TrimPrefix(d, "@"), ".")
 		if !domainPattern.MatchString(d) || len(d) > 253 {
 			return c, fail(Invalid, "%q is not a domain, such as example.com.", d)
@@ -293,6 +310,9 @@ func cleanOrg(in OrgSettings) (orgConn, error) {
 			seen[d] = true
 			c.Domains = append(c.Domains, d)
 		}
+	}
+	if len(c.Domains) == 0 {
+		return c, fail(Invalid, "Enter your organization's domain, such as example.com: only addresses there sign in this way.")
 	}
 	if len(c.Domains) > 20 {
 		return c, fail(Invalid, "At most 20 domains.")
@@ -349,7 +369,10 @@ func (s *Service) orgSignInState(ctx context.Context) (OrgSignIn, error) {
 	return out, nil
 }
 
-// withSavedSecret fills in the saved secret for settings that left it empty.
+// withSavedSecret fills in the saved secret for settings that left it
+// empty, only when they name the issuer and client ID it was saved with:
+// otherwise the secret would go to another provider, or another app's
+// sign-in would use it.
 func (s *Service) withSavedSecret(ctx context.Context, c orgConn) (orgConn, error) {
 	if c.Secret != "" {
 		return c, nil
@@ -360,6 +383,9 @@ func (s *Service) withSavedSecret(ctx context.Context, c orgConn) (orgConn, erro
 	}
 	if !ok || o.Secret == "" {
 		return c, fail(Invalid, "Enter the client secret the provider gave.")
+	}
+	if o.Issuer != c.Issuer || o.ClientID != c.ClientID {
+		return c, fail(Invalid, "Enter the client secret again: the saved one goes only with the issuer and client ID it was saved with.")
 	}
 	secret, problem := s.openSecret(o)
 	if problem != "" {
@@ -384,7 +410,53 @@ func providerProblem(issuer string, err error) string {
 	if errors.As(err, &mismatch) {
 		return fmt.Sprintf("The provider at that address calls itself %s. Enter that as the issuer, exactly.", mismatch.Discovered)
 	}
-	return fmt.Sprintf("Mila couldn't read the provider's settings from %s/.well-known/openid-configuration: %v", strings.TrimSuffix(issuer, "/"), err)
+	return fmt.Sprintf("Mila couldn't read the provider's settings from %s/.well-known/openid-configuration: %s", strings.TrimSuffix(issuer, "/"), shortError(err))
+}
+
+// statusLine is an HTTP status at the start of an error, as go-oidc puts
+// one before the body of an answer it couldn't use.
+var statusLine = regexp.MustCompile(`^[0-9]{3} [^:\n]*`)
+
+// shortError is an error for the admin without whatever the provider's
+// answer held: its status line, or the error's first line, cut short.
+func shortError(err error) string {
+	msg := err.Error()
+	if m := statusLine.FindString(msg); m != "" {
+		return m
+	}
+	if i := strings.IndexByte(msg, '\n'); i >= 0 {
+		msg = msg[:i]
+	}
+	return clip(msg, 200)
+}
+
+// checkTokenEndpoint wants the provider's token endpoint, where the client
+// secret goes, on the issuer's own host or over https.
+func checkTokenEndpoint(issuer string, p *oidc.Provider) error {
+	iss, err := url.Parse(issuer)
+	if err != nil {
+		return err
+	}
+	tok, err := url.Parse(p.Endpoint().TokenURL)
+	if err != nil || tok.Host == "" {
+		return errors.New("the provider names no token endpoint")
+	}
+	if tok.Scheme == "https" || tok.Scheme == iss.Scheme && strings.EqualFold(tok.Host, iss.Host) {
+		return nil
+	}
+	return fmt.Errorf("the provider's token endpoint, %s, is neither https nor on the issuer's host, so Mila won't send it the client secret", clip(p.Endpoint().TokenURL, 200))
+}
+
+// orgProvider is the issuer's provider, with its token endpoint checked.
+func (s *Service) orgProvider(ctx context.Context, issuer string, fresh bool) (*oidc.Provider, error) {
+	p, err := s.org.get(ctx, issuer, fresh)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkTokenEndpoint(issuer, p); err != nil {
+		return nil, err
+	}
+	return p, nil
 }
 
 // begin makes the row for a sign-in on its way and the address at the
@@ -439,7 +511,7 @@ func (s *Service) BeginOrgSignIn(ctx context.Context, next string) (string, stri
 		return "", "", fail(apperr.Unavailable, "Signing in with your organization isn't working on this Mila just now. Ask an admin of this Mila.")
 	}
 	c := o.conn(secret)
-	p, err := s.org.get(ctx, c.Issuer, false)
+	p, err := s.orgProvider(ctx, c.Issuer, false)
 	if err != nil {
 		s.log.Warn("organization sign-in: reading the provider", "err", providerProblem(c.Issuer, err))
 		return "", "", fail(apperr.Unavailable, "Mila couldn't reach your organization's sign-in just now. Try again in a minute, or ask an admin of this Mila.")
@@ -464,7 +536,7 @@ func (s *Service) TryOrgSignIn(ctx context.Context, adminID string, in OrgSettin
 	if c, err = s.withSavedSecret(ctx, c); err != nil {
 		return "", "", err
 	}
-	p, err := s.org.get(ctx, c.Issuer, true)
+	p, err := s.orgProvider(ctx, c.Issuer, true)
 	if err != nil {
 		return "", "", fail(Invalid, "%s", providerProblem(c.Issuer, err))
 	}
@@ -549,6 +621,12 @@ func (s *Service) FinishOrgSignIn(ctx context.Context, state, code, browser, vie
 		s.log.Info("organization sign-in refused", "why", refused.admin)
 		return nil, fail(Forbidden, "%s", refused.person)
 	}
+	// Only addresses at the domains sign in this way: the button is no way
+	// past the second step for anyone else (Shawn's decision, 2026-11-30).
+	if !trying && !atDomain(email, conn.Domains) {
+		return nil, &apperr.Error{Kind: Forbidden, Code: "outside_organization",
+			Message: "This button is for addresses at " + domainWords(conn.Domains) + ". Sign in with the email link instead."}
+	}
 	user, err := s.st.GetUserByEmail(ctx, email)
 	found := err == nil && !user.DeletedAt.Valid
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -583,7 +661,7 @@ func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row s
 	broken := func(admin string) *orgRefusal {
 		return &orgRefusal{person: "Your organization's sign-in didn't work with this Mila. Ask an admin of this Mila to look at its settings.", admin: admin}
 	}
-	p, err := s.org.get(ctx, c.Issuer, trying)
+	p, err := s.orgProvider(ctx, c.Issuer, trying)
 	if err != nil {
 		return "", "", &orgRefusal{
 			person: "Mila couldn't reach your organization's sign-in just now. Try again in a minute, or ask an admin of this Mila.",
@@ -592,12 +670,16 @@ func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row s
 	}
 	tok, err := s.orgOAuth(p, c).Exchange(oidc.ClientContext(ctx, s.org.client), code, oauth2.VerifierOption(row.Verifier))
 	if err != nil {
+		// What the provider said, without its answer's body.
 		var re *oauth2.RetrieveError
-		why := err.Error()
+		why := shortError(err)
 		if errors.As(err, &re) {
 			why = re.ErrorCode
 			if re.ErrorDescription != "" {
 				why += ": " + re.ErrorDescription
+			}
+			if why == "" && re.Response != nil {
+				why = re.Response.Status
 			}
 		}
 		return "", "", broken("The provider refused to finish the sign-in (" + clip(why, 300) + "). Check the client ID and secret, and that the sign-in address is the provider's redirect address."), nil
@@ -614,6 +696,7 @@ func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row s
 		Email         string `json:"email"`
 		EmailVerified any    `json:"email_verified"`
 		DomainOwner   any    `json:"xms_edov"`
+		HostedDomain  string `json:"hd"`
 		Name          string `json:"name"`
 		AZP           string `json:"azp"`
 	}
@@ -632,6 +715,12 @@ func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row s
 			admin:  "The provider gave no email address. Let the app have the email scope, and give the people who use it an address.",
 		}, nil
 	}
+	if !isASCII(claims.Email) {
+		return "", "", &orgRefusal{
+			person: "Your organization gave Mila an address with characters beyond plain letters and digits, which Mila doesn't sign in this way. Ask an admin of this Mila.",
+			admin:  "The provider gave " + clip(claims.Email, 100) + ", which has characters beyond ASCII. Mila signs in only ASCII addresses this way, so that two addresses can't be taken for one.",
+		}, nil
+	}
 	email, err := normalizeEmail(claims.Email)
 	if err != nil {
 		return "", "", broken("The provider gave " + clip(claims.Email, 100) + ", which isn't an email address."), nil
@@ -645,6 +734,14 @@ func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row s
 		return "", "", &orgRefusal{
 			person: "Your organization hasn't verified the address " + email + ", so Mila can't sign you in with it. Ask your organization's admins to verify it.",
 			admin:  admin,
+		}, nil
+	}
+	// Google signs in any Google account, not only the Workspace's: its hd
+	// claim says the account is one the Workspace manages.
+	if c.Provider == "google" && !slices.Contains(c.Domains, lowerASCII(claims.HostedDomain)) {
+		return "", "", &orgRefusal{
+			person: "That Google account isn't one of your organization's Google Workspace accounts. Sign in with your organization's account, or with the email link.",
+			admin:  "Google didn't say " + email + " is an account of a Workspace at " + domainWords(c.Domains) + " (its hd claim is " + strconv.Quote(clip(claims.HostedDomain, 100)) + "), so Mila won't sign it in.",
 		}, nil
 	}
 	return email, clip(strings.TrimSpace(claims.Name), 100), nil, nil
@@ -679,11 +776,13 @@ func tokenProblem(err error) string {
 }
 
 // SaveOrgSignIn saves the settings and turns signing in with the
-// organization on. Turning it on, or changing what it connects to, needs a
-// try of these settings that worked, by this admin in the last hour; and
-// when the admin's own address is at one of the domains, a try that signed
-// in the admin, since from then on they sign in this way only.
-func (s *Service) SaveOrgSignIn(ctx context.Context, adminID string, in OrgSettings, c Client) (OrgSignIn, error) {
+// organization on. Turning it on, or changing what it connects to or who
+// signs in with it, needs a try of these settings that worked, by this
+// admin in the last hour; and when the admin's own address is at one of
+// the domains, a try that signed in the admin, since from then on they sign
+// in this way only. keep is the admin's own session, which stays when the
+// sessions of the people at the domains end (see storeOrg).
+func (s *Service) SaveOrgSignIn(ctx context.Context, adminID, keep string, in OrgSettings, c Client) (OrgSignIn, error) {
 	admin, err := s.admin(ctx, s.st, adminID, authz.SetUpOrgSignIn)
 	if err != nil {
 		return OrgSignIn{}, err
@@ -730,22 +829,28 @@ func (s *Service) SaveOrgSignIn(ctx context.Context, adminID string, in OrgSetti
 	}
 	stored := orgStored{Provider: conn.Provider, Button: conn.Button, Issuer: conn.Issuer, ClientID: conn.ClientID,
 		Secret: sealed, Domains: conn.Domains, On: true}
-	if err := s.storeOrg(ctx, stored, adminID, conn.Button, MethodAdmin, c); err != nil {
+	if err := s.storeOrg(ctx, stored, admin, keep, conn.Button, MethodAdmin, c); err != nil {
 		return OrgSignIn{}, err
 	}
 	return s.orgSignInState(ctx)
 }
 
 // storeOrg writes the settings and notes the change in the log of whoever
-// made it (nobody's for the command at the server).
-func (s *Service) storeOrg(ctx context.Context, o orgStored, by, detail, method string, c Client) error {
+// made it (by, the zero user for the command at the server). Turned on, or
+// with other domains, it ends the sessions of the people at its domains
+// made any other way, but the acting admin's own (keep): those sign in
+// with it from now on. Every admin is emailed when it is turned on or off,
+// or what it connects to or who signs in with it changes.
+func (s *Service) storeOrg(ctx context.Context, o orgStored, by store.User, keep, detail, method string, c Client) error {
 	raw, err := json.Marshal(o)
 	if err != nil {
 		return err
 	}
-	return s.st.InTx(ctx, func(q store.Queries) error {
-		was, _, err := s.loadOrg(ctx, q)
-		if err != nil {
+	var was orgStored
+	var ended []string
+	err = s.st.InTx(ctx, func(q store.Queries) error {
+		var err error
+		if was, _, err = s.loadOrg(ctx, q); err != nil {
 			return err
 		}
 		if err := q.UpsertInstanceSetting(ctx, sqlitedb.UpsertInstanceSettingParams{Key: orgKey, Value: string(raw), UpdatedAt: store.Now()}); err != nil {
@@ -754,12 +859,76 @@ func (s *Service) storeOrg(ctx context.Context, o orgStored, by, detail, method 
 		if err := forgetOrgDays(ctx, q, was, o); err != nil {
 			return err
 		}
-		if by == "" {
+		if o.On && (!was.On || !slices.Equal(was.Domains, o.Domains)) {
+			if ended, err = endOrgSessions(ctx, q, o, keep, c); err != nil {
+				return err
+			}
+		}
+		if by.ID == "" {
 			return nil
 		}
-		_, err = record(ctx, q, by, EventOrgSignInChanged, method, detail, c, false, store.Now())
+		_, err = record(ctx, q, by.ID, EventOrgSignInChanged, method, detail, c, false, store.Now())
 		return err
 	})
+	if err != nil {
+		return err
+	}
+	for _, id := range ended {
+		s.events.SessionEnded(id)
+	}
+	who := "Someone at the server Mila runs on"
+	if by.ID != "" {
+		who = by.Name + ", an admin of Mila,"
+	}
+	var subject, what string
+	switch {
+	case o.On && !was.On:
+		subject = "Signing in with your organization was turned on"
+		what = who + " turned on signing in with your organization (" + o.Button + ", " + o.Issuer + ") for addresses at " + domainWords(o.Domains) + ". From now on they sign in with it only."
+	case !o.On && was.On:
+		subject = "Signing in with your organization was turned off"
+		what = who + " turned off signing in with your organization. Addresses at " + domainWords(was.Domains) + " sign in by email link again."
+	case o.On && (o.Issuer != was.Issuer || o.ClientID != was.ClientID || !slices.Equal(o.Domains, was.Domains)):
+		subject = "Signing in with your organization was changed"
+		what = who + " changed signing in with your organization: it now uses " + o.Issuer + " with the client ID " + o.ClientID + ", for addresses at " + domainWords(o.Domains) + " (before, " + was.Issuer + " with " + was.ClientID + ", for " + domainWords(was.Domains) + ")."
+	default:
+		return nil
+	}
+	s.tellAdmins(ctx, subject, what)
+	return nil
+}
+
+// endOrgSessions ends the sessions of everyone at the organization's
+// domains made any other way than by signing in with it (an email link or
+// a passkey from before), but keep, noting it in their security logs. It
+// returns the sessions that ended. API tokens keep working: agents use
+// them, and an admin removes a departed person's in Mila.
+func endOrgSessions(ctx context.Context, q store.Queries, o orgStored, keep string, c Client) ([]string, error) {
+	users, err := q.ListLiveUsers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	now := store.Now()
+	var ended []string
+	for _, u := range users {
+		if !atDomain(u.Email, o.Domains) {
+			continue
+		}
+		ids, err := q.RevokeUserSessionsByOthers(ctx, sqlitedb.RevokeUserSessionsByOthersParams{
+			UserID: u.ID, Now: sql.NullTime{Time: now, Valid: true}, Method: MethodOrganization, Keep: keep,
+		})
+		if err != nil {
+			return nil, err
+		}
+		if len(ids) == 0 {
+			continue
+		}
+		ended = append(ended, ids...)
+		if _, err := record(ctx, q, u.ID, EventSignedOut, MethodOrganization, o.Button, c, false, now); err != nil {
+			return nil, err
+		}
+	}
+	return ended, nil
 }
 
 // forgetOrgDays clears the days to set up a second step of everyone at the
@@ -800,8 +969,10 @@ func forgetOrgDays(ctx context.Context, q store.Queries, was, now orgStored) err
 // it was on.
 func (s *Service) TurnOffOrgSignIn(ctx context.Context, adminID string, c Client) (bool, error) {
 	method := MethodCommand
+	var by store.User
 	if adminID != "" {
-		if _, err := s.admin(ctx, s.st, adminID, authz.SetUpOrgSignIn); err != nil {
+		var err error
+		if by, err = s.admin(ctx, s.st, adminID, authz.SetUpOrgSignIn); err != nil {
 			return false, err
 		}
 		method = MethodAdmin
@@ -811,7 +982,7 @@ func (s *Service) TurnOffOrgSignIn(ctx context.Context, adminID string, c Client
 		return false, err
 	}
 	o.On = false
-	return true, s.storeOrg(ctx, o, adminID, "", method, c)
+	return true, s.storeOrg(ctx, o, by, "", "", method, c)
 }
 
 // OrgSignInStatus is the organization sign-in for the command at the server.

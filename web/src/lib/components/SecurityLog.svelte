@@ -95,6 +95,8 @@
 					? `The passkey ${e.detail} was removed, signing out on every device`
 					: `Removed the passkey ${e.detail}`;
 			case 'session_revoked':
+				if (e.method === 'organization')
+					return `Signed out on every device: your address signs in with ${e.detail.replace(/^sign in with\s+/i, '') || 'your organization'} now`;
 				return e.method === 'admin'
 					? `Signed out on every device by ${e.detail}, an admin`
 					: `Signed out ${deviceName(e.detail)}`;

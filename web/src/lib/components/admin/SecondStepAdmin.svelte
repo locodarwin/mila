@@ -5,6 +5,7 @@
 	import { api, call, messageOf, type Schemas } from '../../api/client';
 	import { formatDate } from '../../dates';
 	import { session } from '../../session.svelte';
+	import { showFailure } from '../../signInAgain';
 	import { toasts } from '../../toasts.svelte';
 	import Button from '../Button.svelte';
 
@@ -60,29 +61,34 @@
 			);
 			await load();
 		} catch (err) {
-			toasts.error(messageOf(err));
+			// Changing the rule needs a recent sign-in, which this offers.
+			showFailure(err);
 		} finally {
 			saving = false;
 		}
 	}
 
 	function steps(p: Person): string {
+		// After a reset, passkeys from before don't count until a new
+		// second step or passkey: their days show beside them.
+		let days = '';
+		if (p.pastDue) days = 'days to set one up are over';
+		else if (p.dueAt) {
+			const left = Math.max(1, Math.ceil((Date.parse(p.dueAt) - Date.now()) / 86_400_000));
+			days = `${left === 1 ? '1 day' : `${left} days`} left`;
+		}
 		if (p.kinds.length) {
 			const words = p.kinds.map((k) => KINDS[k] ?? k).join(', ');
-			return words[0].toUpperCase() + words.slice(1);
+			return words[0].toUpperCase() + words.slice(1) + (days ? ` · reset, ${days}` : '');
 		}
 		if (p.organization) return 'None needed · signs in with the organization';
 		if (!p.required) return 'None';
-		if (p.pastDue) return 'None · days to set one up are over';
-		if (p.dueAt) {
-			const left = Math.max(1, Math.ceil((Date.parse(p.dueAt) - Date.now()) / 86_400_000));
-			return `None yet · ${left === 1 ? '1 day' : `${left} days`} left`;
-		}
+		if (days) return p.pastDue ? `None · ${days}` : `None yet · ${days}`;
 		return 'None yet · days start at their next sign-in';
 	}
 
-	const resettable = (p: Person) =>
-		p.kinds.some((k) => k !== 'passkey') || p.recoveryLeft > 0 || p.pastDue;
+	// A passkey alone can be the step asked for, so it can be reset too.
+	const resettable = (p: Person) => p.kinds.length > 0 || p.recoveryLeft > 0 || p.pastDue;
 	const remindable = (p: Person) => p.required && !p.kinds.length && !p.pastDue;
 
 	async function reset(p: Person) {
@@ -99,7 +105,7 @@
 			toasts.show(`Reset ${p.name}'s second step`);
 			await load();
 		} catch (err) {
-			toasts.error(messageOf(err));
+			showFailure(err);
 		}
 	}
 
@@ -190,9 +196,10 @@
 		{/each}
 	</ul>
 	<p class="hint">
-		Reset removes someone's authenticator apps, security keys and recovery codes, so they set one up
-		again at their next sign-in: for a lost phone. Their passkeys stay. It's written to both of your
-		security logs. Someone locked out of every admin account can run
+		Reset removes someone's authenticator apps, security keys and recovery codes, for a lost phone.
+		Their passkeys stay and still sign in on their own, but until they set up a new second step or
+		add a passkey, an email link signs them in without one. It's written to both of your security
+		logs. Someone locked out of every admin account can run
 		<code>mila user reset-second-step</code> at the server.
 	</p>
 </section>

@@ -594,7 +594,7 @@
         ],
         "operationId": "finishOrgSignIn",
         "security": [],
-        "description": "Finishes a sign-in the organization's provider sent back, with the state and code it gave, in the browser that began it. The ID token is checked (issuer, audience, expiry, signature, nonce) and its verified email address matched to someone on this Mila, who is signed in. For an admin's Try signing in, nobody is signed in: the answer says what the try found. Each state works once, for ten minutes.",
+        "description": "Finishes a sign-in the organization's provider sent back, with the state and code it gave, in the browser that began it. The ID token is checked (issuer, audience, expiry, signature, nonce) and its verified email address matched to someone on this Mila, who is signed in. Only an address at the organization's domains signs in this way; any other is refused with 403 and the code outside_organization. The session lasts 7 days from then, however often it is used. For an admin's Try signing in, nobody is signed in: the answer says what the try found. Each state works once, for ten minutes.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5195,7 +5195,7 @@
         ],
         "operationId": "acceptInvite",
         "security": [],
-        "description": "Joins the invited workspace. Signed in, the caller joins as\nthemselves. Otherwise a new account is made for the invited address\n(name required) and signed in; an existing account joins and must\nsign in as usual.\n",
+        "description": "Joins the invited workspace. Signed in, the caller joins as\nthemselves. Otherwise a new account is made for the invited address\n(name required) and signed in, unless the address signs in with the\norganization (organizationButton); an existing account joins and must\nsign in as usual.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -5235,6 +5235,10 @@
                     "signedIn": {
                       "type": "boolean",
                       "description": "True when the caller is signed in after accepting."
+                    },
+                    "organizationButton": {
+                      "type": "string",
+                      "description": "Set when the new account's address is at the domains of\nthe organization's sign-in while it is on: it signs in\nwith that button only, so no session was made. The\nbutton's words.\n"
                     }
                   }
                 }
@@ -5355,7 +5359,7 @@
           "admin"
         ],
         "operationId": "saveOrgSignIn",
-        "description": "Saves the settings and turns signing in with the organization on. Turning it on, changing the issuer, client ID or secret, or adding the admin's own domain needs a Try signing in with these settings that worked, by this admin in the last hour (as the admin themselves, when their address is at one of the domains); otherwise 409 with the code try_first.",
+        "description": "Saves the settings and turns signing in with the organization on. Turning it on, or changing the provider, issuer, client ID, secret or domains, needs a Try signing in with these settings that worked, by this admin in the last hour (as the admin themselves, when their address is at one of the domains); otherwise 409 with the code try_first. At least one domain. An empty clientSecret keeps the saved one only for the issuer and client ID it was saved with. Turned on, or with other domains, the sessions of the people at the domains made another way end, but this one. Every admin is emailed. Needs a sign-in from the last ten minutes (403 sign_in_again).",
         "requestBody": {
           "required": true,
           "content": {
@@ -5389,7 +5393,7 @@
           "admin"
         ],
         "operationId": "tryOrgSignIn",
-        "description": "Starts a try of settings not yet saved: the whole sign-in, at the provider and back to /auth/oidc/callback, which then says what it found instead of signing anyone in. Open the address in a new tab.",
+        "description": "Starts a try of settings not yet saved: the whole sign-in, at the provider and back to /auth/oidc/callback, which then says what it found instead of signing anyone in. Open the address in a new tab. Needs a sign-in from the last ten minutes (403 sign_in_again).",
         "requestBody": {
           "required": true,
           "content": {
@@ -5423,7 +5427,7 @@
           "admin"
         ],
         "operationId": "turnOffOrgSignIn",
-        "description": "Turns signing in with the organization off, keeping its settings. Everyone gets the email link back. mila oidc off does the same at the server.",
+        "description": "Turns signing in with the organization off, keeping its settings. Everyone gets the email link back, and every admin is emailed. mila oidc off does the same at the server. Needs no recent sign-in: it is the rescue.",
         "responses": {
           "204": {
             "description": "Off."
@@ -5647,7 +5651,7 @@
           "admin"
         ],
         "operationId": "setSecondStepRule",
-        "description": "Changes who must use a second step after the email link. Whoever it\nnewly asks and has none yet is emailed, and their days to set one up\nbegin now.\n",
+        "description": "Changes who must use a second step after the email link. Whoever it\nnewly asks and has none yet is emailed, and their days to set one up\nbegin now; every admin is emailed of the change. Needs a sign-in from\nthe last ten minutes (403 sign_in_again).\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -5681,7 +5685,7 @@
           "admin"
         ],
         "operationId": "resetSecondStep",
-        "description": "Removes the person's authenticator apps, security keys and recovery\ncodes, for a lost phone; their days to set one up begin again. In\nboth people's security logs; the person is emailed.\n",
+        "description": "Removes the person's authenticator apps, security keys and recovery\ncodes, for a lost phone; their days to set one up begin again. Their\npasskeys stay, but until they set up a new second step or add a\npasskey, an email link signs them in without one. In both people's\nsecurity logs; the person is emailed. Needs a sign-in from the last\nten minutes (403 sign_in_again).\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/UserId"

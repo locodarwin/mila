@@ -227,7 +227,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Finishes a sign-in the organization's provider sent back, with the state and code it gave, in the browser that began it. The ID token is checked (issuer, audience, expiry, signature, nonce) and its verified email address matched to someone on this Mila, who is signed in. For an admin's Try signing in, nobody is signed in: the answer says what the try found. Each state works once, for ten minutes. */
+		/** @description Finishes a sign-in the organization's provider sent back, with the state and code it gave, in the browser that began it. The ID token is checked (issuer, audience, expiry, signature, nonce) and its verified email address matched to someone on this Mila, who is signed in. Only an address at the organization's domains signs in this way; any other is refused with 403 and the code outside_organization. The session lasts 7 days from then, however often it is used. For an admin's Try signing in, nobody is signed in: the answer says what the try found. Each state works once, for ten minutes. */
 		post: operations['finishOrgSignIn'];
 		delete?: never;
 		options?: never;
@@ -2195,7 +2195,8 @@ export interface paths {
 		/**
 		 * @description Joins the invited workspace. Signed in, the caller joins as
 		 *     themselves. Otherwise a new account is made for the invited address
-		 *     (name required) and signed in; an existing account joins and must
+		 *     (name required) and signed in, unless the address signs in with the
+		 *     organization (organizationButton); an existing account joins and must
 		 *     sign in as usual.
 		 */
 		post: operations['acceptInvite'];
@@ -2249,7 +2250,7 @@ export interface paths {
 		};
 		/** @description Signing in with the organization's OpenID Connect provider: its settings (never the client secret) and whether it is on. */
 		get: operations['getOrgSignIn'];
-		/** @description Saves the settings and turns signing in with the organization on. Turning it on, changing the issuer, client ID or secret, or adding the admin's own domain needs a Try signing in with these settings that worked, by this admin in the last hour (as the admin themselves, when their address is at one of the domains); otherwise 409 with the code try_first. */
+		/** @description Saves the settings and turns signing in with the organization on. Turning it on, or changing the provider, issuer, client ID, secret or domains, needs a Try signing in with these settings that worked, by this admin in the last hour (as the admin themselves, when their address is at one of the domains); otherwise 409 with the code try_first. At least one domain. An empty clientSecret keeps the saved one only for the issuer and client ID it was saved with. Turned on, or with other domains, the sessions of the people at the domains made another way end, but this one. Every admin is emailed. Needs a sign-in from the last ten minutes (403 sign_in_again). */
 		put: operations['saveOrgSignIn'];
 		post?: never;
 		delete?: never;
@@ -2267,7 +2268,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Starts a try of settings not yet saved: the whole sign-in, at the provider and back to /auth/oidc/callback, which then says what it found instead of signing anyone in. Open the address in a new tab. */
+		/** @description Starts a try of settings not yet saved: the whole sign-in, at the provider and back to /auth/oidc/callback, which then says what it found instead of signing anyone in. Open the address in a new tab. Needs a sign-in from the last ten minutes (403 sign_in_again). */
 		post: operations['tryOrgSignIn'];
 		delete?: never;
 		options?: never;
@@ -2284,7 +2285,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Turns signing in with the organization off, keeping its settings. Everyone gets the email link back. mila oidc off does the same at the server. */
+		/** @description Turns signing in with the organization off, keeping its settings. Everyone gets the email link back, and every admin is emailed. mila oidc off does the same at the server. Needs no recent sign-in: it is the rescue. */
 		post: operations['turnOffOrgSignIn'];
 		delete?: never;
 		options?: never;
@@ -2407,7 +2408,8 @@ export interface paths {
 		/**
 		 * @description Changes who must use a second step after the email link. Whoever it
 		 *     newly asks and has none yet is emailed, and their days to set one up
-		 *     begin now.
+		 *     begin now; every admin is emailed of the change. Needs a sign-in from
+		 *     the last ten minutes (403 sign_in_again).
 		 */
 		put: operations['setSecondStepRule'];
 		post?: never;
@@ -2428,8 +2430,11 @@ export interface paths {
 		put?: never;
 		/**
 		 * @description Removes the person's authenticator apps, security keys and recovery
-		 *     codes, for a lost phone; their days to set one up begin again. In
-		 *     both people's security logs; the person is emailed.
+		 *     codes, for a lost phone; their days to set one up begin again. Their
+		 *     passkeys stay, but until they set up a new second step or add a
+		 *     passkey, an email link signs them in without one. In both people's
+		 *     security logs; the person is emailed. Needs a sign-in from the last
+		 *     ten minutes (403 sign_in_again).
 		 */
 		post: operations['resetSecondStep'];
 		delete?: never;
@@ -11309,6 +11314,13 @@ export interface operations {
 						workspaceId: string;
 						/** @description True when the caller is signed in after accepting. */
 						signedIn: boolean;
+						/**
+						 * @description Set when the new account's address is at the domains of
+						 *     the organization's sign-in while it is on: it signs in
+						 *     with that button only, so no session was made. The
+						 *     button's words.
+						 */
+						organizationButton?: string;
 					};
 				};
 			};
