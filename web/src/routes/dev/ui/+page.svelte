@@ -306,7 +306,9 @@
 		<p class="note">
 			Type @ in a comment to pick a person (arrows, Enter or Tab, Escape), and /task or /wiki to
 			refer to a task or page. Comments show mentions as chips with the person's current name,
-			references as links with the current title, and web addresses as links.
+			references as links with the current title, and web addresses as links. A task's comments are
+			Markdown, written with the notes' formatting bar; their checklist boxes tick for the comment's
+			author.
 		</p>
 		<!-- Loaded apart, for the script budget (MentionsDemo.svelte). -->
 		{#await import('./MentionsDemo.svelte') then { default: MentionsDemo }}

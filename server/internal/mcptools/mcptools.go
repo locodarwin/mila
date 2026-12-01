@@ -470,7 +470,7 @@ func (t tools) labelTask(ctx context.Context, _ *mcp.CallToolRequest, in labelIn
 type commentIn struct {
 	batchIn
 	Task string `json:"task" jsonschema:"the task's ID"`
-	Text string `json:"text" jsonschema:"the comment"`
+	Text string `json:"text" jsonschema:"the comment, in Markdown; @[Name](user:<user ID>) mentions someone"`
 }
 
 func (t tools) addComment(ctx context.Context, _ *mcp.CallToolRequest, in commentIn) (*mcp.CallToolResult, any, error) {

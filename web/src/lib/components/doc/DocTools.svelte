@@ -5,7 +5,9 @@
 	// the start of a line and the `[[` menu of links; and the image picker. DocEditor passes key
 	// presses in the text through keydown() first. A wiki page's toolbar
 	// (DocToolbar) puts blocks in and starts links through insert(),
-	// startLink() and linkTo().
+	// startLink() and linkTo(). In a comment's box (CommentEditor) the bar has
+	// the lists and code blocks a comment may hold instead of fonts and sizes, `@`
+	// mentions someone, and `/` also refers to a task or a wiki page.
 	import ALargeSmall from '@lucide/svelte/icons/a-large-small';
 	import Bold from '@lucide/svelte/icons/bold';
 	import Captions from '@lucide/svelte/icons/captions';
@@ -24,6 +26,11 @@
 	import Heading from '@lucide/svelte/icons/heading';
 	import Italic from '@lucide/svelte/icons/italic';
 	import Link from '@lucide/svelte/icons/link';
+	import List from '@lucide/svelte/icons/list';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
+	import ListOrdered from '@lucide/svelte/icons/list-ordered';
+	import SquareCode from '@lucide/svelte/icons/square-code';
+	import TextQuote from '@lucide/svelte/icons/text-quote';
 	import Strikethrough from '@lucide/svelte/icons/strikethrough';
 	import TableCellsMerge from '@lucide/svelte/icons/table-cells-merge';
 	import TableColumnsSplit from '@lucide/svelte/icons/table-columns-split';
@@ -42,6 +49,17 @@
 	import { IN_PLACE, openLine } from '../../docs/toolbar';
 	import type { Starter } from '../../docs/diagrams';
 	import { linkAt, linkChoices } from '../../docs/mentions';
+	import {
+		activeQuery,
+		activeSlash,
+		matching,
+		SECTION_MARK,
+		SLASH_COMMANDS,
+		slugOf,
+		type Person
+	} from '../../mentions';
+	import Avatar from '../task/Avatar.svelte';
+	import type { ReferenceChoice, ReferenceSource } from '../task/MentionInput.svelte';
 	import { createPage } from '../../sync/data';
 	import { engine } from '../../sync/engine.svelte';
 	import { wikiMain, wikiOfMain } from '../../sync/pages';
@@ -78,27 +96,87 @@
 		oncomment?: () => void;
 		/** Moves focus to the page's toolbar, when it has one showing: false when not. */
 		ontoolbar?: () => boolean;
+		/** A comment's box: who `@` can mention, and what `/` can refer to. */
+		comment?: { people: Person[]; references: ReferenceSource };
 	}
 
-	let { ws, target, editor, version, focused, frame, oncomment, ontoolbar }: Props = $props();
+	let { ws, target, editor, version, focused, frame, oncomment, ontoolbar, comment }: Props =
+		$props();
 	const uid = $props.id();
 
 	// The menus in the text: `/` at the start of a line inserts a block,
-	// `[[` links to a page or task. Each stays open until Escape.
-	type Item = { id: string; label: string; detail?: string; choose: () => void };
+	// `[[` links to a page or task. Each stays open until Escape. In a
+	// comment, `@` names someone, and `/task` or `/wiki` (at the start or
+	// after a space) refers to a task or a page, as in the box before.
+	type Item = {
+		id: string;
+		label: string;
+		detail?: string;
+		person?: Person;
+		choose: () => void;
+	};
+	type Typed = {
+		kind: 'people' | 'commands' | 'tasks' | 'pages';
+		from: number;
+		to: number;
+		query: string;
+		/** Whether the `/` starts an empty paragraph, where a block can go. */
+		lineStart: boolean;
+	};
+	/** The blocks a comment's `/` offers: what a comment may hold. */
+	const COMMENT_BLOCKS = new Set(['heading', 'bullets', 'numbers', 'checklist', 'quote', 'code']);
+	const typed = $derived.by((): Typed | null => {
+		void version;
+		if (!comment || !focused) return null;
+		const { selection } = editor.state;
+		if (!selection.empty) return null;
+		const here = selection.$from;
+		if (!here.parent.isTextblock || here.parent.type.name === 'codeBlock') return null;
+		// A line break is a new line to `@` and `/`; a mention is one character.
+		const before = here.parent.textBetween(0, here.parentOffset, undefined, (n) =>
+			n.type.name === 'hardBreak' ? '\n' : '\ufffc'
+		);
+		const base = here.pos - before.length;
+		const q = activeQuery(before, before.length);
+		if (q)
+			return {
+				kind: 'people',
+				from: base + q.start,
+				to: here.pos,
+				query: q.query,
+				lineStart: false
+			};
+		const s = activeSlash(before, before.length);
+		if (!s) return null;
+		return {
+			kind: s.query === null ? 'commands' : s.word === 'task' ? 'tasks' : 'pages',
+			from: base + s.start,
+			to: here.pos,
+			query: s.query ?? s.word,
+			lineStart: s.start === 0 && here.parent.type.name === 'paragraph'
+		};
+	});
+	// A page picked with `/wiki` that has sections to choose from.
+	let forPage = $state<ReferenceChoice | null>(null);
+	const typedKey = $derived(typed ? `${typed.kind}\n${typed.from}\n${typed.query}` : '');
+	$effect(() => {
+		void typedKey;
+		forPage = null;
+	});
 	const slash = $derived.by(() => {
 		void version;
-		return focused ? slashAt(editor) : null;
+		return focused && !comment ? slashAt(editor) : null;
 	});
 	const mention = $derived.by(() => {
 		void version;
-		return focused && !slash ? linkAt(editor) : null;
+		return focused && !slash && !typed ? linkAt(editor) : null;
 	});
-	const at = $derived(slash ?? mention);
-	const kind = $derived(slash ? 'blocks' : 'links');
+	const at = $derived(typed ?? slash ?? mention);
+	const kind = $derived(typed ? (forPage ? 'sections' : typed.kind) : slash ? 'blocks' : 'links');
 	const replica = $derived(engine.replica(ws));
 	let dismissed = $state<number | null>(null);
 	const items = $derived.by((): Item[] => {
+		if (typed && comment) return commentItems(typed, comment);
 		if (slash)
 			return (
 				findBlocks(slash.query)
@@ -127,7 +205,7 @@
 			choose: () => insertLink(c.title, c.href)
 		}));
 		const title = mention.query.trim();
-		if (title)
+		if (title && !comment)
 			found.push({
 				id: 'new-page',
 				label: `New page “${title}”`,
@@ -150,7 +228,126 @@
 		active = 0;
 	});
 	const optionId = (i: number) => `${uid}-item-${i}`;
-	const menuName = $derived(kind === 'blocks' ? 'Insert a block' : 'Link to a page or task');
+	const MENU_NAMES: Record<typeof kind, string> = {
+		blocks: 'Insert a block',
+		links: 'Link to a page or task',
+		people: 'People to mention',
+		commands: 'Commands',
+		tasks: 'Tasks',
+		pages: 'Wiki pages',
+		sections: 'Sections'
+	};
+	const menuName = $derived(MENU_NAMES[kind]);
+
+	/** What a comment's `@` and `/` offer. */
+	function commentItems(t: Typed, c: NonNullable<typeof comment>): Item[] {
+		const refer = (choice: ReferenceChoice, kind: string): Item => ({
+			id: `${kind}-${choice.id}`,
+			label: choice.title,
+			detail: choice.where,
+			choose: () => {
+				if (kind === 'page' && c.references.sections(choice.id).length) {
+					forPage = choice;
+					announce('Choose a section, or the whole page');
+				} else insertLink(choice.title, choice.href);
+			}
+		});
+		if (forPage) {
+			const page = forPage;
+			return [
+				{
+					id: 'whole',
+					label: 'The whole page',
+					choose: () => insertLink(page.title, page.href)
+				},
+				...c.references.sections(page.id).map((h, i): Item => ({
+					id: `section-${i}`,
+					label: h,
+					choose: () => insertLink(page.title + SECTION_MARK + h, `${page.href}#${slugOf(h)}`)
+				}))
+			];
+		}
+		switch (t.kind) {
+			case 'people':
+				return matching(c.people, t.query).map((p) => ({
+					id: `person-${p.userId}`,
+					label: p.name,
+					person: p,
+					choose: () => insertMention(p)
+				}));
+			case 'commands':
+				return [
+					...SLASH_COMMANDS.filter((s) => s.word.startsWith(t.query)).map((s): Item => ({
+						id: `command-${s.word}`,
+						label: `/${s.word}: ${s.label}`,
+						choose: () => putText(`/${s.word} `)
+					})),
+					...(t.lineStart ? findBlocks(t.query) : [])
+						.filter((b) => COMMENT_BLOCKS.has(b.id))
+						.map((b): Item => ({ id: b.id, label: b.label, choose: () => insertBlock(b) }))
+				];
+			case 'tasks':
+				return c.references.tasks(t.query).map((r) => refer(r, 'task'));
+			case 'pages':
+				return c.references.pages(t.query).map((r) => refer(r, 'page'));
+		}
+	}
+
+	/** Puts text in place of what was typed for the menu. */
+	function putText(text: string) {
+		if (!at) return;
+		const { from, to } = at;
+		editor
+			.chain()
+			.focus()
+			.command(({ tr }) => {
+				tr.insertText(text, from, to);
+				return true;
+			})
+			.run();
+	}
+
+	/** Someone mentioned, in place of the `@` and what followed it. */
+	function insertMention(p: Person) {
+		if (!at) return;
+		editor
+			.chain()
+			.focus()
+			.insertContentAt({ from: at.from, to: at.to }, [
+				{ type: 'mention', attrs: { id: p.userId, name: p.name } },
+				{ type: 'text', text: ' ' }
+			])
+			.run();
+		announce(`Mentioned ${p.name}`);
+	}
+
+	// What a comment's menu says when it finds nothing.
+	const none = $derived.by(() => {
+		if (!typed || !comment || forPage || (at && at.from === dismissed) || items.length) return '';
+		if (typed.kind === 'people')
+			return comment.people.length
+				? 'Nobody with access to this has that name.'
+				: 'Nobody else has access to this.';
+		if ((typed.kind === 'tasks' || typed.kind === 'pages') && typed.query.trim())
+			return 'Nothing found by that name.';
+		return '';
+	});
+	// A comment's box says what its list holds in a status of its own, as the box did
+	// before: while the list is open, Enter and Tab pick from it.
+	const COUNTED: Partial<Record<typeof kind, [string, string]>> = {
+		people: ['person to mention', 'people to mention'],
+		commands: ['command', 'commands'],
+		tasks: ['task', 'tasks'],
+		pages: ['page', 'pages'],
+		sections: ['section', 'sections'],
+		links: ['page or task to link', 'pages and tasks to link']
+	};
+	const said = $derived.by(() => {
+		if (!comment) return '';
+		if (!menuOpen) return none;
+		const [one, many] = COUNTED[kind] ?? ['choice', 'choices'];
+		return `${items.length} ${items.length === 1 ? one : many}. Arrow keys to choose, Enter or Tab to pick.`;
+	});
 
 	// What the text says about the menu, for screen readers.
 	$effect(() => {
@@ -169,8 +366,13 @@
 	});
 	let wasOpen = false;
 	$effect(() => {
-		if (menuOpen && !wasOpen) {
-			const what = kind === 'blocks' ? 'blocks to insert' : 'pages and tasks to link';
+		if (menuOpen && !wasOpen && !comment) {
+			const what =
+				kind === 'blocks'
+					? 'blocks to insert'
+					: kind === 'links'
+						? 'pages and tasks to link'
+						: MENU_NAMES[kind].toLowerCase();
 			announce(`${items.length} ${what}. ${items[active]?.label}`);
 		}
 		wasOpen = menuOpen;
@@ -368,11 +570,11 @@
 	);
 
 	/** Where something goes under or over the caret, inside the frame. */
-	function placeAt(pos: number, above: boolean, height = 0) {
+	function placeAt(pos: number, above: boolean, height = 0, width = 280) {
 		try {
 			const c = editor.view.coordsAtPos(pos);
 			const f = frame.getBoundingClientRect();
-			const left = Math.max(0, Math.min(c.left - f.left, f.width - 280));
+			const left = Math.max(0, Math.min(c.left - f.left, f.width - width));
 			const top = above ? c.top - f.top - height - 6 : c.bottom - f.top + 4;
 			return { left: `${left}px`, top: `${above && top < 0 ? c.bottom - f.top + 4 : top}px` };
 		} catch {
@@ -380,13 +582,15 @@
 		}
 	}
 	let barHeight = $state(36);
+	let barWidth = $state(280);
 	const barPlace = $derived.by(() => {
 		void version;
-		return barShown ? placeAt(sel.from, true, barHeight) : null;
+		// A comment's bar keeps inside its box, however wide the bar.
+		return barShown ? placeAt(sel.from, true, barHeight, comment ? barWidth : 280) : null;
 	});
 	const menuPlace = $derived.by(() => {
 		void version;
-		return menuOpen && at ? placeAt(at.to, false) : null;
+		return (menuOpen || none) && at ? placeAt(at.to, false) : null;
 	});
 
 	type Tool = {
@@ -666,6 +870,44 @@
 		const on = [...(buttons ?? [])].findIndex((b) => b.getAttribute('aria-pressed') === 'true');
 		buttons?.[Math.max(0, on)]?.focus();
 	}
+	// A comment's lists, quote and code block, which a page has in its toolbar and the `/` menu.
+	const LISTS: Tool[] = [
+		{
+			id: 'bullets',
+			label: 'Bulleted list',
+			icon: List,
+			run: () => run().toggleBulletList().run(),
+			pressed: () => editor.isActive('bulletList')
+		},
+		{
+			id: 'numbers',
+			label: 'Numbered list',
+			icon: ListOrdered,
+			run: () => run().toggleOrderedList().run(),
+			pressed: () => editor.isActive('orderedList')
+		},
+		{
+			id: 'checklist',
+			label: 'Checklist',
+			icon: ListChecks,
+			run: () => run().toggleTaskList().run(),
+			pressed: () => editor.isActive('taskList')
+		},
+		{
+			id: 'quote',
+			label: 'Quote',
+			icon: TextQuote,
+			run: () => run().toggleBlockquote().run(),
+			pressed: () => editor.isActive('blockquote')
+		},
+		{
+			id: 'code-block',
+			label: 'Code block',
+			icon: SquareCode,
+			run: () => run().toggleCodeBlock().run(),
+			pressed: () => editor.isActive('codeBlock')
+		}
+	];
 	const STYLE: Tool[] = [
 		{
 			id: 'font',
@@ -792,27 +1034,37 @@
 		run: () => oncomment?.()
 	};
 	const tools = $derived(
-		sel.image
-			? IMAGE
-			: sel.drawing
-				? DRAWING
-				: sel.view
-					? VIEW
-					: sel.report
-						? REPORT
-						: sel.inFoldTitle
-							? FOLD
-							: [
-									...FORMAT,
-									...STYLE,
-									...(sel.inTable ? TABLE : []),
-									...(sel.columns ? COLUMNS : []),
-									...(sel.fold ? FOLD : []),
-									...(oncomment && !sel.empty ? [COMMENT] : [])
-								]
+		comment
+			? [...FORMAT, ...LISTS]
+			: sel.image
+				? IMAGE
+				: sel.drawing
+					? DRAWING
+					: sel.view
+						? VIEW
+						: sel.report
+							? REPORT
+							: sel.inFoldTitle
+								? FOLD
+								: [
+										...FORMAT,
+										...STYLE,
+										...(sel.inTable ? TABLE : []),
+										...(sel.columns ? COLUMNS : []),
+										...(sel.fold ? FOLD : []),
+										...(oncomment && !sel.empty ? [COMMENT] : [])
+									]
 	);
 	/** Where a line goes between the bar's kinds of tools. */
-	const SEPARATE = new Set(['font', 'row', 'widths', 'take-out', 'fold-start', 'comment']);
+	const SEPARATE = new Set([
+		'font',
+		'bullets',
+		'row',
+		'widths',
+		'take-out',
+		'fold-start',
+		'comment'
+	]);
 	let current = $state(0);
 	const pressed = (t: Tool) => {
 		void version;
@@ -948,11 +1200,13 @@
 	<!-- The bar never takes the text's focus from a pointer: buttons act on the selection. -->
 	<div
 		class="bar"
+		class:wrap={!!comment}
 		role="toolbar"
 		aria-label="Formatting"
 		tabindex="-1"
 		bind:this={bar}
 		bind:clientHeight={barHeight}
+		bind:clientWidth={barWidth}
 		style:left={barPlace?.left}
 		style:top={barPlace?.top}
 		onkeydown={barKeys}
@@ -1068,11 +1322,17 @@
 				onmousedown={(e) => e.preventDefault()}
 				onclick={() => item.choose()}
 			>
+				{#if item.person}<Avatar name={item.person.name} src={item.person.avatar} />{/if}
 				<span class="label">{item.label}</span>
 				{#if item.detail}<span class="detail">{item.detail}</span>{/if}
 			</li>
 		{/each}
 	</ul>
+{:else if none && menuPlace}
+	<p class="none" style:left={menuPlace.left} style:top={menuPlace.top}>{none}</p>
+{/if}
+{#if comment}
+	<span class="visually-hidden" role="status">{said}</span>
 {/if}
 
 {#if picking}
@@ -1184,6 +1444,31 @@
 	.blocks li {
 		justify-content: space-between;
 		gap: var(--space-3);
+	}
+	/* A person to mention: their face, then their name. */
+	.blocks li :global(.avatar) {
+		flex: none;
+	}
+	.blocks li:has(:global(.avatar)) {
+		justify-content: flex-start;
+		gap: var(--space-2);
+	}
+	/* A comment's bar has more tools than its box is wide. */
+	.bar.wrap {
+		flex-wrap: wrap;
+		max-width: 100%;
+	}
+	.none {
+		position: absolute;
+		z-index: 5;
+		margin: 0;
+		padding: var(--space-1) var(--space-3);
+		border: var(--border-width) solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--menu-bg);
+		box-shadow: var(--shadow-md);
+		color: var(--text-secondary);
+		font-size: var(--text-sm);
 	}
 	.blocks .label {
 		min-width: 0;

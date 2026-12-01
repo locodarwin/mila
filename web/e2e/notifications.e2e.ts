@@ -52,7 +52,8 @@ test('a mention and an assignment reach the person, live, with links into the ta
 	);
 	await page.keyboard.press('Enter');
 	await expect(people).toBeHidden();
-	await expect(box).toHaveValue('Hey @Dana ');
+	await expect(box).toHaveText(/^Hey @Dana\s$/);
+	await expect(box.locator('.mention')).toHaveText('@Dana');
 	await expect(detail.getByRole('status').filter({ hasText: 'to mention' })).toHaveCount(0);
 	await page.keyboard.type('can you start Monday?');
 	// Escape closes the list and leaves the task open.

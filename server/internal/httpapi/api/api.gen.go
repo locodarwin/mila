@@ -3637,7 +3637,9 @@ type CodeRequest struct {
 // Comment A comment on a task. Only its author changes it; admins may delete it.
 type Comment struct {
 	// AuthorId The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	AuthorId  string     `json:"author_id"`
+	AuthorId string `json:"author_id"`
+
+	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as /?task=<task ID>, refers to that task or page.
 	Body      string     `json:"body"`
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at"`
@@ -3652,7 +3654,9 @@ type Comment struct {
 // CommentCreate defines model for CommentCreate.
 type CommentCreate struct {
 	// AuthorId The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	AuthorId  *string    `json:"author_id,omitempty"`
+	AuthorId *string `json:"author_id,omitempty"`
+
+	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as /?task=<task ID>, refers to that task or page.
 	Body      string     `json:"body"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	EditedAt  *time.Time `json:"edited_at,omitempty"`
@@ -3674,6 +3678,7 @@ type CommentPage struct {
 
 // CommentPatch defines model for CommentPatch.
 type CommentPatch struct {
+	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as /?task=<task ID>, refers to that task or page.
 	Body      *string    `json:"body,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	EditedAt  *time.Time `json:"edited_at,omitempty"`

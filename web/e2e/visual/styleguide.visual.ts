@@ -40,6 +40,9 @@ for (const character of characters) {
 			await expect(page.getByRole('heading', { name: 'Second step, Admin' })).toBeVisible();
 			// Comments' mentions and links (MentionsDemo.svelte).
 			await expect(page.getByLabel('Sample comment')).toBeVisible();
+			// A task's Markdown comments, once the editor's parts load (CommentEditor, CommentText).
+			await expect(page.getByLabel('Sample Markdown comment')).toBeVisible();
+			await expect(page.locator('.comment-text ul[data-type="taskList"]')).toBeVisible();
 			// The registry's colors (ColorDemo.svelte) and the themes' parts (ThemesDemo.svelte).
 			await expect(page.getByRole('heading', { name: 'Menus, panels and toasts' })).toBeVisible();
 			await expect(page.getByRole('heading', { name: 'ThemePreview' })).toBeVisible();

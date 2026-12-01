@@ -16,6 +16,8 @@ A highlight's colors come from your theme, so words stay readable in every one.
 
 In a wiki page, the bar also has Comment. See [Comments on a page](wiki.md#comments-on-a-page).
 
+A task's comments are written with the same bar. There it has the lists, checklist, quote and code block a comment can hold, in place of Font, Size and Highlight. See [Comments](comments.md#formatting).
+
 Markdown typed as you write works too: `**bold**`, `*italic*`, `#` and a space for a heading, `-` and a space for a list.
 
 These keys are always available, and cannot be changed:

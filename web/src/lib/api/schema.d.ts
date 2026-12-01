@@ -6411,6 +6411,7 @@ export interface components {
 			task_id: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			author_id: string;
+			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as /?task=<task ID>, refers to that task or page. */
 			body: string;
 			/** Format: date-time */
 			edited_at: string | null;
@@ -6433,6 +6434,7 @@ export interface components {
 			task_id: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			author_id?: string;
+			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as /?task=<task ID>, refers to that task or page. */
 			body: string;
 			/**
 			 * Format: date-time
@@ -6446,6 +6448,7 @@ export interface components {
 			deleted_at: string | null;
 		};
 		CommentPatch: {
+			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as /?task=<task ID>, refers to that task or page. */
 			body?: string;
 			/** Format: date-time */
 			edited_at?: string | null;

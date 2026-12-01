@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Keys from '../../components/help/Keys.svelte';
 	import Shot from '../../components/help/Shot.svelte';
 </script>
 
@@ -27,6 +28,21 @@
 	/>
 </div>
 
+<h2 id="size" tabindex="-1">Wider, narrower or the whole page</h2>
+<p>
+	Drag the panel's edge to make it wider or narrower, or focus the edge and use the arrow keys. It
+	goes from 320 pixels up to all but 264 pixels kept for the list. A smaller window shows it
+	narrower, and it goes back to your width when there is room again. Each device remembers its own.
+</p>
+<p>
+	Expand to the full page, at the top of the panel, gives the task the list's place<Keys
+		id="panel.expand"
+		lead=", and so does "
+		otherwise=""
+	/>. Show beside the list<Keys id="panel.expand" lead=", or " trail=" again," otherwise="" /> puts it
+	back. On a phone the task always fills the screen.
+</p>
+
 <h2 id="sections" tabindex="-1">What each section holds</h2>
 <ul>
 	<li>Details: the task's status, priority, assignees and labels.</li>
@@ -40,14 +56,26 @@
 
 <h2 id="comments" tabindex="-1">Comments</h2>
 <p>
+	Comments take Markdown, as notes do. Select some words for the bar with bold, italic, a link, a
+	heading, lists, a checklist, a quote and a code block, or type the Markdown as you write: two
+	asterisks around bold words, a hyphen and a space for a list, brackets with a space between and
+	then a space for a checklist. A line break stays a line break, and older comments show as they
+	did.
+</p>
+<p>
+	You can tick the checklist boxes in a comment you wrote, right where it shows. Other people see
+	the boxes, and cannot change them.
+</p>
+<p>
 	Type @ in a comment to choose from the people who can reach this task: the workspace's members,
 	and any guests the project is shared with. The person you pick is told about it.
 </p>
 <p>
-	Type /task to refer to another task, or /wiki to refer to a wiki page. Choose a page and you can
-	then choose one of its sections, or the whole page. The reference is a link, and it follows the
-	title if the task or page is renamed. Someone who cannot open what you referred to sees that it is
-	a task or a page, and not its name.
+	Type /task to refer to another task, or /wiki to refer to a wiki page. At the start of a line, /
+	alone also offers the lists and other blocks. Choose a page and you can then choose one of its
+	sections, or the whole page. The reference is a link, and it follows the title if the task or page
+	is renamed. Someone who cannot open what you referred to sees that it is a task or a page, and not
+	its name.
 </p>
 <p>
 	A web address you type or paste becomes a link when the comment shows. An address of this Mila,

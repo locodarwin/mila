@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"html"
 	"log/slog"
 	"net/url"
 	"regexp"
@@ -726,17 +727,98 @@ func newMentions(body, previous string) []string {
 	return out
 }
 
-// Excerpt is a comment as one short line: mentions as @Name, white space
-// collapsed, cut at max characters.
+// Excerpt is a comment as one short line of plain words, for a notification
+// or its email: mentions as @Name, a reference as its words and a link as its
+// words and address, the Markdown's marks left out (see plainComment), white
+// space collapsed, cut at max characters.
 func Excerpt(body string, max int) string {
-	text := mentionPattern.ReplaceAllString(body, "@$1")
-	text = referencePattern.ReplaceAllString(text, "$1")
-	text = strings.Join(strings.Fields(text), " ")
+	text := strings.Join(strings.Fields(plainComment(body)), " ")
 	if utf8.RuneCountInString(text) <= max {
 		return text
 	}
 	r := []rune(text)
 	return strings.TrimSpace(string(r[:max-1])) + "…"
+}
+
+// What plainComment takes out of a comment's Markdown (web/src/lib/docs/comments.ts).
+var (
+	fencePattern     = regexp.MustCompile("^\\s*(?:>\\s?)*(```|~~~)")
+	quotePattern     = regexp.MustCompile(`^\s*(?:>\s?)+`)
+	headingPattern   = regexp.MustCompile(`^\s{0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*$`)
+	boxPattern       = regexp.MustCompile(`^(\s*)[-*+]\s+\[([ xX])\]\s+`)
+	bulletPattern    = regexp.MustCompile(`^(\s*)[-*+]\s+`)
+	rulePattern      = regexp.MustCompile(`^\s*(?:[-*_]\s*){3,}$`)
+	linkPattern      = regexp.MustCompile(`\[([^\]\n]{1,500})\]\(((?:https?|mailto):[^)\s]+)\)`)
+	codeSpanPattern  = regexp.MustCompile("`([^`\n]+)`")
+	strongPattern    = regexp.MustCompile(`\*\*([^*\n]+?)\*\*|__([^_\n]+?)__|~~([^~\n]+?)~~`)
+	emPattern        = regexp.MustCompile(`(^|[^\w*])\*([^*\s](?:[^*\n]*?[^*\s])?)\*`)
+	underPattern     = regexp.MustCompile(`(^|[^\w_])_([^_\s](?:[^_\n]*?[^_\s])?)_($|[^\w_])`)
+	escapedPattern   = regexp.MustCompile("\\\\([\\\\`*_{}\\[\\]()#+\\-.!>~|<&])")
+	hardBreakPattern = regexp.MustCompile(`\\$`)
+)
+
+// plainComment is a comment's Markdown as words to read in a notification:
+// what the comment box writes (headings, lists, checklists, quotes, code
+// blocks, bold, italic, struck and code words, links, escapes and entities)
+// without the marks that show it, a checklist's boxes as ☐ and ☑ and a
+// bullet as •. Line breaks stay; Excerpt collapses them.
+func plainComment(body string) string {
+	lines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
+	out := make([]string, 0, len(lines))
+	fence := ""
+	for _, line := range lines {
+		if m := fencePattern.FindStringSubmatch(line); m != nil {
+			switch fence {
+			case "":
+				fence = m[1]
+			case m[1]:
+				fence = ""
+			}
+			continue
+		}
+		if fence != "" {
+			out = append(out, quotePattern.ReplaceAllString(line, ""))
+			continue
+		}
+		line = quotePattern.ReplaceAllString(line, "")
+		if rulePattern.MatchString(line) {
+			continue
+		}
+		if m := headingPattern.FindStringSubmatch(line); m != nil {
+			line = m[1]
+		}
+		if m := boxPattern.FindStringSubmatch(line); m != nil {
+			box := "☐ "
+			if m[2] != " " {
+				box = "☑ "
+			}
+			line = m[1] + box + line[len(m[0]):]
+		} else {
+			line = bulletPattern.ReplaceAllString(line, "$1• ")
+		}
+		line = hardBreakPattern.ReplaceAllString(line, "")
+		line = mentionPattern.ReplaceAllString(line, "@$1")
+		line = referencePattern.ReplaceAllString(line, "$1")
+		line = linkPattern.ReplaceAllStringFunc(line, func(s string) string {
+			m := linkPattern.FindStringSubmatch(s)
+			words, address := unescape(m[1]), m[2]
+			if words == address || words == strings.TrimPrefix(strings.TrimPrefix(address, "mailto:"), "http://") {
+				return address
+			}
+			return words + " (" + address + ")"
+		})
+		line = codeSpanPattern.ReplaceAllString(line, "$1")
+		line = strongPattern.ReplaceAllString(line, "$1$2$3")
+		line = emPattern.ReplaceAllString(line, "$1$2")
+		line = underPattern.ReplaceAllString(line, "$1$2$3")
+		out = append(out, unescape(line))
+	}
+	return strings.Join(out, "\n")
+}
+
+// unescape takes out Markdown's backslashes and HTML's entities.
+func unescape(s string) string {
+	return html.UnescapeString(escapedPattern.ReplaceAllString(s, "$1"))
 }
 
 // Inform tells someone, in the app only, that something they asked for is

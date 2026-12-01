@@ -332,9 +332,10 @@ func TestCommentsAndMentions(t *testing.T) {
 
 		// A mention replaces the comment notice for the person mentioned, and
 		// reaches people otherwise not involved. Strangers' IDs count for
-		// nothing, and nobody hears about their own comment.
+		// nothing, and nobody hears about their own comment. The comment's
+		// Markdown shows as its words, in the app and the email alike.
 		stranger := "@[Eve](user:" + uuid.NewString() + ")"
-		c := w.comment("guest", task, "Ask "+w.mention("owner")+" and "+w.mention("member")+", not "+stranger+". "+w.mention("guest"))
+		c := w.comment("guest", task, "**Ask** "+w.mention("owner")+" and "+w.mention("member")+", not "+stranger+". "+w.mention("guest"))
 		w.run()
 		want(t, w.inbox("owner"), "mention: Lee mentioned you in Repaint the porch")
 		want(t, w.inbox("member"), "mention: Lee mentioned you in Repaint the porch", "comment: Shawn commented on Repaint the porch")
@@ -841,9 +842,39 @@ func TestExcerptAndMentions(t *testing.T) {
 	if got := notify.Excerpt("See [Paint the shed](/?task=abc) and @[Ana](user:1)", 100); got != "See Paint the shed and @Ana" {
 		t.Fatalf("Excerpt with a reference = %q", got)
 	}
-	if got := notify.Excerpt("Read [this](https://example.com) now", 100); got != "Read [this](https://example.com) now" {
-		t.Fatalf("Excerpt left an outside link as typed = %q", got)
+	if got := notify.Excerpt("Read [this](https://example.com) now", 100); got != "Read this (https://example.com) now" {
+		t.Fatalf("Excerpt with an outside link = %q", got)
 	}
+	if got := notify.Excerpt("See [https://example.com/a](https://example.com/a).", 100); got != "See https://example.com/a." {
+		t.Fatalf("Excerpt with an address as its own words = %q", got)
+	}
+}
+
+// A comment is Markdown: a notification shows its words, never its marks.
+func TestExcerptOfMarkdown(t *testing.T) {
+	for _, c := range []struct{ body, want string }{
+		// Plain comments from before read as they did.
+		{"Checked the beds.\nTwo need soil.", "Checked the beds. Two need soil."},
+		{"2 * 3 * 4 and snake_case_name", "2 * 3 * 4 and snake_case_name"},
+		{"## Plan\n\nShip it", "Plan Ship it"},
+		{"**Bold**, *italic*, _also_, ~~gone~~ and `code`", "Bold, italic, also, gone and code"},
+		{"- one\n- two", "• one • two"},
+		{"1. one\n2. two", "1. one 2. two"},
+		{"- [ ] water\n- [x] weed", "☐ water ☑ weed"},
+		{"> said so\n> twice", "said so twice"},
+		{"```js\nlet a = 1 * 2\n```\nafter", "let a = 1 * 2 after"},
+		{"one  \ntwo\n\n&nbsp;\n\nthree", "one two three"},
+		{"a \\* b, 1 &lt; 2 &amp;&amp; \\[x\\]", "a * b, 1 < 2 && [x]"},
+		{"Above\n\n---\n\nbelow", "Above below"},
+		{"- [ ] ask @[Ana](user:1) about [Beds](/?task=abc)", "☐ ask @Ana about Beds"},
+	} {
+		if got := notify.Excerpt(c.body, 200); got != c.want {
+			t.Errorf("Excerpt(%q) = %q, want %q", c.body, got, c.want)
+		}
+	}
+}
+
+func TestExcerptCutsLongComments(t *testing.T) {
 	if got := notify.Excerpt("abcdefghij", 5); got != "abcd…" {
 		t.Fatalf("Excerpt cut = %q", got)
 	}

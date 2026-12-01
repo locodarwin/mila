@@ -83,6 +83,9 @@ const SHOTS: Shot[] = [
 			const details = page.getByRole('complementary', { name: 'Task details' });
 			const comments = details.getByRole('heading', { name: /^Comments/ }).first();
 			await comments.scrollIntoViewIfNeeded();
+			// The comments draw once the editor's parts load, and the box with them.
+			await expect(details.getByRole('checkbox', { name: "Dario's signature" })).toBeVisible();
+			await expect(details.getByLabel('New comment')).toBeVisible();
 			return body(page);
 		}
 	},

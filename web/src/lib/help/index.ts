@@ -723,6 +723,11 @@ export const HELP: Topic[] = [
 				keywords: ['preference', 'layout', 'boxes', 'summary', 'collapse', 'open', 'close']
 			},
 			{
+				id: 'size',
+				title: 'Wider, narrower or the whole page',
+				keywords: ['width', 'resize', 'edge', 'drag', 'expand', 'full page', 'beside the list']
+			},
+			{
 				id: 'sections',
 				title: 'What each section holds',
 				keywords: ['schedule', 'status', 'priority', 'assignees', 'labels', 'dependencies', 'time']
@@ -730,7 +735,20 @@ export const HELP: Topic[] = [
 			{
 				id: 'comments',
 				title: 'Comments',
-				keywords: ['mention', '@', 'slash', '/task', '/wiki', 'link', 'reference', 'guest']
+				keywords: [
+					'mention',
+					'@',
+					'slash',
+					'/task',
+					'/wiki',
+					'link',
+					'reference',
+					'guest',
+					'markdown',
+					'bold',
+					'checklist',
+					'formatting'
+				]
 			},
 			{ id: 'help', title: 'The question marks', keywords: ['help', 'question mark'] }
 		],

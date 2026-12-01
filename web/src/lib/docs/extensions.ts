@@ -121,7 +121,7 @@ export const Callout = Node.create({
  * only an image stays a paragraph: images here are inline, and the
  * default reading lifts a lone one out, where an inline node cannot be.
  */
-const Paragraph = BaseParagraph.extend({
+export const Paragraph = BaseParagraph.extend({
 	parseMarkdown(token, helpers) {
 		const tokens = token.tokens ?? [];
 		const node: JSONContent =
@@ -179,7 +179,7 @@ export const lowlight = createLowlight(common);
 // set them to anything, and a class of the app's own styles could make a link
 // cover the page; the document keeps whatever it holds, and it is drawn so.
 const LINK_REL = 'noopener noreferrer nofollow';
-const SafeLink = Link.extend({
+export const SafeLink = Link.extend({
 	addAttributes() {
 		return {
 			...this.parent?.(),

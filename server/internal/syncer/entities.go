@@ -132,6 +132,9 @@ type entity struct {
 // pageBodyDoc says what a page's body is, for the API reference.
 const pageBodyDoc = "The page as Markdown. The page itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ."
 
+// commentBodyDoc says what a task comment's body is.
+const commentBodyDoc = "The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as /?task=<task ID>, refers to that task or page."
+
 // themeBodyDoc says what a workspace theme's body is.
 const themeBodyDoc = "The theme document, as GET /me/themes gives a person's own: a built-in base and the tokens it changes. It is checked as strictly as a person's own theme is; its id and name are the app's to replace with the row's."
 
@@ -251,7 +254,7 @@ var entities = map[string]*entity{
 		fields: []field{
 			{name: "task_id", kind: kRef, ref: "task", required: true, immutable: true},
 			{name: "author_id", kind: kSelf, required: true, immutable: true},
-			{name: "body", kind: kText, required: true, min: 1, max: 20_000},
+			{name: "body", kind: kText, required: true, min: 1, max: 20_000, doc: commentBodyDoc},
 			{name: "edited_at", kind: kTime, nullable: true},
 			{name: "deleted_at", kind: kTime, nullable: true},
 		},

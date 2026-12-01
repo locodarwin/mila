@@ -216,19 +216,29 @@ test('an address of this Mila opens in the app, in the same tab', async ({ page 
 });
 
 test('/task refers to a task, follows its title, and opens it', async ({ page, browser }) => {
-	const { ws, url, second, mo } = await team(page, browser);
+	const { ws, url, task, second, mo } = await team(page, browser);
 	await mo.goto(url);
 	await box(mo).click();
 	await box(mo).pressSequentially('/');
+	// At the start of a line, the blocks a comment may hold come after the two commands.
 	const commands = list(mo, 'Commands');
-	await expect(commands.getByRole('option')).toHaveCount(2);
+	await expect(commands.getByRole('option')).toHaveText([
+		'/task: Refer to a task',
+		'/wiki: Refer to a wiki page',
+		'Heading',
+		'Bulleted list',
+		'Numbered list',
+		'Checklist',
+		'Code block',
+		'Quote'
+	]);
 	await box(mo).press('Enter');
-	await expect(box(mo)).toHaveValue('/task ');
+	await expect(box(mo)).toHaveText(/^\/task\s$/);
 	await box(mo).pressSequentially('Paint');
 	await list(mo, 'Tasks')
 		.getByRole('option', { name: /Paint the shed/ })
 		.click();
-	await expect(box(mo)).toHaveValue('[[Paint the shed]] ');
+	await expect(box(mo).getByRole('link', { name: 'Paint the shed' })).toBeVisible();
 	await box(mo).pressSequentially('comes first');
 	await send(mo).click();
 
@@ -238,8 +248,17 @@ test('/task refers to a task, follows its title, and opens it', async ({ page, b
 
 	// Stored as a plain link, and the box shows it the same way when edited.
 	await comments.getByRole('button', { name: 'Edit' }).click();
-	await expect(panel(mo).getByLabel('Edit comment')).toHaveValue('[[Paint the shed]] comes first');
+	const edit = panel(mo).getByLabel('Edit comment');
+	await expect(edit).toHaveText('Paint the shed comes first');
+	await expect(edit.getByRole('link', { name: 'Paint the shed' })).toBeVisible();
 	await panel(mo).getByRole('button', { name: 'Cancel' }).click();
+	await expect
+		.poll(async () =>
+			(await apiCall(mo, 'GET', `/workspaces/${ws}/comments?task_id=${task}`)).body.items.map(
+				(c: { body: string }) => c.body
+			)
+		)
+		.toContain(`[Paint the shed](/?task=${second}) comes first`);
 
 	// A renamed task shows its new title.
 	const renamed = await apiCall(page, 'PATCH', `/workspaces/${ws}/tasks/${second}`, {
@@ -301,7 +320,7 @@ test('/wiki refers to a page or a section of one, and goes there', async ({ page
 		'When to water'
 	]);
 	await sections.getByRole('option', { name: 'When to water' }).click();
-	await expect(box(mo)).toHaveValue('[[Planting guide › When to water]] ');
+	await expect(box(mo).getByRole('link')).toHaveText('Planting guide › When to water');
 	await send(mo).click();
 
 	const link = panel(mo)
@@ -351,4 +370,120 @@ test('a shared inbox says that it is shared', async ({ page, browser }) => {
 	await mo.goto(`/?ws=${ws}`);
 	await expect(mo.getByRole('heading', { name: 'The inbox is clear' })).toBeVisible();
 	await expect(mo.getByText('Everyone in this workspace shares it.')).toBeVisible();
+});
+
+/** A task of the owner's own, in a workspace of its own, open in the panel. */
+async function ownTask(page: Page) {
+	await page.goto('/');
+	const ws = (await apiCall(page, 'POST', '/workspaces', { name: `Markdown ${Date.now()}` })).body
+		.id as string;
+	const make = async (entity: string, body: unknown) =>
+		(await apiCall(page, 'POST', `/workspaces/${ws}/${entity}`, body)).body.id as string;
+	const project = await make('projects', { name: 'Kitchen' });
+	const status = await make('statuses', { project_id: project, name: 'To do', category: 'todo' });
+	const task = await make('tasks', { project_id: project, status_id: status, title: 'Tiles' });
+	await page.goto(`/projects/${project}?ws=${ws}&task=${task}`);
+	const bodies = async () =>
+		(await apiCall(page, 'GET', `/workspaces/${ws}/comments?task_id=${task}`)).body.items.map(
+			(c: { body: string }) => c.body
+		) as string[];
+	return { ws, task, bodies };
+}
+
+test('a comment takes Markdown, typed or from the formatting bar, and shows it', async ({
+	page
+}) => {
+	const { bodies } = await ownTask(page);
+	await box(page).click();
+	// Typed as Markdown, each turns into what it makes.
+	await page.keyboard.type('## Plan');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('Buy soil now');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('1. first');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('second');
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('[ ] water');
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('> *quiet words*');
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('``` let a = 1');
+	// From the bar over a word: bold, and the typing goes on where it was.
+	await box(page)
+		.getByText('Buy soil now')
+		.dblclick({ position: { x: 40, y: 8 } });
+	const bar = panel(page).getByRole('toolbar', { name: 'Formatting' });
+	await expect(bar).toBeVisible();
+	await expect(bar.getByRole('button', { name: 'Font' })).toHaveCount(0);
+	for (const name of ['Bulleted list', 'Numbered list', 'Checklist', 'Quote', 'Code block'])
+		await expect(bar.getByRole('button', { name })).toBeVisible();
+	await bar.getByRole('button', { name: 'Bold' }).click();
+	await expect(bar.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true');
+	await page.keyboard.press('End');
+	await page.keyboard.type(', please');
+	await send(page).click();
+
+	const comment = panel(page).getByRole('list', { name: 'Comments' }).locator(':scope > li');
+	await expect(comment.getByRole('heading', { level: 2, name: 'Plan' })).toBeVisible();
+	await expect(comment.locator('.comment-text strong')).toHaveText('soil');
+	await expect(comment.locator('.comment-text > p')).toHaveText('Buy soil now, please');
+	await expect(comment.locator('ol > li')).toHaveText(['first', 'second']);
+	await expect(comment.getByRole('checkbox', { name: 'water' })).not.toBeChecked();
+	await expect(comment.locator('blockquote em')).toHaveText('quiet words');
+	await expect(comment.locator('pre code')).toHaveText('let a = 1');
+	await expect(box(page)).toHaveText('');
+	// From the top: scrolled, the sticky header half covers a control, which
+	// axe reads as a target too small to hit.
+	await panel(page)
+		.locator('.detail')
+		.evaluate((el) => el.scrollTo(0, 0));
+	await axe(page);
+
+	await expect
+		.poll(async () => (await bodies())[0] ?? '')
+		.toBe(
+			'## Plan\n\nBuy **soil** now, please\n\n1. first\n2. second\n\n- [ ] water\n\n> *quiet words*\n\n```\nlet a = 1\n```'
+		);
+
+	// Its author ticks a box: an edit of the comment, there after a reload.
+	await comment.getByRole('checkbox', { name: 'water' }).check();
+	await expect.poll(async () => (await bodies())[0] ?? '').toContain('- [x] water');
+	await expect(comment).toContainText('edited');
+	await page.reload();
+	await expect(comment.getByRole('checkbox', { name: 'water' })).toBeChecked();
+});
+
+test('only who may change a comment ticks its boxes, and old comments show as they were', async ({
+	page,
+	browser
+}) => {
+	const { ws, url, task, mo } = await team(page, browser);
+	for (const body of [
+		'- [ ] water\n- [x] weed',
+		'Line one\nLine two\n<b>not bold</b> and *this*'
+	]) {
+		const made = await apiCall(mo, 'POST', `/workspaces/${ws}/comments`, { task_id: task, body });
+		expect(made.status).toBeLessThan(300);
+	}
+	await page.goto(url);
+	const comments = panel(page).getByRole('list', { name: 'Comments' });
+	// Someone else (an owner, even) sees the boxes, but cannot tick them.
+	await expect(comments.getByRole('checkbox', { name: 'water' })).toBeDisabled();
+	await expect(comments.getByRole('checkbox', { name: 'weed' })).toBeChecked();
+	// A line break is a line break, and HTML is only the words typed.
+	const old = comments.locator(':scope > li').nth(1);
+	await expect(old.locator('p br')).toHaveCount(2);
+	await expect(old).toContainText('<b>not bold</b> and this');
+	await expect(old.locator('b')).toHaveCount(0);
+	await expect(old.locator('em')).toHaveText('this');
+
+	await mo.goto(url);
+	const own = panel(mo).getByRole('list', { name: 'Comments' });
+	await expect(own.getByRole('checkbox', { name: 'water' })).toBeEnabled();
+	await own.getByRole('checkbox', { name: 'water' }).check();
+	await expect(comments.getByRole('checkbox', { name: 'water' })).toBeChecked();
 });

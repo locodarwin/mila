@@ -1,13 +1,6 @@
 <script lang="ts">
 	import { menu } from '../../contextMenu.svelte';
-	import {
-		referencesToDisplay,
-		referencesToStored,
-		toDisplay,
-		toStored,
-		type Person,
-		type Reference
-	} from '../../mentions';
+	import { toStored } from '../../mentions';
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import { addComment, deleteComment, editComment } from '../../sync/data';
@@ -20,17 +13,16 @@
 	import Button from '../Button.svelte';
 	import Avatar from './Avatar.svelte';
 	import { referenceSource, referenceTitle } from './commentSources';
-	import MentionInput from './MentionInput.svelte';
-	import MentionText from './MentionText.svelte';
+	import CommentEditor from './CommentEditor.svelte';
+	import CommentText from './CommentText.svelte';
 
+	// A comment is Markdown (docs/comments.ts): written in the notes' editor,
+	// with its formatting bar, and drawn as the notes are.
 	let { ws, taskId, items }: { ws: string; taskId: string; items: Comment[] } = $props();
-	let body = $state('');
-	let picked = $state<Person[]>([]);
-	let refs = $state<Reference[]>([]);
+	let box = $state<CommentEditor>();
+	let empty = $state(true);
 	let editing = $state<string | null>(null);
-	let draft = $state('');
-	let draftPicked = $state<Person[]>([]);
-	let draftRefs = $state<Reference[]>([]);
+	let draftBox = $state<CommentEditor>();
 	const me = $derived(session.user?.id ?? '');
 	const replica = $derived(engine.replica(ws));
 	// Who can be mentioned: everyone else who can reach this task. The server
@@ -40,25 +32,25 @@
 	const references = $derived(referenceSource(ws, taskId));
 	const titleOf = $derived(referenceTitle(ws));
 
+	// A name typed out in full, without picking it from the list, still
+	// mentions whoever alone has it.
+	const stored = (markdown: string) => toStored(markdown, [], people);
+
 	function post(e?: Event) {
 		e?.preventDefault();
+		const body = stored(box?.markdown() ?? '');
 		if (!body.trim() || !me) return;
-		void addComment(ws, taskId, me, toStored(referencesToStored(body, refs), picked, people));
-		body = '';
-		picked = [];
-		refs = [];
+		void addComment(ws, taskId, me, body);
+		box?.clear();
 	}
 
 	function edit(c: Comment) {
-		const shown = referencesToDisplay(c.body);
-		({ text: draft, picked: draftPicked } = toDisplay(shown.text));
-		draftRefs = shown.refs;
 		editing = c.id;
 	}
 
 	function save(c: Comment) {
-		const next = toStored(referencesToStored(draft.trim(), draftRefs), draftPicked, people);
-		if (next && next !== c.body) void editComment(ws, c.id, next);
+		const next = stored(draftBox?.markdown() ?? '');
+		if (next.trim() && next !== c.body) void editComment(ws, c.id, next);
 		editing = null;
 	}
 
@@ -94,15 +86,16 @@
 					<span>{relative(c.createdAt)}{c.editedAt ? ' · edited' : ''}</span>
 				</p>
 				{#if editing === c.id}
-					<MentionInput
+					<CommentEditor
+						bind:this={draftBox}
+						{ws}
+						{taskId}
+						initial={c.body}
 						label="Edit comment"
-						bind:value={draft}
-						bind:picked={draftPicked}
-						bind:refs={draftRefs}
 						{people}
 						{references}
-						rows={3}
 						autofocus
+						onsend={() => save(c)}
 					/>
 					<div class="actions">
 						<Button
@@ -119,9 +112,12 @@
 						>
 					</div>
 				{:else}
-					<p class="body">
-						<MentionText body={c.body} nameOf={(id) => session.memberName(ws, id)} {titleOf} />
-					</p>
+					<CommentText
+						body={c.body}
+						nameOf={(id) => session.memberName(ws, id)}
+						{titleOf}
+						ontick={c.authorId === me ? (next) => void editComment(ws, c.id, next) : undefined}
+					/>
 					{#if c.authorId === me}
 						<div class="actions">
 							<button title="Edit this comment" type="button" onclick={() => edit(c)}>Edit</button>
@@ -144,24 +140,21 @@
 	{/each}
 </ul>
 <form onsubmit={post}>
-	<MentionInput
+	<CommentEditor
+		bind:this={box}
+		bind:empty
+		{ws}
+		{taskId}
 		label="New comment"
-		placeholder="Write a comment. @ mentions someone, / refers to a task or wiki page"
-		bind:value={body}
-		bind:picked
-		bind:refs
+		placeholder="Write a comment. @ mentions someone, / adds a list or refers to a task or page"
 		{people}
 		{references}
-		onkeydown={(e) => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && post(e)}
+		onsend={() => post()}
 	/>
 	<div class="send">
 		<span class="hint">{label('Mod+Enter', keymap.apple)} to send</span>
-		<Button
-			title="Post your comment"
-			type="submit"
-			size="sm"
-			variant="primary"
-			disabled={!body.trim()}>Comment</Button
+		<Button title="Post your comment" type="submit" size="sm" variant="primary" disabled={empty}
+			>Comment</Button
 		>
 	</div>
 </form>
@@ -192,10 +185,6 @@
 	.meta span {
 		font-size: var(--text-xs);
 		color: var(--text-secondary);
-	}
-	.body {
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
 	}
 	.actions {
 		display: flex;
