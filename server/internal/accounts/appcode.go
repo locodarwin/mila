@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/locodarwin/mila/server/internal/apperr"
@@ -43,6 +44,14 @@ const EventAppCodePaused = "app_code_paused"
 // appCodeInARow is how many wrong codes in a row close sign-in by an app's
 // code, until the person signs in another way (reopensAppCode).
 const appCodeInARow = 5
+
+// EventAppCodeWrongBefore is a sign-in that cleared wrong app codes tried
+// for the person since the last that worked; detail is how many.
+const EventAppCodeWrongBefore = "app_code_wrong_before"
+
+// appCodeWrongTold is how many wrong codes before a sign-in also email a
+// person who has an app: a few are their own typing, more someone else's.
+const appCodeWrongTold = 3
 
 // appCodeRefused is every refusal of a code here, whatever the reason.
 var appCodeRefused = fail(Invalid, "That code didn't work. Check the app, or use the email link.")
@@ -168,9 +177,6 @@ func (s *Service) SignInWithAppCode(ctx context.Context, rawEmail, rawCode strin
 	if err := s.st.AppCodeWorked(ctx, email); err != nil {
 		return nil, err
 	}
-	if err := s.st.DeleteUserAppCodeState(ctx, user.ID); err != nil {
-		return nil, err
-	}
 	return s.startSessionWith(ctx, user, c, MethodAppCode, app.Name)
 }
 
@@ -208,6 +214,50 @@ func (s *Service) appCodeWrong(ctx context.Context, user store.User, hasApp bool
 			Text: fmt.Sprintf("Hi %s,\n\n%d codes in a row were just refused for signing in to your Mila account with your email address and a code from an authenticator app, so Mila has paused signing in that way. Nobody got in.\n\n", user.Name, appCodeInARow) +
 				"To start it again, sign in once with an email link (and your second step), a passkey, or your organization's button. Those still work as before.\n\n" +
 				"If this was not you, someone is guessing codes. You can look over the devices signed in to your account in Settings, Security:\n\n" +
+				s.cfg.BaseURL + "/settings/security\n",
+		})
+	}
+	if !s.cfg.SignInMailAfter {
+		tell(ctx)
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+		defer cancel()
+		tell(ctx)
+	}()
+}
+
+// takeAppCodeWrong clears the person's wrong app codes in a row, and their
+// pause, and says how many there were.
+func takeAppCodeWrong(ctx context.Context, q store.Queries, userID string) (int64, error) {
+	rows, err := q.TakeAppCodeState(ctx, userID)
+	if err != nil || len(rows) == 0 {
+		return 0, err
+	}
+	return rows[0], nil
+}
+
+// tellAppCodeWrongBefore emails someone with an authenticator app that a
+// sign-in just cleared several wrong codes tried for their address: a
+// stranger guessing a few at a time would otherwise go unseen behind their
+// own sign-ins. On the server it does so after answering.
+func (s *Service) tellAppCodeWrongBefore(ctx context.Context, user store.User, wrong int64) {
+	tell := func(ctx context.Context) {
+		steps, err := s.st.ListSecondSteps(ctx, user.ID)
+		if err != nil {
+			s.log.Warn("reading second steps for an email", "err", err)
+			return
+		}
+		if !slices.ContainsFunc(steps, func(st sqlitedb.SecondStep) bool { return st.Kind == StepApp }) {
+			return
+		}
+		s.tell(ctx, mailer.Message{
+			To:      user.Email,
+			Subject: "Wrong authenticator app codes were tried for your Mila account",
+			Text: fmt.Sprintf("Hi %s,\n\nBefore you just signed in to Mila, %d wrong codes from an authenticator app were tried for your email address, since the last code that worked.\n\n", user.Name, wrong) +
+				"If those were yours, there is nothing to do. If not, someone may be guessing codes a few at a time. " +
+				fmt.Sprintf("After %d wrong in a row Mila pauses signing in that way, and each is in Recent activity in Settings, Security:\n\n", appCodeInARow) +
 				s.cfg.BaseURL + "/settings/security\n",
 		})
 	}

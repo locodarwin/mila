@@ -3,6 +3,7 @@ package accounts
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -160,6 +161,7 @@ func (s *Service) startSessionEnding(ctx context.Context, user store.User, c Cli
 	}
 	now := store.Now()
 	var ev SecurityEvent
+	var wrongBefore int64
 	err := s.st.InTx(ctx, func(q store.Queries) error {
 		err := q.CreateSession(ctx, sqlitedb.CreateSessionParams{
 			ID: newID(), TokenHash: hash, UserID: user.ID, UserAgent: clip(c.UserAgent, 300), Ip: clip(c.IP, 64),
@@ -188,8 +190,18 @@ func (s *Service) startSessionEnding(ctx context.Context, user store.User, c Cli
 			if err := q.ReopenAppCode(ctx, user.Email); err != nil {
 				return err
 			}
-			if err := q.DeleteUserAppCodeState(ctx, user.ID); err != nil {
+		}
+		// Signing in clears the person's wrong app codes in a row, whatever
+		// the way; any there were go in the log first, so a stranger's few
+		// a day never go unseen behind the person's own sign-ins.
+		if reopensAppCode[method] || method == MethodAppCode {
+			if wrongBefore, err = takeAppCodeWrong(ctx, q, user.ID); err != nil {
 				return err
+			}
+			if wrongBefore > 0 {
+				if _, err := record(ctx, q, user.ID, EventAppCodeWrongBefore, "", fmt.Sprint(wrongBefore), c, false, now); err != nil {
+					return err
+				}
 			}
 		}
 		ev, err = record(ctx, q, user.ID, EventSignIn, method, detail, c, newDevice, now)
@@ -197,6 +209,9 @@ func (s *Service) startSessionEnding(ctx context.Context, user store.User, c Cli
 	})
 	if err != nil {
 		return nil, err
+	}
+	if wrongBefore >= appCodeWrongTold {
+		s.tellAppCodeWrongBefore(ctx, user, wrongBefore)
 	}
 	if ev.NewDevice {
 		s.notices.NewDeviceSignIn(ctx, user, ev)

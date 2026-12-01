@@ -523,6 +523,9 @@ type Querier interface {
 	StartSecondStepFailures(ctx context.Context, arg StartSecondStepFailuresParams) error
 	// How much an address has taken in lately, for its daily limit.
 	SumInboundBytesSince(ctx context.Context, arg SumInboundBytesSinceParams) (int64, error)
+	// TakeAppCodeState forgets the person's wrong codes in a row and any pause,
+	// at a sign-in, and says how many there were (no row when none).
+	TakeAppCodeState(ctx context.Context, userID string) ([]int64, error)
 	// TakeAppStep notes the 30-second step a code was taken for, and says
 	// whether it was newer than the last one: no code works twice.
 	TakeAppStep(ctx context.Context, arg TakeAppStepParams) (int64, error)

@@ -384,6 +384,11 @@ UPDATE app_code_people SET paused_at = sqlc.arg(now) WHERE user_id = sqlc.arg(us
 -- name: AppCodePaused :one
 SELECT COUNT(*) FROM app_code_people WHERE user_id = sqlc.arg(user_id) AND paused_at IS NOT NULL;
 
+-- TakeAppCodeState forgets the person's wrong codes in a row and any pause,
+-- at a sign-in, and says how many there were (no row when none).
+-- name: TakeAppCodeState :many
+DELETE FROM app_code_people WHERE user_id = sqlc.arg(user_id) RETURNING wrong_in_a_row;
+
 -- DeleteUserAppCodeState forgets the person's wrong codes in a row and any
 -- pause: a code that worked, signing in another way, a new address.
 -- name: DeleteUserAppCodeState :exec

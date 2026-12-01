@@ -5388,7 +5388,8 @@ export interface components {
 			| 'reset_second_step_of'
 			| 'second_step_rule'
 			| 'org_sign_in_changed'
-			| 'app_code_paused';
+			| 'app_code_paused'
+			| 'app_code_wrong_before';
 		SecurityEvent: {
 			id: string;
 			kind: components['schemas']['SecurityEventKind'];
@@ -5396,7 +5397,7 @@ export interface components {
 			method: string;
 			/** @description A sign-in from a browser this account had not signed in from before. */
 			newDevice: boolean;
-			/** @description The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). */
+			/** @description The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). */
 			detail: string;
 			/** @description The address the request came from. */
 			ip: string;

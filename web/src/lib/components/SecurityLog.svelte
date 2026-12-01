@@ -90,6 +90,10 @@
 				return `Reset the second step of ${e.detail}`;
 			case 'second_step_rule':
 				return `Set who must use a second step: ${e.detail}`;
+			case 'app_code_wrong_before':
+				return e.detail === '1'
+					? '1 wrong authenticator app code was tried for your address before this sign-in'
+					: `${e.detail} wrong authenticator app codes were tried for your address before this sign-in`;
 			case 'app_code_paused':
 				return `Signing in with an authenticator app code paused after ${e.detail} wrong codes in a row`;
 			case 'invite_accepted':
@@ -166,6 +170,7 @@
 		reset_second_step_of: ShieldCheck,
 		second_step_rule: ShieldCheck,
 		app_code_paused: ShieldCheck,
+		app_code_wrong_before: ShieldCheck,
 		org_sign_in_changed: ShieldCheck
 	};
 

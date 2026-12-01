@@ -7549,6 +7549,35 @@ func (q *Queries) SumInboundBytesSince(ctx context.Context, arg SumInboundBytesS
 	return column_1, err
 }
 
+const takeAppCodeState = `-- name: TakeAppCodeState :many
+DELETE FROM app_code_people WHERE user_id = $1 RETURNING wrong_in_a_row
+`
+
+// TakeAppCodeState forgets the person's wrong codes in a row and any pause,
+// at a sign-in, and says how many there were (no row when none).
+func (q *Queries) TakeAppCodeState(ctx context.Context, userID string) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, takeAppCodeState, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var wrong_in_a_row int64
+		if err := rows.Scan(&wrong_in_a_row); err != nil {
+			return nil, err
+		}
+		items = append(items, wrong_in_a_row)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const takeAppStep = `-- name: TakeAppStep :execrows
 UPDATE second_steps SET last_step = $1, last_used_at = $2
 WHERE id = $3 AND last_step < $1

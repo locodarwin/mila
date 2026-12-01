@@ -144,8 +144,11 @@ test('signing in with an authenticator app code alone', async ({ browser }) => {
 	await page.getByRole('button', { name: 'Continue' }).click();
 	await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
 	await page.goto('/settings/security');
-	await expect(page.getByRole('list', { name: 'Recent activity' })).toContainText(
-		'Signed in with the authenticator app Phone'
+	const activity = page.getByRole('list', { name: 'Recent activity' });
+	await expect(activity).toContainText('Signed in with the authenticator app Phone');
+	// The wrong code before it is in the log too.
+	await expect(activity).toContainText(
+		'1 wrong authenticator app code was tried for your address before this sign-in'
 	);
 	// One code alone can't change how the account signs in: signing in
 	// again offers the email link and passkeys, not the code.

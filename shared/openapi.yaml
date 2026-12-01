@@ -8055,7 +8055,7 @@ components:
       type: string
       enum: [sign_in, invite_accepted, passkey_added, passkey_removed, session_revoked, admin_granted, admin_revoked, email_changed, token_made, token_revoked, app_connected, webhook_changed, email_address_made, email_address_removed, email_sender_added,
         authenticator_added, authenticator_removed, security_key_added, security_key_removed, recovery_codes_made, recovery_code_used,
-        second_step_reset, reset_second_step_of, second_step_rule, org_sign_in_changed, app_code_paused]
+        second_step_reset, reset_second_step_of, second_step_rule, org_sign_in_changed, app_code_paused, app_code_wrong_before]
 
     SecurityEvent:
       type: object
@@ -8093,7 +8093,9 @@ components:
             how many are left; for second_step_reset, the admin's name; for
             reset_second_step_of, the person's name and address; for
             second_step_rule, the rule; for app_code_paused, how many wrong
-            codes in a row paused signing in with an app's code.
+            codes in a row paused signing in with an app's code; for
+            app_code_wrong_before, how many wrong app codes were tried for the
+            address since the last that worked, before a sign-in.
             For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off).
         ip: { type: string, description: The address the request came from. }
         userAgent: { type: string, description: The browser the request came from. }

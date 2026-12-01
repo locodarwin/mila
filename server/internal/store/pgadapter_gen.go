@@ -1652,6 +1652,10 @@ func (p pgQueries) SumInboundBytesSince(ctx context.Context, arg sqlitedb.SumInb
 	return p.q.SumInboundBytesSince(ctx, pgdb.SumInboundBytesSinceParams(arg))
 }
 
+func (p pgQueries) TakeAppCodeState(ctx context.Context, userID string) ([]int64, error) {
+	return p.q.TakeAppCodeState(ctx, userID)
+}
+
 func (p pgQueries) TakeAppStep(ctx context.Context, arg sqlitedb.TakeAppStepParams) (int64, error) {
 	return p.q.TakeAppStep(ctx, pgdb.TakeAppStepParams(arg))
 }

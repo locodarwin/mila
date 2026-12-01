@@ -2115,6 +2115,7 @@ const (
 	SecurityEventKindAdminGranted         SecurityEventKind = "admin_granted"
 	SecurityEventKindAdminRevoked         SecurityEventKind = "admin_revoked"
 	SecurityEventKindAppCodePaused        SecurityEventKind = "app_code_paused"
+	SecurityEventKindAppCodeWrongBefore   SecurityEventKind = "app_code_wrong_before"
 	SecurityEventKindAppConnected         SecurityEventKind = "app_connected"
 	SecurityEventKindAuthenticatorAdded   SecurityEventKind = "authenticator_added"
 	SecurityEventKindAuthenticatorRemoved SecurityEventKind = "authenticator_removed"
@@ -2148,6 +2149,8 @@ func (e SecurityEventKind) Valid() bool {
 	case SecurityEventKindAdminRevoked:
 		return true
 	case SecurityEventKindAppCodePaused:
+		return true
+	case SecurityEventKindAppCodeWrongBefore:
 		return true
 	case SecurityEventKindAppConnected:
 		return true
@@ -5927,7 +5930,7 @@ type SecondStepStatus struct {
 type SecurityEvent struct {
 	CreatedAt time.Time `json:"createdAt"`
 
-	// Detail The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off).
+	// Detail The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off).
 	Detail string `json:"detail"`
 	Id     string `json:"id"`
 

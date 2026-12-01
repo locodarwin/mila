@@ -670,3 +670,91 @@ func TestAppCodeWrongCodesAddUpOverDays(t *testing.T) {
 		wantMessage(t, err, "That code didn't work. Check the app, or use the email link.")
 	})
 }
+
+// A sign-in that clears wrong codes tried for the person says so in their
+// log, and from three on, emails them: a stranger's few a day don't go
+// unseen behind their own sign-ins by code.
+func TestAppCodeWrongBeforeASignIn(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d)
+		f.svc.StepTries(1000, 1000)
+		owner := f.setup(t).User
+		secret, codes := addApp(t, f, owner, "Phone")
+		wrong := wrongCode(secret)
+		const told = "Wrong authenticator app codes were tried"
+		tryWrong := func(n int) {
+			t.Helper()
+			for range n {
+				if _, err := f.svc.SignInWithAppCode(ctx, owner.Email, wrong, accounts.Client{}); accounts.KindOf(err) != accounts.Invalid {
+					t.Fatal(err)
+				}
+			}
+		}
+		before := func() []string {
+			t.Helper()
+			events, _, err := f.svc.SecurityEvents(ctx, owner.ID, "", 100)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out []string
+			for _, ev := range events {
+				if ev.Kind == accounts.EventAppCodeWrongBefore {
+					out = append(out, ev.Detail)
+				}
+			}
+			return out
+		}
+
+		tryWrong(3)
+		if _, err := f.svc.SignInWithAppCode(ctx, owner.Email, accounts.AppCodeAt(secret, time.Now().Add(30*time.Second)), accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
+		if got := before(); len(got) != 1 || got[0] != "3" {
+			t.Fatalf("logged %v", got)
+		}
+		text := f.mail.sentTo(owner.Email, told)
+		if f.mail.countTo(owner.Email, told) != 1 || !strings.Contains(text, "3 wrong codes from an authenticator app were tried for your email address") {
+			t.Fatalf("%d emails: %q", f.mail.countTo(owner.Email, told), text)
+		}
+
+		// One, before an email link and its step: in the log, no email.
+		tryWrong(1)
+		stage, err := linkFor(t, f, owner.Email)
+		if err != nil || stage.Step == nil {
+			t.Fatalf("link = %+v, %v", stage, err)
+		}
+		if _, err := f.svc.FinishWithRecoveryCode(ctx, stage.Step.Token, codes[0], accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
+		if got := before(); len(got) != 2 || got[0] != "1" {
+			t.Fatalf("logged %v", got)
+		}
+		if n := f.mail.countTo(owner.Email, told); n != 1 {
+			t.Fatalf("%d emails after one wrong code", n)
+		}
+
+		// One, before a code that works: in the log, no email.
+		dana := f.member(t, owner, "dana@example.com", "Dana")
+		danaSecret, _ := addApp(t, f, dana, "Phone")
+		if _, err := f.svc.SignInWithAppCode(ctx, dana.Email, wrongCode(danaSecret), accounts.Client{}); accounts.KindOf(err) != accounts.Invalid {
+			t.Fatal(err)
+		}
+		if _, err := f.svc.SignInWithAppCode(ctx, dana.Email, accounts.AppCodeAt(danaSecret, time.Now().Add(30*time.Second)), accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
+		events, _, _ := f.svc.SecurityEvents(ctx, dana.ID, "", 100)
+		var details []string
+		for _, ev := range events {
+			if ev.Kind == accounts.EventAppCodeWrongBefore {
+				details = append(details, ev.Detail)
+			}
+		}
+		if len(details) != 1 || details[0] != "1" {
+			t.Fatalf("Dana's log = %v", details)
+		}
+		if n := f.mail.countTo(dana.Email, told); n != 0 {
+			t.Fatalf("%d emails to Dana", n)
+		}
+	})
+}
