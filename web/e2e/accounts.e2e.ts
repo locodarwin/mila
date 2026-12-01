@@ -23,6 +23,70 @@ test('signed-out visitors are sent to sign in, then back', async ({ browser }) =
 	await context.close();
 });
 
+/**
+ * Everything in the sign-in card sits inside its padding, the card is in
+ * the middle of the window, and nothing makes the page scroll sideways.
+ */
+async function fitsCard(page: Page) {
+	const fit = await page.evaluate(() => {
+		const card = document.querySelector('.card')!;
+		const c = card.getBoundingClientRect();
+		const style = getComputedStyle(card);
+		const left = c.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+		const right = c.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+		const out = [...card.querySelectorAll('h1, p, input, button, a')]
+			.filter((el) => el.getClientRects().length > 0)
+			.filter((el) => {
+				const r = el.getBoundingClientRect();
+				return r.left < left - 0.5 || r.right > right + 0.5;
+			})
+			.map((el) => el.outerHTML.slice(0, 80));
+		const root = document.documentElement;
+		return {
+			out,
+			offCenter: Math.abs(c.left + c.width / 2 - root.clientWidth / 2),
+			sideways: root.scrollWidth - root.clientWidth
+		};
+	});
+	expect(fit.out).toEqual([]);
+	expect(fit.offCenter).toBeLessThanOrEqual(1);
+	expect(fit.sideways).toBe(0);
+}
+
+test('the sign-in card holds its fields, in the middle, at every step', async ({ browser }) => {
+	const context = await browser.newContext(SIGNED_OUT);
+	const page = await context.newPage();
+	// A password manager's icon in a field: room kept for it on the right.
+	const withIcons = async () => {
+		await page
+			.locator('.card input')
+			.evaluateAll((all) => all.forEach((el) => ((el as HTMLElement).style.paddingRight = '56px')));
+		await fitsCard(page);
+	};
+	await page.goto('/login');
+	await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+	await fitsCard(page);
+	await withIcons();
+
+	await page.getByRole('button', { name: 'Use my authenticator app' }).click();
+	await expect(page.getByLabel('Code from your authenticator app')).toBeFocused();
+	await fitsCard(page);
+	await withIcons();
+
+	// A long address wraps in Check your email.
+	await page.getByRole('button', { name: 'Email me a sign-in link instead' }).click();
+	await page.getByLabel('Email').fill(`${'long'.repeat(16)}${Date.now()}@example.com`);
+	await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+	await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+	await fitsCard(page);
+
+	await page.goto('/login?again=1');
+	await expect(page.getByRole('heading', { name: 'Sign in again' })).toBeVisible();
+	await fitsCard(page);
+	await withIcons();
+	await context.close();
+});
+
 test('the owner can rename themselves', async ({ page }) => {
 	await page.goto('/settings/profile');
 	const name = page.getByLabel('Name');
