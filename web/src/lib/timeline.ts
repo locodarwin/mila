@@ -250,47 +250,77 @@ export const dated = (t: Dated) => Boolean(t.startDate || t.dueDate);
 /** A row of a timeline: a group's heading, or a task with its depth. */
 export type Row =
 	| { kind: 'group'; key: string; title: string; count: number }
-	| { kind: 'task'; key: string; task: Task; depth: number; kids: number; folded: boolean };
+	| {
+			kind: 'task';
+			key: string;
+			task: Task;
+			depth: number;
+			kids: number;
+			folded: boolean;
+			/** A subtask that is one of its group's own rows: its parent, in another group or none. */
+			partOf?: Task;
+	  };
 
 /**
  * The rows a timeline shows: each section's heading (when grouped), then
  * its tasks that have a date or subtasks with one, each followed by those
  * subtasks unless it is folded. What is left, the tasks with no date
- * anywhere under them, waits in the Unscheduled tray.
+ * anywhere under them, waits in the Unscheduled tray, each once. Where
+ * subtasks are grouped by their own values (groupDeep.ts), only those in
+ * a group nest in it. A task can be in more than one group, so a row is
+ * known by its group and task.
  */
 export function rowsOf(
-	sections: { id: string; title: string; tasks: Task[] }[],
-	kids: (t: Task) => Task[],
+	sections: {
+		id: string;
+		title: string;
+		tasks: Task[];
+		inside?: ReadonlySet<string>;
+		partOf?: ReadonlyMap<string, Task>;
+	}[],
+	allKids: (t: Task) => Task[],
 	folded: ReadonlySet<string>,
 	grouped: boolean
 ): { rows: Row[]; unscheduled: Task[] } {
 	const rows: Row[] = [];
-	const unscheduled: Task[] = [];
-	const onChart = new Map<string, boolean>();
-	const shows = (t: Task, depth = 0): boolean => {
-		let v = onChart.get(t.id);
-		if (v === undefined) {
-			v = dated(t) || (depth < 20 && kids(t).some((k) => shows(k, depth + 1)));
-			onChart.set(t.id, v);
-		}
-		return v;
-	};
-	const walk = (t: Task, depth: number, into: Row[]) => {
-		if (!shows(t)) {
-			unscheduled.push(t);
-			return;
-		}
-		const under = kids(t);
-		const isFolded = folded.has(t.id) && under.length > 0;
-		into.push({ kind: 'task', key: t.id, task: t, depth, kids: under.length, folded: isFolded });
-		if (depth < 20)
-			for (const k of under) {
-				if (isFolded) {
-					if (!shows(k)) unscheduled.push(k);
-				} else walk(k, depth + 1, into);
-			}
-	};
+	const waiting = new Map<string, Task>();
+	const unscheduled = (t: Task) => void waiting.set(t.id, t);
 	for (const s of sections) {
+		const inside = s.inside;
+		const kids = inside ? (t: Task) => allKids(t).filter((k) => inside.has(k.id)) : allKids;
+		const onChart = new Map<string, boolean>();
+		const shows = (t: Task, depth = 0): boolean => {
+			let v = onChart.get(t.id);
+			if (v === undefined) {
+				v = dated(t) || (depth < 20 && kids(t).some((k) => shows(k, depth + 1)));
+				onChart.set(t.id, v);
+			}
+			return v;
+		};
+		const walk = (t: Task, depth: number, into: Row[]) => {
+			if (!shows(t)) {
+				unscheduled(t);
+				return;
+			}
+			const under = kids(t);
+			const isFolded = folded.has(t.id) && under.length > 0;
+			const partOf = depth === 0 ? s.partOf?.get(t.id) : undefined;
+			into.push({
+				kind: 'task',
+				key: `${s.id}/${t.id}`,
+				task: t,
+				depth,
+				kids: under.length,
+				folded: isFolded,
+				...(partOf ? { partOf } : {})
+			});
+			if (depth < 20)
+				for (const k of under) {
+					if (isFolded) {
+						if (!shows(k)) unscheduled(k);
+					} else walk(k, depth + 1, into);
+				}
+		};
 		const mine: Row[] = [];
 		for (const t of s.tasks) walk(t, 0, mine);
 		const count = mine.filter((r) => r.kind === 'task' && r.depth === 0).length;
@@ -298,7 +328,7 @@ export function rowsOf(
 			rows.push({ kind: 'group', key: `g:${s.id}`, title: s.title, count });
 		rows.push(...mine);
 	}
-	return { rows, unscheduled };
+	return { rows, unscheduled: [...waiting.values()] };
 }
 
 /** The earliest and latest dates under a task, for a folded parent's bracket. */

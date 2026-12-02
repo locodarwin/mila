@@ -148,12 +148,12 @@ describe('timeline', () => {
 		const sections = [{ id: 's', title: 'To do', tasks: [parent, loose, dated] }];
 
 		const open = rowsOf(sections, kids, new Set(), true);
-		expect(open.rows.map((r) => r.key)).toEqual(['g:s', 'parent', 'a', 'dated']);
+		expect(open.rows.map((r) => r.key)).toEqual(['g:s', 's/parent', 's/a', 's/dated']);
 		expect(open.rows[0]).toMatchObject({ kind: 'group', count: 2 });
 		expect(open.unscheduled.map((t) => t.id)).toEqual(['b', 'loose']);
 
 		const shut = rowsOf(sections, kids, new Set(['parent']), false);
-		expect(shut.rows.map((r) => r.key)).toEqual(['parent', 'dated']);
+		expect(shut.rows.map((r) => r.key)).toEqual(['s/parent', 's/dated']);
 		expect(shut.rows[0]).toMatchObject({ folded: true, kids: 2 });
 		expect(shut.unscheduled.map((t) => t.id)).toEqual(['b', 'loose']);
 		expect(spanUnder(parent, kids)).toEqual({ from: '2026-11-03', to: '2026-11-03' });

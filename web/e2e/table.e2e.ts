@@ -38,11 +38,11 @@ async function seed(page: Page) {
 	const beds = await task('Rebuild the beds', { priority: 'high', sort_key: 'a0' });
 	const garlic = await task('Plant garlic', { priority: 'urgent', sort_key: 'a1' });
 	const seeds = await task('Order seeds', { status_id: doing, sort_key: 'a2' });
-	await task('Buy boards', { parent_id: beds, sort_key: 'a0' });
+	const boards = await task('Buy boards', { parent_id: beds, sort_key: 'a0' });
 	await task('Cut the frames', { parent_id: beds, sort_key: 'a1' });
 	await make('custom-field-values', { task_id: beds, field_id: hours, value: 12 });
 	await make('custom-field-values', { task_id: garlic, field_id: hours, value: 2 });
-	return { ws, project, make, ids: { beds, garlic, seeds } };
+	return { ws, project, make, ids: { beds, garlic, seeds, boards } };
 }
 
 const grid = (page: Page) => page.getByRole('treegrid', { name: 'Tasks' });
@@ -252,6 +252,44 @@ test.describe('a table', () => {
 			.poll(async () => (await heading(page, 'Status').boundingBox())!.width)
 			.toBeGreaterThan(before + 60);
 		await expect(high.locator('tr.sum td').last()).toContainText('7');
+	});
+	test('grouped by label, puts a labeled subtask under its label with its parent named', async ({
+		page
+	}) => {
+		const { ws, project, make, ids } = await seed(page);
+		const label = await make('labels', { name: 'Lumber', color: 'green' });
+		await make('task-labels', { task_id: ids.boards, label_id: label });
+		const view = await make('saved-views', {
+			name: 'By label',
+			type: 'table',
+			project_id: project,
+			config: { filter: {} },
+			display: { group: { by: 'label' } }
+		});
+		await page.goto(`/views/${view}?ws=${ws}`);
+		await expect(grid(page)).toBeVisible();
+		// The parent has no label; its labeled subtask is under the label, a row of its own.
+		expect(await titlesIn(page, 'Lumber')).toEqual(['Buy boards']);
+		await expect(rowOf(page, 'Buy boards')).toHaveAttribute('aria-level', '1');
+		const parent = rowOf(page, 'Buy boards').getByRole('button', { name: 'in Rebuild the beds' });
+		await expect(parent).toBeVisible();
+		// Its unlabeled sibling stays under the parent, in No label.
+		expect(await titlesIn(page, 'No label')).toEqual([
+			'Rebuild the beds',
+			'Cut the frames',
+			'Plant garlic',
+			'Order seeds'
+		]);
+		await expect(rowOf(page, 'Cut the frames')).toHaveAttribute('aria-level', '2');
+		// Each group's summary counts its own.
+		const lumber = grid(page)
+			.locator('tbody')
+			.filter({ has: page.getByRole('heading', { name: 'Lumber' }) });
+		await expect(lumber.locator('tr.sum')).toContainText('1 task');
+		// The parent's name opens it.
+		await parent.click();
+		await expect(page.getByLabel('Task title')).toHaveValue('Rebuild the beds');
+		await axe(page);
 	});
 });
 

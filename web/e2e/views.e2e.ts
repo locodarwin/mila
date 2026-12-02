@@ -514,6 +514,49 @@ test('a saved view filters on custom fields', async ({ page }) => {
 	await expect(list).not.toContainText('Pricey');
 });
 
+test('a list grouped by label puts a labeled subtask under its label, its parent named', async ({
+	page
+}) => {
+	// Labels are workspace-wide, so this happens in a workspace of its own.
+	await page.goto('/');
+	const ws = (await apiCall(page, 'POST', '/workspaces', { name: unique('Grouped') })).body
+		.id as string;
+	const make = async (entity: string, body: unknown) => {
+		const res = await apiCall(page, 'POST', `/workspaces/${ws}/${entity}`, body);
+		expect(res.status, `${entity} ${JSON.stringify(res.body)}`).toBe(201);
+		return res.body.id as string;
+	};
+	const project = await make('projects', { name: 'Garden' });
+	const beds = await make('tasks', { project_id: project, title: 'Rebuild the beds' });
+	const boards = await make('tasks', { project_id: project, parent_id: beds, title: 'Buy boards' });
+	await make('tasks', { project_id: project, parent_id: beds, title: 'Cut the frames' });
+	const label = await make('labels', { name: 'Lumber', color: 'green' });
+	await make('task-labels', { task_id: boards, label_id: label });
+	const view = await make('saved-views', {
+		name: 'By label',
+		type: 'list',
+		project_id: null,
+		owner_id: null,
+		config: { filter: {} },
+		display: { group: { by: 'label' } }
+	});
+	await page.goto(`/views/${view}?ws=${ws}`);
+	await expect(headings(page)).toHaveText([/^Lumber/, /^No label/]);
+	// The subtask is a row of the label's group, with its parent's name; the
+	// parent, with no label, is in No label, and its other subtask with it.
+	await expect(titles(page)).toHaveText(['Buy boards', 'Rebuild the beds']);
+	const rowOf = (title: string) =>
+		page
+			.getByRole('list', { name: 'Tasks' })
+			.locator('[data-task-id]')
+			.filter({ has: page.getByRole('button', { name: title, exact: true }) });
+	await expect(rowOf('Buy boards')).toHaveAttribute('data-group', `l:${label}`);
+	await expect(rowOf('Buy boards')).toContainText('in Rebuild the beds');
+	await expect(rowOf('Rebuild the beds')).toHaveAttribute('data-group', 'l:none');
+	await expect(rowOf('Rebuild the beds')).not.toContainText('in Rebuild');
+	await axe(page);
+});
+
 test.describe('views from the keyboard', () => {
 	test.skip(({ isMobile }) => isMobile, 'phones have no keyboard shortcuts');
 

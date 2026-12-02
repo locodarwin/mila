@@ -400,19 +400,30 @@
 		void focusCell(row.key, 0);
 	}
 
-	/** The tasks a row moves among: its group's own, or its parent's subtasks. */
+	/** The tasks a row moves among: its group's own, or its parent's subtasks there. */
 	function siblingsOf(row: TableRow): Task[] {
+		const section = sections.find((s) => s.id === row.group);
 		if (row.parent) {
 			const parent = replica?.task(row.parent);
-			return parent ? kids(parent) : [];
+			const inside = section?.inside;
+			const all = parent ? kids(parent) : [];
+			return inside ? all.filter((t) => inside.has(t.id)) : all;
 		}
-		return sections.find((s) => s.id === row.group)?.tasks ?? [];
+		return section?.tasks ?? [];
 	}
 	const sortedSay = 'The rows are sorted. Clear the sort to move them.';
+	// A subtask at the top of a group, its parent elsewhere, has its place among
+	// its parent's subtasks, not among the group's tasks; it moves to another group.
+	const partSay = (row: TableRow) =>
+		`"${row.task.title}" is a subtask of "${row.partOf?.title}", so it keeps its place among that task's subtasks.`;
 
 	function moveRow(row: TableRow, by: -1 | 1) {
 		if (!manual || (fixed && !row.parent)) {
 			announce(fixed ?? sortedSay);
+			return;
+		}
+		if (row.partOf) {
+			announce(partSay(row));
 			return;
 		}
 		const list = siblingsOf(row);
@@ -499,6 +510,10 @@
 			toasts.show(`Tasks grouped by ${by} can only move within their group.`);
 			return;
 		}
+		if (row.partOf && !moved) {
+			toasts.show(partSay(row));
+			return;
+		}
 		const list =
 			row.depth === 0
 				? (sections.find((s) => s.id === target.group)?.tasks ?? [])
@@ -510,7 +525,8 @@
 		let ok = true;
 		await engine.group(async () => {
 			if (write) ok = await writeGroup(ws, row.task, write);
-			if (ok && !(fixed && row.depth === 0)) await placeTask(ws, row.task.id, before, after);
+			if (ok && !(fixed && row.depth === 0) && !row.partOf)
+				await placeTask(ws, row.task.id, before, after);
 		});
 		if (!ok) toasts.show(`"${row.task.title}" has no status of that kind in its project.`);
 		else
@@ -934,6 +950,13 @@
 													tabindex="-1"
 													onclick={() => openTask(t.id)}>{t.title}</button
 												>
+												{#if row.partOf}{@const p = row.partOf}<button
+														type="button"
+														class="partof"
+														tabindex="-1"
+														title={`Open ${p.title}`}
+														onclick={() => openTask(p.id)}>in {p.title}</button
+													>{/if}
 												{#if !t.completedAt && replica?.isBlocked(t.id)}<BlockedMark
 														names={replica.openBlockers(t.id)}
 													/>{/if}
@@ -1349,6 +1372,29 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		cursor: pointer;
+	}
+	/* A subtask in a group its parent isn't in: the parent's name, muted. */
+	.titletext:has(+ .partof) {
+		flex: 0 1 auto;
+	}
+	.partof {
+		/* The title keeps its room first. */
+		flex: 0 1000 auto;
+		min-width: 4em;
+		margin-right: auto;
+		overflow: hidden;
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--text-secondary);
+		font: inherit;
+		font-size: var(--text-xs);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	.partof:hover {
+		text-decoration: underline;
 	}
 	.done .titletext {
 		color: var(--text-muted);

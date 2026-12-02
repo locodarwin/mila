@@ -58,7 +58,8 @@
 />
 <p>
 	In a saved view, a subtask the filter finds shows under its task, even when the task itself does
-	not match. A timeline works the same way; the other layouts filter only top-level tasks.
+	not match. A timeline works the same way, and so does a grouped list; the other layouts filter
+	only top-level tasks.
 </p>
 <p>
 	Click a heading to sort by it: once for ascending, again for descending, and a third time to stop
@@ -97,7 +98,7 @@
 		lead=", or use "
 	/>. Dropping it in another group gives it what that group stands for: its status, priority,
 	project or choice. A subtask moves among its own siblings, and dragging never makes a task a
-	subtask.
+	subtask. A subtask shown in a group apart from its task moves only to another group.
 </p>
 <p>
 	A project's table keeps its layout on your device; Save as a view keeps it in a view for everyone.
@@ -161,6 +162,12 @@
 	Group by puts a list or a table under headings: project, status, priority, assignee, label, due
 	date (Overdue, Today, Tomorrow, This week, Later and No date), a select or person field, or a
 	label group. A task with two labels or two assignees shows under each of them.
+</p>
+<p>
+	Subtasks are grouped by their own status, labels or other values, not their task's. A subtask in
+	the same group as its task stays with it: under it in a table or timeline, and among its subtasks
+	in a list. In another group it is a row of its own, with its task's name beside it in a table or
+	timeline and above it in a list. Click the name in a table or timeline to open the task.
 </p>
 <p>
 	Columns sets a board's columns: the project's statuses, the priorities, the due date (Earlier,

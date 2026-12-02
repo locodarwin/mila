@@ -684,6 +684,14 @@ export interface Section {
 	title: string;
 	tasks: Task[];
 	tone?: 'danger';
+	/**
+	 * Grouped with subtasks placed by their own values (groupDeep.ts): every
+	 * task in the group, at any depth. A subtask nests under its parent only
+	 * where the parent is in it too.
+	 */
+	inside?: ReadonlySet<string>;
+	/** Then: the parent of each subtask that is one of the group's own rows, to name beside it. */
+	partOf?: ReadonlyMap<string, Task>;
 }
 
 /** What grouping needs to know. */

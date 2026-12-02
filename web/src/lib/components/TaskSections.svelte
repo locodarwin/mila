@@ -15,6 +15,8 @@
 		tasks: Task[];
 		tone?: 'danger';
 		action?: Snippet;
+		/** A subtask in a group its parent isn't in: that parent, named above it. */
+		partOf?: ReadonlyMap<string, Task>;
 	}
 
 	interface Props {
@@ -88,6 +90,9 @@
 					class="focusable"
 					transition:collapse
 				>
+					{#if section.partOf?.has(task.id)}<span class="partof"
+							>in {section.partOf.get(task.id)?.title}</span
+						>{/if}
 					<TaskItem {ws} {task} status={replica?.status(task.statusId)} shown={fields} {labelsOf} />
 				</div>
 			{/each}
@@ -121,6 +126,16 @@
 	}
 	.action {
 		margin-left: auto;
+	}
+	.partof {
+		display: block;
+		overflow: hidden;
+		padding: 4px var(--pad-x) 0 calc(var(--pad-x) + 30px);
+		background: var(--surface-0);
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.focusable:focus-visible {
 		position: relative;

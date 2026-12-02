@@ -422,17 +422,27 @@ export interface TableRow {
 	kids: number;
 	open: boolean;
 	group: string;
+	/** A subtask that is one of its group's own rows: its parent, in another group or none. */
+	partOf?: Task;
+}
+
+/** A task's subtasks in a section: only those in it, where subtasks are grouped by their own values. */
+function kidsIn(section: Section, kids: (task: Task) => Task[]): (task: Task) => Task[] {
+	const inside = section.inside;
+	return inside ? (t) => kids(t).filter((k) => inside.has(k.id)) : kids;
 }
 
 /**
  * A group's rows: each task, then its subtasks under it (in the order
- * `kids` gives, the view's own), unless it is folded.
+ * `kids` gives, the view's own), unless it is folded. Where subtasks are
+ * grouped by their own values, only those in the group nest under it.
  */
 export function groupRows(
 	section: Section,
-	kids: (task: Task) => Task[],
+	allKids: (task: Task) => Task[],
 	folded: Set<string>
 ): TableRow[] {
+	const kids = kidsIn(section, allKids);
 	const out: TableRow[] = [];
 	const walk = (task: Task, depth: number, parent: string | null, seen: Set<string>) => {
 		if (seen.has(task.id)) return;
@@ -446,7 +456,10 @@ export function groupRows(
 			parent,
 			kids: children.length,
 			open,
-			group: section.id
+			group: section.id,
+			...(depth === 0 && section.partOf?.has(task.id)
+				? { partOf: section.partOf.get(task.id) }
+				: {})
 		});
 		if (open) for (const c of children) walk(c, depth + 1, task.id, inner);
 	};
@@ -455,7 +468,8 @@ export function groupRows(
 }
 
 /** Every task in a group, subtasks too, folded or not, each once: what its summaries count. */
-export function groupTasksDeep(section: Section, kids: (task: Task) => Task[]): Task[] {
+export function groupTasksDeep(section: Section, allKids: (task: Task) => Task[]): Task[] {
+	const kids = kidsIn(section, allKids);
 	const out: Task[] = [];
 	const seen = new Set<string>();
 	const walk = (task: Task) => {

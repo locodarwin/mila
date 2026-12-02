@@ -15,8 +15,10 @@
 		sortTasks,
 		type DisplayLookups,
 		type DisplayPath,
+		type GroupContext,
 		type SortContext
 	} from '../../viewDisplay';
+	import { groupDeep } from '../../groupDeep';
 	import Timeline from './Timeline.svelte';
 
 	interface Props {
@@ -118,29 +120,34 @@
 	});
 	const sorted = $derived(sortTasks(tasks, resolved.sort, sortCtx));
 	const members = $derived(session.members(ws).map((m) => ({ userId: m.userId, name: m.name })));
-	const sections = $derived(
-		groupTasks(sorted, resolved.group, {
-			me,
-			today: localToday(),
-			projectId,
-			projects: replica?.projects() ?? [],
-			statuses: projectId ? (replica?.statuses(projectId) ?? []) : [],
-			category: ctx.category,
-			labels: replica?.labels() ?? [],
-			taskLabels: ctx.labels,
-			assignees: ctx.assignees,
-			fields: look.fields,
-			values,
-			members,
-			nameOf: (id) => session.nameOf(ws, id)
-		})
-	);
 	/**
 	 * A task's subtasks here: those the filter keeps, and those leading to
 	 * one, in the view's order. A match always shows, under the task it is part of.
 	 */
 	const kids = $derived((task: Task) =>
 		sortTasks((replica?.subtasks(task.id) ?? []).filter(keeps), resolved.sort, sortCtx)
+	);
+	// Grouped, each task is in its own groups, subtasks too: one nests under its
+	// parent only where the parent is in the same group (groupDeep.ts).
+	const groupCtx = $derived<GroupContext>({
+		me,
+		today: localToday(),
+		projectId,
+		projects: replica?.projects() ?? [],
+		statuses: projectId ? (replica?.statuses(projectId) ?? []) : [],
+		category: ctx.category,
+		labels: replica?.labels() ?? [],
+		taskLabels: ctx.labels,
+		assignees: ctx.assignees,
+		fields: look.fields,
+		values,
+		members,
+		nameOf: (id) => session.nameOf(ws, id)
+	});
+	const sections = $derived(
+		resolved.group.by === 'none'
+			? groupTasks(sorted, resolved.group, groupCtx)
+			: groupDeep(sorted, resolved.group, groupCtx, kids, hit)
 	);
 	const zoom = $derived(zoomOf(display));
 	function onzoom(z: Zoom) {

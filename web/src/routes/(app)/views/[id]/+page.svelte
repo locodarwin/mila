@@ -17,7 +17,8 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import TaskSections from '#lib/components/TaskSections.svelte';
-	import { filterCount, type FilterContext } from '#lib/filter.js';
+	import { filterCount, keepsMatches, matches, type FilterContext } from '#lib/filter.js';
+	import { groupDeep } from '#lib/groupDeep.js';
 	import { filterContextOf, tasksOfView } from '#lib/viewList.js';
 	import { labelSplit } from '#lib/labelGroupKey.js';
 	import { canEditViews } from '#lib/roles.js';
@@ -25,7 +26,14 @@
 	import { formatDate } from '#lib/dates.js';
 	import { deleteView, editView, localToday, shareView, type ViewEdit } from '#lib/sync/data.js';
 	import { engine } from '#lib/sync/engine.svelte.js';
-	import type { FieldType, Status, ViewDisplay, ViewFilter, ViewType } from '#lib/sync/entities.js';
+	import type {
+		FieldType,
+		Status,
+		Task,
+		ViewDisplay,
+		ViewFilter,
+		ViewType
+	} from '#lib/sync/entities.js';
 	import { toasts } from '#lib/toasts.svelte.js';
 	import { announce } from '#lib/announce.svelte.js';
 	import {
@@ -36,7 +44,9 @@
 		sortSaid,
 		sortTasks,
 		type DisplayLookups,
-		type DisplayPath
+		type DisplayPath,
+		type GroupContext,
+		type SortContext
 	} from '#lib/viewDisplay.js';
 
 	const ws = $derived(session.workspace?.id ?? '');
@@ -118,40 +128,51 @@
 		// Across projects, tasks in archived or deleted projects stay out.
 		return tasksOfView(replica, view, ctx);
 	});
-	const sorted = $derived(
-		sortTasks(tasks, resolved.sort, {
-			category: ctx.category,
-			status: (t) => (t.statusId ? statusById.get(t.statusId) : undefined),
+	const sortCtx = $derived<SortContext>({
+		category: ctx.category,
+		status: (t) => (t.statusId ? statusById.get(t.statusId) : undefined),
+		projects: replica?.projects() ?? [],
+		times: (id) => replica?.taskTimes(id) ?? { created: '', updated: '' },
+		fields: look.fields,
+		values,
+		memberName: (id) => session.memberName(ws, id),
+		logged: (id) => replica?.logged(id) ?? 0,
+		labels: look.labels,
+		taskLabels: ctx.labels
+	});
+	const sorted = $derived(sortTasks(tasks, resolved.sort, sortCtx));
+	const members = $derived(session.members(ws).map((m) => ({ userId: m.userId, name: m.name })));
+	const sections = $derived.by(() => {
+		if (view?.type !== 'list') return [];
+		const groupCtx: GroupContext = {
+			me,
+			today: localToday(),
+			projectId: view.projectId,
 			projects: replica?.projects() ?? [],
-			times: (id) => replica?.taskTimes(id) ?? { created: '', updated: '' },
+			statuses: view.projectId ? (replica?.statuses(view.projectId) ?? []) : [],
+			category: ctx.category,
+			labels: replica?.labels() ?? [],
+			taskLabels: ctx.labels,
+			assignees: ctx.assignees,
 			fields: look.fields,
 			values,
-			memberName: (id) => session.memberName(ws, id),
-			logged: (id) => replica?.logged(id) ?? 0,
-			labels: look.labels,
-			taskLabels: ctx.labels
-		})
-	);
-	const members = $derived(session.members(ws).map((m) => ({ userId: m.userId, name: m.name })));
-	const sections = $derived(
-		view?.type === 'list'
-			? groupTasks(sorted, resolved.group, {
-					me,
-					today: localToday(),
-					projectId: view.projectId,
-					projects: replica?.projects() ?? [],
-					statuses: view.projectId ? (replica?.statuses(view.projectId) ?? []) : [],
-					category: ctx.category,
-					labels: replica?.labels() ?? [],
-					taskLabels: ctx.labels,
-					assignees: ctx.assignees,
-					fields: look.fields,
-					values,
-					members,
-					nameOf: (id) => session.nameOf(ws, id)
-				})
-			: []
-	);
+			members,
+			nameOf: (id) => session.nameOf(ws, id)
+		};
+		if (resolved.group.by === 'none' || !replica)
+			return groupTasks(sorted, resolved.group, groupCtx);
+		// Grouped, each task the filter matches is in its own groups, subtasks too
+		// (groupDeep.ts): one whose parent is elsewhere is a row of its own, with the
+		// parent's title. They are found under the top-level tasks kept for them.
+		const r = replica;
+		const filter = view.filter;
+		const hit = (t: Task) => matches(t, filter, ctx);
+		const keeps = keepsMatches(hit, (id) => r.subtasks(id));
+		const tops = tasksOfView(r, { ...view, filter: {} }, ctx).filter(keeps);
+		const kids = (t: Task) => sortTasks(r.subtasks(t.id).filter(keeps), resolved.sort, sortCtx);
+		const sortedTops = sortTasks(tops, resolved.sort, sortCtx);
+		return groupDeep(sortedTops, resolved.group, groupCtx, kids, hit, false);
+	});
 	// A board's columns come with the board, which loads only when shown.
 	let boards = $state<typeof import('#lib/boardColumns.js') | null>(null);
 	$effect(() => {

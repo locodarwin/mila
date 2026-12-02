@@ -30,6 +30,7 @@
 	} from '../../sync/data';
 	import { engine } from '../../sync/engine.svelte';
 	import type { Task } from '../../sync/entities';
+	import type { Section } from '../../viewDisplay';
 	import { openTask } from '../../taskLink';
 	import {
 		DAY_PX,
@@ -56,7 +57,8 @@
 
 	interface Props {
 		ws: string;
-		sections: { id: string; title: string; tasks: Task[] }[];
+		/** The groups and their top-level tasks (viewDisplay.ts, groupDeep.ts). */
+		sections: Section[];
 		/** A task's subtasks as the view shows them. */
 		kids: (task: Task) => Task[];
 		/** Whether the sections are groups with headings. */
@@ -663,6 +665,13 @@
 												onkeydown={(e) => keys(e, row)}
 												onclick={() => openTask(t.id)}>{t.title}</button
 											>
+											{#if row.partOf}{@const p = row.partOf}<button
+													type="button"
+													class="partof"
+													tabindex="-1"
+													title={`Open ${p.title}`}
+													onclick={() => openTask(p.id)}>in {p.title}</button
+												>{/if}
 											{#if row.folded}<span class="subcount tabular"
 													>{row.kids}<span class="visually-hidden">
 														subtasks folded away</span
@@ -1075,6 +1084,23 @@
 	.done .title {
 		color: var(--text-muted);
 		text-decoration: line-through;
+	}
+	/* A subtask in a group its parent isn't in: the parent's name, muted. */
+	.partof {
+		/* The title keeps its room first. */
+		flex: 0 1000 auto;
+		min-width: 4em;
+		overflow: hidden;
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
+		text-overflow: ellipsis;
+		cursor: pointer;
+	}
+	.partof:hover {
+		text-decoration: underline;
 	}
 	.subcount {
 		flex: none;
