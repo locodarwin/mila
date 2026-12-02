@@ -509,3 +509,78 @@ test('only who may change a comment ticks its boxes, and old comments show as th
 		'Line one\nLine two\n<b>not bold</b> and *this*'
 	);
 });
+
+test('the / menu at the bottom of the panel shows every item, in the window', async ({
+	page,
+	isMobile
+}) => {
+	test.skip(isMobile, 'a short desktop window');
+	await page.setViewportSize({ width: 1280, height: 600 });
+	await ownTask(page);
+	// The box at the very bottom of the window, as under a long task.
+	await box(page).evaluate((el) => el.scrollIntoView({ block: 'end' }));
+	await box(page).click();
+	await page.keyboard.type('/');
+	const menu = list(page, 'Commands');
+	const options = menu.getByRole('option');
+	await expect(options).toHaveCount(8);
+	// Every item shows at once, inside the window, over the caret.
+	for (const option of await options.all()) await expect(option).toBeInViewport({ ratio: 1 });
+	const [m, b] = [(await menu.boundingBox())!, (await box(page).boundingBox())!];
+	expect(m.y + m.height).toBeLessThanOrEqual(b.y + b.height);
+	// Each is reached by the arrows, and shows when it is the one chosen.
+	const names = await options.allTextContents();
+	for (const name of [...names.slice(1), names[0]]) {
+		await page.keyboard.press('ArrowDown');
+		const chosen = menu.getByRole('option', { selected: true });
+		await expect(chosen).toHaveText(name);
+		await expect(chosen).toBeInViewport({ ratio: 1 });
+	}
+	await page.keyboard.press('Escape');
+	await expect(menu).toBeHidden();
+});
+
+test("a comment's checklist boxes sit beside their text's first line", async ({ page }) => {
+	await ownTask(page);
+	await box(page).click();
+	await page.keyboard.type('Before the list');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('[ ] water the plants');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('weed');
+	/** For each box: how far its middle is from its first line's, and that line's height. */
+	const offsets = (root: string) =>
+		page.evaluate((sel) => {
+			const items = document.querySelectorAll(`${sel} ul[data-type="taskList"] > li`);
+			return [...items].map((li) => {
+				const input = li.querySelector('input')!.getBoundingClientRect();
+				const words = document.createRange();
+				words.selectNodeContents(li.querySelector(':scope > div')!);
+				const line = words.getClientRects()[0];
+				const p = li.querySelector('p')!;
+				const lineHeight = parseFloat(getComputedStyle(p).lineHeight);
+				// The line box, around the words' own box.
+				const top = line.top + line.height / 2 - lineHeight / 2;
+				return {
+					off: Math.abs(input.top + input.height / 2 - (top + lineHeight / 2)),
+					inLine:
+						input.top + input.height / 2 > top && input.top + input.height / 2 < top + lineHeight,
+					beside: input.right < line.left
+				};
+			});
+		}, root);
+	const check = async (root: string) => {
+		const found = await offsets(root);
+		expect(found).toHaveLength(2);
+		for (const f of found) {
+			expect(f.inLine).toBe(true);
+			expect(f.off).toBeLessThan(2);
+			expect(f.beside).toBe(true);
+		}
+	};
+	await check('[aria-label="New comment"]');
+	await send(page).click();
+	const comments = panel(page).getByRole('list', { name: 'Comments' });
+	await expect(comments.getByRole('checkbox', { name: 'weed' })).toBeVisible();
+	await check('[aria-label="Comments"]');
+});

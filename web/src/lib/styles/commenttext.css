@@ -35,7 +35,8 @@
 	font-style: italic;
 }
 
-/* Checklists: the box beside its text, as in the notes. */
+/* Checklists: the box beside its text, as in the notes, its middle on the
+   text's first line. */
 .comment-text ul[data-type='taskList'] {
 	padding-left: 0.2em;
 	list-style: none;
@@ -44,7 +45,10 @@
 	display: flex;
 	align-items: flex-start;
 	gap: var(--space-2);
-	padding: 2px 0;
+}
+/* Boxes apart as the notes' are, and nothing more before or after the list. */
+.comment-text ul[data-type='taskList'] > li + li {
+	margin-top: 4px;
 }
 .comment-text ul[data-type='taskList'] > li > label {
 	display: flex;
@@ -60,11 +64,12 @@
 .comment-text ul[data-type='taskList'] > li > label input:not(:disabled) {
 	cursor: pointer;
 }
+/* Beside the box, not under it: none of the space between a list item's parts. */
 .comment-text ul[data-type='taskList'] > li > div {
 	flex: 1;
 	min-width: 0;
-	/* The text's first line beside the box's middle. */
-	padding-top: 1px;
+	margin-top: 0;
+	padding-top: max(0px, (max(var(--tap-min), 24px) - 1.5em) / 2);
 }
 .comment-text ul[data-type='taskList'] > li[data-checked='true'] > div > p {
 	color: var(--text-secondary);

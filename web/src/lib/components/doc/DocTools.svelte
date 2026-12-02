@@ -47,6 +47,7 @@
 	import { keymap } from '../../keys/keymap.svelte';
 	import { BLOCKS, findBlocks, insertDiagram, slashAt, type Block } from '../../docs/blocks';
 	import { IN_PLACE, openLine } from '../../docs/toolbar';
+	import { placeMenu, visibleArea } from '../../docs/placement';
 	import type { Starter } from '../../docs/diagrams';
 	import { linkAt, linkChoices } from '../../docs/mentions';
 	import {
@@ -588,9 +589,39 @@
 		// A comment's bar keeps inside its box, however wide the bar.
 		return barShown ? placeAt(sel.from, true, barHeight, comment ? barWidth : 280) : null;
 	});
+	// The menu at the caret: under it, or over it where there is more room,
+	// in what can be seen of the page (a comment's box is at the bottom of the
+	// task panel), its items scrolling inside it when there are more than fit.
+	let menuEl = $state<HTMLElement>();
+	let noneEl = $state<HTMLElement>();
+	let menuSize = $state({ width: 200, height: 0 });
+	$effect(() => {
+		void version;
+		void items;
+		void none;
+		const el = menuEl ?? noneEl;
+		// The whole list's height, however much of it shows.
+		if (el)
+			menuSize = {
+				width: el.offsetWidth,
+				height: el.scrollHeight + el.offsetHeight - el.clientHeight
+			};
+	});
 	const menuPlace = $derived.by(() => {
 		void version;
-		return (menuOpen || none) && at ? placeAt(at.to, false) : null;
+		if (!(menuOpen || none) || !at) return null;
+		try {
+			const c = editor.view.coordsAtPos(at.to);
+			const f = frame.getBoundingClientRect();
+			const p = placeMenu(c, visibleArea(frame), menuSize);
+			return {
+				left: `${p.left - f.left}px`,
+				top: `${p.top - f.top}px`,
+				maxHeight: `${p.maxHeight}px`
+			};
+		} catch {
+			return { left: '0px', top: '0px', maxHeight: '280px' };
+		}
 	});
 
 	type Tool = {
@@ -1308,8 +1339,10 @@
 		id={`${uid}-menu`}
 		role="listbox"
 		aria-label={menuName}
+		bind:this={menuEl}
 		style:left={menuPlace?.left}
 		style:top={menuPlace?.top}
+		style:max-height={menuPlace?.maxHeight}
 	>
 		{#each items as item, i (item.id)}
 			<!-- Chosen with the keys in the text, or a click that keeps the text's focus. -->
@@ -1329,7 +1362,9 @@
 		{/each}
 	</ul>
 {:else if none && menuPlace}
-	<p class="none" style:left={menuPlace.left} style:top={menuPlace.top}>{none}</p>
+	<p class="none" bind:this={noneEl} style:left={menuPlace.left} style:top={menuPlace.top}>
+		{none}
+	</p>
 {/if}
 {#if comment}
 	<span class="visually-hidden" role="status">{said}</span>
