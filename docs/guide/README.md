@@ -84,7 +84,7 @@ Scripts and other programs can use Mila's API. The reference is in the app at `/
 
 ## How this guide writes things
 
-Names of screens and buttons are written as the app shows them. "Settings, Preferences" means the Preferences page in Settings. Settings lists its pages in three sections: You; Workspace, for the workspace picked at its head; and This Mila, for instance admins. Each page has an icon beside its name. Picking a workspace there changes only Settings, not the workspace you have open. Your name at the foot of the sidebar opens Settings, and on a phone so does the gear in the top bar.
+Names of screens and buttons are written as the app shows them. "Settings, Preferences" means the Preferences page in Settings. Settings lists its pages in three sections: You; Workspace, for the workspace picked at its head; and This Mila, for instance admins. Each page has an icon beside its name. Picking a workspace there changes only Settings, not the workspace you have open, and lasts while you move between Settings' pages: each time you open Settings from elsewhere it starts on the workspace you have open. A workspace's page names the workspace under the Settings heading, and when it is not the one you have open, a line says so, with a button that shows the same page for yours. Your name at the foot of the sidebar opens Settings, and on a phone so does the gear in the top bar.
 
 Keys are shown as they come out of the box. You can change most of them in Settings, Keyboard, and a setting there turns off the single keys that work anywhere, so yours may differ. The app always shows your own keys, and the rest of this guide does not repeat this. `Ctrl` means `Cmd` on a Mac. `g` then `i` means press `g`, let go, and press `i`.
 

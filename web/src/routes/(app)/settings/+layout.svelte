@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import Button from '#lib/components/Button.svelte';
 	import RailIcon from '#lib/components/settings/RailIcon.svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { session } from '#lib/session.svelte.js';
@@ -20,7 +21,12 @@
 	const phone = new MediaQuery('max-width: 720px');
 	// Settings' own workspace: the one a workspace page's address names, or
 	// the last one picked here, or else the sidebar's. Picking one changes
-	// Settings alone; the rest of the app stays where it was.
+	// Settings alone; the rest of the app stays where it was. A pick lasts
+	// only while moving between Settings' pages: this layout is made again
+	// each time Settings is entered from elsewhere, and starts from the
+	// sidebar's workspace, so a workspace picked before is never changed by
+	// mistake.
+	settingsPick.id = page.params.ws ?? null;
 	const routeWs = $derived(page.params.ws);
 	$effect(() => {
 		if (routeWs) settingsPick.id = routeWs;
@@ -53,6 +59,17 @@
 		await goto(workspaceSettings(id, shownPage && offered ? shownPage : 'general'));
 	}
 
+	// A workspace page names what it is and which workspace it is about.
+	const shownLabel = $derived(
+		groups.flatMap((g) => g.items).find((i) => i.page && i.page === shownPage)?.label
+	);
+	// The workspace open in the app, when a workspace page is about another.
+	const elsewhere = $derived(
+		routeWs && picked && session.workspace && session.workspace.id !== picked.id
+			? session.workspace
+			: null
+	);
+
 	const section = (id: NavGroup['id']) => groups.filter((g) => g.id === id);
 	const workspaceGroups = $derived(groups.filter((g) => g.id === 'everyone' || g.id === 'yours'));
 
@@ -75,7 +92,12 @@
 {/snippet}
 
 <header class="page top">
-	<h1>Settings</h1>
+	<div class="titles">
+		<h1>Settings</h1>
+		{#if routeWs && picked}
+			<p class="about">{shownLabel ? `${shownLabel}, ${picked.name}` : picked.name}</p>
+		{/if}
+	</div>
 </header>
 <div class="body">
 	{#if !phone.current || home}
@@ -120,8 +142,15 @@
 			{#if phone.current}
 				<div class="crumb">
 					<a class="back" href={resolve('/(app)/settings')}><ChevronLeft size={16} />Settings</a>
-					<!-- The picker is on the list; a workspace page says which it is about. -->
-					{#if routeWs && picked}<p class="in">Workspace: {picked.name}</p>{/if}
+				</div>
+			{/if}
+			{#if elsewhere && picked}
+				<div class="elsewhere">
+					<p>This is {picked.name}. You're working in {elsewhere.name}.</p>
+					<Button
+						title="Show this page for {elsewhere.name}"
+						onclick={() => void pick(elsewhere.id)}>Go to {elsewhere.name}</Button
+					>
 				</div>
 			{/if}
 			<!-- Wide, a page's sections marked half pair up two to a row; the rest
@@ -313,9 +342,32 @@
 		display: grid;
 		justify-items: start;
 	}
-	.in {
-		font-size: var(--text-sm);
+	.titles {
+		display: grid;
+		gap: 2px;
+		min-width: 0;
+	}
+	.about {
 		color: var(--text-secondary);
+		font-size: var(--text-md);
+		font-weight: 550;
+		overflow-wrap: anywhere;
+	}
+	.elsewhere {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-3);
+		padding: var(--space-2) var(--space-3);
+		border: var(--border-width) solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--surface-1);
+		font-size: var(--text-sm);
+	}
+	.elsewhere p {
+		flex: 1 1 16em;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	.back {
 		display: inline-flex;
