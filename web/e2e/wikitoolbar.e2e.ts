@@ -163,7 +163,9 @@ test.describe('the wiki toolbar', () => {
 		await page.keyboard.press('Escape');
 		await expect(body(page)).toBeFocused();
 
-		// Words selected: the bar over them, as before.
+		// Words selected: the bar over them, as before. End first, since focus coming
+		// back from the toolbar need not leave the caret after the words.
+		await page.keyboard.press('End');
 		await page.keyboard.press('Shift+Home');
 		const over = page.getByRole('toolbar', { name: 'Formatting' });
 		await expect(over).toBeVisible();
