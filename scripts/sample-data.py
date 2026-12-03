@@ -3,7 +3,8 @@
 Your data, Import.
 
     python scripts/sample-data.py OUT_DIR [--today 2026-11-02] [--seed 7]
-                                  [--set household business enterprise edge-cases]
+                                  [--set household business enterprise edge-cases
+                                         personal-demo business-demo]
 
 Each zip becomes one new workspace. By default it writes three: a family's
 household, a small business and a large company with several launches under
@@ -11,6 +12,15 @@ way. --set picks others; edge-cases holds every length limit and the odd
 shapes a zip can hold. Dates are placed around --today (default: the real
 today), so "overdue", "today" and "this week" have something in them on the
 day the zips are made. Needs only Python 3.
+
+personal-demo and business-demo are for showing Mila to someone: a person's
+life over nine months and a bicycle shop opening a second store, with wiki
+pages, files of every kind the viewer opens, templates and automations
+(sample_demo.py). Their pictures and documents are drawn and written here
+(sample_pictures.py, sample_files.py); their JPEGs, audio and video are kept
+in scripts/sample-media, which --make-media draws again and has ffmpeg
+encode. Their clocks are set to 17:00 UTC on --today, so the same --today
+and --seed make the same zip.
 
 Rows keep the same IDs for the same --seed, and "Keep the original IDs" refuses
 IDs already on the instance: use another --seed to import a set there again.
@@ -33,6 +43,7 @@ import json
 import random
 import re
 import struct
+import sys
 import uuid
 import zipfile
 import zlib
@@ -65,6 +76,8 @@ UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 # and {img:file.png} an image of an attached file. They may name something made
 # later; write() fills them in and fails on any that names nothing.
 TOKEN = re.compile(r"\{(t|p|@|img):([^{}\n]+)\}")
+# Files already compressed, kept in the zip as they are.
+PACKED = {"png", "jpg", "jpeg", "webp", "gif", "mp3", "ogg", "opus", "mp4", "webm", "docx", "xlsx", "pptx", "zip", "gz"}
 
 
 def sort_key(n: int) -> str:
@@ -676,13 +689,21 @@ class Workspace:
             "counts": counts,
         }
         content = {"rows": rows, "activity": activity, "pageVersions": versions, "people": self.people}
+        stamp = max(self.now.astimezone(dt.timezone.utc).timetuple()[:6], (1980, 1, 1, 0, 0, 0))
+
+        def put(name: str, data: str | bytes) -> None:
+            # Dated with the workspace's now, so the same input makes the same
+            # zip; files already compressed are stored as they are.
+            info = zipfile.ZipInfo(name, date_time=stamp)
+            info.compress_type = zipfile.ZIP_STORED if name.rsplit(".", 1)[-1].lower() in PACKED else zipfile.ZIP_DEFLATED
+            z.writestr(info, data)
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
-            z.writestr("manifest.json", json.dumps(manifest, indent=1, ensure_ascii=False))
-            z.writestr("workspace.json", json.dumps(content, ensure_ascii=False))
+            put("manifest.json", json.dumps(manifest, indent=1, ensure_ascii=False))
+            put("workspace.json", json.dumps(content, ensure_ascii=False))
             for aid, (filename, data) in self.files.items():
-                z.writestr(f"attachments/{aid}/{filename}", data)
+                put(f"attachments/{aid}/{filename}", data)
             for vid, (filename, data) in self.stored.items():
-                z.writestr(f"files/{vid}/{filename}", data)
+                put(f"files/{vid}/{filename}", data)
         return counts
 
 
@@ -2543,7 +2564,19 @@ def edge_cases(today: dt.date, now: dt.datetime, rng: random.Random) -> Workspac
     return w
 
 
-SETS = {"household": household, "business": small_business, "enterprise": enterprise, "edge-cases": edge_cases}
+def demo(name: str):
+    """A demo set from sample_demo.py, which is loaded only when one is asked for."""
+    def make(today: dt.date, now: dt.datetime, rng: random.Random) -> Workspace:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import sample_demo
+        return getattr(sample_demo, name)(sys.modules[__name__], today, now, rng)
+    return make
+
+
+SETS = {"household": household, "business": small_business, "enterprise": enterprise, "edge-cases": edge_cases,
+        "personal-demo": demo("personal"), "business-demo": demo("business")}
+# Sets whose clocks are fixed to the day, so a run makes the same zip each time.
+DEMOS = {"personal-demo", "business-demo"}
 
 
 def main() -> None:
@@ -2553,14 +2586,21 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--set", nargs="+", choices=list(SETS), default=["household", "business", "enterprise"], dest="sets",
                     help="which workspaces to write (default: household business enterprise)")
+    ap.add_argument("--make-media", action="store_true",
+                    help="draw the demo sets' JPEGs, audio and video again and encode them into scripts/sample-media (needs ffmpeg)")
     args = ap.parse_args()
+    if args.make_media:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import sample_pictures
+        sample_pictures.make_media()
     args.out.mkdir(parents=True, exist_ok=True)
     now = dt.datetime.now(dt.timezone.utc)
     if args.today != now.date():
         now = dt.datetime.combine(args.today, dt.time(17, 0), dt.timezone.utc)
     for name in args.sets:
         i = list(SETS).index(name) + 1
-        w = SETS[name](args.today, now, random.Random(args.seed * 100 + i))
+        when = dt.datetime.combine(args.today, dt.time(17, 0), dt.timezone.utc) if name in DEMOS else now
+        w = SETS[name](args.today, when, random.Random(args.seed * 100 + i))
         path = args.out / f"mila-sample-{w.slug}.zip"
         counts = w.write(path)
         print(f"{path.name}: {path.stat().st_size} bytes: " + ", ".join(f"{n} {k}" for k, n in sorted(counts.items())))
