@@ -757,3 +757,31 @@ test("native checkboxes and radios are drawn in the theme's colors, not the brow
 	expect(forced).toBe('auto');
 	await context.close();
 });
+
+test('borders are one pixel heavier than the token was, and controls keep their size', async ({
+	browser
+}) => {
+	const context = await browser.newContext(SIGNED_OUT);
+	const page = await context.newPage();
+	for (const [character, width] of [
+		['standard', '2px'],
+		['contrast', '3px']
+	] as const) {
+		await styleGuideIn(page, { character, scheme: 'light' });
+		const measure = (selector: string) =>
+			page
+				.locator(selector)
+				.first()
+				.evaluate((el) => {
+					const s = getComputedStyle(el);
+					return { border: s.borderTopWidth, height: el.getBoundingClientRect().height };
+				});
+		const button = await measure('button.button.secondary:not(.sm)');
+		const field = await measure('label.field input');
+		const card = await measure('article.card');
+		expect(button, `${character} button`).toEqual({ border: width, height: 32 });
+		expect(field, `${character} field`).toEqual({ border: width, height: 34 });
+		expect(card.border, `${character} card`).toBe(width);
+	}
+	await context.close();
+});

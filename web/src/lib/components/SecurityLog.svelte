@@ -230,7 +230,8 @@
 		color: var(--text-secondary);
 	}
 	li + li {
-		border-top: 1px solid var(--border);
+		padding-top: calc(var(--pad-y) + 1px - var(--border-width));
+		border-top: var(--border-width) solid var(--border);
 	}
 	.grow {
 		flex: 1;

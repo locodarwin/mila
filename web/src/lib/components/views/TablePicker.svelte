@@ -258,7 +258,7 @@
 	}
 	input[type='date'] {
 		min-height: max(var(--tap-min), 30px);
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);
@@ -266,7 +266,7 @@
 	}
 	.clear {
 		min-height: max(var(--tap-min), 30px);
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-strong);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);

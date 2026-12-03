@@ -196,7 +196,7 @@
 		align-items: start;
 	}
 	.blocking {
-		padding-top: var(--space-2);
+		padding-top: calc(var(--space-2) - 1px);
 		border-top: var(--border-width) solid var(--border);
 	}
 	h4 {
@@ -274,7 +274,7 @@
 	}
 	.conflict {
 		margin: 0;
-		padding: var(--space-2) var(--space-3);
+		padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--danger);
 		border-radius: var(--radius-sm);
 		color: var(--danger);
@@ -299,7 +299,7 @@
 	}
 	input {
 		width: 100%;
-		padding: var(--space-1) var(--space-2);
+		padding: calc(var(--space-1) - 1px) calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--accent);
 		border-radius: var(--radius-sm);
 		background: var(--surface-0);
@@ -307,7 +307,7 @@
 	}
 	.choices {
 		max-height: 16rem;
-		padding: var(--space-1);
+		padding: calc(var(--space-1) - 1px);
 		overflow-y: auto;
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);

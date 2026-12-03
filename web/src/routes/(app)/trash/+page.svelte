@@ -153,8 +153,8 @@
 		align-items: center;
 		gap: var(--space-3);
 		min-height: var(--row-height);
-		padding: var(--pad-y) var(--pad-x);
-		border-bottom: 1px solid var(--border);
+		padding: var(--pad-y) var(--pad-x) calc(var(--pad-y) + 1px - var(--border-width));
+		border-bottom: var(--border-width) solid var(--border);
 		color: var(--text-secondary);
 	}
 	.name {

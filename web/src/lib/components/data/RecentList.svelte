@@ -191,8 +191,8 @@
 		text-align: left;
 	}
 	td {
-		padding: var(--space-3);
-		border-top: 1px solid var(--border);
+		padding: calc(var(--space-3) + 1px - var(--border-width)) var(--space-3) var(--space-3);
+		border-top: var(--border-width) solid var(--border);
 		vertical-align: top;
 	}
 	.file {

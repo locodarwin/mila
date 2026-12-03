@@ -238,7 +238,7 @@
 		display: flex;
 		align-items: flex-start;
 		gap: var(--space-3);
-		padding: var(--space-3) var(--space-4);
+		padding: calc(var(--space-3) - 1px) calc(var(--space-4) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		font-size: var(--text-sm);
@@ -276,7 +276,7 @@
 		width: 120px;
 		height: calc(34px * var(--control-scale));
 		min-height: var(--tap-min);
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);

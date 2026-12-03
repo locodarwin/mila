@@ -59,7 +59,7 @@
 	.danger {
 		display: grid;
 		gap: var(--space-3);
-		padding: var(--space-4);
+		padding: calc(var(--space-4) - 1px);
 		border: var(--border-width) solid var(--danger);
 		border-radius: var(--radius-lg);
 	}

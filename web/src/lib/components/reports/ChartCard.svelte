@@ -145,7 +145,7 @@
 	}
 	th,
 	td {
-		padding: var(--space-1) var(--space-3);
+		padding: var(--space-1) var(--space-3) calc(var(--space-1) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 		text-align: left;
 		white-space: nowrap;

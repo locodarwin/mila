@@ -1516,7 +1516,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
-		padding: var(--space-2) var(--space-3);
+		padding: var(--space-2) var(--space-3) calc(var(--space-2) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 	}
 	h2 {
@@ -1531,7 +1531,7 @@
 	.name input {
 		width: 100%;
 		min-height: max(var(--tap-min), 32px);
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid transparent;
 		border-radius: var(--input-radius);
 		background: transparent;
@@ -1549,7 +1549,7 @@
 		display: flex;
 		align-items: center;
 		gap: 2px;
-		padding: 2px;
+		padding: 1px;
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 	}
@@ -1693,7 +1693,7 @@
 		position: absolute;
 		z-index: 2;
 		min-width: 60px;
-		padding: 2px;
+		padding: 1px;
 		border: var(--border-width) solid var(--accent);
 		border-radius: var(--radius-sm);
 		background: var(--input-bg);
@@ -1717,7 +1717,7 @@
 		width: 260px;
 		flex: none;
 		overflow-y: auto;
-		padding: var(--space-3);
+		padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-3) - 1px);
 		border-left: var(--border-width) solid var(--border);
 		background: var(--panel-bg);
 		font-size: var(--text-sm);
@@ -1775,7 +1775,7 @@
 	}
 	.choice {
 		min-height: max(var(--tap-min), 28px);
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-sm);
 		background: var(--surface-1);
@@ -1800,7 +1800,7 @@
 	}
 	.delete {
 		min-height: max(var(--tap-min), 32px);
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--button-secondary-border);
 		border-radius: var(--button-radius);
 		background: var(--button-secondary-bg);

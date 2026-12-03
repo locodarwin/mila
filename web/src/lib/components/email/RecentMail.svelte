@@ -75,7 +75,7 @@
 	}
 	th,
 	td {
-		padding: var(--space-1) var(--space-3) var(--space-1) 0;
+		padding: var(--space-1) var(--space-3) calc(var(--space-1) - 1px) 0;
 		border-bottom: var(--border-width) solid var(--border);
 		text-align: left;
 		vertical-align: baseline;

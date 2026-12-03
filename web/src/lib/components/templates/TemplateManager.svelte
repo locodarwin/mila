@@ -230,7 +230,7 @@
 		align-items: center;
 		width: 100%;
 		min-height: max(var(--tap-min), 48px);
-		padding: var(--space-2) var(--space-3);
+		padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);
@@ -267,7 +267,7 @@
 		display: grid;
 		gap: var(--space-3);
 		min-width: 0;
-		padding: var(--space-4);
+		padding: calc(var(--space-4) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--surface-0);
@@ -294,7 +294,7 @@
 	}
 	.rename input {
 		min-height: max(var(--tap-min), 30px);
-		padding: var(--space-1) var(--space-2);
+		padding: calc(var(--space-1) - 1px) calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--accent);
 		border-radius: var(--radius-sm);
 		background: var(--surface-0);

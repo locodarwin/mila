@@ -356,7 +356,7 @@
 		position: relative;
 		display: grid;
 		gap: var(--space-3);
-		padding: var(--space-3) var(--space-4);
+		padding: var(--space-3) var(--space-4) calc(var(--space-3) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 		background: var(--surface-1);
 	}
@@ -387,7 +387,7 @@
 		justify-self: start;
 		max-width: 360px;
 		min-height: max(var(--tap-min), 30px);
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);

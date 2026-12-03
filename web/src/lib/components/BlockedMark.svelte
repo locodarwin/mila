@@ -19,7 +19,7 @@
 		flex: none;
 		align-items: center;
 		gap: 3px;
-		padding: 0 4px;
+		padding: 0 3px;
 		border: var(--border-width) solid currentColor;
 		border-radius: var(--radius-sm);
 		color: var(--danger);

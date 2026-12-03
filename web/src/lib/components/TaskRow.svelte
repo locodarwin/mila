@@ -52,7 +52,7 @@
 		gap: var(--space-3);
 		min-height: var(--row-height);
 		padding: 0 var(--pad-x);
-		border-bottom: 1px solid var(--row-divider);
+		border-bottom: var(--border-width) solid var(--row-divider);
 		background: var(--surface-0);
 		transition: background-color var(--dur-micro) var(--ease);
 	}

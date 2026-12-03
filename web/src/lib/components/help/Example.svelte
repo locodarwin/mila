@@ -30,7 +30,7 @@
 		gap: var(--space-2);
 		justify-items: start;
 		min-width: 0;
-		padding: var(--space-4);
+		padding: calc(var(--space-4) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--surface-1);
@@ -42,7 +42,7 @@
 	}
 	.line {
 		width: 100%;
-		padding: var(--space-2) var(--space-3);
+		padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);
 		overflow-wrap: anywhere;
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);

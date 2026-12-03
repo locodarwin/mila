@@ -276,7 +276,7 @@
 		place-items: center;
 		height: 30px;
 		min-width: max(var(--tap-min), 30px);
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);
@@ -301,7 +301,7 @@
 		grid-template-columns: repeat(7, minmax(0, 1fr));
 	}
 	.weekdays span {
-		padding: var(--space-1) var(--space-2);
+		padding: var(--space-1) var(--space-2) calc(var(--space-1) + 1px - var(--border-width));
 		font-size: var(--text-xs);
 		font-weight: 600;
 		color: var(--text-secondary);
@@ -319,9 +319,10 @@
 		flex-direction: column;
 		gap: 2px;
 		min-width: 0;
-		padding: var(--space-1);
-		border-right: 1px solid var(--border);
-		border-bottom: 1px solid var(--border);
+		padding: var(--space-1) calc(var(--space-1) + 1px - var(--border-width))
+			calc(var(--space-1) + 1px - var(--border-width)) var(--space-1);
+		border-right: var(--border-width) solid var(--border);
+		border-bottom: var(--border-width) solid var(--border);
 		/* A day with more than its square holds scrolls inside it. */
 		overflow: hidden auto;
 		overscroll-behavior: contain;
@@ -383,7 +384,7 @@
 	}
 	/* A repeat still to come: an outline of a chip, in quieter text. */
 	.chip.ghost {
-		border: 1px dashed var(--border-strong);
+		border: var(--border-width) dashed var(--border-strong);
 		background: none;
 		color: var(--text-secondary);
 	}
@@ -411,8 +412,8 @@
 	.agenda li {
 		display: grid;
 		gap: var(--space-1);
-		padding: var(--space-3) 0;
-		border-bottom: 1px solid var(--border);
+		padding: var(--space-3) 0 calc(var(--space-3) + 1px - var(--border-width));
+		border-bottom: var(--border-width) solid var(--border);
 	}
 	.agenda h3 {
 		font-family: var(--font-ui);

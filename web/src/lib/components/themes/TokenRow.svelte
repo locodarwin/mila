@@ -616,7 +616,7 @@
 		color: var(--text-secondary);
 	}
 	.tag {
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-strong);
 		border-radius: var(--radius-full);
 		font-size: var(--text-xs);
@@ -660,7 +660,7 @@
 	.number,
 	select {
 		min-height: max(var(--tap-min), calc(28px * var(--control-scale)));
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);

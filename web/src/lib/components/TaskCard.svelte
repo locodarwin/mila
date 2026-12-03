@@ -35,7 +35,7 @@
 	.card {
 		display: grid;
 		gap: var(--space-2);
-		padding: calc(var(--space-3) * var(--control-scale));
+		padding: calc(var(--space-3) * var(--control-scale) - 1px);
 		border: var(--border-width) solid var(--card-border);
 		border-radius: var(--card-radius);
 		background: var(--card-bg);

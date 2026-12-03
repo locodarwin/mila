@@ -373,7 +373,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-3);
-		padding: var(--space-3) var(--space-4);
+		padding: var(--space-3) var(--space-4) calc(var(--space-3) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 	}
 	.what {
@@ -440,7 +440,7 @@
 	}
 	.side {
 		flex: 0 0 300px;
-		padding: var(--space-4);
+		padding: var(--space-4) var(--space-4) var(--space-4) calc(var(--space-4) - 1px);
 		overflow-y: auto;
 		border-left: var(--border-width) solid var(--border);
 	}
@@ -531,7 +531,7 @@
 		position: relative;
 		display: inline-flex;
 		margin-top: var(--space-3);
-		padding: var(--space-1) var(--space-3);
+		padding: calc(var(--space-1) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border-control);
 		border-radius: var(--button-radius);
 		font-size: var(--text-sm);

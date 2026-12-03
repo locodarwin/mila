@@ -126,7 +126,7 @@
 	.body {
 		display: grid;
 		gap: var(--space-3);
-		padding: var(--space-2) var(--space-4) var(--space-4);
+		padding: calc(var(--space-2) - 1px) var(--space-4) var(--space-4);
 		border-top: var(--border-width) solid var(--border);
 	}
 	.body > p,

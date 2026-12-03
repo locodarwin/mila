@@ -468,7 +468,7 @@
 	}
 	/* Off: a dashed edge, beside the icon and the words that say so. */
 	.dim .key {
-		outline: 1px dashed var(--border-strong);
+		outline: var(--border-width) dashed var(--border-strong);
 		outline-offset: -2px;
 	}
 	.off {

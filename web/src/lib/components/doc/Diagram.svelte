@@ -421,7 +421,7 @@
 		position: relative;
 		display: grid;
 		gap: var(--space-2);
-		padding: var(--space-3);
+		padding: calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);
@@ -434,7 +434,7 @@
 		z-index: 1;
 		display: flex;
 		gap: 2px;
-		padding: 2px;
+		padding: 1px;
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--menu-bg);
@@ -571,7 +571,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		padding: var(--space-2) var(--space-3);
+		padding: var(--space-2) var(--space-3) calc(var(--space-2) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 	}
 	.full h2 {
@@ -596,7 +596,7 @@
 	}
 	.close {
 		min-height: max(var(--tap-min), 32px);
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--button-secondary-border);
 		border-radius: var(--button-radius);
 		background: var(--button-secondary-bg);

@@ -55,7 +55,7 @@
 		gap: 1px;
 		min-width: 130px;
 		max-width: 260px;
-		padding: var(--space-2) var(--space-3);
+		padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border-strong);
 		border-radius: var(--radius-md);
 		background: var(--menu-bg);

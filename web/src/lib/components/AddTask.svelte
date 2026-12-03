@@ -38,13 +38,13 @@
 		gap: var(--space-3);
 		min-height: var(--row-height);
 		padding: 0 var(--pad-x);
-		border-bottom: 1px solid var(--row-divider);
+		border-bottom: var(--border-width) solid var(--row-divider);
 		color: var(--text-muted);
 	}
 	.add input {
 		flex: 1;
 		min-width: 0;
-		height: var(--row-height);
+		height: calc(var(--row-height) + 1px - var(--border-width));
 		border: none;
 		background: none;
 		color: var(--text-primary);

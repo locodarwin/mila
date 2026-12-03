@@ -153,7 +153,7 @@
 		display: grid;
 		justify-items: center;
 		gap: var(--space-3);
-		padding: var(--space-6) var(--space-5);
+		padding: var(--space-6) var(--space-5) calc(var(--space-6) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 		background: var(--surface-1);
 	}
@@ -166,7 +166,7 @@
 	.search {
 		width: min(560px, 100%);
 		height: max(var(--tap-min), calc(42px * var(--control-scale)));
-		padding: 0 var(--space-4);
+		padding: 0 calc(var(--space-4) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);
@@ -224,7 +224,7 @@
 		display: grid;
 		gap: var(--space-3);
 		min-width: 0;
-		padding: var(--space-4);
+		padding: calc(var(--space-4) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--surface-0);

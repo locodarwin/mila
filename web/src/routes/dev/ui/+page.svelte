@@ -876,7 +876,7 @@
 	.controls {
 		display: grid;
 		gap: var(--space-3);
-		padding: var(--space-4) 0;
+		padding: var(--space-4) 0 calc(var(--space-4) - 1px);
 		background: var(--surface-0);
 		border-bottom: var(--border-width) solid var(--border);
 	}
@@ -886,7 +886,7 @@
 	section {
 		display: grid;
 		gap: var(--space-4);
-		padding: var(--space-6) 0;
+		padding: var(--space-6) 0 calc(var(--space-6) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 	}
 	h2 {

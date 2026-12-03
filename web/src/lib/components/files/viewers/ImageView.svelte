@@ -140,8 +140,8 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
-		padding: var(--space-2) var(--space-3);
-		border-bottom: 1px solid var(--border);
+		padding: var(--space-2) var(--space-3) calc(var(--space-2) + 1px - var(--border-width));
+		border-bottom: var(--border-width) solid var(--border);
 	}
 	.spacer {
 		flex: 1;

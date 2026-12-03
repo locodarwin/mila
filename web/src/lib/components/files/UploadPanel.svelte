@@ -89,7 +89,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-2);
-		padding: var(--space-2) var(--space-3);
+		padding: var(--space-2) var(--space-3) calc(var(--space-2) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 		background: var(--dialog-bg);
 		font-size: var(--text-sm);

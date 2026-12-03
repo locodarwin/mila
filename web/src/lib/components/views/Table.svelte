@@ -1173,7 +1173,7 @@
 		place-items: center;
 		width: calc(16px * var(--ui-scale));
 		height: calc(16px * var(--ui-scale));
-		border: 1.5px solid var(--border-control);
+		border: calc(var(--border-width) + 0.5px) solid var(--border-control);
 		border-radius: 50%;
 		color: var(--checkbox-mark);
 	}
@@ -1304,7 +1304,7 @@
 		cursor: pointer;
 	}
 	.cell:hover {
-		box-shadow: inset 0 0 0 1px var(--border-strong);
+		box-shadow: inset 0 0 0 var(--border-width) var(--border-strong);
 	}
 	.cell.open {
 		box-shadow: inset 0 0 0 2px var(--accent);
@@ -1424,7 +1424,7 @@
 	.rename {
 		flex: 1;
 		min-width: 0;
-		padding: 2px var(--space-2);
+		padding: 1px calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--accent);
 		border-radius: var(--radius-sm);
 		background: var(--input-bg);
@@ -1448,7 +1448,7 @@
 		cursor: pointer;
 	}
 	.sum td:hover {
-		box-shadow: inset 0 0 0 1px var(--border-strong);
+		box-shadow: inset 0 0 0 var(--border-width) var(--border-strong);
 		color: var(--text-primary);
 	}
 	.sum td.end {

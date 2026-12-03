@@ -77,7 +77,7 @@
 	.help {
 		width: min(520px, calc(100vw - 32px));
 		max-height: 80vh;
-		padding: var(--space-5);
+		padding: calc(var(--space-5) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--dialog-bg);
@@ -124,7 +124,7 @@
 		margin-top: var(--space-4);
 	}
 	button {
-		padding: var(--space-1) var(--space-3);
+		padding: calc(var(--space-1) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border-strong);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);

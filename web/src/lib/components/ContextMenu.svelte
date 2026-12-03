@@ -227,7 +227,7 @@
 		max-width: min(320px, calc(100vw - 12px));
 		max-height: calc(100vh - 12px);
 		overflow-y: auto;
-		padding: 4px;
+		padding: 3px;
 		border: var(--border-width) solid var(--menu-border);
 		border-radius: var(--menu-radius);
 		background: var(--menu-bg);
@@ -313,8 +313,8 @@
 		font-size: var(--text-xs);
 	}
 	.sep {
-		height: 1px;
-		margin: 4px 6px;
+		height: var(--border-width);
+		margin: calc(4.5px - var(--border-width) / 2) 6px;
 		background: var(--border);
 	}
 	.sheet .item {

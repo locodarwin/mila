@@ -163,8 +163,8 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
-		padding: var(--space-2) var(--space-3);
-		border-bottom: 1px solid var(--border);
+		padding: var(--space-2) var(--space-3) calc(var(--space-2) + 1px - var(--border-width));
+		border-bottom: var(--border-width) solid var(--border);
 	}
 	.note,
 	.loading {
@@ -200,9 +200,10 @@
 	}
 	th,
 	td {
-		padding: 2px var(--space-2);
-		border-right: 1px solid var(--border);
-		border-bottom: 1px solid var(--border);
+		padding: 2px calc(var(--space-2) + 1px - var(--border-width)) calc(3px - var(--border-width))
+			var(--space-2);
+		border-right: var(--border-width) solid var(--border);
+		border-bottom: var(--border-width) solid var(--border);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -256,8 +257,8 @@
 		display: flex;
 		gap: 2px;
 		overflow-x: auto;
-		padding: var(--space-1) var(--space-2) 0;
-		border-top: 1px solid var(--border);
+		padding: calc(var(--space-1) + 1px - var(--border-width)) var(--space-2) 0;
+		border-top: var(--border-width) solid var(--border);
 		background: var(--surface-1);
 	}
 	.sheets button {

@@ -101,7 +101,7 @@
 		max-width: 100%;
 		text-overflow: ellipsis;
 		height: 30px;
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);
@@ -133,7 +133,7 @@
 		gap: var(--space-1);
 	}
 	.choice {
-		padding: 2px var(--space-2);
+		padding: 1px calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-full);
 		background: var(--surface-0);

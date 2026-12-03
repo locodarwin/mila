@@ -248,7 +248,8 @@
 		grid-template-areas: 'dot task stop' 'dot clock stop';
 		align-items: center;
 		gap: 0 var(--space-2);
-		padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+		padding: calc(var(--space-2) - 1px) calc(var(--space-2) - 1px) calc(var(--space-2) - 1px)
+			calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--accent);
 		border-radius: var(--radius-md);
 		background: var(--accent-soft);
@@ -316,7 +317,7 @@
 		align-items: center;
 		gap: 4px;
 		min-height: max(var(--tap-min), 28px);
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-strong);
 		border-radius: var(--radius-sm);
 		background: var(--surface-0);
@@ -326,7 +327,7 @@
 	}
 	.long {
 		width: min(440px, calc(100vw - 32px));
-		padding: var(--space-5);
+		padding: calc(var(--space-5) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--dialog-bg);
@@ -365,7 +366,7 @@
 	}
 	.choice input[type='time'] {
 		min-height: max(var(--tap-min), 28px);
-		padding: 0 var(--space-1);
+		padding: 0 calc(var(--space-1) - 1px);
 		border: var(--border-width) solid var(--border-control);
 		border-radius: var(--radius-sm);
 		background: var(--surface-0);

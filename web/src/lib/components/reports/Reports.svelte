@@ -1231,7 +1231,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2) var(--space-3);
-		padding: var(--space-2) var(--space-5);
+		padding: var(--space-2) var(--space-5) calc(var(--space-2) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 		background: var(--surface-1);
 		font-size: var(--text-sm);
@@ -1248,7 +1248,7 @@
 	.pick select,
 	.pick input {
 		min-height: max(var(--tap-min), 30px);
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-control);
 		border-radius: var(--radius-sm);
 		background: var(--input-bg);
@@ -1305,7 +1305,7 @@
 	.tile {
 		display: grid;
 		gap: 2px;
-		padding: var(--space-3);
+		padding: calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 	}
@@ -1396,7 +1396,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 3px;
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-strong);
 		border-radius: var(--radius-full);
 		color: var(--text-secondary);

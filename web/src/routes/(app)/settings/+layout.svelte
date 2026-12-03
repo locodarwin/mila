@@ -189,7 +189,8 @@
 		padding: var(--pad-y) var(--space-4);
 	}
 	.content :global(.rows > li + li) {
-		border-top: 1px solid var(--border);
+		padding-top: calc(var(--pad-y) + 1px - var(--border-width));
+		border-top: var(--border-width) solid var(--border);
 	}
 	.content :global(.grow) {
 		flex: 1;
@@ -240,8 +241,8 @@
 		gap: 2px;
 	}
 	.section + .section {
-		padding-top: var(--space-3);
-		border-top: 1px solid var(--border);
+		padding-top: calc(var(--space-3) + 1px - var(--border-width));
+		border-top: var(--border-width) solid var(--border);
 	}
 	.section-name {
 		padding: 0 var(--space-2) var(--space-1);
@@ -261,7 +262,7 @@
 		min-width: 0;
 		min-height: max(var(--tap-min), calc(32px * var(--control-scale)));
 		margin-left: var(--space-2);
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-strong);
 		border-radius: var(--radius-md);
 		background: var(--surface-1);

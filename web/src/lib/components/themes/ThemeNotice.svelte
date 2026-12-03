@@ -111,7 +111,7 @@
 		align-items: center;
 		gap: var(--space-3);
 		margin: var(--space-3) var(--space-4) 0;
-		padding: var(--space-3) var(--space-4);
+		padding: calc(var(--space-3) - 1px) calc(var(--space-4) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--surface-1);

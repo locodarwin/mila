@@ -204,7 +204,7 @@
 	}
 	input {
 		height: 30px;
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);
@@ -218,7 +218,7 @@
 		align-items: center;
 		gap: var(--space-1);
 		height: 30px;
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) dashed var(--border-strong);
 		border-radius: var(--radius-md);
 		background: none;

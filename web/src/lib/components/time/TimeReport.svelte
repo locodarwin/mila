@@ -440,7 +440,7 @@
 	.pick select,
 	.pick input {
 		min-height: max(var(--tap-min), 30px);
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-control);
 		border-radius: var(--radius-sm);
 		background: var(--surface-0);
@@ -454,7 +454,7 @@
 	.tile {
 		display: grid;
 		gap: 2px;
-		padding: var(--space-3);
+		padding: calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 	}
@@ -498,7 +498,7 @@
 	}
 	th,
 	td {
-		padding: var(--space-2) var(--space-3);
+		padding: var(--space-2) var(--space-3) calc(var(--space-2) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 		text-align: left;
 		white-space: nowrap;

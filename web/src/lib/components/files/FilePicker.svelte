@@ -100,7 +100,7 @@
 	}
 	.field input {
 		min-height: max(var(--tap-min), 32px);
-		padding: var(--space-1) var(--space-2);
+		padding: calc(var(--space-1) - 1px) calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-control);
 		border-radius: var(--radius-sm);
 		background: var(--surface-0);

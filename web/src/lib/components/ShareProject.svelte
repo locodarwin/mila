@@ -82,7 +82,7 @@
 	.share {
 		width: min(460px, calc(100vw - 32px));
 		max-height: 80vh;
-		padding: var(--space-5);
+		padding: calc(var(--space-5) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--dialog-bg);
@@ -110,7 +110,7 @@
 		border-radius: var(--radius-lg);
 	}
 	li + li {
-		border-top: 1px solid var(--border);
+		border-top: var(--border-width) solid var(--border);
 	}
 	label {
 		position: relative;
@@ -146,7 +146,7 @@
 	}
 	button {
 		min-height: var(--tap-min);
-		padding: var(--space-1) var(--space-3);
+		padding: calc(var(--space-1) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border-strong);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);

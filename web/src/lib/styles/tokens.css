@@ -109,7 +109,11 @@
 	--radius-md: 6px;
 	--radius-lg: 10px;
 	--radius-full: 999px;
-	--border-width: 1px;
+	/* Every border and divider. A box sized by its padding gives the border
+	   back what it took when borders went from 1px to 2px, so it measures what
+	   it did: calc(<padding> - 1px) beside a border that was this token, and
+	   calc(<padding> + 1px - var(--border-width)) beside one that was 1px. */
+	--border-width: 2px;
 
 	/* Motion: micro-interactions, panels, view changes. */
 	--dur-micro: 120ms;
@@ -220,7 +224,7 @@
 [data-theme='contrast'] {
 	--neutral-chroma: 0;
 	--accent-hue: 262;
-	--border-width: 2px;
+	--border-width: 3px;
 	--radius-sm: 2px;
 	--radius-md: 3px;
 	--radius-lg: 4px;

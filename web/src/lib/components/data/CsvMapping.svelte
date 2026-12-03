@@ -68,8 +68,8 @@
 	}
 	th,
 	td {
-		padding: var(--space-2);
-		border-bottom: 1px solid var(--border);
+		padding: var(--space-2) var(--space-2) calc(var(--space-2) + 1px - var(--border-width));
+		border-bottom: var(--border-width) solid var(--border);
 		text-align: left;
 		vertical-align: middle;
 	}
@@ -93,7 +93,7 @@
 		width: 100%;
 		min-width: 9rem;
 		height: max(var(--tap-min), calc(32px * var(--control-scale)));
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);

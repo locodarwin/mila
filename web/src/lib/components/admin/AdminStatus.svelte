@@ -213,7 +213,7 @@
 		display: grid;
 		gap: var(--space-2);
 		margin-bottom: var(--space-4);
-		padding: var(--space-3) var(--space-4);
+		padding: calc(var(--space-3) - 1px) calc(var(--space-4) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--surface-1);
@@ -269,7 +269,7 @@
 		display: flex;
 		gap: var(--space-2);
 		align-items: flex-start;
-		padding: var(--space-2) var(--space-3);
+		padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--danger);
 		border-radius: var(--radius-md);
 	}
@@ -292,7 +292,7 @@
 		padding: var(--pad-y) var(--space-4);
 	}
 	.list li + li {
-		border-top: 1px solid var(--border);
+		border-top: var(--border-width) solid var(--border);
 	}
 	.grow {
 		flex: 1;

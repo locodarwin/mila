@@ -193,7 +193,7 @@
 		inset: auto;
 		width: min(280px, calc(100vw - 2 * var(--space-2)));
 		margin: 0;
-		padding: var(--space-2);
+		padding: calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--dialog-bg);
@@ -264,7 +264,7 @@
 	}
 	.pick .set {
 		width: auto;
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border-strong);
 		justify-content: center;
 	}
@@ -272,7 +272,7 @@
 		flex: 1;
 		min-width: 0;
 		height: calc(30px * var(--control-scale));
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-strong);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);

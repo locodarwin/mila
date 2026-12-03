@@ -621,7 +621,7 @@
 		display: block;
 		width: 100%;
 		min-height: max(var(--tap-min), calc(32px * var(--control-scale)));
-		padding: var(--space-2) var(--space-5);
+		padding: var(--space-2) var(--space-5) calc(var(--space-2) - 1px);
 		border: none;
 		border-bottom: var(--border-width) solid var(--border);
 		background: none;
@@ -689,7 +689,7 @@
 	.name {
 		flex: 1;
 		min-width: 0;
-		padding: 2px var(--space-1);
+		padding: 1px calc(var(--space-1) - 1px);
 		margin-left: calc(-1 * var(--space-1));
 		border: var(--border-width) solid transparent;
 		border-radius: var(--radius-sm);

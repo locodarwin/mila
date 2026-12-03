@@ -141,7 +141,7 @@
 		width: min(296px, calc(100vw - 16px));
 		max-height: min(420px, calc(100dvh - 16px));
 		margin: var(--space-1) 0 0;
-		padding: var(--space-3);
+		padding: calc(var(--space-3) - 1px);
 		overflow-y: auto;
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
@@ -218,7 +218,7 @@
 	.emoji input {
 		width: calc(64px * var(--ui-scale));
 		height: calc(30px * var(--control-scale));
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);

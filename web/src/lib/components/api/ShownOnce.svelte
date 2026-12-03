@@ -56,7 +56,7 @@
 	.once {
 		display: grid;
 		gap: var(--space-2);
-		padding: var(--space-3) var(--space-4);
+		padding: calc(var(--space-3) - 1px) calc(var(--space-4) - 1px);
 		border: var(--border-width) solid var(--accent);
 		border-radius: var(--radius-md);
 	}
@@ -71,7 +71,7 @@
 		flex: 1;
 		min-width: 0;
 		height: calc(32px * var(--control-scale));
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-control);
 		border-radius: var(--radius-md);
 		background: var(--surface-1);

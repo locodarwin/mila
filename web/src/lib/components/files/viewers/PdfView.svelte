@@ -300,8 +300,8 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-1);
-		padding: var(--space-2) var(--space-3);
-		border-bottom: 1px solid var(--border);
+		padding: var(--space-2) var(--space-3) calc(var(--space-2) + 1px - var(--border-width));
+		border-bottom: var(--border-width) solid var(--border);
 	}
 	.page-no {
 		display: inline-flex;
@@ -313,7 +313,7 @@
 	.page-no input {
 		width: 4.5em;
 		min-height: max(var(--tap-min), 28px);
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--surface-0);

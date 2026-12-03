@@ -121,7 +121,7 @@
 		margin: 0;
 	}
 	select {
-		padding: var(--space-1);
+		padding: calc(var(--space-1) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-sm);
 		background: var(--surface-0);

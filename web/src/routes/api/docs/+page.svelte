@@ -84,7 +84,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-2) var(--space-4);
-		padding: var(--space-3) var(--space-4);
+		padding: var(--space-3) var(--space-4) calc(var(--space-3) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 		background: var(--surface-0);
 	}
@@ -105,7 +105,7 @@
 		text-decoration: underline;
 	}
 	.docs > :global(nav) {
-		padding: var(--space-2) var(--space-3);
+		padding: var(--space-2) var(--space-3) calc(var(--space-2) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 		background: var(--surface-0);
 	}

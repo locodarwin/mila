@@ -107,7 +107,7 @@
 		gap: var(--space-3);
 		min-height: var(--row-height);
 		padding: 0 var(--pad-x);
-		border-bottom: 1px solid var(--border);
+		border-bottom: var(--border-width) solid var(--border);
 		color: var(--text-muted);
 	}
 	.add input {
@@ -134,7 +134,7 @@
 		gap: var(--space-3);
 		min-height: var(--row-height);
 		padding: 0 var(--pad-x);
-		border-bottom: 1px solid var(--border);
+		border-bottom: var(--border-width) solid var(--border);
 	}
 	a:hover {
 		background: var(--surface-1);

@@ -175,7 +175,7 @@
 	.save {
 		width: min(480px, calc(100vw - 32px));
 		max-height: 85vh;
-		padding: var(--space-5);
+		padding: calc(var(--space-5) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--dialog-bg);
@@ -210,7 +210,7 @@
 	select,
 	input:not([type]) {
 		min-height: max(var(--tap-min), 32px);
-		padding: var(--space-1) var(--space-2);
+		padding: calc(var(--space-1) - 1px) calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-control);
 		border-radius: var(--radius-sm);
 		background: var(--surface-0);

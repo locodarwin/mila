@@ -67,7 +67,7 @@
 	.feed {
 		display: grid;
 		gap: var(--space-2);
-		padding: var(--space-4);
+		padding: calc(var(--space-4) - 1px);
 		border: var(--border-width) solid var(--accent);
 		border-radius: var(--radius-lg);
 		background: var(--surface-1);
@@ -93,7 +93,7 @@
 		flex: 1;
 		min-width: 0;
 		height: calc(32px * var(--control-scale));
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);

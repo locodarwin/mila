@@ -211,7 +211,7 @@
 		padding: var(--pad-y) var(--space-4);
 	}
 	.settings-like :global(.rows > li + li) {
-		border-top: 1px solid var(--border);
+		border-top: var(--border-width) solid var(--border);
 	}
 	.settings-like :global(.grow) {
 		flex: 1;

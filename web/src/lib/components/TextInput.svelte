@@ -26,7 +26,7 @@
 	}
 	input {
 		height: calc(34px * var(--control-scale));
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);

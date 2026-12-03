@@ -591,7 +591,7 @@
 	.card {
 		display: grid;
 		gap: var(--space-2);
-		padding: calc(var(--space-3) * var(--control-scale));
+		padding: calc(var(--space-3) * var(--control-scale) - 1px);
 		border: var(--border-width) solid var(--card-border);
 		border-radius: var(--card-radius);
 		background: var(--card-bg);
@@ -615,7 +615,7 @@
 		place-items: center;
 		width: calc(16px * var(--ui-scale));
 		height: calc(16px * var(--ui-scale));
-		border: 1.5px solid var(--border-control);
+		border: calc(var(--border-width) + 0.5px) solid var(--border-control);
 		border-radius: 50%;
 		color: var(--checkbox-mark);
 		cursor: pointer;
@@ -663,7 +663,7 @@
 	}
 	form input {
 		width: 100%;
-		padding: var(--space-2);
+		padding: calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--accent);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);

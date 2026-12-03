@@ -71,7 +71,7 @@
 	input {
 		width: 100%;
 		margin-top: var(--space-1);
-		padding: var(--space-1) var(--space-2);
+		padding: calc(var(--space-1) - 1px) calc(var(--space-2) - 1px);
 		border: var(--border-width) solid transparent;
 		border-radius: var(--radius-sm);
 		background: none;

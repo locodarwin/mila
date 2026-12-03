@@ -21,7 +21,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		height: calc(32px * var(--control-scale));
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) solid transparent;
 		border-radius: var(--button-radius);
 		font-size: var(--text-sm);
@@ -42,7 +42,7 @@
 	}
 	.sm {
 		height: calc(26px * var(--control-scale));
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		font-size: var(--text-xs);
 	}
 	.primary {

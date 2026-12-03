@@ -975,7 +975,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2) var(--space-3);
-		padding: var(--space-2) var(--space-4);
+		padding: var(--space-2) var(--space-4) calc(var(--space-2) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 	}
 	.spacer {
@@ -1022,7 +1022,7 @@
 	.name input {
 		width: 100%;
 		height: calc(34px * var(--control-scale));
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid transparent;
 		border-radius: var(--input-radius);
 		background: transparent;
@@ -1071,7 +1071,7 @@
 		align-items: center;
 		gap: var(--space-1);
 		min-height: max(var(--tap-min), 30px);
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-full);
 		background: var(--surface-1);
@@ -1154,7 +1154,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		margin: var(--space-2) var(--space-4) 0;
-		padding: var(--space-2) var(--space-3);
+		padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--danger);
 		border-radius: var(--radius-md);
 		color: var(--text-primary);
@@ -1166,7 +1166,7 @@
 		gap: var(--space-2);
 		max-height: 40vh;
 		margin: var(--space-2) var(--space-4) 0;
-		padding: var(--space-3);
+		padding: calc(var(--space-3) - 1px);
 		overflow-y: auto;
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
@@ -1204,7 +1204,7 @@
 	}
 	select {
 		min-height: max(var(--tap-min), calc(28px * var(--control-scale)));
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);
@@ -1251,7 +1251,7 @@
 		display: grid;
 		align-content: start;
 		gap: var(--space-2);
-		padding: var(--space-3) var(--space-2);
+		padding: var(--space-3) calc(var(--space-2) - 1px) var(--space-3) var(--space-2);
 		border-right: var(--border-width) solid var(--border);
 		background: var(--surface-1);
 	}
@@ -1303,7 +1303,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		min-height: max(var(--tap-min), calc(32px * var(--control-scale)));
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);
@@ -1384,7 +1384,7 @@
 	.chip {
 		flex: none;
 		min-height: max(var(--tap-min), 32px);
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border-control);
 		border-radius: var(--radius-full);
 		background: var(--surface-0);
@@ -1410,7 +1410,7 @@
 		min-width: 0;
 	}
 	.wide .settings {
-		padding: var(--space-3) var(--space-3) var(--space-6);
+		padding: var(--space-3) var(--space-3) var(--space-6) calc(var(--space-3) - 1px);
 		border-left: var(--border-width) solid var(--border);
 	}
 	.group-head {
@@ -1444,7 +1444,7 @@
 		align-items: center;
 		gap: var(--space-2) var(--space-3);
 		margin: 0;
-		padding: var(--space-2);
+		padding: var(--space-2) var(--space-2) calc(var(--space-2) - 1px);
 		border: none;
 		border-bottom: var(--border-width) solid var(--border);
 		font-size: var(--text-sm);

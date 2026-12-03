@@ -95,7 +95,7 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: var(--space-2) var(--space-5);
 		margin: 0;
-		padding: var(--space-3) var(--space-4);
+		padding: calc(var(--space-3) - 1px) calc(var(--space-4) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface-1);

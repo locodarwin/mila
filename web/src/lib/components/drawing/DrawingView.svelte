@@ -146,7 +146,7 @@
 		box-sizing: border-box;
 		max-width: 100%;
 		margin: 0.2em auto;
-		padding: var(--space-3);
+		padding: calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);
@@ -177,7 +177,7 @@
 		z-index: 1;
 		display: flex;
 		gap: 2px;
-		padding: 2px;
+		padding: 1px;
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--menu-bg);

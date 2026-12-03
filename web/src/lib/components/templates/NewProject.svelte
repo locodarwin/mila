@@ -129,7 +129,7 @@
 	.new {
 		width: min(480px, calc(100vw - 32px));
 		max-height: 85vh;
-		padding: var(--space-5);
+		padding: calc(var(--space-5) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--dialog-bg);
@@ -161,7 +161,7 @@
 		align-items: center;
 		gap: var(--space-3);
 		min-height: max(var(--tap-min), 44px);
-		padding: var(--space-2) var(--space-3);
+		padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		cursor: pointer;
@@ -191,7 +191,7 @@
 	}
 	.field input {
 		min-height: max(var(--tap-min), 32px);
-		padding: var(--space-1) var(--space-2);
+		padding: calc(var(--space-1) - 1px) calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-control);
 		border-radius: var(--radius-sm);
 		background: var(--surface-0);

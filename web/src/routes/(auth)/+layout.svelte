@@ -33,7 +33,7 @@
 		gap: var(--space-5);
 		width: min(400px, 100%);
 		overflow-wrap: break-word;
-		padding: var(--space-6);
+		padding: calc(var(--space-6) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--surface-0);
@@ -85,7 +85,7 @@
 	.card :global(.divider)::after {
 		content: '';
 		flex: 1;
-		border-top: 1px solid var(--border);
+		border-top: var(--border-width) solid var(--border);
 	}
 	.card :global(.button) {
 		justify-content: center;

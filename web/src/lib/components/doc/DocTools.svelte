@@ -1393,7 +1393,7 @@
 		display: flex;
 		align-items: center;
 		gap: 2px;
-		padding: 3px;
+		padding: 2px;
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--menu-bg);
@@ -1438,15 +1438,15 @@
 		outline-offset: 1px;
 	}
 	.sep {
-		width: 1px;
+		width: var(--border-width);
 		align-self: stretch;
-		margin: 2px 3px;
+		margin: 2px calc(3.5px - var(--border-width) / 2);
 		background: var(--border);
 	}
 	.href {
 		width: 220px;
 		min-height: max(var(--tap-min), 28px);
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-control);
 		border-radius: var(--radius-sm);
 		background: var(--surface-0);
@@ -1459,7 +1459,7 @@
 		min-width: 200px;
 		max-height: 280px;
 		margin: 0;
-		padding: 4px;
+		padding: 3px;
 		overflow-y: auto;
 		list-style: none;
 		border: var(--border-width) solid var(--border);
@@ -1497,7 +1497,7 @@
 		position: absolute;
 		z-index: 5;
 		margin: 0;
-		padding: var(--space-1) var(--space-3);
+		padding: calc(var(--space-1) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--menu-bg);

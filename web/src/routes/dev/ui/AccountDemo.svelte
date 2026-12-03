@@ -744,7 +744,7 @@
 	section {
 		display: grid;
 		gap: var(--space-4);
-		padding: var(--space-6) 0;
+		padding: var(--space-6) 0 calc(var(--space-6) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 	}
 	h2 {

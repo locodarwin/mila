@@ -258,7 +258,7 @@
 	select,
 	input {
 		min-height: max(var(--tap-min), 30px);
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);
@@ -288,7 +288,7 @@
 		align-items: center;
 		gap: 3px;
 		min-height: max(var(--tap-min), 24px);
-		padding: 2px var(--space-2);
+		padding: 1px calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-full);
 		background: var(--surface-0);

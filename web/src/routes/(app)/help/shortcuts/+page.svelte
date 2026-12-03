@@ -141,7 +141,7 @@
 		display: inline-flex;
 		align-items: center;
 		height: max(var(--tap-min), calc(32px * var(--control-scale)));
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border-strong);
 		border-radius: var(--radius-md);
 		font-size: var(--text-sm);
@@ -161,7 +161,7 @@
 		color: var(--text-secondary);
 	}
 	.off {
-		padding: 0 var(--space-1);
+		padding: 0 calc(var(--space-1) - 1px);
 		border: var(--border-width) dashed var(--border);
 		border-radius: var(--radius-sm);
 	}

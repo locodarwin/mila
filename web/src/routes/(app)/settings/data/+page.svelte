@@ -137,7 +137,7 @@
 	}
 	.card {
 		align-content: start;
-		padding: var(--space-4);
+		padding: calc(var(--space-4) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--surface-1);

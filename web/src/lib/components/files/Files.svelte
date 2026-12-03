@@ -1193,7 +1193,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		margin-bottom: var(--space-3);
-		padding: var(--space-2) var(--space-3);
+		padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--accent);
 		border-radius: var(--radius-md);
 		background: var(--accent-soft);
@@ -1260,7 +1260,7 @@
 		display: grid;
 		gap: 2px;
 		max-width: 320px;
-		padding: var(--space-1) var(--space-3);
+		padding: calc(var(--space-1) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--menu-border);
 		border-radius: var(--menu-radius);
 		background: var(--menu-bg);

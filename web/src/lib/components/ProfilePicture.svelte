@@ -210,7 +210,7 @@
 		align-items: center;
 		height: calc(32px * var(--control-scale));
 		min-height: var(--tap-min);
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border-strong);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);

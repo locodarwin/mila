@@ -150,7 +150,7 @@
 
 <style>
 	.due {
-		padding: var(--space-2) var(--space-3);
+		padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--palette-amber);
 		border-radius: var(--radius-md);
 		background: var(--palette-amber-soft);

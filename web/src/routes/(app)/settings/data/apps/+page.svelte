@@ -535,7 +535,7 @@
 		display: grid;
 		gap: 2px;
 		min-height: max(var(--tap-min), 56px);
-		padding: var(--space-2) var(--space-3);
+		padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--button-secondary-border);
 		border-radius: var(--radius-md);
 		background: var(--button-secondary-bg);
@@ -554,7 +554,7 @@
 	}
 	.card {
 		align-content: start;
-		padding: var(--space-4);
+		padding: calc(var(--space-4) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--surface-1);
@@ -603,14 +603,14 @@
 	.field select {
 		max-width: 24rem;
 		height: max(var(--tap-min), calc(34px * var(--control-scale)));
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);
 		color: var(--input-text);
 	}
 	.go {
-		padding: var(--space-3) var(--space-4);
+		padding: calc(var(--space-3) - 1px) calc(var(--space-4) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		font-size: var(--text-sm);
@@ -645,8 +645,8 @@
 	}
 	th,
 	td {
-		padding: var(--space-2) var(--space-3);
-		border-top: 1px solid var(--border);
+		padding: calc(var(--space-2) + 1px - var(--border-width)) var(--space-3) var(--space-2);
+		border-top: var(--border-width) solid var(--border);
 		text-align: left;
 		vertical-align: top;
 	}

@@ -149,7 +149,7 @@
 		width: 240px;
 		max-height: var(--room, min(420px, 80vh));
 		margin: var(--space-1) 0 0;
-		padding: var(--space-2);
+		padding: calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--surface-0);
@@ -202,7 +202,7 @@
 		width: 100%;
 		height: calc(32px * var(--control-scale));
 		margin-top: var(--space-1);
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--accent);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);

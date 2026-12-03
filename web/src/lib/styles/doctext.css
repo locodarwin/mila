@@ -114,7 +114,7 @@
 }
 .doc-text :is(th, td) {
 	min-width: 4em;
-	padding: var(--space-1) var(--space-2);
+	padding: calc(var(--space-1) - 1px) calc(var(--space-2) - 1px);
 	border: var(--border-width) solid var(--page-table-border);
 	text-align: left;
 	vertical-align: top;

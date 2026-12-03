@@ -194,10 +194,10 @@
 	}
 	/* Two lines at least, as the box was, so a placeholder that wraps fits. */
 	.box :global(.comment-body) {
-		min-height: calc(3em + 2 * var(--space-2) + 2 * var(--border-width));
+		min-height: calc(3em + 2 * var(--space-2) + 2px);
 		max-height: 60vh;
 		overflow-y: auto;
-		padding: var(--space-2);
+		padding: calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-strong);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);

@@ -443,7 +443,7 @@
 		align-items: flex-end;
 		gap: var(--space-2);
 		height: 90px;
-		padding: var(--space-2);
+		padding: calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 	}
@@ -460,7 +460,7 @@
 		display: grid;
 		gap: var(--space-3);
 		min-width: 0;
-		padding: var(--space-3);
+		padding: calc(var(--space-3) - 1px);
 		overflow: hidden;
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
@@ -484,7 +484,7 @@
 		gap: 2px;
 		min-width: 0;
 		overflow: hidden;
-		padding: var(--space-2);
+		padding: var(--space-2) calc(var(--space-2) - 1px) var(--space-2) var(--space-2);
 		background: var(--sidebar-bg);
 		border-right: var(--border-width) solid var(--sidebar-border);
 	}
@@ -541,7 +541,7 @@
 		right: 0;
 		bottom: 0;
 		width: 45%;
-		padding: var(--space-3);
+		padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-3) - 1px);
 		border-left: var(--border-width) solid var(--border);
 		background: var(--panel-bg);
 		box-shadow: var(--shadow-md);
@@ -565,7 +565,7 @@
 	.card {
 		display: grid;
 		gap: var(--space-2);
-		padding: calc(var(--space-3) * var(--control-scale));
+		padding: calc(var(--space-3) * var(--control-scale) - 1px);
 		border: var(--border-width) solid var(--card-border);
 		border-radius: var(--card-radius);
 		background: var(--card-bg);
@@ -594,7 +594,7 @@
 	.notes {
 		display: grid;
 		gap: var(--space-2);
-		padding: var(--space-3);
+		padding: calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--panel-bg);
@@ -627,7 +627,7 @@
 		background: linear-gradient(var(--scrim), var(--scrim)), var(--surface-2);
 	}
 	.dialog {
-		padding: var(--space-2) var(--space-3);
+		padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--dialog-bg);

@@ -185,7 +185,7 @@
 	select,
 	textarea {
 		min-height: max(var(--tap-min), calc(34px * var(--control-scale)));
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);
@@ -216,7 +216,7 @@
 	.answer {
 		display: grid;
 		gap: var(--space-2);
-		padding: var(--space-3);
+		padding: calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface-1);

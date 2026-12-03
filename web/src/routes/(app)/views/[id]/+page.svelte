@@ -525,7 +525,7 @@
 	.name {
 		flex: 1;
 		min-width: 8rem;
-		padding: 2px var(--space-1);
+		padding: 1px calc(var(--space-1) - 1px);
 		border: var(--border-width) solid transparent;
 		border-radius: var(--radius-sm);
 		background: none;
@@ -581,14 +581,14 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-3);
-		padding: var(--space-2) var(--space-4);
+		padding: var(--space-2) var(--space-4) calc(var(--space-2) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 		background: var(--accent-soft);
 		font-size: var(--text-sm);
 	}
 	.unsaved button {
 		min-height: max(var(--tap-min), 28px);
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border-strong);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);

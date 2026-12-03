@@ -164,7 +164,7 @@
 		display: grid;
 		gap: var(--space-2);
 		min-width: 0;
-		padding: var(--space-3);
+		padding: calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--accent);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);

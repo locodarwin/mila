@@ -220,7 +220,7 @@
 		flex: 1;
 		min-width: 0;
 		height: 26px;
-		padding: 0 var(--space-1);
+		padding: 0 calc(var(--space-1) - 1px);
 		border: var(--border-width) solid var(--accent);
 		border-radius: var(--radius-sm);
 		background: var(--input-bg);

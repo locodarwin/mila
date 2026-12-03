@@ -322,7 +322,7 @@
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: var(--space-1) var(--space-3);
-		padding: var(--space-2) var(--space-3);
+		padding: var(--space-2) var(--space-3) calc(var(--space-2) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 		background: var(--surface-1);
 	}
@@ -349,7 +349,7 @@
 		display: block;
 		min-height: max(var(--tap-min), 32px);
 		margin: 0;
-		padding: var(--space-2) var(--space-3);
+		padding: calc(var(--space-2) - 1px) var(--space-3) var(--space-2);
 		border: none;
 		border-top: var(--border-width) solid var(--border);
 		width: 100%;
@@ -448,7 +448,7 @@
 	.card {
 		display: grid;
 		gap: var(--space-1);
-		padding: var(--space-2);
+		padding: calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);
@@ -497,7 +497,7 @@
 		font-size: var(--text-sm);
 	}
 	th {
-		padding: var(--space-1) var(--space-3);
+		padding: var(--space-1) var(--space-3) calc(var(--space-1) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 		background: var(--surface-1);
 		color: var(--text-secondary);
@@ -507,7 +507,7 @@
 		white-space: nowrap;
 	}
 	td {
-		padding: var(--space-1) var(--space-3);
+		padding: calc(var(--space-1) - 1px) var(--space-3) var(--space-1);
 		border-top: var(--border-width) solid var(--border);
 		white-space: nowrap;
 	}

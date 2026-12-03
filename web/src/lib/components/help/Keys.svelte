@@ -47,7 +47,7 @@
 		color: var(--text-secondary);
 	}
 	.none {
-		padding: 0 var(--space-1);
+		padding: 0 calc(var(--space-1) - 1px);
 		border: var(--border-width) dashed var(--border);
 		border-radius: var(--radius-sm);
 	}

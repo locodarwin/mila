@@ -185,7 +185,7 @@
 	.mailbox {
 		display: grid;
 		gap: var(--space-3);
-		padding: var(--space-4);
+		padding: calc(var(--space-4) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		max-width: 640px;
@@ -208,7 +208,7 @@
 	.pill {
 		font-size: var(--text-xs);
 		font-weight: 600;
-		padding: 1px var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border-radius: 999px;
 		border: var(--border-width) solid currentColor;
 	}
@@ -224,7 +224,7 @@
 	}
 	.code {
 		justify-self: start;
-		padding: var(--space-2) var(--space-4);
+		padding: calc(var(--space-2) - 1px) calc(var(--space-4) - 1px);
 		border: var(--border-width) dashed var(--border-strong);
 		border-radius: var(--radius-md);
 		font-family: var(--font-mono);

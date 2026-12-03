@@ -267,7 +267,7 @@
 	input {
 		max-width: 100%;
 		height: 30px;
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);

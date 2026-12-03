@@ -40,7 +40,7 @@
 		align-items: center;
 		min-height: calc(46px * var(--control-scale));
 		margin-bottom: var(--space-2);
-		padding: var(--space-1) var(--space-3);
+		padding: calc(var(--space-1) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);

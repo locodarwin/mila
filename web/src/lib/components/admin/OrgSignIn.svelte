@@ -328,7 +328,7 @@
 		font-size: var(--text-sm);
 	}
 	.pill {
-		padding: 1px var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid currentColor;
 		border-radius: var(--radius-full);
 		color: var(--text-secondary);
@@ -343,7 +343,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2) var(--space-3);
-		padding: var(--space-2) var(--space-3);
+		padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface-1);
@@ -356,7 +356,7 @@
 		flex: 1 1 260px;
 		min-width: 0;
 		height: calc(32px * var(--control-scale));
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);
@@ -394,7 +394,7 @@
 	.field select {
 		min-width: 0;
 		height: max(var(--tap-min), calc(34px * var(--control-scale)));
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border-control);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);

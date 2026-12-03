@@ -208,8 +208,8 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
-		padding: var(--space-2) var(--space-3);
-		border-bottom: 1px solid var(--border);
+		padding: var(--space-2) var(--space-3) calc(var(--space-2) + 1px - var(--border-width));
+		border-bottom: var(--border-width) solid var(--border);
 	}
 	.note,
 	.loading {
@@ -302,8 +302,8 @@
 	}
 	th,
 	td {
-		padding: 2px var(--space-2);
-		border: 1px solid var(--border);
+		padding: calc(3px - var(--border-width)) calc(var(--space-2) + 1px - var(--border-width));
+		border: var(--border-width) solid var(--border);
 		text-align: left;
 		white-space: nowrap;
 	}

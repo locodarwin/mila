@@ -827,7 +827,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
-		padding: var(--space-2) var(--space-4);
+		padding: var(--space-2) var(--space-4) calc(var(--space-2) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 	}
 	.zoom {
@@ -854,7 +854,7 @@
 	}
 	.tool {
 		min-height: max(var(--tap-min), 28px);
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border-strong);
 		border-radius: var(--radius-sm);
 		background: var(--surface-0);
@@ -890,7 +890,7 @@
 		flex: none;
 		display: flex;
 		align-items: flex-end;
-		padding: 0 var(--space-3) var(--space-2);
+		padding: 0 calc(var(--space-3) - 1px) var(--space-2) var(--space-3);
 		border-right: var(--border-width) solid var(--border);
 		background: var(--surface-1);
 		color: var(--text-secondary);
@@ -1269,7 +1269,7 @@
 		width: 12px;
 		height: 12px;
 		margin: -6px 0 0 -6px;
-		border: 1.5px dashed var(--border-control);
+		border: calc(var(--border-width) + 0.5px) dashed var(--border-control);
 		border-radius: 3px;
 		transform: rotate(45deg);
 		pointer-events: none;
@@ -1301,7 +1301,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
-		padding: var(--space-2) var(--space-4) var(--space-3);
+		padding: calc(var(--space-2) - 1px) var(--space-4) var(--space-3);
 		border-top: var(--border-width) solid var(--border-strong);
 		background: var(--surface-1);
 	}
@@ -1314,7 +1314,7 @@
 		align-items: center;
 		gap: var(--space-1);
 		min-height: max(var(--tap-min), 28px);
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) dashed var(--border-control);
 		border-radius: var(--radius-sm);
 		background: var(--surface-0);
@@ -1342,7 +1342,7 @@
 		transform: translate(-50%, -150%);
 	}
 	.carried {
-		padding: var(--space-1) var(--space-3);
+		padding: calc(var(--space-1) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--accent);
 		border-radius: var(--radius-sm);
 		background: var(--surface-0);

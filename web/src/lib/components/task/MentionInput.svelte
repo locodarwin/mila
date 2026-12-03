@@ -302,7 +302,7 @@
 	textarea {
 		display: block;
 		width: 100%;
-		padding: var(--space-2);
+		padding: calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-strong);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);
@@ -322,7 +322,7 @@
 		max-width: 100%;
 		max-height: 280px;
 		margin: 0;
-		padding: var(--space-1);
+		padding: calc(var(--space-1) - 1px);
 		overflow-y: auto;
 		list-style: none;
 		border: var(--border-width) solid var(--border);
@@ -364,7 +364,7 @@
 		left: 0;
 		z-index: 10;
 		margin: 0;
-		padding: var(--space-1) var(--space-3);
+		padding: calc(var(--space-1) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--surface-0);

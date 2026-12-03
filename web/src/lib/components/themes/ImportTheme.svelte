@@ -98,7 +98,7 @@
 		gap: var(--space-3);
 		width: min(calc(440px * var(--ui-scale)), calc(100vw - 32px));
 		max-height: 90vh;
-		padding: var(--space-5);
+		padding: calc(var(--space-5) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--dialog-bg);

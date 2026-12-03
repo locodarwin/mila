@@ -57,7 +57,7 @@
 		place-items: center;
 		width: calc(18px * var(--ui-scale));
 		height: calc(18px * var(--ui-scale));
-		border: 1.5px solid var(--border-control);
+		border: calc(var(--border-width) + 0.5px) solid var(--border-control);
 		border-radius: var(--checkbox-radius);
 		background: var(--input-bg);
 		transition:

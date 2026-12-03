@@ -46,15 +46,17 @@
 		place-items: center;
 		min-width: calc(20px * var(--ui-scale));
 		height: calc(20px * var(--ui-scale));
-		padding: 0 5px;
+		padding: 0 4px;
 		border: var(--border-width) solid var(--border);
-		border-bottom-width: 2px;
+		border-bottom-width: calc(var(--border-width) + 1px);
 		border-radius: var(--radius-sm);
 		background: var(--surface-1);
 		color: var(--text-secondary);
 		font-family: var(--font-ui);
 		font-size: var(--text-xs);
 		font-weight: 600;
+		/* The key's own height, between a border and the heavier one under it. */
+		line-height: 1;
 		white-space: nowrap;
 	}
 </style>

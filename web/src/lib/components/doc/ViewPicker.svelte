@@ -86,7 +86,7 @@
 	.picker {
 		width: min(480px, calc(100vw - 32px));
 		max-height: 80vh;
-		padding: var(--space-5);
+		padding: calc(var(--space-5) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--dialog-bg);
@@ -119,7 +119,7 @@
 		gap: var(--space-3);
 		width: 100%;
 		min-height: max(var(--tap-min), 36px);
-		padding: var(--space-1) var(--space-3);
+		padding: calc(var(--space-1) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface-1);

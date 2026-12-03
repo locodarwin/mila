@@ -102,7 +102,7 @@
 	.picker {
 		width: min(520px, calc(100vw - 32px));
 		max-height: 80vh;
-		padding: var(--space-5);
+		padding: calc(var(--space-5) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--dialog-bg);
@@ -133,7 +133,7 @@
 		display: grid;
 		gap: var(--space-1);
 		width: 100%;
-		padding: var(--space-1);
+		padding: calc(var(--space-1) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
 		background: var(--surface-1);
@@ -170,7 +170,7 @@
 		align-items: center;
 		gap: var(--space-1);
 		min-height: max(var(--tap-min), 32px);
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border-control);
 		border-radius: var(--radius-md);
 		cursor: pointer;

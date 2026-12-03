@@ -112,7 +112,7 @@
 	.inbox {
 		grid-row: 1;
 		grid-column: 1;
-		margin-left: var(--space-2);
+		margin-left: calc(var(--space-2) - 1px);
 		pointer-events: none;
 	}
 	.inbox {
@@ -123,9 +123,9 @@
 		grid-row: 1;
 		grid-column: 1 / -1;
 		min-width: 0;
-		height: max(var(--tap-min), calc(28px * var(--control-scale)));
+		height: calc(max(var(--tap-min), 28px * var(--control-scale)) - 2px);
 		/* Room for the icon before and the chevron after. */
-		padding: 0 calc(var(--space-2) + 18px) 0 calc(var(--space-2) + 20px);
+		padding: 0 calc(var(--space-2) + 17px) 0 calc(var(--space-2) + 19px);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -138,7 +138,7 @@
 		appearance: none;
 	}
 	.bare select {
-		padding-left: var(--space-2);
+		padding-left: calc(var(--space-2) - 1px);
 	}
 	/* The field shows its own ring. */
 	select:focus-visible {
@@ -148,7 +148,7 @@
 		display: inline-grid;
 		grid-row: 1;
 		grid-column: 3;
-		margin-right: var(--space-2);
+		margin-right: calc(var(--space-2) - 1px);
 		color: var(--text-secondary);
 		pointer-events: none;
 	}

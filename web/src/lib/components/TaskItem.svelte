@@ -356,8 +356,8 @@
 		align-items: center;
 		gap: var(--space-1) var(--space-3);
 		min-height: var(--row-height);
-		padding: 4px var(--pad-x);
-		border-bottom: 1px solid var(--row-divider);
+		padding: 4px var(--pad-x) calc(5px - var(--border-width));
+		border-bottom: var(--border-width) solid var(--row-divider);
 		background: var(--surface-0);
 	}
 	.moving .row {
@@ -388,7 +388,7 @@
 		place-items: center;
 		width: calc(16px * var(--ui-scale));
 		height: calc(16px * var(--ui-scale));
-		border: 1.5px solid var(--border-control);
+		border: calc(var(--border-width) + 0.5px) solid var(--border-control);
 		border-radius: 50%;
 		color: var(--checkbox-mark);
 	}

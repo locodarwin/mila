@@ -321,7 +321,7 @@
 		height: calc(26px * var(--control-scale));
 		min-width: var(--tap-min);
 		justify-content: center;
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--button-secondary-border);
 		border-radius: var(--button-radius);
 		background: var(--button-secondary-bg);
@@ -349,7 +349,7 @@
 		width: 100%;
 		max-width: 320px;
 		height: calc(30px * var(--control-scale));
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);

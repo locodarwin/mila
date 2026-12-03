@@ -78,7 +78,7 @@ option:disabled {
 	width: calc(16px * var(--ui-scale));
 	height: calc(16px * var(--ui-scale));
 	vertical-align: middle;
-	border: 1.5px solid var(--border-control);
+	border: calc(var(--border-width) + 0.5px) solid var(--border-control);
 	border-radius: var(--checkbox-radius);
 	background: var(--input-bg);
 	cursor: pointer;
@@ -198,7 +198,7 @@ a {
 	max-width: calc(100vw - 2 * var(--space-2));
 	max-height: min(420px, 80vh);
 	overflow-y: auto;
-	padding: var(--space-2);
+	padding: calc(var(--space-2) - 1px);
 	border: var(--border-width) solid var(--menu-border);
 	border-radius: var(--menu-radius);
 	background: var(--menu-bg);
@@ -248,7 +248,7 @@ a {
 .menu input:not([type='checkbox']) {
 	width: 100%;
 	margin-top: var(--space-1);
-	padding: var(--space-1) var(--space-2);
+	padding: calc(var(--space-1) - 1px) calc(var(--space-2) - 1px);
 	border: var(--border-width) solid var(--input-border);
 	border-radius: var(--radius-sm);
 	background: var(--input-bg);

@@ -275,7 +275,7 @@
 		justify-content: center;
 		gap: 2px;
 		max-width: calc(100% - 2 * var(--space-3));
-		padding: 4px;
+		padding: 3px;
 		border: var(--border-width) solid var(--menu-border);
 		border-radius: var(--menu-radius);
 		background: var(--menu-bg);
@@ -290,14 +290,14 @@
 	}
 	.date input {
 		min-height: max(var(--tap-min), calc(30px * var(--ui-scale)));
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-control);
 		border-radius: var(--radius-md);
 		background: var(--input-bg);
 		color: var(--text-primary);
 	}
 	.count {
-		padding: 0 var(--space-3) 0 var(--space-2);
+		padding: 0 calc(var(--space-3) - 1px) 0 var(--space-2);
 		margin-right: 2px;
 		border-right: var(--border-width) solid var(--border);
 		color: var(--accent-text);

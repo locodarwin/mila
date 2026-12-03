@@ -119,6 +119,7 @@
 		padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
 	}
 	li + li {
+		padding-top: calc(var(--space-1) - 1px);
 		border-top: var(--border-width) solid var(--border);
 	}
 	.moves {

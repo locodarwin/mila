@@ -306,7 +306,7 @@
 <style>
 	.card {
 		align-content: start;
-		padding: var(--space-4);
+		padding: calc(var(--space-4) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--surface-1);
@@ -355,7 +355,7 @@
 	.field select {
 		max-width: 24rem;
 		height: max(var(--tap-min), calc(34px * var(--control-scale)));
-		padding: 0 var(--space-3);
+		padding: 0 calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
 		background: var(--input-bg);
@@ -394,7 +394,7 @@
 		justify-content: space-between;
 		gap: var(--space-3);
 		padding-top: var(--space-3);
-		border-top: 1px solid var(--border);
+		border-top: var(--border-width) solid var(--border);
 		font-size: var(--text-sm);
 	}
 	.go :global(svg) {

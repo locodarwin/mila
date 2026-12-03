@@ -114,7 +114,7 @@
 		min-width: 0;
 	}
 	.box {
-		padding: var(--space-3);
+		padding: calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 	}

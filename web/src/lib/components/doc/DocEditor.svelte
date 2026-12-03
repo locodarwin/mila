@@ -523,7 +523,7 @@
 	}
 	.doc :global(.doc-body) {
 		min-height: 80px;
-		padding: var(--space-2) var(--space-3);
+		padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid transparent;
 		border-radius: var(--radius-md);
 		line-height: 1.55;
@@ -592,7 +592,7 @@
 		display: block;
 		width: 100%;
 		min-height: 240px;
-		padding: var(--space-2) var(--space-3);
+		padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--radius-md);
 		background: var(--surface-1);
@@ -797,7 +797,7 @@
 	}
 	/* While it can be edited, a column shows where it is. */
 	.doc :global(.doc-body[contenteditable='true'] .column) {
-		padding: var(--space-1) var(--space-2);
+		padding: calc(var(--space-1) - 1px) calc(var(--space-2) - 1px);
 		border: var(--border-width) dashed var(--border);
 		border-radius: var(--radius-sm);
 	}

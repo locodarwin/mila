@@ -68,7 +68,7 @@
 <style>
 	.type {
 		width: min(380px, calc(100vw - 32px));
-		padding: var(--space-5);
+		padding: calc(var(--space-5) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		background: var(--dialog-bg);
@@ -97,7 +97,7 @@
 	select {
 		width: 100%;
 		min-height: max(var(--tap-min), 34px);
-		padding: 0 var(--space-2);
+		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--radius-md);
 		background: var(--input-bg);
