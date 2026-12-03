@@ -109,13 +109,20 @@ func (s *Service) StartImportAs(ctx context.Context, userID string, upload io.Re
 	if n > 0 {
 		return Import{}, apperr.New(apperr.Conflict, "An import is on its way already. Wait for it to finish.")
 	}
+	// The upload is spooled beside the store's files, on the same disk,
+	// so it holds its room there as an upload does.
+	hold, err := s.files.Hold(userID, -1)
+	if err != nil {
+		return Import{}, err
+	}
+	defer hold.Release()
 	id := uuid.Must(uuid.NewV7()).String()
 	tmp, err := os.CreateTemp(s.imports, id+".tmp-*")
 	if err != nil {
 		return Import{}, err
 	}
 	defer func() { _ = os.Remove(tmp.Name()) }()
-	size, err := io.Copy(tmp, io.LimitReader(upload, s.max+1))
+	size, err := io.Copy(hold.Writer(tmp), io.LimitReader(upload, s.max+1))
 	if cerr := tmp.Close(); err == nil {
 		err = cerr
 	}

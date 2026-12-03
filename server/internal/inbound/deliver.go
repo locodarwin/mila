@@ -332,6 +332,11 @@ func (s *Service) attach(ctx context.Context, addr sqlitedb.InboundAddress, task
 		ID: id, TaskID: taskID, Filename: files.CleanName(a.Name),
 		Mime: files.MediaType(a.Type, head), StorageKey: key, Size: size,
 	})
+	// A row refused names no bytes, so they go at once; after any other
+	// failure the row may be there, and the sweep keeps what one names.
+	if apperr.KindOf(err) != 0 {
+		_ = s.files.Remove(key)
+	}
 	return err
 }
 

@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sync"
 	"time"
 )
 
@@ -21,19 +22,45 @@ var ErrTooLarge = errors.New("the file is too large")
 var keyPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 // Store is a directory of files named by key.
-type Store struct{ dir string }
+type Store struct {
+	dir string
+	mu  sync.Mutex
+	// free reads the disk's free bytes.
+	free func() (uint64, error)
+	// held is what the saves under way may still write, and heldBy the
+	// same for each person's.
+	held   int64
+	heldBy map[string]int64
+}
 
 // New opens (creating if needed) a store in dir.
 func New(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, err
 	}
-	return &Store{dir: dir}, nil
+	return &Store{dir: dir, free: func() (uint64, error) { return freeBytes(dir) }, heldBy: map[string]int64{}}, nil
 }
 
 // Save writes r to a new file of at most max bytes and returns its key,
-// its size and its first 512 bytes (for sniffing the type).
+// its size and its first 512 bytes (for sniffing the type). It holds room
+// for the bytes as they come, refusing with ErrNoRoom when there is none.
 func (s *Store) Save(r io.Reader, max int64) (key string, size int64, head []byte, err error) {
+	held := int64(-1)
+	if max <= step {
+		held = max
+	}
+	h, err := s.Hold("", held)
+	if err != nil {
+		return "", 0, nil, err
+	}
+	defer h.Release()
+	return h.Save(r, max)
+}
+
+// Save is Store.Save in the room the hold holds, growing it as the bytes
+// come. The caller releases the hold.
+func (h *Hold) Save(r io.Reader, max int64) (key string, size int64, head []byte, err error) {
+	s := h.s
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
 	key = hex.EncodeToString(b)
@@ -50,16 +77,25 @@ func (s *Store) Save(r io.Reader, max int64) (key string, size int64, head []byt
 	head = make([]byte, 512)
 	n, _ := io.ReadFull(r, head)
 	head = head[:n]
-	if _, err = tmp.Write(head); err != nil {
+	if int64(n) > max {
+		return "", 0, nil, ErrTooLarge
+	}
+	// Only bytes within max are written, so the hold is never asked for
+	// room past them.
+	w := h.Writer(tmp)
+	if _, err = w.Write(head); err != nil {
 		return "", 0, nil, err
 	}
-	rest, err := io.Copy(tmp, io.LimitReader(r, max-int64(n)+1))
+	rest, err := io.Copy(w, io.LimitReader(r, max-int64(n)))
 	if err != nil {
 		return "", 0, nil, err
 	}
 	size = int64(n) + rest
-	if size > max {
+	// A byte more is a file past max.
+	if more, err := io.ReadFull(r, make([]byte, 1)); more > 0 {
 		return "", 0, nil, ErrTooLarge
+	} else if !errors.Is(err, io.EOF) {
+		return "", 0, nil, err
 	}
 	if err = tmp.Sync(); err != nil {
 		return "", 0, nil, err
@@ -79,6 +115,19 @@ func (s *Store) Open(key string) (*os.File, error) {
 		return nil, fmt.Errorf("invalid file key %q", key)
 	}
 	return os.Open(filepath.Join(s.dir, key))
+}
+
+// Remove deletes the file for a key at once: one saved for a row that was
+// refused, which Sweep would otherwise leave for its grace.
+func (s *Store) Remove(key string) error {
+	if !keyPattern.MatchString(key) {
+		return fmt.Errorf("invalid file key %q", key)
+	}
+	err := os.Remove(filepath.Join(s.dir, key))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
 }
 
 // Sweep deletes files no row refers to, sparing anything younger than

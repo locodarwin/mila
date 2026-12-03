@@ -181,6 +181,12 @@ func New(d Deps) (http.Handler, error) {
 		// Files take whole folders at once: three hundred, then a thousand
 		// an hour, with each workspace's limit and the disk's room behind it.
 		fileUploadLimit: ratelimit.NewPerHour(1000, 300),
+		// Eight under way at once for each person, attachments and Files
+		// together. The app sends Files two at a time and an attachment
+		// one at a time from each tab, so a few tabs or devices, or a
+		// script with a handful of workers, never meet it; many sent
+		// slowly to hold the disk's room do.
+		uploading: newUploading(8),
 		// Ten at once, then ten an hour.
 		exportLimit: ratelimit.NewPerHour(10, 10),
 		writeBytes:  ratelimit.NewPerHour(writeBudget, writeBudget),

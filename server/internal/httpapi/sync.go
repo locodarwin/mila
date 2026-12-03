@@ -221,6 +221,11 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request, userID, worksp
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many files uploaded. Try again later.")
 		return
 	}
+	done, ok := h.uploadTurn(w, userID)
+	if !ok {
+		return
+	}
+	defer done()
 	if err := h.files.Room(); err != nil {
 		h.fail(w, r, err)
 		return
@@ -240,7 +245,13 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request, userID, worksp
 		if part.FormName() != "file" {
 			continue
 		}
-		key, size, head, err := h.files.Save(part, MaxUpload)
+		hold, err := h.files.Hold(userID, heldFor(r, MaxUpload))
+		if err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		defer hold.Release()
+		key, size, head, err := hold.Save(part, MaxUpload)
 		if errors.Is(err, files.ErrTooLarge) {
 			writeError(w, http.StatusRequestEntityTooLarge, "too_large", "Files can be at most 25 MB.")
 			return
@@ -253,7 +264,8 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request, userID, worksp
 		to.Mime, to.StorageKey, to.Size = mediaType(part.Header.Get("Content-Type"), head), key, size
 		row, err := h.sync.CreateAttachment(r.Context(), userID, workspaceID, to)
 		if err != nil {
-			h.fail(w, r, err) // the file is swept up later
+			h.dropRefused(key, err)
+			h.fail(w, r, err)
 			return
 		}
 		writeJSON(w, http.StatusCreated, row)

@@ -20,6 +20,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/locodarwin/mila/server/internal/apperr"
 	"github.com/locodarwin/mila/server/internal/authz"
 	"github.com/locodarwin/mila/server/internal/files"
 	"github.com/locodarwin/mila/server/internal/notify"
@@ -274,16 +275,34 @@ func (s *Service) writeJSON(ctx context.Context, z *zip.Writer, e sqlitedb.Expor
 		if err != nil {
 			return err
 		}
-		w, err := z.CreateHeader(&zip.FileHeader{Name: path.Join(dir, r.ID, safeName(name, "file")), Method: zip.Store, Modified: s.now()})
-		if err == nil {
-			_, err = io.Copy(w, f)
-		}
-		_ = f.Close()
-		if err != nil {
+		if err := s.copyHeld(z, f, e.UserID, path.Join(dir, r.ID, safeName(name, "file"))); err != nil {
 			return err
 		}
 	}
 	return writeFile(z, "README.txt", []byte(readmeJSON))
+}
+
+// copyHeld copies a stored file into the zip under name, holding room for
+// it on the store's disk (the exports sit beside the store's files) so
+// that the copy never takes room that uploads under way hold. It closes f.
+func (s *Service) copyHeld(z *zip.Writer, f *os.File, userID, name string) error {
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	hold, err := s.files.Hold(userID, info.Size())
+	if err == nil {
+		defer hold.Release()
+		var w io.Writer
+		if w, err = z.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store, Modified: s.now()}); err == nil {
+			_, err = io.Copy(hold.Writer(w), f)
+		}
+	}
+	if errors.Is(err, files.ErrNoRoom) {
+		return apperr.New(apperr.Unavailable, "The server is almost out of disk space, so it can't make this export now. Tell whoever runs it.")
+	}
+	return err
 }
 
 const readmeJSON = `This is a Mila export in JSON.

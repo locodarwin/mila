@@ -77,6 +77,11 @@ func (h *handlers) readUpload(w http.ResponseWriter, r *http.Request, userID, wo
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many files uploaded. Try again later.")
 		return
 	}
+	done, turn := h.uploadTurn(w, userID)
+	if !turn {
+		return
+	}
+	defer done()
 	if err := h.files.Room(); err != nil {
 		h.fail(w, r, err)
 		return
@@ -116,11 +121,20 @@ func (h *handlers) readUpload(w http.ResponseWriter, r *http.Request, userID, wo
 			h.fail(w, r, err)
 			return
 		}
-		if most <= 0 {
+		// A request longer than the room and its form's allowance holds
+		// a file past it: refused now rather than once the room is held
+		// and filled.
+		if most <= 0 || r.ContentLength > most+1<<20 {
 			writeError(w, http.StatusRequestEntityTooLarge, "too_large", say())
 			return
 		}
-		k, n, head, err := h.files.Save(part, most)
+		hold, err := h.files.Hold(userID, heldFor(r, most))
+		if err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		defer hold.Release()
+		k, n, head, err := hold.Save(part, most)
 		if errors.Is(err, files.ErrTooLarge) {
 			writeError(w, http.StatusRequestEntityTooLarge, "too_large", say())
 			return
@@ -134,15 +148,45 @@ func (h *handlers) readUpload(w http.ResponseWriter, r *http.Request, userID, wo
 	}
 }
 
-// uploadFailed answers an upload whose rows could not be made.
-func (h *handlers) uploadFailed(w http.ResponseWriter, r *http.Request, err error) {
+// heldFor is the room to hold for an upload's file of at most most bytes:
+// what the request says it sends, when it says, or -1 for not known.
+func heldFor(r *http.Request, most int64) int64 {
+	if r.ContentLength < 0 {
+		return -1
+	}
+	return min(r.ContentLength, most)
+}
+
+// uploadFailed answers an upload whose rows could not be made, and removes
+// the bytes saved under key when the rows were refused. Any other failure
+// may have come after they were written, so its bytes are left for the
+// sweep, which keeps those a row names.
+func (h *handlers) uploadFailed(w http.ResponseWriter, r *http.Request, key string, err error) {
+	h.dropRefused(key, err)
 	switch {
 	case errors.Is(err, syncer.ErrOverLimit):
 		writeError(w, http.StatusRequestEntityTooLarge, "too_large", "This workspace's files are at their limit. Delete some files, or old versions, first.")
 	case errors.Is(err, syncer.ErrFileTooLarge):
 		writeError(w, http.StatusRequestEntityTooLarge, "too_large", "That file is larger than this Mila takes for one file.")
 	default:
-		h.fail(w, r, err) // the bytes are swept up later
+		h.fail(w, r, err)
+	}
+}
+
+// dropRefused removes the bytes saved under key at once when err refused
+// their row (a limit, a permission, an op not taken), which is decided
+// before or inside its transaction, so no row names them.
+func (h *handlers) dropRefused(key string, err error) {
+	if key == "" || !errors.Is(err, syncer.ErrOverLimit) && !errors.Is(err, syncer.ErrFileTooLarge) && apperr.KindOf(err) == 0 {
+		return
+	}
+	h.dropUpload(key)
+}
+
+// dropUpload removes an upload's bytes that no row names.
+func (h *handlers) dropUpload(key string) {
+	if err := h.files.Remove(key); err != nil {
+		h.log.Warn("remove an upload's bytes", "err", err)
 	}
 }
 
@@ -191,6 +235,7 @@ func (h *handlers) UploadFile(w http.ResponseWriter, r *http.Request, workspaceI
 	}
 	limits, err := h.sync.FileLimits(r.Context())
 	if err != nil {
+		h.dropUpload(key)
 		h.fail(w, r, err)
 		return
 	}
@@ -199,7 +244,7 @@ func (h *handlers) UploadFile(w http.ResponseWriter, r *http.Request, workspaceI
 		Mime: mime, StorageKey: key, Size: size,
 	}, limits)
 	if err != nil {
-		h.uploadFailed(w, r, err)
+		h.uploadFailed(w, r, key, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, out)
@@ -218,12 +263,13 @@ func (h *handlers) UploadFileVersion(w http.ResponseWriter, r *http.Request, wor
 	}
 	limits, err := h.sync.FileLimits(r.Context())
 	if err != nil {
+		h.dropUpload(key)
 		h.fail(w, r, err)
 		return
 	}
 	out, err := h.sync.AddFileVersion(r.Context(), a.User.ID, workspaceID, fileID, mime, key, size, limits)
 	if err != nil {
-		h.uploadFailed(w, r, err)
+		h.uploadFailed(w, r, key, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, out)
@@ -302,7 +348,7 @@ func (h *handlers) SaveToFiles(w http.ResponseWriter, r *http.Request, workspace
 	}
 	out, err := h.sync.SaveToFiles(r.Context(), a.User.ID, workspaceID, body.AttachmentId, str(body.ProjectId), str(body.FolderId), limits)
 	if err != nil {
-		h.uploadFailed(w, r, err)
+		h.uploadFailed(w, r, "", err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, out)

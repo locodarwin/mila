@@ -95,6 +95,9 @@ type handlers struct {
 	uploadLimit *ratelimit.Limiter
 	// fileUploadLimit is uploads to Files, per person.
 	fileUploadLimit *ratelimit.Limiter
+	// uploading is attachments and uploads to Files under way at once, per
+	// person (uploading.go).
+	uploading *uploading
 	// exportLimit is exports started, per person: each reads a whole
 	// workspace and copies its files, and deleting one makes room for
 	// another under ownership's cap on those kept.
