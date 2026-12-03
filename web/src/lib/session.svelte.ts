@@ -185,6 +185,13 @@ class Session {
 		writeCache({ user: u, passkeys: this.passkeys, workspaces: this.workspaces });
 	}
 
+	/** Takes how much each workspace may tell the person (their notification settings), for the workspace menu. */
+	setNotifications(levels: Record<string, 'app' | 'off'>) {
+		this.workspaces = this.workspaces.map((w) => ({ ...w, notifications: levels[w.id] }));
+		if (this.user)
+			writeCache({ user: this.user, passkeys: this.passkeys, workspaces: this.workspaces });
+	}
+
 	async loadWorkspaces() {
 		try {
 			this.workspaces = await call(early('/workspaces') ?? api.GET('/workspaces'));

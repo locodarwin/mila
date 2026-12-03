@@ -815,9 +815,15 @@ func (h *handlers) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
 	if a.Token != nil && a.Token.WorkspaceID.Valid {
 		list = slices.DeleteFunc(list, func(ws accounts.WorkspaceSummary) bool { return ws.ID != a.Token.WorkspaceID.String })
 	}
+	// Each says how much it may tell the caller, for the workspace switcher.
+	prefs := notify.PrefsOf(a.User)
 	out := make([]api.Workspace, len(list))
 	for i, ws := range list {
 		out[i] = workspaceJSON(ws)
+		if level := prefs.Level(ws.ID); level != notify.WorkspaceEverything {
+			n := api.WorkspaceNotifications(level)
+			out[i].Notifications = &n
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

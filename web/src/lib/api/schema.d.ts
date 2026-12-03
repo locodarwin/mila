@@ -785,7 +785,8 @@ export interface paths {
 		get: operations['getNotificationSettings'];
 		/**
 		 * @description Replaces the caller's preferences. Mentions and reminders always
-		 *     show in the app, whatever is sent.
+		 *     show in the app, whatever is sent. A workspace's choice other than
+		 *     app or off is refused.
 		 */
 		put: operations['updateNotificationSettings'];
 		post?: never;
@@ -4469,6 +4470,11 @@ export interface components {
 			slug: string;
 			isPersonal: boolean;
 			role: components['schemas']['Role'];
+			/**
+			 * @description The caller's notifications from it, when set to other than Everything (see NotificationWorkspaces).
+			 * @enum {string}
+			 */
+			notifications?: 'app' | 'off';
 		};
 		Member: {
 			userId: string;
@@ -5215,6 +5221,11 @@ export interface components {
 			};
 			digest: components['schemas']['NotificationDigest'];
 			weekly?: components['schemas']['NotificationWeekly'];
+			workspaces?: components['schemas']['NotificationWorkspaces'];
+		};
+		/** @description The caller's choice for each workspace that is not Everything, by workspace ID. app: notifications stay in the app's list, never by push or email, and the workspace is left out of the digest and has no weekly report. off: nothing from the workspace, but for the caller's own reminders and the answers to what they asked for (an export or import done). Always in answers; a body without it leaves them as they were, and one with it keeps only the workspaces the caller is in. Security emails never change. */
+		NotificationWorkspaces: {
+			[key: string]: 'app' | 'off';
 		};
 		NotificationSettings: components['schemas']['NotificationPreferences'] & {
 			/** @description The time zone due times and the digest hour are read in. */

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -48,6 +49,10 @@ func (s *Service) handleEmail(ctx context.Context, payload []byte) error {
 	u, err := s.st.GetUser(ctx, n.UserID)
 	if err != nil {
 		return err
+	}
+	// The workspace may have been set to the app only, or to nothing, since.
+	if !PrefsOf(u).Outside(n.WorkspaceID, Kind(n.Kind)) {
+		return nil
 	}
 	ws, err := s.st.GetWorkspace(ctx, n.WorkspaceID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -125,6 +130,17 @@ func (s *Service) handlePush(ctx context.Context, payload []byte) error {
 	}
 	if err != nil {
 		return err
+	}
+	// The workspace may have been set to the app only, or to nothing, since.
+	u, err := s.st.GetUser(ctx, n.UserID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !PrefsOf(u).Outside(n.WorkspaceID, Kind(n.Kind)) {
+		return nil
 	}
 	if n.Batch.Valid {
 		if done, err := s.pushBatch(ctx, n); done || err != nil {
@@ -288,10 +304,12 @@ func (s *Service) SendDigests(ctx context.Context) error {
 
 // digest writes a user's digest: their tasks overdue and due today, those
 // past their estimate, what they have not read since the last one, and
-// the time they logged yesterday. Nil means nothing to say; time logged
-// alone is not news enough to send one.
+// the time they logged yesterday, leaving out the workspaces they set to
+// the app only or to nothing. Nil means nothing to say; time logged alone
+// is not news enough to send one.
 func (s *Service) digest(ctx context.Context, u store.User, local time.Time, since time.Time) (*mail.Message, error) {
 	today := local.Format(time.DateOnly)
+	prefs := PrefsOf(u)
 	tasks, err := s.tasks.DueTasks(ctx, u.ID, today)
 	if err != nil {
 		return nil, err
@@ -308,6 +326,10 @@ func (s *Service) digest(ctx context.Context, u store.User, local time.Time, sin
 	if err != nil {
 		return nil, err
 	}
+	tasks = slices.DeleteFunc(tasks, func(t syncer.TaskBrief) bool { return !prefs.Summaries(t.WorkspaceID) })
+	unread = slices.DeleteFunc(unread, func(n sqlitedb.Notification) bool { return !prefs.Summaries(n.WorkspaceID) })
+	over = slices.DeleteFunc(over, func(t syncer.TimeBrief) bool { return !prefs.Summaries(t.WorkspaceID) })
+	logged = slices.DeleteFunc(logged, func(t syncer.TimeBrief) bool { return !prefs.Summaries(t.WorkspaceID) })
 	var overdue, dueToday []syncer.TaskBrief
 	for _, t := range tasks {
 		if t.DueDate < today {

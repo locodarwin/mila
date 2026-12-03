@@ -44,6 +44,29 @@
 	about your own changes.
 </p>
 
+<h2 id="by-workspace" tabindex="-1">Notifications by workspace</h2>
+<p>
+	Under By workspace, at the end of Settings, Notifications, each workspace you are in has its own
+	choice. Everything, where every workspace starts, follows your choices for each kind.
+</p>
+<p>
+	In the app only keeps the workspace's notifications in the bell's list, so you can catch up, but
+	none come by push or email. The workspace is left out of your daily digest and sends no weekly
+	report. Reminders you set yourself are the exception: they come as your choices for reminders say.
+</p>
+<p>
+	Nothing means the workspace tells you nothing at all, in the app or anywhere else, and is left out
+	of the digest and the weekly report. Two things still come: reminders you set yourself, as your
+	choices for reminders say, and the answer to something you asked for, such as an export or import
+	finishing. Due tasks are not reminders, so they stay quiet too. The workspace menu shows a bell
+	crossed out beside a workspace set to Nothing.
+</p>
+<Tip>The choice is yours alone: nobody else in the workspace sees it.</Tip>
+<p>
+	Security emails about your account, such as a sign-in on a new device, always come, whatever you
+	choose.
+</p>
+
 <h2 id="push" tabindex="-1">Push notifications</h2>
 <p>
 	A push reaches a phone or computer even when Mila is not open. Turn push on in each browser you

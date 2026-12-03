@@ -39,6 +39,22 @@ The table shows how things start. Tick or untick any box in Settings, Notificati
 
 Exports and imports also tell you in the app when they finish.
 
+## By workspace
+
+Some workspaces are tests, or old projects you no longer follow. Under By workspace, at the end of Settings, Notifications, each workspace you are in has one choice, and it saves as you go:
+
+| Choice | In the app | Push and email | Digest and weekly report |
+|---|---|---|---|
+| Everything | As chosen above | As chosen above | Included |
+| In the app only | In the list | None | Left out |
+| Nothing | None | None | Left out |
+
+Everything is where every workspace starts. In the app only puts what would have reached you by push or email in the bell's list instead, so you can catch up when you look. Reminders you set yourself still come as your choices for reminders say.
+
+Nothing silences the workspace, with two exceptions: reminders you set yourself come as your choices for reminders say, and the answer to something you asked for, an export or import finishing, still shows in the app. Due tasks are not reminders, so they stay quiet. The workspace menu shows a bell crossed out beside a workspace set to Nothing.
+
+The choice is yours alone: nobody else in the workspace sees it. Security emails about your account, such as a sign-in on a new device, always come, whatever you choose.
+
 ## Email
 
 Send a test email, in Settings, Notifications, checks that email reaches you. Email goes to your account's address. If your Mila has no email service set up, the page says so, and emails go to the server's log.

@@ -2986,6 +2986,24 @@ func (e WebhookFamily) Valid() bool {
 	}
 }
 
+// Defines values for WorkspaceNotifications.
+const (
+	WorkspaceNotificationsApp WorkspaceNotifications = "app"
+	WorkspaceNotificationsOff WorkspaceNotifications = "off"
+)
+
+// Valid indicates whether the value is a known member of the WorkspaceNotifications enum.
+func (e WorkspaceNotifications) Valid() bool {
+	switch e {
+	case WorkspaceNotificationsApp:
+		return true
+	case WorkspaceNotificationsOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BeginSecondStepKeyParamsKind.
 const (
 	BeginSecondStepKeyParamsKindKey     BeginSecondStepKeyParamsKind = "key"
@@ -4893,6 +4911,9 @@ type NotificationPreferences struct {
 
 	// Weekly The weekly report by email, one for each workspace that had something in it, on the first day of the person's week at the digest's hour. Always in answers; a body without it leaves it as it was.
 	Weekly *NotificationWeekly `json:"weekly,omitempty"`
+
+	// Workspaces The caller's choice for each workspace that is not Everything, by workspace ID. app: notifications stay in the app's list, never by push or email, and the workspace is left out of the digest and has no weekly report. off: nothing from the workspace, but for the caller's own reminders and the answers to what they asked for (an export or import done). Always in answers; a body without it leaves them as they were, and one with it keeps only the workspaces the caller is in. Security emails never change.
+	Workspaces *NotificationWorkspaces `json:"workspaces,omitempty"`
 }
 
 // NotificationSettings defines model for NotificationSettings.
@@ -4922,12 +4943,18 @@ type NotificationSettings struct {
 
 	// Weekly The weekly report by email, one for each workspace that had something in it, on the first day of the person's week at the digest's hour. Always in answers; a body without it leaves it as it was.
 	Weekly *NotificationWeekly `json:"weekly,omitempty"`
+
+	// Workspaces The caller's choice for each workspace that is not Everything, by workspace ID. app: notifications stay in the app's list, never by push or email, and the workspace is left out of the digest and has no weekly report. off: nothing from the workspace, but for the caller's own reminders and the answers to what they asked for (an export or import done). Always in answers; a body without it leaves them as they were, and one with it keeps only the workspaces the caller is in. Security emails never change.
+	Workspaces *NotificationWorkspaces `json:"workspaces,omitempty"`
 }
 
 // NotificationWeekly The weekly report by email, one for each workspace that had something in it, on the first day of the person's week at the digest's hour. Always in answers; a body without it leaves it as it was.
 type NotificationWeekly struct {
 	Enabled bool `json:"enabled"`
 }
+
+// NotificationWorkspaces The caller's choice for each workspace that is not Everything, by workspace ID. app: notifications stay in the app's list, never by push or email, and the workspace is left out of the digest and has no weekly report. off: nothing from the workspace, but for the caller's own reminders and the answers to what they asked for (an export or import done). Always in answers; a body without it leaves them as they were, and one with it keeps only the workspaces the caller is in. Security emails never change.
+type NotificationWorkspaces map[string]string
 
 // OAuthRequest defines model for OAuthRequest.
 type OAuthRequest struct {
@@ -6956,9 +6983,15 @@ type Workspace struct {
 	Id         string `json:"id"`
 	IsPersonal bool   `json:"isPersonal"`
 	Name       string `json:"name"`
-	Role       Role   `json:"role"`
-	Slug       string `json:"slug"`
+
+	// Notifications The caller's notifications from it, when set to other than Everything (see NotificationWorkspaces).
+	Notifications *WorkspaceNotifications `json:"notifications,omitempty"`
+	Role          Role                    `json:"role"`
+	Slug          string                  `json:"slug"`
 }
+
+// WorkspaceNotifications The caller's notifications from it, when set to other than Everything (see NotificationWorkspaces).
+type WorkspaceNotifications string
 
 // WorkspacePerson defines model for WorkspacePerson.
 type WorkspacePerson struct {

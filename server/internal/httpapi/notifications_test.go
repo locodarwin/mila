@@ -173,6 +173,36 @@ func TestNotificationSettingsOverHTTP(t *testing.T) {
 		t.Fatalf("hour 30 = %d", resp.StatusCode)
 	}
 
+	// A choice for each workspace: only those the caller is in are kept, an
+	// unknown choice is refused, and a body without them leaves them be.
+	if ws, ok := saved["workspaces"].(map[string]any); !ok || len(ws) != 0 {
+		t.Fatalf("workspaces by default = %v", saved["workspaces"])
+	}
+	_, list := c.doList("GET", "/workspaces")
+	ws := list[0]["id"].(string)
+	if _, has := list[0]["notifications"]; has {
+		t.Fatalf("a workspace at Everything = %v", list[0])
+	}
+	digest := map[string]any{"enabled": true, "hour": 18}
+	resp, saved = c.do("PUT", "/me/settings/notifications", map[string]any{"kinds": kinds, "digest": digest,
+		"workspaces": map[string]any{ws: "off", "not-mine": "app"}})
+	if got := saved["workspaces"].(map[string]any); resp.StatusCode != 200 || len(got) != 1 || got[ws] != "off" {
+		t.Fatalf("saved workspaces = %d %v", resp.StatusCode, saved)
+	}
+	if _, list := c.doList("GET", "/workspaces"); list[0]["notifications"] != "off" {
+		t.Fatalf("a workspace set to nothing = %v", list[0])
+	}
+	if resp, _ := c.do("PUT", "/me/settings/notifications", map[string]any{"kinds": kinds, "digest": digest,
+		"workspaces": map[string]any{ws: "loud"}}); resp.StatusCode != 400 {
+		t.Fatalf("an unknown choice = %d", resp.StatusCode)
+	}
+	if _, saved := c.do("PUT", "/me/settings/notifications", map[string]any{"kinds": kinds, "digest": digest}); saved["workspaces"].(map[string]any)[ws] != "off" {
+		t.Fatalf("a body without workspaces changed them: %v", saved["workspaces"])
+	}
+	if _, set := c.do("GET", "/me/settings/notifications", nil); set["workspaces"].(map[string]any)[ws] != "off" {
+		t.Fatalf("read back = %v", set["workspaces"])
+	}
+
 	// Test emails, a few at most.
 	for i := range 3 {
 		if resp, _ := c.do("POST", "/me/settings/notifications/test-email", nil); resp.StatusCode != 204 {

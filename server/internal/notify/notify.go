@@ -242,7 +242,7 @@ type planned struct {
 
 // plan decides whether and where a notification goes: never to the actor,
 // never to someone who cannot see its task, and only on the channels the
-// person chose.
+// person chose, for its kind and its workspace.
 func (s *Service) plan(ctx context.Context, n Notice) (*planned, error) {
 	if n.UserID == "" || n.UserID == n.ActorID {
 		return nil, nil
@@ -261,7 +261,7 @@ func (s *Service) plan(ctx context.Context, n Notice) (*planned, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := prefs.Kinds[n.Kind]
+	c := prefs.Channels(n.WorkspaceID, n.Kind)
 	pushes := c.Push && s.pusher != nil
 	if !c.App && !c.Email && !pushes {
 		return nil, nil
@@ -984,8 +984,22 @@ func unescape(s string) string {
 
 // Inform tells someone, in the app only, that something they asked for is
 // done (an export is ready to download, an import finished). They asked
-// and will look, so it goes to no other channel, whatever their choices.
+// and will look, so it goes to no other channel, whatever their choices,
+// and comes even from a workspace they set to tell them nothing. Anything
+// else it tells (a webhook stopped) such a workspace keeps to itself.
 func (s *Service) Inform(ctx context.Context, userID, workspaceID string, kind Kind, title, body string) error {
+	if kind != ExportReady && kind != ImportDone {
+		prefs, _, err := s.Prefs(ctx, userID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if prefs.Level(workspaceID) == WorkspaceOff {
+			return nil
+		}
+	}
 	err := s.st.InsertNotification(ctx, sqlitedb.InsertNotificationParams{
 		ID: uuid.Must(uuid.NewV7()).String(), UserID: userID, WorkspaceID: workspaceID, Kind: string(kind),
 		Title: title, Body: body, InApp: true, Now: s.now(),

@@ -60,6 +60,11 @@ func (s *Service) SendWeekly(ctx context.Context) error {
 			return err
 		}
 		for _, ws := range workspaces {
+			// A workspace set to the app only, or to nothing, has none; nothing
+			// is claimed, so setting it back that day still brings this week's.
+			if !prefs.Summaries(ws.ID) {
+				continue
+			}
 			last, err := s.st.GetWeeklyReport(ctx, sqlitedb.GetWeeklyReportParams{UserID: u.ID, WorkspaceID: ws.ID})
 			switch {
 			case err == nil && last.Week >= week:
@@ -95,8 +100,8 @@ type weeklyJob struct {
 }
 
 // handleWeekly writes one weekly report and queues it to be sent, unless
-// the week was quiet, or the person has turned it off or left the
-// workspace since it was queued.
+// the week was quiet, or the person has turned it off, quieted the
+// workspace or left it since it was queued.
 func (s *Service) handleWeekly(ctx context.Context, payload []byte) error {
 	var j weeklyJob
 	if err := json.Unmarshal(payload, &j); err != nil {
@@ -109,7 +114,7 @@ func (s *Service) handleWeekly(ctx context.Context, payload []byte) error {
 	if err != nil {
 		return err
 	}
-	if !PrefsOf(u).Weekly.Enabled || u.Email == "" {
+	if prefs := PrefsOf(u); !prefs.Weekly.Enabled || !prefs.Summaries(j.WorkspaceID) || u.Email == "" {
 		return nil
 	}
 	workspaces, err := s.st.ListWorkspacesForUser(ctx, u.ID)

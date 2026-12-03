@@ -59,12 +59,71 @@ type Weekly struct {
 	Enabled bool `json:"enabled"`
 }
 
+// How much a workspace may tell someone, their choice for each workspace
+// they are in. Everything is the absence of a choice.
+const (
+	// WorkspaceEverything: as their choices for each kind say.
+	WorkspaceEverything = "everything"
+	// WorkspaceApp: in the app's list only, never by push or email, and
+	// the workspace is left out of the digest and has no weekly report.
+	WorkspaceApp = "app"
+	// WorkspaceOff: nothing at all, but for the reminders they set
+	// themselves and the answers to what they asked for (Inform).
+	WorkspaceOff = "off"
+)
+
 // Prefs are a user's notification preferences, stored in their settings
 // under "notifications".
 type Prefs struct {
 	Kinds  map[Kind]Channels `json:"kinds"`
 	Digest Digest            `json:"digest"`
 	Weekly Weekly            `json:"weekly"`
+	// Workspaces holds the workspaces set to WorkspaceApp or WorkspaceOff,
+	// by ID. Given to SavePrefs as nil, they stay as they were (an app
+	// from before them sends none).
+	Workspaces map[string]string `json:"workspaces"`
+}
+
+// Level is how much a workspace may tell the person: WorkspaceEverything,
+// WorkspaceApp or WorkspaceOff.
+func (p Prefs) Level(workspaceID string) string {
+	if l, ok := p.Workspaces[workspaceID]; ok {
+		return l
+	}
+	return WorkspaceEverything
+}
+
+// Channels is where a notification of a kind from a workspace goes: the
+// kind's channels, narrowed by the workspace's level. In the app only, what
+// would have reached the person by push or email lands in the list instead.
+// Reminders, which people set for themselves, go as the kind says whatever
+// the workspace's level.
+func (p Prefs) Channels(workspaceID string, k Kind) Channels {
+	c := p.Kinds[k]
+	if k == Reminder {
+		return c
+	}
+	switch p.Level(workspaceID) {
+	case WorkspaceApp:
+		return Channels{App: c.App || c.Push || c.Email}
+	case WorkspaceOff:
+		return Channels{}
+	}
+	return c
+}
+
+// Outside reports whether the workspace's level lets a notification of a
+// kind go by push or email at all, as far as its kind's channels allow.
+// Each push and email checks it again as it goes, since the level may have
+// changed after the notification was made.
+func (p Prefs) Outside(workspaceID string, k Kind) bool {
+	return k == Reminder || p.Level(workspaceID) == WorkspaceEverything
+}
+
+// Summaries reports whether a workspace is in the person's daily digest
+// and has its weekly report: only at WorkspaceEverything.
+func (p Prefs) Summaries(workspaceID string) bool {
+	return p.Level(workspaceID) == WorkspaceEverything
 }
 
 // alwaysInApp kinds cannot leave the in-app list, which is their record.
@@ -88,7 +147,8 @@ func Defaults() Prefs {
 			EmailTask:      {App: true},
 			Automation:     {App: true, Push: true},
 		},
-		Digest: Digest{Enabled: false, Hour: 7},
+		Digest:     Digest{Enabled: false, Hour: 7},
+		Workspaces: map[string]string{},
 	}
 }
 
@@ -113,6 +173,11 @@ func PrefsOf(u store.User) Prefs {
 		p.Digest = stored.Digest
 	}
 	p.Weekly = stored.Weekly
+	for id, level := range stored.Workspaces {
+		if quieter(level) {
+			p.Workspaces[id] = level
+		}
+	}
 	return p.normalized()
 }
 
@@ -137,7 +202,8 @@ func (s *Service) Prefs(ctx context.Context, userID string) (Prefs, store.User, 
 // SavePrefs replaces a user's preferences. Kinds left out keep their
 // current channels, and with weekly nil the weekly report stays as it was
 // (an app from before it sends none); mentions and reminders always stay
-// in the app.
+// in the app. Workspaces, when given, replace the choices for workspaces,
+// keeping only those the user is in; nil leaves them as they were.
 func (s *Service) SavePrefs(ctx context.Context, userID string, p Prefs, weekly *Weekly) (Prefs, store.User, error) {
 	if p.Digest.Hour < 0 || p.Digest.Hour > 23 {
 		return Prefs{}, store.User{}, apperr.New(apperr.Invalid, "The digest hour must be from 0 to 23.")
@@ -145,6 +211,24 @@ func (s *Service) SavePrefs(ctx context.Context, userID string, p Prefs, weekly 
 	for k := range p.Kinds {
 		if !known(k) {
 			return Prefs{}, store.User{}, apperr.New(apperr.Invalid, "%q is not a kind of notification.", k)
+		}
+	}
+	var workspaces map[string]string
+	if p.Workspaces != nil {
+		for _, level := range p.Workspaces {
+			if !quieter(level) {
+				return Prefs{}, store.User{}, apperr.New(apperr.Invalid, "%q is not a choice for a workspace's notifications.", level)
+			}
+		}
+		in, err := s.st.ListWorkspacesForUser(ctx, userID)
+		if err != nil {
+			return Prefs{}, store.User{}, err
+		}
+		workspaces = map[string]string{}
+		for _, ws := range in {
+			if level, ok := p.Workspaces[ws.ID]; ok {
+				workspaces[ws.ID] = level
+			}
 		}
 	}
 	var saved Prefs
@@ -157,6 +241,9 @@ func (s *Service) SavePrefs(ctx context.Context, userID string, p Prefs, weekly 
 		if weekly != nil {
 			current.Weekly = *weekly
 		}
+		if workspaces != nil {
+			current.Workspaces = workspaces
+		}
 		saved = current.normalized()
 		raw, err := json.Marshal(saved)
 		set["notifications"] = raw
@@ -164,6 +251,10 @@ func (s *Service) SavePrefs(ctx context.Context, userID string, p Prefs, weekly 
 	})
 	return saved, u, err
 }
+
+// quieter reports whether a level is one stored for a workspace: anything
+// but Everything, which is the absence of a choice.
+func quieter(level string) bool { return level == WorkspaceApp || level == WorkspaceOff }
 
 func known(k Kind) bool {
 	for _, x := range Kinds {

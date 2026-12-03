@@ -35,7 +35,11 @@
 
 	$effect(() => {
 		call(api.GET('/me/settings/notifications'))
-			.then((s) => (settings = s))
+			.then((s) => {
+				settings = s;
+				// Another device may have changed them: the workspace menu follows.
+				if (s.workspaces) session.setNotifications(s.workspaces);
+			})
 			.catch((err) => toasts.error(messageOf(err)));
 	});
 
@@ -55,10 +59,16 @@
 				if (!settings) return;
 				const saved = await call(
 					api.PUT('/me/settings/notifications', {
-						body: { kinds: settings.kinds, digest: settings.digest, weekly: settings.weekly }
+						body: {
+							kinds: settings.kinds,
+							digest: settings.digest,
+							weekly: settings.weekly,
+							workspaces: settings.workspaces
+						}
 					})
 				);
 				settings.timezone = saved.timezone;
+				if (saved.workspaces) session.setNotifications(saved.workspaces);
 				ok = true;
 			} catch (err) {
 				toasts.error(messageOf(err));
@@ -70,6 +80,23 @@
 
 	// A server from before the weekly report sends none.
 	const weekly = $derived(settings?.weekly ?? { enabled: false });
+
+	// How much each workspace may tell the person: no entry is Everything.
+	type Level = 'everything' | 'app' | 'off';
+	const LEVELS: { value: Level; label: string }[] = [
+		{ value: 'everything', label: 'Everything' },
+		{ value: 'app', label: 'In the app only' },
+		{ value: 'off', label: 'Nothing' }
+	];
+	const levelOf = (id: string): Level => settings?.workspaces?.[id] ?? 'everything';
+	function setLevel(id: string, level: Level) {
+		if (!settings) return;
+		const next = { ...settings.workspaces };
+		if (level === 'everything') delete next[id];
+		else next[id] = level;
+		settings.workspaces = next;
+		save();
+	}
 
 	const hours = $derived(
 		Array.from({ length: 24 }, (_, h) => ({ value: h, label: formatTime(`${h}:00`) }))
@@ -276,6 +303,37 @@
 			</div>
 		</section>
 	{/if}
+
+	{#if settings.workspaces && session.workspaces.length}
+		<section aria-labelledby="by-workspace-heading">
+			<h2 id="by-workspace-heading">By workspace</h2>
+			<p class="hint">
+				What each workspace may send you. Everything follows your choices above. Nobody else sees
+				what you choose here.
+			</p>
+			<ul class="workspaces">
+				{#each session.workspaces as ws (ws.id)}
+					{@const level = levelOf(ws.id)}
+					<li class:quiet={level === 'off'}>
+						<span class="mark" aria-hidden="true">{ws.name.slice(0, 1).toUpperCase()}</span>
+						<span class="ws-name">{ws.name}</span>
+						<select
+							aria-label="Notifications from {ws.name}"
+							value={level}
+							onchange={(e) => setLevel(ws.id, e.currentTarget.value as Level)}
+						>
+							{#each LEVELS as l (l.value)}<option value={l.value}>{l.label}</option>{/each}
+						</select>
+					</li>
+				{/each}
+			</ul>
+			<p class="hint">
+				In the app only keeps them in the bell's list, with no push or email, digest or weekly
+				report. Nothing sends nothing at all, but for your own reminders and the exports and imports
+				you asked for.
+			</p>
+		</section>
+	{/if}
 {:else}
 	<p class="hint">Loading…</p>
 {/if}
@@ -308,5 +366,46 @@
 	}
 	select:disabled {
 		opacity: 0.6;
+	}
+	.workspaces {
+		margin: 0;
+		padding: 0;
+		border: var(--border-width) solid var(--border);
+		border-radius: var(--radius-lg);
+		list-style: none;
+	}
+	.workspaces li {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-3);
+		align-items: center;
+		padding: var(--space-2) var(--space-3);
+	}
+	.workspaces li + li {
+		border-top: var(--border-width) solid var(--border);
+	}
+	.mark {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: 22px;
+		height: 22px;
+		border-radius: var(--radius-sm);
+		background: var(--surface-3);
+		color: var(--text-primary);
+		font-size: var(--text-xs);
+		font-weight: 600;
+	}
+	.ws-name {
+		flex: 1 1 10em;
+		min-width: 0;
+		overflow-wrap: anywhere;
+		font-weight: 500;
+	}
+	.quiet .ws-name {
+		color: var(--text-secondary);
+	}
+	.workspaces select {
+		min-width: 11em;
 	}
 </style>

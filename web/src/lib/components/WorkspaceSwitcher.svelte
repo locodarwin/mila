@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { focusOnShow } from '../focus';
+	import BellOff from '@lucide/svelte/icons/bell-off';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -78,6 +79,11 @@
 				>
 					<span class="avatar small" aria-hidden="true">{ws.name.slice(0, 1).toUpperCase()}</span>
 					<span class="label">{ws.name}</span>
+					{#if ws.notifications === 'off'}
+						<BellOff size={14} class="muted" role="img" aria-label="Notifications off"
+							><title>Notifications off</title></BellOff
+						>
+					{/if}
 					{#if ws.id === session.workspace?.id}<Check size={14} />{/if}
 				</button>
 			</li>
@@ -196,6 +202,10 @@
 		white-space: nowrap;
 	}
 	.new {
+		color: var(--text-secondary);
+	}
+	.menu :global(.muted) {
+		flex: none;
 		color: var(--text-secondary);
 	}
 	form input {

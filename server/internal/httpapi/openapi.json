@@ -1682,7 +1682,7 @@
           "notifications"
         ],
         "operationId": "updateNotificationSettings",
-        "description": "Replaces the caller's preferences. Mentions and reminders always\nshow in the app, whatever is sent.\n",
+        "description": "Replaces the caller's preferences. Mentions and reminders always\nshow in the app, whatever is sent. A workspace's choice other than\napp or off is refused.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -14590,6 +14590,14 @@
           },
           "role": {
             "$ref": "#/components/schemas/Role"
+          },
+          "notifications": {
+            "type": "string",
+            "enum": [
+              "app",
+              "off"
+            ],
+            "description": "The caller's notifications from it, when set to other than Everything (see NotificationWorkspaces)."
           }
         }
       },
@@ -16716,7 +16724,21 @@
           },
           "weekly": {
             "$ref": "#/components/schemas/NotificationWeekly"
+          },
+          "workspaces": {
+            "$ref": "#/components/schemas/NotificationWorkspaces"
           }
+        }
+      },
+      "NotificationWorkspaces": {
+        "type": "object",
+        "description": "The caller's choice for each workspace that is not Everything, by workspace ID. app: notifications stay in the app's list, never by push or email, and the workspace is left out of the digest and has no weekly report. off: nothing from the workspace, but for the caller's own reminders and the answers to what they asked for (an export or import done). Always in answers; a body without it leaves them as they were, and one with it keeps only the workspaces the caller is in. Security emails never change.",
+        "additionalProperties": {
+          "type": "string",
+          "enum": [
+            "app",
+            "off"
+          ]
         }
       },
       "NotificationSettings": {

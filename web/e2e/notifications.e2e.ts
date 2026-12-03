@@ -364,11 +364,110 @@ test('notifications can be cleared, one at a time or all at once', async ({ page
 	await expect(panel.getByRole('button', { name: 'Clear all' })).toBeFocused();
 
 	await panel.getByRole('button', { name: 'Clear all' }).click();
+	// The list empties at once; the reload waits for the server to have cleared them.
+	const clearedAll = dana.waitForResponse(
+		(r) => r.request().method() === 'POST' && r.url().endsWith('/me/notifications/clear')
+	);
 	await panel.getByRole('button', { name: 'Clear', exact: true }).click();
 	await expect(panel.getByRole('link')).toHaveCount(0);
 	await expect(panel.getByText('Nothing yet.')).toBeVisible();
 	await expect(dana.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
+	expect((await clearedAll).status()).toBe(204);
 	await dana.reload();
 	await expect(dana.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
+	await context.close();
+});
+
+test('a workspace set to Nothing tells nothing, and In the app only keeps to the list', async ({
+	browser
+}) => {
+	const {
+		context,
+		page: dana,
+		workspace
+	} = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana');
+	const baseURL = test.info().project.use.baseURL!;
+	// The workspace's owner, who mentions Dana, only ever through the API.
+	const owner = await request.newContext({
+		baseURL,
+		storageState: INVITER,
+		extraHTTPHeaders: { Origin: baseURL }
+	});
+	const me = (await apiCall(dana, 'GET', '/me')).body as { id: string };
+	const created = await apiCall(dana, 'POST', `/workspaces/${workspace.id}/tasks`, {
+		title: `Quiet please ${Date.now()}`
+	});
+	expect(created.status).toBe(201);
+	const mention = async (words: string) => {
+		const said = await owner.post(`/api/v1/workspaces/${workspace.id}/comments`, {
+			data: { task_id: created.body.id, body: `@[Dana](user:${me.id}) ${words}` }
+		});
+		expect(said.status()).toBe(201);
+	};
+
+	await dana.goto('/settings/notifications');
+	const section = dana.getByRole('region', { name: 'By workspace' });
+	await expect(section).toBeVisible();
+	const choice = section.getByRole('combobox', { name: `Notifications from ${workspace.name}` });
+	await expect(choice).toHaveValue('everything');
+	await expect(
+		section.getByRole('combobox', { name: 'Notifications from Personal' })
+	).toBeVisible();
+	await choice.selectOption({ label: 'Nothing' });
+	await expect(dana.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+	await axe(dana);
+
+	// The workspace menu marks it with a bell crossed out.
+	await dana.getByRole('button', { name: /^Switch workspace/ }).click();
+	const quiet = dana.getByRole('button', {
+		name: `${workspace.name} Notifications off`,
+		exact: true
+	});
+	await expect(quiet.getByRole('img', { name: 'Notifications off' })).toBeVisible();
+	await expect(
+		dana.getByRole('button', { name: 'Personal' }).getByRole('img', { name: 'Notifications off' })
+	).toHaveCount(0);
+	await dana.keyboard.press('Escape');
+
+	// A mention there reaches nobody's list; one after In the app only does.
+	await mention('first, while it is set to Nothing.');
+	// Changes notify in turn: once the owner hears of Dana's reply, the
+	// mention before it has had its say.
+	const ownerId = ((await (await owner.get('/api/v1/me')).json()) as { id: string }).id;
+	const assigned = await apiCall(dana, 'POST', `/workspaces/${workspace.id}/task-assignees`, {
+		task_id: created.body.id,
+		user_id: ownerId
+	});
+	expect(assigned.status).toBe(201);
+	const reply = `Noted ${Date.now()}`;
+	expect(
+		(
+			await apiCall(dana, 'POST', `/workspaces/${workspace.id}/comments`, {
+				task_id: created.body.id,
+				body: reply
+			})
+		).status
+	).toBe(201);
+	await expect
+		.poll(async () => JSON.stringify(await (await owner.get('/api/v1/me/notifications')).json()))
+		.toContain(reply);
+	await dana.reload();
+	await expect(dana.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
+	await choice.selectOption({ label: 'In the app only' });
+	await expect(dana.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+	await mention('second, in the app only.');
+	await dana.getByRole('button', { name: 'Notifications, 1 unread' }).click();
+	const panel = dana.getByRole('dialog', { name: 'Notifications' });
+	await expect(panel.getByRole('link')).toHaveCount(1);
+	await expect(panel.getByRole('link')).toContainText('second, in the app only.');
+	await dana.keyboard.press('Escape');
+
+	// It holds after a reload, and the bell in the menu goes.
+	await dana.reload();
+	await expect(choice).toHaveValue('app');
+	await dana.getByRole('button', { name: /^Switch workspace/ }).click();
+	await expect(dana.getByRole('button', { name: workspace.name, exact: true })).toBeVisible();
+	await expect(dana.getByRole('img', { name: 'Notifications off' })).toHaveCount(0);
+	await owner.dispose();
 	await context.close();
 });

@@ -793,6 +793,11 @@ export const HELP: Topic[] = [
 		sections: [
 			{ id: 'reminders', title: 'Reminders', keywords: ['remind', 'before', 'due time'] },
 			{ id: 'channels', title: 'Where notifications go', keywords: ['bell', 'email', 'app'] },
+			{
+				id: 'by-workspace',
+				title: 'Notifications by workspace',
+				keywords: ['workspace', 'mute', 'quiet', 'silence', 'off']
+			},
 			{ id: 'push', title: 'Push notifications', keywords: ['phone', 'device', 'browser'] },
 			{ id: 'digest', title: 'The daily digest', keywords: ['email', 'summary', 'daily'] },
 			{
