@@ -126,7 +126,6 @@
 		width: max(var(--tap-min), 16px);
 		height: max(var(--tap-min), 16px);
 		margin: 0;
-		accent-color: var(--accent);
 	}
 	.who {
 		min-width: 0;

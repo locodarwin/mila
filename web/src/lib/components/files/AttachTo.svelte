@@ -151,9 +151,6 @@
 	.item.on {
 		background: var(--accent-soft);
 	}
-	.item input {
-		accent-color: var(--accent);
-	}
 	.title {
 		flex: 1;
 		min-width: 0;

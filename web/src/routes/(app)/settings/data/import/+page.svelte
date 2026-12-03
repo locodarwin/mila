@@ -373,7 +373,6 @@
 		width: max(var(--tap-min), 16px);
 		height: max(var(--tap-min), 16px);
 		margin: 2px 0 0;
-		accent-color: var(--accent);
 	}
 	.changes {
 		padding: var(--space-3);

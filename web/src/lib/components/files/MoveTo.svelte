@@ -132,7 +132,4 @@
 		background: var(--accent-soft);
 		font-weight: 600;
 	}
-	.spot input {
-		accent-color: var(--accent);
-	}
 </style>

@@ -59,7 +59,6 @@
 	width: max(var(--tap-min), 24px);
 	height: max(var(--tap-min), 24px);
 	margin: 0;
-	accent-color: var(--accent);
 }
 .comment-text ul[data-type='taskList'] > li > label input:not(:disabled) {
 	cursor: pointer;

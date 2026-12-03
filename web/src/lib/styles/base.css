@@ -66,6 +66,61 @@ option:disabled {
 	color: var(--input-placeholder);
 }
 
+/* Native checkboxes and radios in the theme's colors, not the browser's
+   gray: on the field color, an empty one edged in --border-control (3:1),
+   a checked one filled with the accent. :where() keeps this at no
+   specificity, so a component's own size and margins still win. A hidden
+   one (Checkbox.svelte, the theme pickers) stands for something drawn. */
+:where(input:is([type='checkbox'], [type='radio']):not(.visually-hidden)) {
+	appearance: none;
+	display: inline-grid;
+	flex: none;
+	width: calc(16px * var(--ui-scale));
+	height: calc(16px * var(--ui-scale));
+	vertical-align: middle;
+	border: 1.5px solid var(--border-control);
+	border-radius: var(--checkbox-radius);
+	background: var(--input-bg);
+	cursor: pointer;
+	transition:
+		background-color var(--dur-micro) var(--ease),
+		border-color var(--dur-micro) var(--ease);
+}
+:where(input[type='radio']:not(.visually-hidden)) {
+	border-radius: 50%;
+}
+/* The mark: a tick or a dot in the checkmark color, shown once checked. */
+:where(input:is([type='checkbox'], [type='radio']):not(.visually-hidden))::before {
+	content: '';
+	background: var(--checkbox-mark);
+	opacity: 0;
+	transition: opacity var(--dur-micro) var(--ease);
+}
+:where(input[type='checkbox']:not(.visually-hidden))::before {
+	clip-path: polygon(14% 52%, 27% 39%, 42% 54%, 73% 23%, 86% 36%, 42% 80%);
+}
+:where(input[type='radio']:not(.visually-hidden))::before {
+	margin: 27%;
+	border-radius: 50%;
+}
+:where(input:is([type='checkbox'], [type='radio']):not(.visually-hidden):checked) {
+	border-color: var(--checkbox-on-bg);
+	background: var(--checkbox-on-bg);
+}
+:where(input:is([type='checkbox'], [type='radio']):not(.visually-hidden):checked)::before {
+	opacity: 1;
+}
+:where(
+	input:is([type='checkbox'], [type='radio']):not(.visually-hidden, :checked, :disabled)
+):hover {
+	border-color: var(--accent);
+}
+/* Disabled: the same colors, faded, as Checkbox.svelte fades its box. */
+:where(input:is([type='checkbox'], [type='radio']):not(.visually-hidden):disabled) {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
 a {
 	color: inherit;
 	text-decoration: none;
@@ -90,6 +145,10 @@ a {
 	input.visually-hidden:focus-visible + * {
 		outline: 2px solid Highlight;
 		outline-offset: 2px;
+	}
+	/* Checkboxes and radios are the system's own again, in its colors. */
+	:where(input:is([type='checkbox'], [type='radio']):not(.visually-hidden)) {
+		appearance: auto;
 	}
 }
 

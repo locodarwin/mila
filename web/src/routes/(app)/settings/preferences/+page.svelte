@@ -120,7 +120,6 @@
 		width: max(var(--tap-min), 13px);
 		height: max(var(--tap-min), 13px);
 		margin: 3px 0 0;
-		accent-color: var(--accent);
 	}
 	.panel-choice strong {
 		display: block;

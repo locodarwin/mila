@@ -130,9 +130,6 @@
 	.item.on {
 		background: var(--accent-soft);
 	}
-	.item input {
-		accent-color: var(--accent);
-	}
 	.name {
 		flex: 1;
 		min-width: 0;

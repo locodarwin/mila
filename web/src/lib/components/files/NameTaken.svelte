@@ -89,7 +89,6 @@
 		height: 18px;
 		margin: 2px 0 0;
 		flex: none;
-		accent-color: var(--accent);
 	}
 	.muted {
 		color: var(--text-secondary);

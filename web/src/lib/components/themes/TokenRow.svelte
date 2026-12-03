@@ -695,9 +695,6 @@
 		min-height: max(var(--tap-min), 28px);
 		cursor: pointer;
 	}
-	input[type='radio'] {
-		accent-color: var(--accent);
-	}
 	.bezier,
 	.layers {
 		display: flex;

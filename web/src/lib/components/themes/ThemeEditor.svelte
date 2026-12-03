@@ -1476,9 +1476,6 @@
 		min-height: max(var(--tap-min), 28px);
 		cursor: pointer;
 	}
-	.choice input {
-		accent-color: var(--accent);
-	}
 	.readout {
 		font-size: var(--text-xs);
 		color: var(--text-secondary);

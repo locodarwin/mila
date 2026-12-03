@@ -671,3 +671,89 @@ test('the editor finds a setting by search, by Changed only, and from a click on
 	await expect(own.locator('.theme-preview[data-scheme="light"] .board')).toBeVisible();
 	await own.context().close();
 });
+
+/** The style guide, signed out, in an appearance this device keeps (and a preset, if any). */
+async function styleGuideIn(
+	page: Page,
+	appearance: Record<string, unknown>,
+	preset?: (typeof OMARCHY)[number]
+) {
+	await page.addInitScript(
+		({ a, p }) => {
+			localStorage.setItem('mila.appearance', JSON.stringify(a));
+			if (p) localStorage.setItem('mila.presetTheme', JSON.stringify(p));
+			else localStorage.removeItem('mila.presetTheme');
+		},
+		{ a: appearance, p: preset ?? null }
+	);
+	await page.goto('/dev/ui');
+	await expect(page.getByRole('heading', { name: 'Style guide' })).toBeVisible();
+	if (preset)
+		await expect(page.locator('html')).toHaveAttribute('data-custom-theme', preset.doc.id);
+	else await expect(page.locator('html')).not.toHaveAttribute('data-custom-theme');
+}
+
+test("native checkboxes and radios are drawn in the theme's colors, not the browser's", async ({
+	browser
+}) => {
+	const context = await browser.newContext(SIGNED_OUT);
+	const page = await context.newPage();
+	const lumon = omarchy('lumon');
+	const looks = [
+		['Lumon', { character: 'standard', scheme: 'dark', customTheme: lumon.doc.id }, lumon],
+		['Standard dark', { character: 'standard', scheme: 'dark' }, undefined]
+	] as const;
+	for (const [name, appearance, preset] of looks) {
+		await styleGuideIn(page, appearance, preset);
+		const read = () =>
+			page.evaluate(() => {
+				// A token as the browser resolves it where the box is.
+				const token = (el: Element, name: string) => {
+					const probe = document.createElement('span');
+					probe.style.color = `var(--${name})`;
+					el.parentElement!.append(probe);
+					const c = getComputedStyle(probe).color;
+					probe.remove();
+					return c;
+				};
+				const boxes = [
+					...document.querySelectorAll<HTMLInputElement>(
+						'input:is([type=checkbox], [type=radio]):not(.visually-hidden)'
+					)
+				].filter((i) => i.checkVisibility() && !i.disabled && !i.closest('[inert]'));
+				return ['checkbox', 'radio'].flatMap((type) =>
+					[true, false].map((checked) => {
+						const i = boxes.find((b) => b.type === type && b.checked === checked);
+						if (!i) return { type, checked, missing: true };
+						const s = getComputedStyle(i);
+						return {
+							type,
+							checked,
+							appearance: s.appearance,
+							background: s.backgroundColor === token(i, checked ? 'checkbox-on-bg' : 'input-bg'),
+							edge: s.borderTopColor === token(i, checked ? 'checkbox-on-bg' : 'border-control')
+						};
+					})
+				);
+			});
+		// The comment's sample checklist loads apart from the rest of the guide.
+		await expect.poll(async () => (await read()).filter((f) => 'missing' in f)).toEqual([]);
+		const found = await read();
+		for (const f of found)
+			expect(f, `${name}: ${f.checked ? 'a checked' : 'an empty'} ${f.type}`).toEqual({
+				type: f.type,
+				checked: f.checked,
+				appearance: 'none',
+				background: true,
+				edge: true
+			});
+	}
+	// Forced colors: the system's own boxes, in its colors.
+	await page.emulateMedia({ forcedColors: 'active' });
+	const forced = await page
+		.locator('input[type=radio]:not(.visually-hidden)')
+		.first()
+		.evaluate((el) => getComputedStyle(el).appearance);
+	expect(forced).toBe('auto');
+	await context.close();
+});

@@ -683,7 +683,6 @@
 		width: max(var(--tap-min), 24px);
 		height: max(var(--tap-min), 24px);
 		margin: 0;
-		accent-color: var(--accent);
 	}
 	.doc :global(ul[data-type='taskList'] > li > div) {
 		flex: 1;

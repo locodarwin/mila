@@ -253,7 +253,6 @@
 		width: 18px;
 		height: 18px;
 		margin-top: 1px;
-		accent-color: var(--accent);
 	}
 	.opt small {
 		display: block;
@@ -300,6 +299,5 @@
 	.also input {
 		width: 18px;
 		height: 18px;
-		accent-color: var(--accent);
 	}
 </style>
