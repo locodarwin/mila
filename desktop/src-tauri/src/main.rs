@@ -12,7 +12,7 @@ mod signin;
 use places::{Place, Places, LOCAL};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -49,6 +49,13 @@ const NOTICE_TITLE: usize = 200;
 const NOTICE_BODY: usize = 500;
 /// How often the app asks a place on this computer, whose window is elsewhere, for news.
 const WATCH_EVERY: Duration = Duration::from_secs(15);
+/// A place's own page that clears what the window keeps of it (web/src/routes/(auth)/
+/// desktop/forget): only that place's pages can reach its storage in the window.
+const FORGET_PATH: &str = "/desktop/forget";
+/// How long that page has to take up a forget once the window goes there. Past it, the
+/// place couldn't be reached, or its server is older than the page, and the app does what
+/// it can without it.
+const FORGET_WAIT: Duration = Duration::from_secs(20);
 
 struct App {
     home: PathBuf,
@@ -83,6 +90,101 @@ struct App {
     smoke_asked: AtomicBool,
     /// How many addresses the self-test's page sent outside.
     smoke_outside: std::sync::atomic::AtomicUsize,
+    /// What the window's on show to clear, until its page answers or the time runs out.
+    forgetting: Mutex<Option<Forget>>,
+    forgets: AtomicU64,
+    /// How the last forget went, when the Places screen has something to say about it: said
+    /// once.
+    notice: Mutex<Option<String>>,
+}
+
+/// A place whose window storage (its copy of the workspaces, files kept offline, held
+/// edits) is to be cleared by its own page, as a sign-out there does, before it is signed
+/// out or removed here.
+#[derive(Clone, Debug)]
+struct Forget {
+    serial: u64,
+    id: String,
+    origin: String,
+    title: String,
+    /// Off the list afterwards (Remove from this app); and for a place on this computer,
+    /// its folder deleted too.
+    remove: bool,
+    delete: bool,
+    /// Whether the page asks before deleting edits not sent yet. Deleting a place's work
+    /// has been asked about twice already.
+    ask: bool,
+    since: Instant,
+    /// Taken by the place's page, which alone may answer.
+    taken: bool,
+}
+
+impl Forget {
+    /// Whether a page at this address may take it up: the place's own forget page, in
+    /// time, once. Anything else gets nothing, whatever it says about itself.
+    fn takeable(&self, page: &url::Url, now: Instant) -> bool {
+        !self.taken && now.duration_since(self.since) < FORGET_WAIT && self.at_its_page(page)
+    }
+
+    /// Whether a page at this address may answer for it: the one that took it.
+    fn answerable(&self, page: &url::Url) -> bool {
+        self.taken && self.at_its_page(page)
+    }
+
+    fn at_its_page(&self, page: &url::Url) -> bool {
+        places::same_origin(page, &self.origin) && page.path() == FORGET_PATH
+    }
+}
+
+/// How a forget ended.
+#[derive(Debug, PartialEq)]
+enum Cleared {
+    /// The page cleared what the window kept, and said whether the server ended the session.
+    Done { ended: bool },
+    /// The person kept their edits not sent yet: nothing changes.
+    Canceled,
+    /// The page started and couldn't finish.
+    Failed,
+    /// No page took it up in time.
+    Lapsed,
+}
+
+/// Which of a place's cookies the app lets go of, by name. A cookie belongs to a host and
+/// not to a port, so places beside each other on one host (every place on this computer
+/// is on 127.0.0.1) see each other's. A place's own session cookie, whose name carries its
+/// port on this computer (`mila_session_<port>`), always goes; the host's plain ones
+/// (`mila_session`, and `mila_device` when the place is removed, as a browser's sign-out
+/// keeps it) only when no other place shares the host. Nothing else is touched.
+fn cookies_to_drop(origin: &url::Url, names: &[String], host_shared: bool, remove: bool) -> Vec<String> {
+    let own = origin.port_or_known_default().map(|p| format!("mila_session_{p}"));
+    names
+        .iter()
+        .filter(|name| {
+            Some(name.as_str()) == own.as_deref()
+                || (!host_shared && (name.as_str() == "mila_session" || (remove && name.as_str() == "mila_device")))
+        })
+        .cloned()
+        .collect()
+}
+
+/// A place's origin: a server's id, or for one on this computer its address once it has
+/// had a port.
+fn origin_of(place: &Place) -> Option<String> {
+    if place.is_local() {
+        place.port.map(|port| format!("http://127.0.0.1:{port}"))
+    } else {
+        Some(place.id.clone())
+    }
+}
+
+/// While a forget is on, the window goes nowhere but the place's own pages: a server that
+/// sent its forget page elsewhere would otherwise open the person's browser unasked.
+fn while_forgetting(going: Going, forgetting: bool) -> Going {
+    if forgetting && going == Going::Outside {
+        Going::Refused
+    } else {
+        going
+    }
 }
 
 struct Handoff {
@@ -154,7 +256,13 @@ fn window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
 /// Pages from a place may use these commands and nothing else. Linux can't tell a frame
 /// from the window, so a place's own pages keep frame-ancestors 'none'.
 fn allow_place(app: &AppHandle, origin: &str) {
-    let mut permissions = vec!["allow-desktop-notify", "allow-desktop-set-shortcut", "allow-desktop-take-sign-in"];
+    let mut permissions = vec![
+        "allow-desktop-notify",
+        "allow-desktop-set-shortcut",
+        "allow-desktop-take-sign-in",
+        "allow-desktop-take-forget",
+        "allow-desktop-forgot",
+    ];
     if app.state::<App>().smoke.is_some() {
         permissions.push("allow-smoke-report");
     }
@@ -272,6 +380,8 @@ fn open_outside(app: &AppHandle, address: &url::Url) {
 /// The Places screen, or one of its parts ("server", "local") by the address's fragment.
 fn show_start(app: &AppHandle, part: Option<&str>) {
     drop_shortcut(app);
+    // Leaving a forget's page before it answers leaves the place as it was.
+    *app.state::<App>().forgetting.lock().unwrap() = None;
     *app.state::<App>().current.lock().unwrap() = None;
     *app.state::<App>().current_place.lock().unwrap() = None;
     refresh_menu_soon(app);
@@ -293,6 +403,7 @@ fn show_server(app: &AppHandle, origin: &str) -> Result<(), String> {
 fn enter_server(app: &AppHandle, origin: &str) {
     let state = app.state::<App>();
     drop_shortcut(app);
+    *state.forgetting.lock().unwrap() = None;
     allow_place(app, origin);
     *state.current.lock().unwrap() = Some(origin.to_string());
     state.start_pending.store(false, Ordering::SeqCst);
@@ -341,6 +452,7 @@ fn show_local(app: &AppHandle, id: &str) -> Result<(), String> {
     }
     let (origin, first_key) = ensure_local(app, id)?;
     drop_shortcut(app);
+    *state.forgetting.lock().unwrap() = None;
     allow_place(app, &origin);
     *state.current.lock().unwrap() = Some(origin.clone());
     state.start_pending.store(false, Ordering::SeqCst);
@@ -457,6 +569,8 @@ struct PlacesView {
     places: Vec<PlaceView>,
     open_last: bool,
     version: &'static str,
+    /// How the last sign-out or removal went, when there is something to say about it.
+    notice: Option<String>,
 }
 
 #[tauri::command]
@@ -480,6 +594,7 @@ fn places_list(app: State<App>) -> Result<PlacesView, String> {
             .collect(),
         open_last: places.open_last,
         version: version(),
+        notice: app.notice.lock().unwrap().take(),
     })
 }
 
@@ -662,36 +777,26 @@ fn rename_place(handle: AppHandle, id: String, name: String) -> Result<String, S
     Ok(title)
 }
 
-/// Ends the window's session at a server, as its own Sign out would; the place stays.
+/// Signs the window out of a server, as its own Sign out would, through the server's own
+/// page, which clears what the window keeps for it too. The place stays.
 #[tauri::command]
 async fn sign_out_place(handle: AppHandle, id: String) -> Result<(), String> {
     on_places_screen(&handle.state::<App>().current)?;
     if places::is_local(&id) {
         return Err("There is no signing in on this computer.".into());
     }
-    let inner = handle.clone();
-    let origin = id.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let Some(cookie) = cookies_for(&inner, &origin) else { return };
-        let _ = ureq::AgentBuilder::new()
-            .timeout(Duration::from_secs(10))
-            .build()
-            .post(&format!("{origin}/api/v1/auth/sign-out"))
-            .set("Cookie", &cookie)
-            .set("Origin", &origin)
-            .call();
-    })
-    .await
-    .map_err(|e| e.to_string())?;
-    handle.state::<App>().statuses.lock().unwrap().insert(id, "signin");
-    refresh_menu_soon(&handle);
-    Ok(())
+    if !handle.state::<App>().places.lock().unwrap().list.iter().any(|p| p.id == id) {
+        return Err("The app doesn't know that place.".into());
+    }
+    begin_forget(&handle, &id, false, false)
 }
 
-/// Takes a place off the list. A place on this computer stops, and its work stays in
-/// its folder unless `delete` is set, `typed` is the place's name, as the person typed
-/// it to say they mean it, and they say yes again in a dialog of the system's own,
-/// which no page can answer for them.
+/// Takes a place off the list. A server's page first clears what the window keeps for it
+/// and ends the session there (begin_forget). A place on this computer stops, and its
+/// work stays in its folder unless `delete` is set, `typed` is the place's name, as the
+/// person typed it to say they mean it, and they say yes again in a dialog of the
+/// system's own, which no page can answer for them; its page then clears the window's
+/// copy before the folder goes.
 #[tauri::command]
 async fn forget_place(handle: AppHandle, id: String, delete: bool, typed: Option<String>) -> Result<(), String> {
     on_places_screen(&handle.state::<App>().current)?;
@@ -704,26 +809,225 @@ async fn forget_place(handle: AppHandle, id: String, delete: bool, typed: Option
     }
     // A place may have come on show while the dialog was open.
     on_places_screen(&handle.state::<App>().current)?;
+    if !places::is_local(&id) || delete {
+        let inner = handle.clone();
+        // A place on this computer may have to start first, which blocks.
+        return tauri::async_runtime::spawn_blocking(move || begin_forget(&inner, &id, true, delete)).await.map_err(|e| e.to_string())?;
+    }
     let state = handle.state::<App>();
     if state.current_place.lock().unwrap().as_deref() == Some(id.as_str()) {
         show_start(&handle, None);
     }
-    // Stopped before its folder goes: it may be writing.
     drop(state.local.lock().unwrap().remove(&id));
-    if delete {
-        places::delete_local(&state.home, &id).map_err(|e| format!("Could not delete its work: {e}"))?;
-    }
+    unlist(&handle, &id);
+    Ok(())
+}
+
+fn unlist(app: &AppHandle, id: &str) {
+    let state = app.state::<App>();
     {
         let mut places = state.places.lock().unwrap();
         places.list.retain(|p| p.id != id);
-        if places.last.as_deref() == Some(id.as_str()) {
+        if places.last.as_deref() == Some(id) {
             places.last = None;
         }
     }
-    state.statuses.lock().unwrap().remove(&id);
-    save_places(&handle);
-    refresh_menu_soon(&handle);
+    state.statuses.lock().unwrap().remove(id);
+    save_places(app);
+    refresh_menu_soon(app);
+}
+
+/// Sends the window to a place's own forget page, which clears what the window keeps of
+/// the place (nothing else can reach it, and the page can reach nothing else), ends its
+/// session and answers with `desktop_forgot`. The place shows meanwhile, though not as the
+/// one to come back to. Without an answer in time the app finishes on its own
+/// (`finish_forget`), so a server that is gone, or too old for the page, never holds the
+/// window. A place on this computer starts first if it isn't running.
+fn begin_forget(app: &AppHandle, id: &str, remove: bool, delete: bool) -> Result<(), String> {
+    let state = app.state::<App>();
+    let place = state.places.lock().unwrap().list.iter().find(|p| p.id == id).cloned().ok_or("The app doesn't know that place.")?;
+    let serial = state.forgets.fetch_add(1, Ordering::SeqCst) + 1;
+    let started = if place.is_local() { ensure_local(app, id).map(|(origin, _)| origin) } else { Ok(id.to_string()) };
+    let origin = match &started {
+        Ok(origin) => origin.clone(),
+        // Its work can still go, though its page can't run.
+        Err(_) => origin_of(&place).unwrap_or_default(),
+    };
+    let forget = Forget {
+        serial,
+        id: id.to_string(),
+        origin: origin.clone(),
+        title: place.title(),
+        remove,
+        delete,
+        ask: !delete,
+        since: Instant::now(),
+        taken: false,
+    };
+    if let Err(e) = started {
+        eprintln!("{e}");
+        std::thread::spawn({
+            let app = app.clone();
+            move || finish_forget(&app, forget, Cleared::Failed)
+        });
+        return Ok(());
+    }
+    drop_shortcut(app);
+    allow_place(app, &origin);
+    *state.current.lock().unwrap() = Some(origin.clone());
+    *state.current_place.lock().unwrap() = Some(id.to_string());
+    state.start_pending.store(false, Ordering::SeqCst);
+    *state.forgetting.lock().unwrap() = Some(forget);
+    refresh_menu_soon(app);
+    let address = url::Url::parse(&format!("{origin}{FORGET_PATH}")).map_err(|e| e.to_string())?;
+    window(app).ok_or("no window")?.navigate(address).map_err(|e| e.to_string())?;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(FORGET_WAIT);
+        let lapsed = {
+            let state = app.state::<App>();
+            let mut pending = state.forgetting.lock().unwrap();
+            if pending.as_ref().is_some_and(|f| f.serial == serial && !f.taken) { pending.take() } else { None }
+        };
+        if let Some(forget) = lapsed {
+            finish_forget(&app, forget, Cleared::Lapsed);
+        }
+    });
     Ok(())
+}
+
+/// What a place's forget page asks first: whether the app sent the window there to clear
+/// this place, and whether to ask about edits not sent yet. Once, in time, and only to
+/// that place's own forget page; anything else gets nothing.
+#[tauri::command]
+fn desktop_take_forget(webview: Webview, app: State<App>) -> Option<ForgetView> {
+    let page = webview.url().ok()?;
+    let mut pending = app.forgetting.lock().unwrap();
+    let forget = pending.as_mut().filter(|f| f.takeable(&page, Instant::now()))?;
+    forget.taken = true;
+    Some(ForgetView { ask: forget.ask })
+}
+
+#[derive(serde::Serialize)]
+struct ForgetView {
+    ask: bool,
+}
+
+/// The forget page's answer, from the page that took it up: "done", with whether the
+/// server ended the session; "canceled", which changes nothing; or anything else, a page
+/// that couldn't finish. What the page says is only how it went: which place, and what to
+/// do with it, the app decided before.
+#[tauri::command]
+fn desktop_forgot(webview: Webview, handle: AppHandle, outcome: String, ended: bool) -> bool {
+    let Ok(page) = webview.url() else { return false };
+    let forget = {
+        let state = handle.state::<App>();
+        let mut pending = state.forgetting.lock().unwrap();
+        if !pending.as_ref().is_some_and(|f| f.answerable(&page)) {
+            return false;
+        }
+        pending.take()
+    };
+    let Some(forget) = forget else { return false };
+    let cleared = match outcome.as_str() {
+        "done" => Cleared::Done { ended },
+        "canceled" => Cleared::Canceled,
+        _ => Cleared::Failed,
+    };
+    // Cookies are read off the window's own thread (see cookies_for).
+    std::thread::spawn(move || finish_forget(&handle, forget, cleared));
+    true
+}
+
+/// Ends a forget, back on the Places screen. Unless the person canceled: the app lets go
+/// of the place's session cookie (cookies_to_drop), having asked the server to end the
+/// session itself when the page couldn't; then signs the place out here, or takes it off
+/// the list and, if asked, deletes its folder. The screen says what stays behind.
+fn finish_forget(app: &AppHandle, forget: Forget, cleared: Cleared) {
+    let state = app.state::<App>();
+    if cleared == Cleared::Canceled {
+        show_start(app, None);
+        return;
+    }
+    let local = places::is_local(&forget.id);
+    if !local && !matches!(cleared, Cleared::Done { .. }) {
+        end_session(app, &forget.origin);
+    }
+    drop_cookies(app, &forget);
+    let title = &forget.title;
+    let cleared_here = matches!(cleared, Cleared::Done { .. });
+    let mut notice = match (&cleared, forget.remove, local) {
+        (Cleared::Done { ended: false }, _, false) => Some(format!(
+            "Cleared what this computer kept of {title}. It couldn't be reached to end your session there, which lasts until it runs out, but this app no longer holds it."
+        )),
+        (Cleared::Done { .. }, _, _) => None,
+        (_, false, _) => Some(format!(
+            "Signed out of {title} here, but what this computer keeps of it couldn't be cleared: it couldn't be reached, or is older than this app. Open it once it can be reached, and sign out again, to clear it."
+        )),
+        (_, true, false) => Some(format!(
+            "Removed {title}, but what this computer keeps of it couldn't be cleared: it couldn't be reached, or is older than this app. To clear it, connect to it again once it can be reached, and sign out."
+        )),
+        (_, true, true) => Some(format!("Deleted the work of {title}, but what this window kept of it couldn't be cleared.")),
+    };
+    if forget.remove {
+        // Stopped before its folder goes: it may be writing.
+        drop(state.local.lock().unwrap().remove(&forget.id));
+        if forget.delete {
+            if let Err(e) = places::delete_local(&state.home, &forget.id) {
+                notice = Some(format!("Could not delete the work of {title}: {e}"));
+            }
+        }
+        unlist(app, &forget.id);
+    } else {
+        state.statuses.lock().unwrap().insert(forget.id.clone(), "signin");
+    }
+    *state.notice.lock().unwrap() = notice;
+    show_start(app, None);
+    refresh_menu_soon(app);
+    if state.smoke.is_some() {
+        let gone = !places::local_dir(&state.home, &forget.id).join("data").exists();
+        smoke_say(&state.home, &format!("forget: {cleared:?}, work deleted: {gone}"));
+        finish_smoke(app, cleared_here && gone);
+    }
+}
+
+/// Asks a server to end the window's session, with the window's own cookies, as the
+/// window's Sign out would: for when its page couldn't. Off the window's own thread.
+fn end_session(app: &AppHandle, origin: &str) {
+    let Some(cookie) = cookies_for(app, origin) else { return };
+    let _ = ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .post(&format!("{origin}/api/v1/auth/sign-out"))
+        .set("Cookie", &cookie)
+        .set("Origin", origin)
+        .call();
+}
+
+/// Lets go of a place's own cookies in the window (cookies_to_drop). Off the window's own
+/// thread.
+fn drop_cookies(app: &AppHandle, forget: &Forget) {
+    let Ok(address) = url::Url::parse(&forget.origin) else { return };
+    let Some(w) = window(app) else { return };
+    let Ok(cookies) = w.cookies_for_url(address.clone()) else { return };
+    let host_shared = app
+        .state::<App>()
+        .places
+        .lock()
+        .unwrap()
+        .list
+        .iter()
+        .filter(|p| p.id != forget.id)
+        .filter_map(origin_of)
+        .filter_map(|o| url::Url::parse(&o).ok())
+        .any(|o| o.host_str() == address.host_str());
+    let names: Vec<String> = cookies.iter().map(|c| c.name().to_string()).collect();
+    let gone = cookies_to_drop(&address, &names, host_shared, forget.remove);
+    for cookie in cookies.into_iter().filter(|c| gone.iter().any(|n| n == c.name())) {
+        if let Err(e) = w.delete_cookie(cookie) {
+            eprintln!("could not let go of a cookie of {}: {e}", forget.origin);
+        }
+    }
 }
 
 /// Opens a place on this computer's folder in the system's file manager: only a listed
@@ -943,7 +1247,19 @@ fn smoke_report(handle: AppHandle, app: State<App>, report: String) {
             smoke_say(&app.home, "links to elsewhere did not all go to the browser");
         }
         let passed = outside && report.contains("\"bridge\":true") && report.contains("\"user\":true") && report.contains(wanted);
-        finish_smoke(&handle, passed);
+        if !passed || !(kind == LOCAL || kind == "1") {
+            finish_smoke(&handle, passed);
+            return;
+        }
+        // Then the place's work is deleted as Remove from this app does, its page clearing
+        // the window's copy first: finish_forget says how that went.
+        let inner = handle.clone();
+        std::thread::spawn(move || {
+            if let Err(e) = begin_forget(&inner, LOCAL, true, true) {
+                smoke_say(&inner.state::<App>().home, &e);
+                finish_smoke(&inner, false);
+            }
+        });
     }
 }
 
@@ -1049,6 +1365,9 @@ fn main() {
             smoke: smoke_kind,
             smoke_asked: AtomicBool::new(false),
             smoke_outside: Default::default(),
+            forgetting: Mutex::new(None),
+            forgets: AtomicU64::new(0),
+            notice: Mutex::new(None),
         })
         .invoke_handler(tauri::generate_handler![
             places_list,
@@ -1063,6 +1382,8 @@ fn main() {
             show_folder,
             set_open_last,
             desktop_take_sign_in,
+            desktop_take_forget,
+            desktop_forgot,
             desktop_notify,
             desktop_set_shortcut,
             smoke_report
@@ -1082,7 +1403,8 @@ fn main() {
                     // Only the place on show and the app's own page stay in the window.
                     let state = nav.state::<App>();
                     let current = state.current.lock().unwrap().clone();
-                    match going(address, current.as_deref(), &state.start_pending) {
+                    let forgetting = state.forgetting.lock().unwrap().is_some();
+                    match while_forgetting(going(address, current.as_deref(), &state.start_pending), forgetting) {
                         Going::Stay => true,
                         Going::Outside => {
                             open_outside(&nav, address);
@@ -1316,6 +1638,89 @@ mod tests {
         assert!(on_places_screen(&Mutex::new(None)).is_ok());
         assert!(on_places_screen(&Mutex::new(Some("https://mila.example.com".into()))).is_err());
         assert!(on_places_screen(&Mutex::new(Some("http://127.0.0.1:9000".into()))).is_err());
+    }
+
+    fn forget(origin: &str) -> Forget {
+        Forget {
+            serial: 1,
+            id: origin.into(),
+            origin: origin.into(),
+            title: "Work".into(),
+            remove: false,
+            delete: false,
+            ask: true,
+            since: Instant::now(),
+            taken: false,
+        }
+    }
+
+    #[test]
+    fn only_the_places_own_forget_page_takes_its_forget() {
+        let at = |u: &str| url::Url::parse(u).unwrap();
+        let f = forget("https://mila.example.com");
+        let now = Instant::now();
+        assert!(f.takeable(&at("https://mila.example.com/desktop/forget"), now));
+        assert!(f.takeable(&at("https://mila.example.com/desktop/forget?x=1#y"), now));
+        // Another of its pages, another server, another port or scheme of the same host.
+        assert!(!f.takeable(&at("https://mila.example.com/"), now));
+        assert!(!f.takeable(&at("https://mila.example.com/desktop/forget/more"), now));
+        assert!(!f.takeable(&at("https://elsewhere.example/desktop/forget"), now));
+        assert!(!f.takeable(&at("https://mila.example.com:8443/desktop/forget"), now));
+        assert!(!f.takeable(&at("http://mila.example.com/desktop/forget"), now));
+        assert!(!f.takeable(&at("https://mila.example.com.evil.example/desktop/forget"), now));
+        // A place on this computer, beside another on the next port.
+        let here = forget("http://127.0.0.1:41000");
+        assert!(here.takeable(&at("http://127.0.0.1:41000/desktop/forget"), now));
+        assert!(!here.takeable(&at("http://127.0.0.1:41001/desktop/forget"), now));
+        assert!(!here.takeable(&at("http://localhost:41000/desktop/forget"), now));
+    }
+
+    #[test]
+    fn a_forget_is_taken_once_in_time_and_answered_by_its_taker() {
+        let at = |u: &str| url::Url::parse(u).unwrap();
+        let page = at("https://mila.example.com/desktop/forget");
+        let mut f = forget("https://mila.example.com");
+        assert!(!f.answerable(&page), "nothing to answer before it is taken");
+        assert!(!f.takeable(&page, f.since + FORGET_WAIT), "too late");
+        assert!(f.takeable(&page, f.since + FORGET_WAIT - Duration::from_secs(1)));
+        f.taken = true;
+        assert!(!f.takeable(&page, Instant::now()), "only once");
+        assert!(f.answerable(&page));
+        assert!(!f.answerable(&at("https://mila.example.com/")));
+        assert!(!f.answerable(&at("https://elsewhere.example/desktop/forget")));
+    }
+
+    #[test]
+    fn a_forget_lets_go_of_that_places_cookies_alone() {
+        let names = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let here = url::Url::parse("http://127.0.0.1:41000").unwrap();
+        let jar = names(&["mila_session_41000", "mila_session_41001", "mila_device", "theirs"]);
+        // Places on this computer share 127.0.0.1: each keeps its own session.
+        assert_eq!(cookies_to_drop(&here, &jar, true, true), names(&["mila_session_41000"]));
+        assert_eq!(cookies_to_drop(&here, &jar, false, true), names(&["mila_session_41000", "mila_device"]));
+        assert_eq!(cookies_to_drop(&here, &jar, false, false), names(&["mila_session_41000"]));
+        let server = url::Url::parse("https://mila.example.com").unwrap();
+        let jar = names(&["mila_session", "mila_device", "mila_session_443", "theirs"]);
+        assert_eq!(cookies_to_drop(&server, &jar, false, false), names(&["mila_session", "mila_session_443"]));
+        assert_eq!(cookies_to_drop(&server, &jar, false, true), names(&["mila_session", "mila_device", "mila_session_443"]));
+        // Another place on the host may hold the plain ones now.
+        assert_eq!(cookies_to_drop(&server, &jar, true, true), names(&["mila_session_443"]));
+        assert!(cookies_to_drop(&server, &names(&["theirs"]), false, true).is_empty());
+    }
+
+    #[test]
+    fn a_places_origin_is_its_address_or_its_port_here() {
+        assert_eq!(origin_of(&Place::server("https://mila.example.com")).as_deref(), Some("https://mila.example.com"));
+        let here = Place { id: "local-ab12".into(), name: None, port: Some(41000), opened: None };
+        assert_eq!(origin_of(&here).as_deref(), Some("http://127.0.0.1:41000"));
+        assert_eq!(origin_of(&Place { port: None, ..here }), None, "never started");
+    }
+
+    #[test]
+    fn a_forget_sends_nothing_to_the_browser() {
+        assert_eq!(while_forgetting(Going::Outside, true), Going::Refused);
+        assert_eq!(while_forgetting(Going::Stay, true), Going::Stay);
+        assert_eq!(while_forgetting(Going::Outside, false), Going::Outside);
     }
 
     #[test]

@@ -2,7 +2,7 @@
 // adds, opens, renames and removes them.
 const $ = (id) => document.getElementById(id);
 const invoke = (command, args) => window.__TAURI_INTERNALS__.invoke(command, args);
-const sections = ['home', 'first', 'server', 'local', 'waiting', 'starting'];
+const sections = ['home', 'first', 'server', 'local', 'waiting', 'starting', 'clearing'];
 let places = [];
 
 function show(which) {
@@ -50,6 +50,8 @@ async function start() {
 	places = view.places;
 	$('version').textContent = `Version ${view.version}`;
 	$('open-last').checked = view.open_last;
+	// How the last sign-out or removal went, when something of the place stayed behind.
+	if (view.notice) fail(view.notice);
 	if (location.hash === '#server') return toServer();
 	if (location.hash === '#local') return toLocal();
 	if (!places.length) return show('first');
@@ -155,8 +157,8 @@ function toggleMenu(button, p) {
 		{ role: 'menu', 'aria-label': `More for ${p.title}` },
 		item('Rename…', () => rename(p)),
 		p.local ? item('Show its folder', () => invoke('show_folder', { id: p.id }).catch((e) => fail(String(e))), p.address) : null,
-		!p.local ? item('Sign out', () => signOut(p), 'Keeps the place; your work stays on the server') : null,
-		item('Remove from this app…', () => askRemove(p), p.local ? 'You choose whether its work stays' : 'Your work stays on the server', 'danger')
+		!p.local ? item('Sign out', () => signOut(p), "Clears this computer's copy; your work stays on the server") : null,
+		item('Remove from this app…', () => askRemove(p), p.local ? 'You choose whether its work stays' : "Signs out and clears this computer's copy", 'danger')
 	);
 	button.after(menu);
 	button.setAttribute('aria-expanded', 'true');
@@ -209,12 +211,16 @@ function rename(p) {
 	input.addEventListener('blur', () => finish(true));
 }
 
+// The window goes to the place, whose own page clears what this computer keeps of it,
+// and comes back here when it's done.
 async function signOut(p) {
 	fail('');
+	$('clearing-title').textContent = 'Signing out…';
+	show('clearing');
 	try {
 		await invoke('sign_out_place', { id: p.id });
-		check(p);
 	} catch (e) {
+		show('home');
 		fail(String(e));
 	}
 }
@@ -227,7 +233,7 @@ function askRemove(p) {
 	$('remove-title').textContent = `Remove ${p.title} from this app?`;
 	$('remove-says').textContent = p.local
 		? 'It stops, and leaves the list. Its work stays in its folder unless you choose to delete it.'
-		: 'It leaves the list. Your work stays on the server, and you can connect to it again any time.';
+		: "It leaves the list, and the app signs you out there and clears this computer's copy of your workspaces. Your work stays on the server, and you can connect to it again any time.";
 	$('remove-local').hidden = !p.local;
 	$('remove-delete').checked = false;
 	$('remove-confirm').hidden = true;
@@ -255,6 +261,9 @@ $('remove-form').addEventListener('submit', async (e) => {
 		$('remove-typed').focus();
 		return;
 	}
+	// A server, or a place whose work goes, clears what this computer keeps of it first,
+	// in its own page, and the window comes back here when it's done.
+	const clearing = !p.local || remove;
 	try {
 		await invoke('forget_place', { id: p.id, delete: remove, typed: remove ? $('remove-typed').value : null });
 	} catch (err) {
@@ -263,6 +272,10 @@ $('remove-form').addEventListener('submit', async (e) => {
 		return;
 	}
 	$('remove').close();
+	if (clearing) {
+		$('clearing-title').textContent = p.local ? 'Deleting its work…' : `Removing ${p.title}…`;
+		return show('clearing');
+	}
 	places = places.filter((x) => x.id !== p.id);
 	if (!places.length) show('first');
 	else rowOf(p.id)?.remove();

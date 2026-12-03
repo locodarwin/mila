@@ -16,6 +16,8 @@ fn main() {
             "show_folder",
             "set_open_last",
             "desktop_take_sign_in",
+            "desktop_take_forget",
+            "desktop_forgot",
             "desktop_notify",
             "desktop_set_shortcut",
             "smoke_report",

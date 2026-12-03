@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-desktop-forgot"
+description = "Enables the desktop_forgot command without any pre-configured scope."
+commands.allow = ["desktop_forgot"]
+
+[[permission]]
+identifier = "deny-desktop-forgot"
+description = "Denies the desktop_forgot command without any pre-configured scope."
+commands.deny = ["desktop_forgot"]

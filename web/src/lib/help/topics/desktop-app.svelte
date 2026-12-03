@@ -53,6 +53,17 @@
 	the server.
 </p>
 <p>
+	Sign out and Remove from this app also clear what this computer keeps of a server: your copy of
+	its workspaces, files kept for offline use, and changes not sent yet. The server's own page does
+	it, then the window comes back to the list. If you have changes not sent yet, it asks first, and
+	Cancel changes nothing.
+</p>
+<p>
+	If the server can't be reached and its pages can't open offline, or it's older than the app, the
+	app still lets go of your sign-in there, and the list says that what this computer keeps of it
+	stays. Open or connect to the server again once it can be reached, and sign out, to clear it.
+</p>
+<p>
 	The window shows the server's own pages, so it always has the Mila your server has. It works
 	offline as a browser does, once it has opened with a connection.
 </p>
@@ -77,7 +88,8 @@
 <p>
 	Removing a place from the app keeps its work in its folder, unless you tick Also delete its work,
 	type the place's name, and then choose Delete its work again in the box your system shows (OK on
-	Windows). Deleting can't be undone. Removing the app itself keeps every folder.
+	Windows). Deleting also clears what the window kept of it, and can't be undone. Removing the app
+	itself keeps every folder.
 </p>
 <p>
 	To move a workspace to a server, export it in Settings, Import and export, and bring it back on

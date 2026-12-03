@@ -69,6 +69,11 @@ export async function signOutHere() {
 
 let unsentNotice: number | undefined;
 
+/** What signing out here would do to edits not sent yet, as the warning says it. */
+export function notSentYet(n: number): string {
+	return `${changes(n)} not sent yet. Signing out here deletes ${n === 1 ? 'it' : 'them'}.`;
+}
+
 const changes = (n: number) => (n === 1 ? '1 change' : `${n} changes`);
 
 /**
@@ -80,15 +85,12 @@ export async function warnOfUnsent(anyway: () => void): Promise<boolean> {
 	const n = engine.pending;
 	if (n === 0) return false;
 	if (unsentNotice !== undefined) toasts.dismiss(unsentNotice);
-	unsentNotice = toasts.show(
-		`${changes(n)} not sent yet. Signing out here deletes ${n === 1 ? 'it' : 'them'}.`,
-		{
-			tone: 'error',
-			sticky: true,
-			closable: true,
-			action: { label: 'Sign out anyway', run: anyway }
-		}
-	);
+	unsentNotice = toasts.show(notSentYet(n), {
+		tone: 'error',
+		sticky: true,
+		closable: true,
+		action: { label: 'Sign out anyway', run: anyway }
+	});
 	return true;
 }
 
@@ -140,7 +142,7 @@ function oneTab(run: () => Promise<void>): Promise<void> {
  * start would find them: those in IndexedDB, then those the journal kept
  * on their way in.
  */
-async function leftUnsent(): Promise<Pending[]> {
+export async function leftUnsent(): Promise<Pending[]> {
 	let edits: Pending[] = [];
 	try {
 		edits = await local.outbox.orderBy('n').toArray();

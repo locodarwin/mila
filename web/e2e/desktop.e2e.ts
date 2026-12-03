@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -232,4 +232,136 @@ test("in the app, a right-click opens only Mila's menus, and text's", async ({
 	await expect(tab.locator('input[type="email"]')).toBeVisible();
 	expect(await stops(tab)).toEqual([false, false, false]);
 	await plain.close();
+});
+
+/**
+ * A window as the app's, sent to the forget page: its bridge says, once a page,
+ * whether to clear this server (null for not), and keeps what the page answers.
+ */
+async function forgetWindow(context: BrowserContext, ask: boolean | null) {
+	await context.addInitScript((ask) => {
+		let held = ask === null ? null : { ask };
+		const w = window as unknown as Record<string, unknown>;
+		w.milaAnswers = [];
+		w.__TAURI_INTERNALS__ = {
+			invoke: async (command: string, args?: Record<string, unknown>) => {
+				if (command === 'desktop_take_forget') {
+					const taken = held;
+					held = null;
+					return taken;
+				}
+				if (command === 'desktop_forgot') (w.milaAnswers as unknown[]).push(args);
+				return undefined;
+			}
+		};
+	}, ask);
+}
+
+/** What the page answered the app. */
+const answers = (page: Page) =>
+	page.evaluate(() => (window as unknown as { milaAnswers: unknown[] }).milaAnswers);
+
+/** How much of the copy the device holds: rows and edits not sent yet. */
+const held = (page: Page) =>
+	page.evaluate(
+		() =>
+			new Promise<{ rows: number; outbox: number }>((done, fail) => {
+				const open = indexedDB.open('mila');
+				open.onerror = () => fail(open.error);
+				open.onsuccess = () => {
+					const db = open.result;
+					if (!db.objectStoreNames.contains('rows')) return done({ rows: 0, outbox: 0 });
+					const tx = db.transaction(['rows', 'outbox']);
+					const rows = tx.objectStore('rows').count();
+					const outbox = tx.objectStore('outbox').count();
+					tx.oncomplete = () => {
+						db.close();
+						done({ rows: rows.result, outbox: outbox.result });
+					};
+				};
+			})
+	);
+
+/** A task of the person's, sent, so the copy holds something and nothing waits. */
+async function copied(page: Page) {
+	await page.getByLabel('New task').fill('Kept on this device');
+	await page.getByLabel('New task').press('Enter');
+	await expect
+		.poll(async () => {
+			const { rows, outbox } = await held(page);
+			return rows > 0 && outbox === 0;
+		})
+		.toBe(true);
+}
+
+/** Whether the browser's session still works. */
+const signedIn = async (page: Page) =>
+	(await page.evaluate(() => fetch('/api/v1/me').then((r) => r.status))) === 200;
+
+test.describe("clearing the app's copy of a server", () => {
+	test.skip(({ isMobile }) => isMobile, 'the desktop app is on a desktop');
+
+	test('the page the app sends its window to signs out and clears the copy', async ({
+		browser
+	}) => {
+		const { page, context } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Hal');
+		await copied(page);
+		await forgetWindow(context, true);
+		await page.goto('/desktop/forget');
+		await expect(page.getByRole('heading', { name: 'Signed out' })).toBeVisible();
+		expect(await answers(page)).toEqual([{ outcome: 'done', ended: true }]);
+		expect(await held(page)).toEqual({ rows: 0, outbox: 0 });
+		expect(await signedIn(page)).toBe(false);
+		await context.close();
+	});
+
+	test('it asks about changes not sent yet, and Cancel changes nothing', async ({ browser }) => {
+		const { page, context } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ivo');
+		await context.route('**/api/v1/workspaces/*/sync/push', (route) => route.abort());
+		await page.getByLabel('New task').fill('Ivo wrote this');
+		await page.getByLabel('New task').press('Enter');
+		await expect.poll(async () => (await held(page)).outbox).toBe(1);
+		await forgetWindow(context, true);
+
+		await page.goto('/desktop/forget');
+		await expect(page.getByRole('heading', { name: 'Changes not sent yet' })).toBeVisible();
+		await expect(
+			page.getByText('1 change not sent yet. Signing out here deletes it.')
+		).toBeVisible();
+		await page.getByRole('button', { name: 'Cancel' }).click();
+		expect(await answers(page)).toEqual([{ outcome: 'canceled', ended: false }]);
+		expect((await held(page)).outbox).toBe(1);
+		expect(await signedIn(page)).toBe(true);
+
+		// Asked again, Sign out anyway deletes them with the rest.
+		await page.goto('/desktop/forget');
+		await page.getByRole('button', { name: 'Sign out anyway' }).click();
+		await expect(page.getByRole('heading', { name: 'Signed out' })).toBeVisible();
+		expect(await answers(page)).toEqual([{ outcome: 'done', ended: true }]);
+		expect(await held(page)).toEqual({ rows: 0, outbox: 0 });
+		expect(await signedIn(page)).toBe(false);
+		await context.close();
+	});
+
+	test("in the app's window, unasked, it does nothing", async ({ browser }) => {
+		const { page, context } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Jo');
+		await copied(page);
+		await forgetWindow(context, null);
+		await page.goto('/desktop/forget');
+		await expect(page.getByRole('heading', { name: 'Nothing to do here' })).toBeVisible();
+		expect(await answers(page)).toEqual([]);
+		expect((await held(page)).rows).toBeGreaterThan(0);
+		expect(await signedIn(page)).toBe(true);
+		await context.close();
+	});
+});
+
+test('in a browser, the forget page does nothing', async ({ browser }) => {
+	const { page, context } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Kit');
+	await copied(page);
+	await page.goto('/desktop/forget');
+	await expect(page.getByRole('heading', { name: 'Nothing to do here' })).toBeVisible();
+	expect((await held(page)).rows).toBeGreaterThan(0);
+	expect(await signedIn(page)).toBe(true);
+	await context.close();
 });

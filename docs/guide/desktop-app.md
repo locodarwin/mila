@@ -27,7 +27,7 @@ One place shows at a time. The Mila menu at the top of the window, named with th
 Each place's menu, the dots beside Open, has:
 
 - Rename: a name of your own ("Work", "Home"), kept in the app only.
-- Sign out, for a server: the place stays, and Open signs in again.
+- Sign out, for a server: signs the window out there and clears what this computer keeps of it (your copy of its workspaces, files kept for offline use, and changes not sent yet, after asking about them). The place stays, and Open signs in again.
 - Show its folder, for a place on this computer.
 - Remove from this app.
 
@@ -59,7 +59,9 @@ Links to anywhere else open in your browser. Files you download go in your downl
 
 When the server you connect to is newer than the app, the Mila menu shows "A newer version of this app exists…", which opens the page to get it. The app does not update itself.
 
-To stop using a server, choose Remove from this app in its menu on the list. Your work stays on the server.
+To stop using a server, choose Remove from this app in its menu on the list. It signs you out there and clears what this computer keeps of it, as Sign out does, then takes it off the list. Your work stays on the server.
+
+Signing out and removing show the server's own page for a moment, which does the clearing, and then come back to the list. If you have changes it has not sent yet, it asks first: Sign out anyway deletes them, and Cancel changes nothing, so you can open the place and let them go. This works offline too, once the server's pages have opened in the app over HTTPS. If the server cannot be reached and its pages cannot open offline (a server on plain HTTP, say), or it is older than the app, the app lets go of your sign-in there, still signs out or removes the place, and the list says that what this computer keeps of it stays. Open the server again once it can be reached, or connect to it again, and sign out to clear it.
 
 ## Keeping it on this computer
 
@@ -76,7 +78,7 @@ Backups are made while a place runs, in its folder. The first place's is:
 
 Each place after it has a folder in `places` there. Show its folder, in the place's menu, opens it.
 
-Removing a place from the app keeps its work in its folder, unless you tick "Also delete its work", type the place's name, and then choose "Delete its work" again in the box your system shows (OK on Windows). Deleting cannot be undone. Removing the app itself keeps every folder.
+Removing a place from the app keeps its work in its folder, unless you tick "Also delete its work", type the place's name, and then choose "Delete its work" again in the box your system shows (OK on Windows). Deleting also clears what the window kept of it, and cannot be undone. Removing the app itself keeps every folder.
 
 To move a workspace to a server, export it in Settings, Import and export, and bring it back on the server. See [Exports and imports](exports-and-imports.md). The two are not kept in step afterward.
 

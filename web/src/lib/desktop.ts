@@ -27,6 +27,23 @@ export async function takeDesktopSignIn(): Promise<{ code: string; verifier: str
 }
 
 /**
+ * Whether the app sent its window to this page to clear what it keeps for this server,
+ * and whether to ask about edits not sent yet first; null in a browser, or when it
+ * didn't. The app answers only its own forget page for that server, once.
+ */
+export async function takeDesktopForget(): Promise<{ ask: boolean } | null> {
+	return ((await call('desktop_take_forget')) as { ask: boolean } | null) ?? null;
+}
+
+/**
+ * Tells the app how clearing went: "done", with whether the server ended the session,
+ * or "canceled" to change nothing, or "failed".
+ */
+export function desktopForgot(outcome: 'done' | 'canceled' | 'failed', ended: boolean) {
+	return call('desktop_forgot', { outcome, ended });
+}
+
+/**
  * Sends a link meant for a new tab through this window's own address: the app has one
  * window, and passes anything from elsewhere to the person's browser, while a file
  * downloads without leaving the page. Linux's webview would do nothing with such a
