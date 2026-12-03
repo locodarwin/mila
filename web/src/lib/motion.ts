@@ -16,6 +16,19 @@ export function reducedMotion(): boolean {
 	return reducedQuery?.matches ?? false;
 }
 
+/**
+ * Whether a finished project gets confetti here (confetti.ts): the theme's
+ * choice, with motion allowed. Here rather than with the confetti, which
+ * loads only when there is some to throw.
+ */
+export function wantsConfetti(): boolean {
+	return (
+		typeof document !== 'undefined' &&
+		getComputedStyle(document.documentElement).getPropertyValue('--celebrate').trim() === '1' &&
+		!reducedMotion()
+	);
+}
+
 const FALLBACK: Record<Duration, number> = { micro: 120, panel: 200, view: 320, fade: 150 };
 let cache: { durations: Record<Duration, number>; ease: Easing; spring: Easing } | null = null;
 

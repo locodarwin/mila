@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Bell from '@lucide/svelte/icons/bell';
+	import { tick } from 'svelte';
 	import { layout } from '../layout.svelte';
 
 	interface Props {
@@ -8,16 +9,30 @@
 		target: string;
 		/** A sidebar row with its name, or just the icon (the phone's top bar). */
 		variant?: 'row' | 'icon';
+		/** Brings the panel into the page, for one that loads apart: pressed before it came, the bell opens it once it has. */
+		load?: () => Promise<unknown>;
 	}
 
-	let { unread, target, variant = 'row' }: Props = $props();
+	let { unread, target, variant = 'row', load }: Props = $props();
 	const count = $derived(unread > 99 ? '99+' : String(unread));
+	let button: HTMLButtonElement;
+
+	const panelIn = () => !!document.getElementById(target)?.hasAttribute('popover');
+
+	async function openOnceLoaded() {
+		if (!load || panelIn()) return;
+		await load();
+		await tick();
+		if (panelIn()) button.click();
+	}
 </script>
 
 <button
+	bind:this={button}
 	class="bell {variant === 'icon' ? 'compact' : 'row'}"
 	type="button"
 	popovertarget={target}
+	onclick={openOnceLoaded}
 	aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
 	title={variant === 'row' && layout.collapsed ? 'Notifications' : undefined}
 >

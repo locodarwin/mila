@@ -19,7 +19,6 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { messageOf } from '#lib/api/client.js';
 	import NotificationBell from '#lib/components/NotificationBell.svelte';
-	import NotificationPanel from '#lib/components/NotificationPanel.svelte';
 	import { notifications } from '#lib/notifications.svelte.js';
 	import SidebarLink from '#lib/components/SidebarLink.svelte';
 	import SyncDot from '#lib/components/SyncDot.svelte';
@@ -103,6 +102,17 @@
 		};
 		if (typeof requestIdleCallback !== 'function') return void setTimeout(both, 1000);
 		const idle = requestIdleCallback(both);
+		return () => cancelIdleCallback(idle);
+	});
+	// The notification panel the same way: when the browser has a moment, or
+	// at once if a bell is pressed first, which then opens it.
+	let NotificationPanel =
+		$state.raw<typeof import('#lib/components/NotificationPanel.svelte').default>();
+	const loadPanel = () =>
+		import('#lib/components/NotificationPanel.svelte').then((m) => (NotificationPanel = m.default));
+	$effect(() => {
+		if (typeof requestIdleCallback !== 'function') return void setTimeout(loadPanel, 1000);
+		const idle = requestIdleCallback(() => void loadPanel());
 		return () => cancelIdleCallback(idle);
 	});
 	let resizing = $state(false);
@@ -471,7 +481,13 @@
 
 			{#snippet bell()}
 				{#if !phone}
-					<li><NotificationBell unread={notifications.unread} target="notifications" /></li>
+					<li>
+						<NotificationBell
+							unread={notifications.unread}
+							target="notifications"
+							load={loadPanel}
+						/>
+					</li>
 				{/if}
 			{/snippet}
 			<!-- The bell ends the first list of links, or stands alone when all are hidden. -->
@@ -574,7 +590,12 @@
 					<div class="phone-bar">
 						<WorkspaceSwitcher />
 						<SyncDot state={engine.state} pending={engine.pending} compact />
-						<NotificationBell unread={notifications.unread} target="notifications" variant="icon" />
+						<NotificationBell
+							unread={notifications.unread}
+							target="notifications"
+							variant="icon"
+							load={loadPanel}
+						/>
 						<a
 							class="gear"
 							href={helpHref}
@@ -657,18 +678,20 @@
 		{/await}
 	{/if}
 
-	<NotificationPanel
-		id="notifications"
-		items={notifications.items}
-		unread={notifications.unread}
-		hasMore={notifications.next !== null}
-		onshow={() => void notifications.refresh()}
-		onopen={(n) => void notifications.read(n.id)}
-		onreadall={() => void notifications.readAll()}
-		onclear={(n) => void notifications.clear(n.id).catch((err) => toasts.error(messageOf(err)))}
-		onclearall={() => void notifications.clearAll().catch((err) => toasts.error(messageOf(err)))}
-		onmore={() => void notifications.more().catch((err) => toasts.error(messageOf(err)))}
-	/>
+	{#if NotificationPanel}
+		<NotificationPanel
+			id="notifications"
+			items={notifications.items}
+			unread={notifications.unread}
+			hasMore={notifications.next !== null}
+			onshow={() => void notifications.refresh()}
+			onopen={(n) => void notifications.read(n.id)}
+			onreadall={() => void notifications.readAll()}
+			onclear={(n) => void notifications.clear(n.id).catch((err) => toasts.error(messageOf(err)))}
+			onclearall={() => void notifications.clearAll().catch((err) => toasts.error(messageOf(err)))}
+			onmore={() => void notifications.more().catch((err) => toasts.error(messageOf(err)))}
+		/>
+	{/if}
 
 	<!-- Out of the way while a sheet covers the page. -->
 	<button

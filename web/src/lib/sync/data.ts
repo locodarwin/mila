@@ -9,7 +9,7 @@ import {
 	tryParseRule,
 	type RepeatMode
 } from '../recurrence';
-import { confetti, wantsConfetti } from '../confetti';
+import { wantsConfetti } from '../motion';
 import { localMoment, remindAtFor } from '../reminders';
 import { session } from '../session.svelte';
 import { uuid } from '../uuid';
@@ -244,12 +244,13 @@ export function setTaskFields(
  * Completing a project task also moves it to the project's done status.
  * Completing a repeating task makes the next one too. Completing the last
  * open task of a project, subtasks included, celebrates in the Playful
- * theme (confetti.ts).
+ * theme (confetti.ts, loaded only then).
  */
 export async function setTaskCompleted(ws: string, task: Task, completed: boolean) {
 	await completeTask(ws, task, completed);
 	if (completed && !task.completedAt && task.projectId && wantsConfetti()) {
-		if (replicaOf(ws).projectFinished(task.projectId)) confetti();
+		if (replicaOf(ws).projectFinished(task.projectId))
+			void import('../confetti').then((m) => m.confetti());
 	}
 }
 

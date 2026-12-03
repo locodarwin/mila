@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { focusOnShow } from '../focus';
-	import BellOff from '@lucide/svelte/icons/bell-off';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -80,9 +79,12 @@
 					<span class="avatar small" aria-hidden="true">{ws.name.slice(0, 1).toUpperCase()}</span>
 					<span class="label">{ws.name}</span>
 					{#if ws.notifications === 'off'}
-						<BellOff size={14} class="muted" role="img" aria-label="Notifications off"
-							><title>Notifications off</title></BellOff
-						>
+						<!-- Few workspaces are set to Nothing, so the mark loads apart. -->
+						{#await import('@lucide/svelte/icons/bell-off') then { default: BellOff }}
+							<BellOff size={14} class="muted" role="img" aria-label="Notifications off"
+								><title>Notifications off</title></BellOff
+							>
+						{/await}
 					{/if}
 					{#if ws.id === session.workspace?.id}<Check size={14} />{/if}
 				</button>

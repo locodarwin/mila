@@ -43,7 +43,6 @@
 	import { ui } from '#lib/ui.svelte.js';
 	import TabBar from '#lib/components/TabBar.svelte';
 	import TaskItem from '#lib/components/TaskItem.svelte';
-	import SchedulePicker from '#lib/components/SchedulePicker.svelte';
 	import Splitter from '#lib/components/Splitter.svelte';
 	import { scheduler } from '#lib/schedule.svelte.js';
 	import { SAMPLE_ME, SAMPLE_PROJECT, SAMPLE_WS, sampleRows } from './sample';
@@ -547,7 +546,10 @@
 				>Schedule "Order seeds"</Button
 			>
 		</div>
-		<SchedulePicker me={SAMPLE_ME} />
+		<!-- Shown only when asked for, so it loads apart, as in the app. -->
+		{#await import('#lib/components/SchedulePicker.svelte') then { default: SchedulePicker }}
+			<SchedulePicker me={SAMPLE_ME} />
+		{/await}
 	</section>
 
 	<section>

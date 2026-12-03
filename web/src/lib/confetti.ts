@@ -2,19 +2,10 @@
 // open task is completed. Only where the theme turns it on (--celebrate,
 // which Playful sets), and never when the OS asks for less motion. It is decoration, hidden from assistive technology
 // and from the pointer, and gone in under two seconds.
-import { reducedMotion } from './motion';
+import { wantsConfetti } from './motion';
 import { PALETTE } from './theme/palette';
 
 const PIECES = 36;
-
-/** Whether a finished project gets confetti here: the theme's choice, with motion allowed. */
-export function wantsConfetti(): boolean {
-	return (
-		typeof document !== 'undefined' &&
-		getComputedStyle(document.documentElement).getPropertyValue('--celebrate').trim() === '1' &&
-		!reducedMotion()
-	);
-}
 
 export function confetti() {
 	if (!wantsConfetti()) return;
