@@ -13,16 +13,18 @@ var ErrTooManyParts = errors.New("ydoc: update has too many parts")
 
 // countParts counts a V1 update's structs and delete ranges without
 // building any of them. It reads only as far as it needs: an update it
-// cannot follow is left to the full decoder to judge.
+// cannot follow is left to the full decoder to judge. Every count it reads
+// is held to the bytes left and every loop stops once the reader is bad,
+// so whatever the bytes, it takes time in line with their length.
 func countParts(update []byte) (int, bool) {
 	r := partReader{b: update}
 	n := 0
-	groups := r.uint()
+	groups := r.count()
 	for range groups {
-		structs := r.uint()
+		structs := r.count()
 		r.uint() // client
 		r.uint() // clock
-		if n += int(structs); n > maxParts || r.bad {
+		if n += structs; n > maxParts || r.bad {
 			return n, !r.bad
 		}
 		for range structs {
@@ -38,16 +40,19 @@ func countParts(update []byte) (int, bool) {
 			}
 		}
 	}
-	clients := r.uint()
+	clients := r.count()
 	for range clients {
 		r.uint() // client
-		ranges := r.uint()
-		if n += int(ranges); n > maxParts || r.bad {
+		ranges := r.count()
+		if n += ranges; n > maxParts || r.bad {
 			return n, !r.bad
 		}
 		for range ranges {
 			r.uint()
 			r.uint()
+			if r.bad {
+				return n, false
+			}
 		}
 	}
 	return n, !r.bad
@@ -81,6 +86,18 @@ func (r *partReader) uint() uint64 {
 	}
 	r.bad = true
 	return 0
+}
+
+// count reads how many of something follow. Each takes at least a byte, so
+// a count larger than the bytes left is bad, and is read as none: a loop
+// over it could otherwise run on long after the bytes ran out.
+func (r *partReader) count() int {
+	c := r.uint()
+	if r.bad || c > uint64(len(r.b)-r.at) {
+		r.bad = true
+		return 0
+	}
+	return int(c)
 }
 
 func (r *partReader) skip(n uint64) {
@@ -117,8 +134,11 @@ func (r *partReader) item(info byte) {
 	case 1: // deleted
 		r.uint()
 	case 2: // JSON
-		for range r.uint() {
+		for range r.count() {
 			r.str()
+			if r.bad {
+				return
+			}
 		}
 	case 3, 4, 5: // binary, string, embed
 		r.str()
@@ -130,8 +150,11 @@ func (r *partReader) item(info byte) {
 			r.str()
 		}
 	case 8: // any
-		for range r.uint() {
+		for range r.count() {
 			r.any(0)
+			if r.bad {
+				return
+			}
 		}
 	case 9: // doc
 		r.str()
@@ -158,7 +181,7 @@ func (r *partReader) any(depth int) {
 	case 119, 116: // string, bytes
 		r.str()
 	case 118: // object
-		for range r.uint() {
+		for range r.count() {
 			r.str()
 			r.any(depth + 1)
 			if r.bad {
@@ -166,7 +189,7 @@ func (r *partReader) any(depth int) {
 			}
 		}
 	case 117: // array
-		for range r.uint() {
+		for range r.count() {
 			r.any(depth + 1)
 			if r.bad {
 				return

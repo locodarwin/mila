@@ -93,6 +93,11 @@ func TestADocumentRendersItsNotes(t *testing.T) {
 		wantStatus(t, res[0], "rejected")
 		res = w.push("owner", op("doc_update", uuid.NewString(), hlcAt(now, "a"), map[string]any{"task_id": task, "data": "!!", "deleted_at": nil}))
 		wantStatus(t, res[0], "rejected")
+		// And so is one that claims more values than it has bytes for, at
+		// once, leaving the database free for the next edit.
+		res = w.push("member", op("doc_update", uuid.NewString(), hlcAt(now, "b"), map[string]any{"task_id": task, "data": "AQEBAAIBAP//////////fw==", "deleted_at": nil}))
+		wantStatus(t, res[0], "rejected")
+		wantStatus(t, w.push("owner", op("task", task, hlcAt(now.Add(time.Second), "a"), map[string]any{"title": "Raised beds"}))[0], "applied")
 	})
 }
 
