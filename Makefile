@@ -9,6 +9,7 @@
 #   make budgets    the performance budgets
 #   make visual     the style guide's screenshots against their baselines,
 #                   in the pinned Playwright image (visual-update remakes them)
+#   make release-check  what to run before tagging a release (make visual)
 #   make shots      the pictures in help and the user guide, from a seeded
 #                   workspace, in the pinned Playwright image (help-shots too)
 
@@ -28,7 +29,7 @@ AIR        := github.com/air-verse/air@v1.67.4
 SQLC       := github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 
 .PHONY: build web server dev test test-go test-pg test-web test-e2e lint generate clean \
-	budgets budgets-size budgets-go budgets-memory budgets-browser lighthouse visual visual-update shots help-shots \
+	budgets budgets-size budgets-go budgets-memory budgets-browser lighthouse visual visual-update release-check shots help-shots \
 	release-bins release-packages
 
 build: web server
@@ -153,8 +154,15 @@ VISUAL = $(CONTAINER) run --rm --ipc=host --security-opt label=disable \
 visual: build
 	$(VISUAL)
 
+# Every baseline made again, not only those past the threshold: a shot left
+# as it was keeps an older render, nearly the same, and enough of those
+# drift until an unchanged screen fails.
 visual-update: build
-	$(VISUAL) --update-snapshots
+	$(VISUAL) --update-snapshots=all
+
+# Before tagging a release: the screenshots against their baselines, which
+# no workflow runs on its own (Nightly runs them only by hand).
+release-check: visual
 
 # The pictures in the help topics, in the same image. By hand, after a screen in one
 # changes; then `make build` puts them in the binary.

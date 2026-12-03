@@ -11,7 +11,8 @@ test.use({
 	serviceWorkers: 'block',
 	viewport: { width: 1500, height: 900 }
 });
-test.describe.configure({ mode: 'serial' });
+// In order, and a failure stops none of the rest, so a run shows every screen that changed.
+test.describe.configure({ mode: 'default' });
 
 const seed = () =>
 	JSON.parse(readFileSync(SEED, 'utf8')) as { ws: string; project: string; task: string };

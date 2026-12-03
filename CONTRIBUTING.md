@@ -28,9 +28,11 @@ make test      # Go, unit and browser tests
 make test-pg   # Go tests against Postgres in a container
 make lint
 make budgets   # the performance budgets
-make visual    # the style guide's screenshots in every theme, in a container
+make visual    # the style guide's and main screens' screenshots in every theme, in a container
 make generate  # code generated from the API spec and the queries
 ```
+
+After a change meant to look different, `make visual-update` makes every baseline again; look at the new pictures before committing them. Before a release, `make release-check` runs `make visual`, since no workflow runs it on its own.
 
 `mila dev generate --email you@example.com --tasks 5000` fills a new workspace with made-up work, to see how Mila does with a large one.
 

@@ -21,7 +21,11 @@ export default defineConfig({
 			caret: 'hide',
 			scale: 'css',
 			stylePath: 'e2e/visual/screenshot.css',
-			// Same image, same browser: only antialiasing may stray.
+			// Same image, same browser: only antialiasing may stray, a few
+			// levels on some pixels of a diagram's text. A pixel counts as
+			// changed from a small step in color, so a border a shade lighter or
+			// a pixel wider fails rather than passing unseen (0.2 by default).
+			threshold: 0.05,
 			maxDiffPixelRatio: 0.002
 		}
 	},
