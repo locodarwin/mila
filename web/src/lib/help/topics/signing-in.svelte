@@ -154,8 +154,10 @@
 	of your security logs.
 </p>
 <p>
-	Changing who must use a second step, and Reset, need a sign-in from the last 10 minutes. Every
-	admin is emailed when the requirement changes.
+	Changing who must use a second step, and Reset, need a sign-in from the last 10 minutes. So do
+	making someone an admin or taking it away, and Sign out everywhere in Settings, Admin, which takes
+	away the person's passkeys and second step too. Every admin is emailed when the requirement
+	changes.
 </p>
 <p>
 	If every admin is locked out, someone at the server can run

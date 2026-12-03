@@ -5598,7 +5598,7 @@
           "admin"
         ],
         "operationId": "updateAdminUser",
-        "description": "Gives or takes instance admin rights. The instance always keeps one admin.",
+        "description": "Gives or takes instance admin rights. The instance always keeps one\nadmin. Needs a sign-in from the last ten minutes (403 sign_in_again).\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/UserId"
@@ -5645,7 +5645,7 @@
           "admin"
         ],
         "operationId": "signOutUser",
-        "description": "Ends every session of the account; each device wipes its copy when it next connects.",
+        "description": "Ends every session of the account; each device wipes its copy when it\nnext connects. Its tokens, feeds, passkeys and second step go too, so\nthe person signs in again by email. Needs a sign-in from the last ten\nminutes (403 sign_in_again), for the admin's own account too.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/UserId"

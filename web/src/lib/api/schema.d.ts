@@ -2409,7 +2409,10 @@ export interface paths {
 		delete?: never;
 		options?: never;
 		head?: never;
-		/** @description Gives or takes instance admin rights. The instance always keeps one admin. */
+		/**
+		 * @description Gives or takes instance admin rights. The instance always keeps one
+		 *     admin. Needs a sign-in from the last ten minutes (403 sign_in_again).
+		 */
 		patch: operations['updateAdminUser'];
 		trace?: never;
 	};
@@ -2422,7 +2425,12 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Ends every session of the account; each device wipes its copy when it next connects. */
+		/**
+		 * @description Ends every session of the account; each device wipes its copy when it
+		 *     next connects. Its tokens, feeds, passkeys and second step go too, so
+		 *     the person signs in again by email. Needs a sign-in from the last ten
+		 *     minutes (403 sign_in_again), for the admin's own account too.
+		 */
 		post: operations['signOutUser'];
 		delete?: never;
 		options?: never;

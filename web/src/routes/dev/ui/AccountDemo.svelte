@@ -628,8 +628,9 @@
 	<UserList
 		users={demoUsers}
 		me="u1"
-		onadmin={(u, on) =>
-			(demoUsers = demoUsers.map((x) => (x.id === u.id ? { ...x, isInstanceAdmin: on } : x)))}
+		onadmin={(u, on) => {
+			demoUsers = demoUsers.map((x) => (x.id === u.id ? { ...x, isInstanceAdmin: on } : x));
+		}}
 		onsignout={(u) =>
 			(demoUsers = demoUsers.map((x) => (x.id === u.id ? { ...x, devices: 0 } : x)))}
 		onremovepicture={(u) => {

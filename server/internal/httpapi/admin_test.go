@@ -5,9 +5,12 @@ import (
 	"net/http"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/locodarwin/mila/server/internal/db"
+	"github.com/locodarwin/mila/server/internal/dbtest"
 	"github.com/locodarwin/mila/server/internal/syncer"
 )
 
@@ -128,6 +131,84 @@ func TestAdminOverHTTP(t *testing.T) {
 	if resp, _ := owner.do("DELETE", "/admin/invites/"+invites[0]["id"].(string), nil); resp.StatusCode != 404 {
 		t.Fatalf("cancel it again = %d", resp.StatusCode)
 	}
+}
+
+// Giving or taking admin rights and signing someone out everywhere need a
+// recent sign-in: signing out takes their passkeys and second step, and
+// taking admin rights away would let a stolen session leave itself the
+// only admin. Signing yourself out everywhere is no exception.
+func TestAdminUserChangesNeedRecentSignIn(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		s := newServerOn(t, d)
+		owner := s.browser(t)
+		s.setup(t, owner)
+		_, ws := owner.do("POST", "/workspaces", map[string]string{"name": "Team"})
+		dana := s.join(t, owner, ws["id"].(string), "dana@example.com", "Dana", "member")
+		danaID, ownerID := dana.userID(), owner.userID()
+		admin := func() bool {
+			t.Helper()
+			_, users := owner.doList("GET", "/admin/users")
+			for _, u := range users {
+				if u["id"] == danaID {
+					return u["isInstanceAdmin"] == true
+				}
+			}
+			t.Fatalf("Dana is not among %v", users)
+			return false
+		}
+
+		// Promoting with a recent sign-in works as before.
+		if resp, body := owner.do("PATCH", "/admin/users/"+danaID, map[string]bool{"isInstanceAdmin": true}); resp.StatusCode != 200 {
+			t.Fatalf("make Dana an admin = %d %v", resp.StatusCode, body)
+		}
+
+		q := "UPDATE sessions SET created_at = ?"
+		if d.Dialect == db.Postgres {
+			q = "UPDATE sessions SET created_at = $1"
+		}
+		if _, err := d.ExecContext(context.Background(), q, time.Now().Add(-11*time.Minute).UTC()); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range []struct {
+			method, path string
+			body         any
+		}{
+			{"PATCH", "/admin/users/" + danaID, map[string]bool{"isInstanceAdmin": false}},
+			{"PATCH", "/admin/users/" + danaID, map[string]bool{"isInstanceAdmin": true}},
+			{"POST", "/admin/users/" + danaID + "/sign-out", nil},
+			{"POST", "/admin/users/" + ownerID + "/sign-out", nil},
+		} {
+			if resp, body := owner.do(c.method, c.path, c.body); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
+				t.Errorf("%s %s %v with an old sign-in = %d %v", c.method, c.path, c.body, resp.StatusCode, body)
+			}
+		}
+		if !admin() {
+			t.Error("Dana stopped being an admin on an old sign-in")
+		}
+		if resp, _ := dana.do("GET", "/me", nil); resp.StatusCode != 200 {
+			t.Errorf("Dana after a refused sign-out = %d", resp.StatusCode)
+		}
+		if resp, _ := owner.do("GET", "/me", nil); resp.StatusCode != 200 {
+			t.Errorf("the owner after a refused sign-out of their own = %d", resp.StatusCode)
+		}
+
+		// Signed in again, both go through.
+		if resp, _ := owner.do("POST", "/auth/magic-link", map[string]string{"email": "shawn@example.com"}); resp.StatusCode != 204 {
+			t.Fatalf("magic link = %d", resp.StatusCode)
+		}
+		if resp, body := owner.do("POST", "/auth/magic-link/verify", map[string]string{"token": s.mail.token(t)}); resp.StatusCode != 200 {
+			t.Fatalf("verify = %d %v", resp.StatusCode, body)
+		}
+		if resp, body := owner.do("PATCH", "/admin/users/"+danaID, map[string]bool{"isInstanceAdmin": false}); resp.StatusCode != 200 || body["isInstanceAdmin"] != false {
+			t.Fatalf("take Dana's admin rights = %d %v", resp.StatusCode, body)
+		}
+		if resp, body := owner.do("POST", "/admin/users/"+danaID+"/sign-out", nil); resp.StatusCode != 200 || body["sessions"] != float64(1) {
+			t.Fatalf("sign Dana out everywhere = %d %v", resp.StatusCode, body)
+		}
+		if resp, _ := dana.do("GET", "/me", nil); resp.StatusCode != 401 {
+			t.Errorf("Dana after signing out everywhere = %d", resp.StatusCode)
+		}
+	})
 }
 
 func TestSecurityLogOverHTTP(t *testing.T) {

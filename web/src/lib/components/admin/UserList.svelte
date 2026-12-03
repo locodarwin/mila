@@ -11,8 +11,8 @@
 		users: User[];
 		/** The admin looking, whose own rows say "you". */
 		me?: string;
-		/** Gives or takes admin rights. */
-		onadmin?: (user: User, on: boolean) => void;
+		/** Gives or takes admin rights; done when the list shows the outcome. */
+		onadmin?: (user: User, on: boolean) => void | Promise<void>;
 		/** Ends every session of the user; pressed twice. */
 		onsignout?: (user: User) => void;
 		/** Takes down the user's picture; done when the list has it gone. */
@@ -33,6 +33,14 @@
 			(el) => !(el as HTMLButtonElement).disabled
 		);
 		left.at(-1)?.focus();
+	}
+
+	// A change the server refuses (a recent sign-in needed, say) leaves the
+	// list as it was, so the switch goes back to what the list says.
+	async function setAdmin(u: User, box: HTMLInputElement) {
+		await onadmin?.(u, box.checked);
+		const now = users.find((x) => x.id === u.id);
+		if (now && box.isConnected) box.checked = now.isInstanceAdmin;
 	}
 
 	function signOut(u: User) {
@@ -66,7 +74,7 @@
 					checked={u.isInstanceAdmin}
 					disabled={u.isInstanceAdmin && admins <= 1}
 					aria-label={`Admin: ${u.name}`}
-					onchange={(e) => onadmin?.(u, e.currentTarget.checked)}
+					onchange={(e) => void setAdmin(u, e.currentTarget)}
 				/>
 				Admin
 			</label>

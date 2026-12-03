@@ -192,6 +192,8 @@ func TestSignInWithAppCodeOverHTTP(t *testing.T) {
 		{"POST", ws + "/webhooks", map[string]any{"url": ""}},
 		{"POST", ws + "/webhooks/none/secret", nil},
 		{"PATCH", "/admin/users/none", map[string]any{"isInstanceAdmin": true}},
+		{"PATCH", "/admin/users/none", map[string]any{"isInstanceAdmin": false}},
+		{"POST", "/admin/users/none/sign-out", nil},
 		{"PUT", "/admin/second-step", map[string]any{"who": "bogus", "days": 0}},
 		{"POST", "/admin/users/none/second-step/reset", nil},
 		{"PUT", "/admin/sign-in/organization", map[string]any{}},

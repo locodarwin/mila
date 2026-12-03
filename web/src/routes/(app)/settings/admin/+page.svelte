@@ -5,6 +5,7 @@
 	import InviteList from '#lib/components/admin/InviteList.svelte';
 	import UserList from '#lib/components/admin/UserList.svelte';
 	import { session } from '#lib/session.svelte.js';
+	import { showFailure } from '#lib/signInAgain.js';
 	import { toasts } from '#lib/toasts.svelte.js';
 
 	let status = $state<Schemas['AdminStatus'] | null>(null);
@@ -66,7 +67,8 @@
 				return;
 			}
 		} catch (err) {
-			toasts.error(messageOf(err));
+			// Giving or taking admin rights needs a recent sign-in, which this offers.
+			showFailure(err);
 		}
 		await load().catch((err) => toasts.error(messageOf(err)));
 	}
@@ -85,7 +87,8 @@
 			}
 			await load();
 		} catch (err) {
-			toasts.error(messageOf(err));
+			// So does signing someone out everywhere.
+			showFailure(err);
 		}
 	}
 

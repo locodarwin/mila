@@ -131,8 +131,9 @@ test('an admin makes someone an admin, and signs them out everywhere', async ({
 		context,
 		email
 	} = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Ada');
-	// Making someone an admin needs a sign-in from the last ten minutes,
-	// which the owner's session, made when the run began, may not be.
+	// Giving or taking admin rights and signing someone out everywhere need
+	// a sign-in from the last ten minutes, which the owner's session, made
+	// when the run began, may not be.
 	const ownerContext = await browser.newContext(SIGNED_OUT);
 	const owner = await freshSignIn(ownerContext, 'owner@example.com');
 	await owner.goto('/settings/admin');
@@ -170,6 +171,48 @@ test('an admin makes someone an admin, and signs them out everywhere', async ({
 	await context.close();
 	await again.context().close();
 	await ownerContext.close();
+});
+
+test('changing who is an admin, or signing someone out everywhere, offers to sign in again when it asks for that', async ({
+	page,
+	browser
+}) => {
+	// A name of its own: the desktop and phone runs of this test share the list.
+	const name = `Rue${Math.floor(Math.random() * 1e6)}`;
+	const { context, email } = await newPerson(() => browser.newContext(SIGNED_OUT), name);
+	const refuse = (message: string) => ({
+		status: 403,
+		contentType: 'application/json',
+		body: JSON.stringify({ error: 'sign_in_again', message })
+	});
+	await page.route(/\/api\/v1\/admin\/users\/[^/]+$/, (route) =>
+		route.request().method() === 'PATCH'
+			? route.fulfill(refuse('Sign in again to change admins.'))
+			: route.continue()
+	);
+	await page.route(/\/api\/v1\/admin\/users\/[^/]+\/sign-out$/, (route) =>
+		route.fulfill(refuse('Sign in again to sign them out.'))
+	);
+	await page.goto('/settings/admin');
+	const row = accounts(page).getByRole('listitem').filter({ hasText: email });
+	const toast = (text: string) => page.locator('.toast').filter({ hasText: text });
+
+	// The switch goes back, since nothing changed.
+	const box = row.getByRole('checkbox', { name: `Admin: ${name}` });
+	await box.click();
+	await expect(
+		toast('Sign in again to change admins.').getByRole('button', { name: 'Sign in again' })
+	).toBeVisible();
+	await expect(box).not.toBeChecked();
+	await expect(row.locator('.badge', { hasText: 'Admin' })).toHaveCount(0);
+
+	await row.getByRole('button', { name: `Sign out everywhere: ${name}` }).click();
+	await row.getByRole('button', { name: `Confirm sign out: ${name}` }).click();
+	const signOut = toast('Sign in again to sign them out.');
+	await signOut.getByRole('button', { name: 'Sign in again' }).click();
+	await expect(page.getByRole('heading', { name: 'Sign in again' })).toBeVisible();
+	await expect(page).toHaveURL(/[?&]next=%2Fsettings%2Fadmin/);
+	await context.close();
 });
 
 test('an admin cancels any open invitation', async ({ page }) => {

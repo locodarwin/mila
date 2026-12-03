@@ -155,9 +155,10 @@ func (h *handlers) UpdateAdminUser(w http.ResponseWriter, r *http.Request, userI
 	if a == nil || !h.decode(w, r, &body) {
 		return
 	}
-	// Making an admin hands over the instance, so a stolen session alone
-	// must not be enough to make another.
-	if body.IsInstanceAdmin && !h.requireRecentSignIn(w, r, a) {
+	// Making an admin hands over the instance, and taking it away lets a
+	// stolen session leave itself the only admin, so a stolen session
+	// alone must not be enough for either.
+	if !h.requireRecentSignIn(w, r, a) {
 		return
 	}
 	u, err := h.acc.SetInstanceAdmin(r.Context(), a.User.ID, userID, body.IsInstanceAdmin, clientOf(r))
@@ -168,9 +169,14 @@ func (h *handlers) UpdateAdminUser(w http.ResponseWriter, r *http.Request, userI
 	writeJSON(w, http.StatusOK, adminUserJSON(u))
 }
 
+// SignOutUser takes the person's passkeys and second step with their
+// sessions, leaving an email link enough to sign them in, so it needs a
+// recent sign-in as resetting their second step does. Signing yourself out
+// this way is held to the same rule: it removes your own passkeys and
+// second step, which Settings, Security asks a recent sign-in for too.
 func (h *handlers) SignOutUser(w http.ResponseWriter, r *http.Request, userID api.UserId) {
 	a := h.requireUser(w, r)
-	if a == nil {
+	if a == nil || !h.requireRecentSignIn(w, r, a) {
 		return
 	}
 	n, err := h.acc.SignOutEverywhere(r.Context(), a.User.ID, userID, clientOf(r))
