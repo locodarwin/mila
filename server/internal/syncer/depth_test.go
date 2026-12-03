@@ -153,10 +153,14 @@ func TestActivityTrashAndPurge(t *testing.T) {
 			t.Fatalf("change event = %+v", events[2])
 		}
 
-		// Purge removes only what has been in the trash long enough.
-		old := time.Now().Add(-(syncer.TrashDays + 1) * 24 * time.Hour).UTC().Format(time.RFC3339Nano)
+		// Purge removes only what has been in the trash long enough, by the
+		// server's clock.
 		gone := uuid.NewString()
-		w.push("owner", op("task", gone, later(6), merge(newTask(p, nil, "Old"), map[string]any{"deleted_at": old})))
+		w.push("owner", op("task", gone, later(6), merge(newTask(p, nil, "Old"), map[string]any{"deleted_at": time.Now().UTC().Format(time.RFC3339Nano)})))
+		if n, err := w.svc.Purge(ctx); err != nil || n != 0 {
+			t.Fatalf("purged %d rows (%v) at once, want none", n, err)
+		}
+		w.svc.SetNow(func() time.Time { return time.Now().Add((syncer.TrashDays*24 + 1) * time.Hour).UTC() })
 		n, err := w.svc.Purge(ctx)
 		must(t, err)
 		if n != 1 {

@@ -185,9 +185,10 @@ func (s *Service) Activity(ctx context.Context, userID, workspaceID, taskID stri
 	return out, nil
 }
 
-// Trash returns the projects, tasks, pages, templates, folders and files deleted in the last TrashDays days
-// that the user may see, newest deletion first. Restoring one is an
-// ordinary op setting deleted_at back to null.
+// Trash returns the projects, tasks, pages, templates, folders and files
+// deleted that the user may see and Purge has not yet removed, the one the
+// server took last first. Restoring one is an ordinary op setting
+// deleted_at back to null.
 func (s *Service) Trash(ctx context.Context, userID, workspaceID string) ([]Row, error) {
 	v, err := s.viewer(ctx, s.st, userID, workspaceID)
 	if err != nil {
@@ -215,7 +216,11 @@ func (s *Service) Trash(ctx context.Context, userID, workspaceID string) ([]Row,
 	return out, nil
 }
 
-// Purge permanently removes what was deleted more than TrashDays days ago.
+// Purge permanently removes what has been in the trash more than TrashDays
+// days. The time counted is the server's own, updated_at, from the last
+// write it took to the row, never its deleted_at: that is whatever the
+// device or script that deleted it sent, which may be days old (a device
+// that was offline) or any time at all, and must not cut the stay short.
 // Rows hanging off a purged task go with it.
 func (s *Service) Purge(ctx context.Context) (int64, error) {
 	d := s.st.DB()
@@ -223,7 +228,7 @@ func (s *Service) Purge(ctx context.Context) (int64, error) {
 	var total int64
 	for i := len(syncOrder) - 1; i >= 0; i-- {
 		e := entities[syncOrder[i]]
-		res, err := d.ExecContext(ctx, rebind(d.Dialect, "DELETE FROM "+e.table+" WHERE deleted_at IS NOT NULL AND deleted_at < ?"), before)
+		res, err := d.ExecContext(ctx, rebind(d.Dialect, "DELETE FROM "+e.table+" WHERE deleted_at IS NOT NULL AND updated_at < ?"), before)
 		if err != nil {
 			return total, err
 		}
@@ -376,10 +381,11 @@ func (s *Service) CanEditPage(ctx context.Context, userID, workspaceID, pageID s
 	return nil
 }
 
-// listDeleted reads rows deleted since a time, newest deletion first.
+// listDeleted reads the deleted rows the server last wrote since a time,
+// the newest first: what Purge keeps, by the same time it goes by.
 func listDeleted(ctx context.Context, q querier, dialect db.Dialect, e *entity, workspaceID string, since time.Time) ([]*row, error) {
 	query := rebind(dialect, "SELECT "+strings.Join(columns(e), ", ")+" FROM "+e.table+
-		" WHERE workspace_id = ? AND deleted_at IS NOT NULL AND deleted_at >= ? ORDER BY deleted_at DESC")
+		" WHERE workspace_id = ? AND deleted_at IS NOT NULL AND updated_at >= ? ORDER BY updated_at DESC")
 	rows, err := q.QueryContext(ctx, query, workspaceID, since)
 	if err != nil {
 		return nil, err
