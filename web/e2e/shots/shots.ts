@@ -1,5 +1,6 @@
 // What the documentation's pictures share: the server they're taken on, the
-// workspace docs.setup.ts seeds there, and taking a picture in light and dark.
+// workspace docs.setup.ts seeds there, and taking a picture in light and dark,
+// or in one of the themes Mila ships from Omarchy.
 // `make shots` runs them all, in the pinned Playwright image.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -53,6 +54,24 @@ export async function prefer(page: Page, preferences: Record<string, unknown>) {
 	await api(page, 'PATCH', '/me/settings/preferences', preferences);
 }
 
+/**
+ * The preferences that put one of the themes from Omarchy in use, by its slug,
+ * as Settings, Appearance does (presets.svelte.ts), and the schemes it comes in.
+ */
+function preset(slug: string) {
+	const file = join(import.meta.dirname, '../../src/lib/theme/presets/omarchy.json');
+	const { themes } = JSON.parse(readFileSync(file, 'utf8')) as {
+		themes: { slug: string; mode: 'light' | 'dark' | 'both'; doc: { id: string; base: string } }[];
+	};
+	const p = themes.find((t) => t.slug === slug);
+	if (!p) throw new Error(`no theme from Omarchy called ${slug}`);
+	return {
+		id: p.doc.id,
+		theme: p.doc.base,
+		schemes: p.mode === 'both' ? (['light', 'dark'] as const) : ([p.mode] as const)
+	};
+}
+
 /** One picture: how to get the page there, and what part of it to keep. */
 export interface Shot {
 	name: string;
@@ -92,24 +111,39 @@ async function webp(page: Page, png: Buffer, quality: number) {
 
 /**
  * Takes each shot in light and dark, as `<name>-<scheme>.webp` in `out`, and
- * returns each one's size in pixels.
+ * returns each one's size in pixels. With `theme`, the slug of a theme from
+ * Omarchy, they are taken in that theme instead: one made in a single scheme
+ * is taken once, in it, and written under both names, so a page showing the
+ * dark one in dark mode still finds it.
  */
 export async function takeAll(
 	page: Page,
 	shots: Shot[],
 	out: string,
-	{ viewport, quality = 0.9 }: { viewport: { width: number; height: number }; quality?: number }
+	{
+		viewport,
+		quality = 0.9,
+		theme
+	}: { viewport: { width: number; height: number }; quality?: number; theme?: string }
 ) {
 	const s = seed();
 	await page.clock.setFixedTime(new Date(s.now));
 	const sizes: Record<string, [number, number]> = {};
-	for (const scheme of ['light', 'dark']) {
-		await prefer(page, { theme: 'standard', scheme });
+	const look = theme ? preset(theme) : null;
+	for (const scheme of look?.schemes ?? (['light', 'dark'] as const)) {
+		await prefer(
+			page,
+			look
+				? { theme: look.theme, customTheme: look.id, scheme }
+				: { theme: 'standard', customTheme: null, scheme }
+		);
+		const names = look?.schemes.length === 1 ? ['light', 'dark'] : [scheme];
 		for (const shot of shots) {
 			await prefer(page, { taskPanel: 'boxes', ...shot.preferences });
 			await page.setViewportSize(shot.viewport ?? viewport);
 			const target = await shot.take(page, s);
 			await expect(page.locator('html')).toHaveAttribute('data-scheme', scheme);
+			if (look) await expect(page.locator('html')).toHaveAttribute('data-custom-theme', look.id);
 			await page.waitForLoadState('networkidle');
 			await page.evaluate(() => document.fonts.ready);
 			const options = { animations: 'disabled', caret: 'hide', style: shot.style } as const;
@@ -129,7 +163,7 @@ export async function takeAll(
 							}
 						});
 			const { bytes, size } = await webp(page, png, quality);
-			writeFileSync(join(out, `${shot.name}-${scheme}.webp`), bytes);
+			for (const name of names) writeFileSync(join(out, `${shot.name}-${name}.webp`), bytes);
 			sizes[shot.name] = size;
 			// Whatever a shot opened (a menu, a dialog) goes before the next.
 			await page.keyboard.press('Escape');

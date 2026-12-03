@@ -4,11 +4,17 @@ import { join } from 'node:path';
 import { appCode } from '../fixtures/totp';
 import { api, PROJECT, STATE, takeAll, TASK, type Seed, type Shot } from './shots';
 
-// The user guide's pictures (docs/guide/images), in light and dark: the whole
-// window, sidebar and all, since the guide is read on a wide page. Unlike help's,
-// these may show keys: the guide names the keys as they come.
+// The user guide's pictures (docs/guide/images): the whole window, sidebar and
+// all, since the guide is read on a wide page. Unlike help's, these may show
+// keys: the guide names the keys as they come.
 
 const OUT = join(import.meta.dirname, '../../../docs/guide/images');
+/**
+ * The theme they show, a theme from Omarchy by its slug (presets/omarchy.json).
+ * Lumon has dark alone, so each is taken once and written as both light and
+ * dark; with none, they are taken in Standard, light and dark.
+ */
+const THEME: string | undefined = 'lumon';
 
 test.use({ storageState: STATE });
 
@@ -176,7 +182,7 @@ const SHOTS: Shot[] = [
 		take: whole(() => '/upcoming')
 	},
 	{
-		// An authenticator app, added once (the dark picture finds it there).
+		// An authenticator app, added once (a later pass finds it there).
 		name: 'second-step',
 		take: async (page) => {
 			await at(page, '/settings/security');
@@ -220,5 +226,9 @@ const SHOTS: Shot[] = [
 
 test('the pictures in the guide', async ({ page }) => {
 	mkdirSync(OUT, { recursive: true });
-	await takeAll(page, SHOTS, OUT, { viewport: { width: 1280, height: 800 }, quality: 0.85 });
+	await takeAll(page, SHOTS, OUT, {
+		viewport: { width: 1280, height: 800 },
+		quality: 0.85,
+		theme: THEME
+	});
 });
