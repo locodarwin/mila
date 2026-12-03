@@ -436,3 +436,193 @@ func TestOrgSignInEntraVerifiedDomain(t *testing.T) {
 		}
 	})
 }
+
+// orgSignInAs runs a whole sign-in with the organization as whoever the
+// provider is set to.
+func orgSignInAs(t *testing.T, f *fixture) (*accounts.OrgFinish, error) {
+	t.Helper()
+	address, browser, err := f.svc.BeginOrgSignIn(context.Background(), "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, code := atProvider(t, address)
+	return f.svc.FinishOrgSignIn(context.Background(), state, code, browser, "", accounts.Client{UserAgent: "laptop"})
+}
+
+// count counts the rows of a table naming a user.
+func count(t *testing.T, d *db.DB, table, userID string) int {
+	t.Helper()
+	var n int
+	if err := d.QueryRowContext(context.Background(), rebind(d, "SELECT COUNT(*) FROM "+table+" WHERE user_id = ?"), userID).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// An account's first sign-in with the organization links it to the
+// provider's subject, and from then on only that subject signs in to it,
+// whatever address the provider gives: someone who can change their own
+// address at the provider, or who is given a leaver's, doesn't get the
+// account.
+func TestOrgSignInLinksTheSubject(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f, p := orgFixture(t, d)
+		owner := f.setup(t)
+		ws, _ := f.svc.CreateWorkspace(ctx, owner.User.ID, "Team")
+		dana, _, err := f.svc.AcceptInvite(ctx, f.invite(t, owner.User, ws.ID, "dana@acme.test", authz.Member), nil, "Dana", accounts.Client{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		eli, _, err := f.svc.AcceptInvite(ctx, f.invite(t, owner.User, ws.ID, "eli@acme.test", authz.Member), nil, "Eli", accounts.Client{})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		// An admin's try, here as Dana, links nothing.
+		p.Set(func(p *oidctest.Provider) { p.Email, p.Subject = "dana@acme.test", "dana-at-acme" })
+		turnOn(t, f, p, *owner, orgSettings(p, "acme.test"))
+		if n := count(t, d, "oidc_links", dana.User.ID); n != 0 {
+			t.Fatalf("a try linked %d", n)
+		}
+
+		// Her first sign-in links her account, which her log says.
+		done, err := orgSignInAs(t, f)
+		if err != nil || done.SignedIn.User.ID != dana.User.ID {
+			t.Fatalf("first sign-in = %+v, %v", done, err)
+		}
+		if got := kinds(t, f, dana.User.ID); !strings.HasPrefix(got[0], "sign_in/organization") || got[1] != "org_linked/organization" {
+			t.Fatalf("Dana's log = %v", got)
+		}
+		linked := func(id string) bool {
+			t.Helper()
+			people, err := f.svc.SecondStepPeople(ctx, owner.User.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range people {
+				if p.User.ID == id {
+					return p.OrgLinked
+				}
+			}
+			t.Fatalf("%s isn't listed", id)
+			return false
+		}
+		if !linked(dana.User.ID) || linked(eli.User.ID) {
+			t.Fatal("the admin page doesn't show who is linked")
+		}
+
+		// The same subject signs in again, however the address is written.
+		p.Set(func(p *oidctest.Provider) { p.Email = "Dana@ACME.test" })
+		if done, err := orgSignInAs(t, f); err != nil || done.SignedIn.User.ID != dana.User.ID {
+			t.Fatalf("again = %+v, %v", done, err)
+		}
+
+		// Another subject at the provider with her verified address is
+		// refused, told nothing of whom the account is linked to, and gets no
+		// session.
+		sessions := count(t, d, "sessions", dana.User.ID)
+		p.Set(func(p *oidctest.Provider) { p.Email, p.Subject = "dana@acme.test", "someone-else" })
+		_, err = orgSignInAs(t, f)
+		wantCode(t, err, "organization_account")
+		if strings.Contains(err.Error(), "dana-at-acme") || strings.Contains(err.Error(), "someone-else") {
+			t.Errorf("the refusal names a subject: %v", err)
+		}
+		if got := kinds(t, f, dana.User.ID); got[0] != "org_sign_in_refused/organization" {
+			t.Fatalf("Dana's log = %v", got)
+		}
+		if n := count(t, d, "sessions", dana.User.ID); n != sessions {
+			t.Fatalf("sessions %d, then %d", sessions, n)
+		}
+
+		// Her subject with Eli's address (she changed it at the provider) is
+		// refused too: one subject, one account.
+		p.Set(func(p *oidctest.Provider) { p.Email, p.Subject = "eli@acme.test", "dana-at-acme" })
+		_, err = orgSignInAs(t, f)
+		wantCode(t, err, "organization_account")
+		if got := kinds(t, f, eli.User.ID); got[0] != "org_sign_in_refused/organization" {
+			t.Fatalf("Eli's log = %v", got)
+		}
+		if n := count(t, d, "oidc_links", eli.User.ID); n != 0 {
+			t.Fatalf("Eli was linked: %d", n)
+		}
+
+		// Only an admin unlinks, and then the next subject links afresh.
+		_, err = f.svc.UnlinkOrgAccount(ctx, eli.User.ID, dana.User.ID, accounts.Client{})
+		wantKind(t, err, accounts.Forbidden)
+		if was, err := f.svc.UnlinkOrgAccount(ctx, owner.User.ID, dana.User.ID, accounts.Client{}); err != nil || !was {
+			t.Fatalf("unlink = %v, %v", was, err)
+		}
+		if got := kinds(t, f, dana.User.ID); got[0] != "org_unlinked/admin" {
+			t.Fatalf("Dana's log = %v", got)
+		}
+		if got := kinds(t, f, owner.User.ID); got[0] != "unlinked_org_of/admin" {
+			t.Fatalf("the admin's log = %v", got)
+		}
+		if was, err := f.svc.UnlinkOrgAccount(ctx, owner.User.ID, dana.User.ID, accounts.Client{}); err != nil || was {
+			t.Fatalf("unlink again = %v, %v", was, err)
+		}
+		p.Set(func(p *oidctest.Provider) { p.Email, p.Subject = "dana@acme.test", "dana-anew" })
+		if done, err := orgSignInAs(t, f); err != nil || done.SignedIn.User.ID != dana.User.ID {
+			t.Fatalf("after unlinking = %+v, %v", done, err)
+		}
+		p.Set(func(p *oidctest.Provider) { p.Subject = "dana-at-acme" })
+		_, err = orgSignInAs(t, f)
+		wantCode(t, err, "organization_account")
+
+		// Another connection has links of its own: its first sign-in links
+		// again, and the old one's link stays for if it comes back.
+		p2 := oidctest.New(t)
+		p2.Set(func(p *oidctest.Provider) { p.Email, p.Subject = "dana@acme.test", "dana-at-p2" })
+		turnOn(t, f, p2, *owner, orgSettings(p2, "acme.test"))
+		if linked(dana.User.ID) {
+			t.Fatal("linked under the new connection before signing in with it")
+		}
+		if done, err := orgSignInAs(t, f); err != nil || done.SignedIn.User.ID != dana.User.ID {
+			t.Fatalf("with the new connection = %+v, %v", done, err)
+		}
+		if !linked(dana.User.ID) || count(t, d, "oidc_links", dana.User.ID) != 2 {
+			t.Fatal("not linked under both connections")
+		}
+		p2.Set(func(p *oidctest.Provider) { p.Subject = "someone-else" })
+		_, err = orgSignInAs(t, f)
+		wantCode(t, err, "organization_account")
+
+		// Deleting the account takes its links.
+		if err := f.svc.DeleteAccount(ctx, dana.User.ID, "dana@acme.test"); err != nil {
+			t.Fatal(err)
+		}
+		if n := count(t, d, "oidc_links", dana.User.ID); n != 0 {
+			t.Fatalf("links left: %d", n)
+		}
+	})
+}
+
+// From the server, for an admin refused by their own link.
+func TestUnlinkOrgAccountByEmail(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f, p := orgFixture(t, d)
+		owner := f.setup(t)
+		p.Set(func(p *oidctest.Provider) { p.Email = "shawn@example.com" })
+		turnOn(t, f, p, *owner, orgSettings(p, "example.com"))
+		if _, err := orgSignInAs(t, f); err != nil {
+			t.Fatal(err)
+		}
+		p.Set(func(p *oidctest.Provider) { p.Subject = "made-anew" })
+		_, err := orgSignInAs(t, f)
+		wantCode(t, err, "organization_account")
+		u, was, err := f.svc.UnlinkOrgAccountByEmail(ctx, "Shawn@Example.com")
+		if err != nil || !was || u.ID != owner.User.ID {
+			t.Fatalf("unlink = %+v, %v, %v", u, was, err)
+		}
+		if got := kinds(t, f, owner.User.ID); got[0] != "org_unlinked/command" {
+			t.Fatalf("log = %v", got)
+		}
+		if _, err := orgSignInAs(t, f); err != nil {
+			t.Fatal(err)
+		}
+		_, _, err = f.svc.UnlinkOrgAccountByEmail(ctx, "nobody@example.com")
+		wantKind(t, err, accounts.NotFound)
+	})
+}

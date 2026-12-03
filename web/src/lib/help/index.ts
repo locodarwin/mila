@@ -1056,6 +1056,11 @@ export const HELP: Topic[] = [
 				keywords: ['email link', 'domain', 'guests']
 			},
 			{
+				id: 'linked',
+				title: 'Your account there',
+				keywords: ['link', 'unlink', 'subject', 'refused', 'another account', 'address']
+			},
+			{
 				id: 'setting-up',
 				title: 'Setting it up',
 				keywords: ['admin', 'issuer', 'client id', 'secret', 'try signing in', 'redirect']

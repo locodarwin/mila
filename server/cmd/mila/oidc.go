@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/locodarwin/mila/server/internal/accounts"
 )
@@ -65,4 +66,28 @@ func printOrgSignIn(out io.Writer, o accounts.OrgSignIn) error {
 		_, err = fmt.Fprintln(out, "Client secret: "+o.SecretProblem)
 	}
 	return err
+}
+
+// unlinkOrganization unlinks someone's account from their account at the
+// organization's provider, from the server: the way back in for an admin
+// whose own sign-in with the organization is refused because their account
+// is linked to another account there, who can't reach the admin page. The
+// next sign-in with the organization at the address links it again. It
+// works with the server running.
+func unlinkOrganization(args []string, out io.Writer) error {
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		return errors.New("usage: mila user unlink-organization <email> [settings flags]")
+	}
+	return withAccounts("mila user unlink-organization", args[1:], func(ctx context.Context, acc *accounts.Service) error {
+		u, was, err := acc.UnlinkOrgAccountByEmail(ctx, args[0])
+		if err != nil {
+			return err
+		}
+		if !was {
+			_, err = fmt.Fprintf(out, "%s (%s) wasn't linked to an account at the organization's provider.\n", printable(u.Name), printable(u.Email))
+			return err
+		}
+		_, err = fmt.Fprintf(out, "Unlinked %s (%s) from their account at the organization's provider. The next sign-in with the organization at that address links it again, so make sure the right person signs in first.\n", printable(u.Name), printable(u.Email))
+		return err
+	})
 }

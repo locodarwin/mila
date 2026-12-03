@@ -467,6 +467,10 @@ func (p pgQueries) DeleteUserOAuthCodes(ctx context.Context, userID string) erro
 	return p.q.DeleteUserOAuthCodes(ctx, userID)
 }
 
+func (p pgQueries) DeleteUserOIDCLinks(ctx context.Context, userID string) (int64, error) {
+	return p.q.DeleteUserOIDCLinks(ctx, userID)
+}
+
 func (p pgQueries) DeleteUserOIDCSignIns(ctx context.Context, userID sql.NullString) error {
 	return p.q.DeleteUserOIDCSignIns(ctx, userID)
 }
@@ -689,6 +693,14 @@ func (p pgQueries) GetOAuthCode(ctx context.Context, codeHash string) (sqlitedb.
 	return sqlitedb.OauthCode(v), err
 }
 
+func (p pgQueries) GetOIDCLink(ctx context.Context, arg sqlitedb.GetOIDCLinkParams) (string, error) {
+	return p.q.GetOIDCLink(ctx, pgdb.GetOIDCLinkParams(arg))
+}
+
+func (p pgQueries) GetOIDCLinkOwner(ctx context.Context, arg sqlitedb.GetOIDCLinkOwnerParams) (string, error) {
+	return p.q.GetOIDCLinkOwner(ctx, pgdb.GetOIDCLinkOwnerParams(arg))
+}
+
 func (p pgQueries) GetPairID(ctx context.Context, arg sqlitedb.GetPairIDParams) (string, error) {
 	return p.q.GetPairID(ctx, pgdb.GetPairIDParams(arg))
 }
@@ -876,6 +888,10 @@ func (p pgQueries) LatestPageVersion(ctx context.Context, pageID string) (sqlite
 func (p pgQueries) LatestTaskActivity(ctx context.Context, arg sqlitedb.LatestTaskActivityParams) (sqlitedb.LatestTaskActivityRow, error) {
 	v, err := p.q.LatestTaskActivity(ctx, pgdb.LatestTaskActivityParams(arg))
 	return sqlitedb.LatestTaskActivityRow(v), err
+}
+
+func (p pgQueries) LinkOIDCSubject(ctx context.Context, arg sqlitedb.LinkOIDCSubjectParams) (int64, error) {
+	return p.q.LinkOIDCSubject(ctx, pgdb.LinkOIDCSubjectParams(arg))
 }
 
 func (p pgQueries) ListAccessibleProjects(ctx context.Context, arg sqlitedb.ListAccessibleProjectsParams) ([]string, error) {
@@ -1209,6 +1225,10 @@ func (p pgQueries) ListOAuthClients(ctx context.Context, now sql.NullTime) ([]sq
 		out[i] = sqlitedb.ListOAuthClientsRow(v[i])
 	}
 	return out, err
+}
+
+func (p pgQueries) ListOIDCLinked(ctx context.Context, arg sqlitedb.ListOIDCLinkedParams) ([]string, error) {
+	return p.q.ListOIDCLinked(ctx, pgdb.ListOIDCLinkedParams(arg))
 }
 
 func (p pgQueries) ListOIDCTries(ctx context.Context, arg sqlitedb.ListOIDCTriesParams) ([]string, error) {

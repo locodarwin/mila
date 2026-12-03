@@ -1,7 +1,9 @@
 <script lang="ts">
 	// Settings, Admin, Sign-in's two parts of the second step: who must use
 	// one after the email link, and everyone's, with Reset for a lost phone
-	// and Remind for someone who has none yet.
+	// and Remind for someone who has none yet. Unlink, beside them, is for
+	// someone whose sign-in with the organization is refused because their
+	// account is linked to another account there.
 	import { api, call, messageOf, type Schemas } from '../../api/client';
 	import { formatDate } from '../../dates';
 	import { session } from '../../session.svelte';
@@ -21,6 +23,7 @@
 	let people = $state<Person[]>([]);
 	let saving = $state(false);
 	let confirming = $state<string | null>(null);
+	let unlinking = $state<string | null>(null);
 	/** Reset takes the person's passkeys too: for a lost device that held one. */
 	let removePasskeys = $state(false);
 	const uid = $props.id();
@@ -120,6 +123,27 @@
 		}
 	}
 
+	async function unlink(p: Person) {
+		if (sample) return;
+		if (unlinking !== p.id) {
+			unlinking = p.id;
+			return;
+		}
+		unlinking = null;
+		try {
+			await call(
+				api.POST('/admin/users/{userId}/organization/unlink', {
+					params: { path: { userId: p.id } }
+				})
+			);
+			toasts.show(`Unlinked ${p.name} from their account at the organization`);
+			await load();
+		} catch (err) {
+			// It needs a recent sign-in, which this offers.
+			showFailure(err);
+		}
+	}
+
 	async function remind(p: Person) {
 		if (sample) return;
 		try {
@@ -183,7 +207,7 @@
 							? `${p.recoveryLeft} recovery ${p.recoveryLeft === 1 ? 'code' : 'codes'} left`
 							: 'No recovery codes'}{p.dueAt && !p.kinds.length
 							? ` · until ${formatDate(new Date(p.dueAt))}`
-							: ''}
+							: ''}{p.organizationLinked ? ' · linked to their account at the organization' : ''}
 					</span>
 				</span>
 				{#if remindable(p)}
@@ -192,6 +216,15 @@
 						title="Email {p.name} to set one up"
 						aria-label="Remind: {p.name}"
 						onclick={() => remind(p)}>Remind</Button
+					>
+				{/if}
+				{#if p.organizationLinked}
+					<Button
+						size="sm"
+						variant="danger"
+						title="Unlink {p.name}'s account from their account at the organization, so that the next sign-in with it links it again"
+						aria-label="{unlinking === p.id ? 'Confirm unlink' : 'Unlink'}: {p.name}"
+						onclick={() => unlink(p)}>{unlinking === p.id ? 'Confirm unlink' : 'Unlink'}</Button
 					>
 				{/if}
 				{#if resettable(p) && confirming === p.id && p.kinds.includes('passkey')}
@@ -220,6 +253,16 @@
 		It's written to both of your security logs. Someone locked out of every admin account can run
 		<code>mila user reset-second-step</code> at the server.
 	</p>
+	{#if people.some((p) => p.organization || p.organizationLinked)}
+		<p class="hint">
+			Someone's first sign-in with the organization links their account to their account there, and
+			only that one signs in to it from then on. Unlink is for someone refused because of it: their
+			account there was made anew, or their address has passed to someone who should have this
+			account. Their next sign-in with the organization links it again, so make sure the right
+			person signs in first. It needs a sign-in from the last 10 minutes and is written to both of
+			your security logs; at the server, <code>mila user unlink-organization</code> does the same.
+		</p>
+	{/if}
 </section>
 
 <style>

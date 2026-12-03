@@ -82,6 +82,18 @@
 				required: true,
 				dueAt: inDays(-2),
 				pastDue: true
+			},
+			{
+				id: 'p5',
+				name: 'Eve',
+				email: 'eve@acme.example',
+				isInstanceAdmin: false,
+				kinds: [],
+				recoveryLeft: 0,
+				required: false,
+				pastDue: false,
+				organization: true,
+				organizationLinked: true
 			}
 		]
 	};
@@ -94,7 +106,10 @@
 		['authenticator_added', '', 'Phone', 400],
 		['second_step_reset', 'admin', 'Dana', 410],
 		['reset_second_step_of', 'admin', 'Ben (ben@example.com)', 420],
-		['second_step_rule', 'admin', 'everyone, 14 days', 430]
+		['second_step_rule', 'admin', 'everyone, 14 days', 430],
+		['org_sign_in_refused', 'organization', 'Sign in with Acme', 440],
+		['org_unlinked', 'admin', 'Dana', 450],
+		['org_linked', 'organization', 'Sign in with Acme', 460]
 	].map(([kind, method, detail, h], i) => ({
 		id: `ss${i}`,
 		kind: kind as Schemas['SecurityEventKind'],

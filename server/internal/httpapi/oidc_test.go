@@ -157,6 +157,60 @@ func TestOrgSignInOverHTTP(t *testing.T) {
 	})
 }
 
+// A sign-in by another account at the provider than the one an account is
+// linked to is refused, signing nobody in, until an admin unlinks it.
+func TestOrgSignInLinkOverHTTP(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		s, owner, p := orgWorld(t, d, false)
+		_, me := owner.do("GET", "/me", nil)
+		linked := func() bool {
+			t.Helper()
+			_, got := owner.do("GET", "/admin/second-step", nil)
+			for _, person := range got["people"].([]any) {
+				if pm := person.(map[string]any); pm["id"] == me["id"] {
+					return pm["organizationLinked"] == true
+				}
+			}
+			t.Fatal("not listed")
+			return false
+		}
+		if linked() {
+			t.Fatal("the try linked the admin")
+		}
+		p.Set(func(p *oidctest.Provider) { p.Email = "shawn@example.com" })
+		if resp, out := orgOver(t, s.browser(t), "/auth/oidc/begin", map[string]string{}); resp.StatusCode != 200 {
+			t.Fatalf("first sign-in = %d %v", resp.StatusCode, out)
+		}
+		if !linked() {
+			t.Fatal("not linked after signing in")
+		}
+
+		p.Set(func(p *oidctest.Provider) { p.Subject = "someone-else" })
+		visitor := s.browser(t)
+		resp, out := orgOver(t, visitor, "/auth/oidc/begin", map[string]string{})
+		if resp.StatusCode != 403 || out["error"] != "organization_account" ||
+			out["message"] != "The Mila account for shawn@example.com signs in with another account at your organization, not this one, so Mila can't sign you in to it. Ask an admin of this Mila." {
+			t.Fatalf("another subject = %d %v", resp.StatusCode, out)
+		}
+		if resp, _ := visitor.do("GET", "/me", nil); resp.StatusCode != 401 {
+			t.Fatalf("signed in anyway: %d", resp.StatusCode)
+		}
+
+		if resp, out := owner.do("POST", "/admin/users/"+me["id"].(string)+"/organization/unlink", nil); resp.StatusCode != 204 {
+			t.Fatalf("unlink = %d %v", resp.StatusCode, out)
+		}
+		if linked() {
+			t.Fatal("still linked")
+		}
+		if resp, out := orgOver(t, visitor, "/auth/oidc/begin", map[string]string{}); resp.StatusCode != 200 {
+			t.Fatalf("after unlinking = %d %v", resp.StatusCode, out)
+		}
+		if !linked() {
+			t.Fatal("not linked again")
+		}
+	})
+}
+
 // Trying, saving, the second step rule and a reset need a recent sign-in,
 // as making someone an admin does; turning the organization's sign-in off
 // doesn't, since it only gives the email link back.
@@ -181,6 +235,7 @@ func TestSignInAdminNeedsRecentSignIn(t *testing.T) {
 			{"PUT", "/admin/sign-in/organization", settings},
 			{"PUT", "/admin/second-step", map[string]any{"who": "everyone", "days": 14}},
 			{"POST", "/admin/users/" + me["id"].(string) + "/second-step/reset", nil},
+			{"POST", "/admin/users/" + me["id"].(string) + "/organization/unlink", nil},
 		} {
 			if resp, body := owner.do(c.method, c.path, c.body); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
 				t.Errorf("%s %s with an old sign-in = %d %v", c.method, c.path, resp.StatusCode, body)

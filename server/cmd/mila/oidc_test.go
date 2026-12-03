@@ -56,10 +56,34 @@ func TestOIDCCommand(t *testing.T) {
 		if err := acc.RequestMagicLink(ctx, "shawn@acme.test"); accounts.KindOf(err) != accounts.Forbidden {
 			t.Errorf("email link while on = %v", err)
 		}
-		return nil
+		// Signing in with it links the account to the provider's subject.
+		address, browser, err = acc.BeginOrgSignIn(ctx, "/")
+		if err != nil {
+			return err
+		}
+		if res, err = client.Get(address); err != nil {
+			return err
+		}
+		_ = res.Body.Close()
+		back, _ = url.Parse(res.Header.Get("Location"))
+		_, err = acc.FinishOrgSignIn(ctx, back.Query().Get("state"), back.Query().Get("code"), browser, "", accounts.Client{})
+		return err
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+
+	// mila user unlink-organization undoes the link, for an admin refused by it.
+	out.Reset()
+	if err := unlinkOrganization(append([]string{"Shawn@acme.test"}, flags...), &out); err != nil || !strings.Contains(out.String(), "Unlinked Shawn (shawn@acme.test)") {
+		t.Fatalf("unlink = %v, %q", err, out.String())
+	}
+	out.Reset()
+	if err := unlinkOrganization(append([]string{"shawn@acme.test"}, flags...), &out); err != nil || !strings.Contains(out.String(), "wasn't linked") {
+		t.Fatalf("unlink again = %v, %q", err, out.String())
+	}
+	if err := unlinkOrganization(nil, &out); err == nil || !strings.Contains(err.Error(), "usage") {
+		t.Fatalf("no address = %v", err)
 	}
 
 	out.Reset()

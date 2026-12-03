@@ -2124,7 +2124,10 @@ const (
 	SecurityEventKindEmailChanged         SecurityEventKind = "email_changed"
 	SecurityEventKindEmailSenderAdded     SecurityEventKind = "email_sender_added"
 	SecurityEventKindInviteAccepted       SecurityEventKind = "invite_accepted"
+	SecurityEventKindOrgLinked            SecurityEventKind = "org_linked"
 	SecurityEventKindOrgSignInChanged     SecurityEventKind = "org_sign_in_changed"
+	SecurityEventKindOrgSignInRefused     SecurityEventKind = "org_sign_in_refused"
+	SecurityEventKindOrgUnlinked          SecurityEventKind = "org_unlinked"
 	SecurityEventKindPasskeyAdded         SecurityEventKind = "passkey_added"
 	SecurityEventKindPasskeyRemoved       SecurityEventKind = "passkey_removed"
 	SecurityEventKindRecoveryCodeUsed     SecurityEventKind = "recovery_code_used"
@@ -2138,6 +2141,7 @@ const (
 	SecurityEventKindSignIn               SecurityEventKind = "sign_in"
 	SecurityEventKindTokenMade            SecurityEventKind = "token_made"
 	SecurityEventKindTokenRevoked         SecurityEventKind = "token_revoked"
+	SecurityEventKindUnlinkedOrgOf        SecurityEventKind = "unlinked_org_of"
 	SecurityEventKindWebhookChanged       SecurityEventKind = "webhook_changed"
 )
 
@@ -2168,7 +2172,13 @@ func (e SecurityEventKind) Valid() bool {
 		return true
 	case SecurityEventKindInviteAccepted:
 		return true
+	case SecurityEventKindOrgLinked:
+		return true
 	case SecurityEventKindOrgSignInChanged:
+		return true
+	case SecurityEventKindOrgSignInRefused:
+		return true
+	case SecurityEventKindOrgUnlinked:
 		return true
 	case SecurityEventKindPasskeyAdded:
 		return true
@@ -2195,6 +2205,8 @@ func (e SecurityEventKind) Valid() bool {
 	case SecurityEventKindTokenMade:
 		return true
 	case SecurityEventKindTokenRevoked:
+		return true
+	case SecurityEventKindUnlinkedOrgOf:
 		return true
 	case SecurityEventKindWebhookChanged:
 		return true
@@ -3241,9 +3253,12 @@ type AdminSecondStepPerson struct {
 
 	// Organization Their address is at the organization sign-in's domains while it is on: they sign in with it, which counts as a second step, so the rule asks nothing of them.
 	Organization *bool `json:"organization,omitempty"`
-	PastDue      bool  `json:"pastDue"`
-	RecoveryLeft int   `json:"recoveryLeft"`
-	Required     bool  `json:"required"`
+
+	// OrganizationLinked Their account is linked to an account at the organization's provider, under the connection saved: only that account signs in to it with the organization.
+	OrganizationLinked *bool `json:"organizationLinked,omitempty"`
+	PastDue            bool  `json:"pastDue"`
+	RecoveryLeft       int   `json:"recoveryLeft"`
+	Required           bool  `json:"required"`
 }
 
 // AdminStatus defines model for AdminStatus.
@@ -5944,7 +5959,7 @@ type SecondStepStatus struct {
 type SecurityEvent struct {
 	CreatedAt time.Time `json:"createdAt"`
 
-	// Detail The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off).
+	// Detail The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address.
 	Detail string `json:"detail"`
 	Id     string `json:"id"`
 
@@ -5952,7 +5967,7 @@ type SecurityEvent struct {
 	Ip   string            `json:"ip"`
 	Kind SecurityEventKind `json:"kind"`
 
-	// Method For sign_in, how: passkey, magic_link, setup, invite, desktop, second_step (an email link, then a second step), totp (an address and an authenticator app's code, the app named in detail) or organization (the organization's provider). For org_sign_in_changed, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. Otherwise empty.
+	// Method For sign_in, how: passkey, magic_link, setup, invite, desktop, second_step (an email link, then a second step), totp (an address and an authenticator app's code, the app named in detail) or organization (the organization's provider). For org_sign_in_changed, admin. For org_linked and org_sign_in_refused, organization. For org_unlinked, admin or command. For unlinked_org_of, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. Otherwise empty.
 	Method string `json:"method"`
 
 	// NewDevice A sign-in from a browser this account had not signed in from before.
@@ -10060,6 +10075,9 @@ type ServerInterface interface {
 	// (DELETE /admin/users/{userId}/avatar)
 	AdminRemoveAvatar(w http.ResponseWriter, r *http.Request, userId UserId)
 
+	// (POST /admin/users/{userId}/organization/unlink)
+	UnlinkOrgAccount(w http.ResponseWriter, r *http.Request, userId UserId)
+
 	// (POST /admin/users/{userId}/second-step/remind)
 	RemindSecondStep(w http.ResponseWriter, r *http.Request, userId UserId)
 
@@ -11216,6 +11234,32 @@ func (siw *ServerInterfaceWrapper) AdminRemoveAvatar(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminRemoveAvatar(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnlinkOrgAccount operation middleware
+func (siw *ServerInterfaceWrapper) UnlinkOrgAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnlinkOrgAccount(w, r, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -25332,6 +25376,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/second-step", wrapper.GetAdminSecondStep)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/second-step", wrapper.SetSecondStepRule)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/users/{userId}/second-step/reset", wrapper.ResetSecondStep)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/users/{userId}/organization/unlink", wrapper.UnlinkOrgAccount)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/users/{userId}/second-step/remind", wrapper.RemindSecondStep)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/users/{userId}/avatar", wrapper.AdminRemoveAvatar)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/invites", wrapper.ListAdminInvites)

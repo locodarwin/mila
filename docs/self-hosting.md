@@ -278,7 +278,7 @@ That takes away their authenticator apps, security keys and recovery codes. Unti
 
 Mila can let people sign in with your organization's OpenID Connect provider: Okta, Microsoft Entra ID, Google Workspace, Authentik or any other. An admin sets it up in Settings, Admin, Sign-in, with nothing to add to `.env`. A sign-in this way never asks for Mila's second step: the provider's own sign-in policy stands for it.
 
-Who can sign in: existing people at these domains. The organization's domains (at least one, an Admin setting beside the issuer) say who it is for. Someone on this Mila with an address there signs in with the button, matched by the verified email address the provider gives; someone there who isn't on this Mila yet is told to ask for an invitation; any other address is refused and told to use the email link. While it is on, for addresses at its domains:
+Who can sign in: existing people at these domains. The organization's domains (at least one, an Admin setting beside the issuer) say who it is for. Someone on this Mila with an address there signs in with the button, found by the verified email address the provider gives and held to the account at the provider it is linked to (below); someone there who isn't on this Mila yet is told to ask for an invitation; any other address is refused and told to use the email link. While it is on, for addresses at its domains:
 
 - the email link, passkeys and authenticator app codes are refused, with a message pointing to the button;
 - an invitation makes the account and then sends the person to the button;
@@ -288,7 +288,17 @@ Who can sign in: existing people at these domains. The organization's domains (a
 - an email link asked for before it was turned on, or a second step begun before, no longer signs them in;
 - their API tokens keep working, since agents use them: when someone leaves, remove their tokens in Mila, or remove them from Mila.
 
-Everyone else (guests, people with an address elsewhere) keeps the email link, passkeys and authenticator app codes. Trying and saving the settings, the second step rule, and resetting someone's second step need a sign-in from the last 10 minutes; turning it off doesn't. Every admin is emailed when it is turned on or off, when its issuer, client ID or domains change, and when the second step rule changes.
+Everyone else (guests, people with an address elsewhere) keeps the email link, passkeys and authenticator app codes. Trying and saving the settings, the second step rule, resetting someone's second step and unlinking someone (below) need a sign-in from the last 10 minutes; turning it off doesn't. Every admin is emailed when it is turned on or off, when its issuer, client ID or domains change, and when the second step rule changes.
+
+The address only finds the account. An account's first sign-in with the button links it to the account at the provider that signed in (the ID token's `sub`, the provider's own name for the person, under that issuer and client ID), and from then on only that account signs in to it, whatever address the provider gives. So someone who can change their own address at the provider (some providers allow it, and some claim mappings still call the new address verified), or who is given a leaver's address, doesn't get the account; nor does one account at the provider sign in to two here. A refused sign-in is told to ask an admin, without anything about the account it is linked to, and goes in the account's security log and the server's log, which says why. Nothing else ties an account to the provider, so the first sign-in is trusted as it comes: accounts from before this are linked at their next sign-in with the button, and a new account at its first. A try links nothing.
+
+To let another account at the provider in (the person's account there was made anew, or their address has passed to someone who should have this account), an admin chooses Unlink beside them under People's second steps in Settings, Admin, Sign-in. Their next sign-in with the button links it again, so make sure the right person signs in first. It goes in both people's security logs. It leaves the account's sessions as they are: for an address passed on to someone new, Sign out everywhere on Settings, Admin ends the ones the person before had. An admin refused this way themselves can be unlinked at the server, with the server running:
+
+```sh
+docker compose exec mila mila user unlink-organization <email>
+```
+
+Links belong to the issuer and client ID they were made under, since some providers (Microsoft Entra ID among them) give each app its own subjects. Saving a new issuer or client ID, which needs a recent sign-in and a try, starts afresh: each account is linked again at its next sign-in, so until then, as on the first day, whoever the provider signs in first with an address gets its account. The old links are kept, and hold again if that issuer and client ID come back. Deleting an account removes its links.
 
 Mila reaches the provider over HTTPS from the server, for its discovery document, its keys and to finish each sign-in; the provider never needs to reach Mila. Each sign-in is the authorization code flow with PKCE, a state and a nonce, and Mila checks the ID token's issuer, audience, expiry and signature against the provider's published keys.
 

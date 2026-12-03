@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -31,10 +32,14 @@ type Provider struct {
 
 	mu sync.Mutex
 	// Email, Name and Verified are who signs in at the provider; Verified
-	// nil leaves email_verified out. Extra claims go into the ID token too.
+	// nil leaves email_verified out. Subject is the provider's own name for
+	// them, the ID token's sub; "" makes one from the address, lowercased, so
+	// one person keeps one subject however their address is written. Extra
+	// claims go into the ID token too.
 	Email    string
 	Name     string
 	Verified any
+	Subject  string
 	Extra    map[string]any
 	// Misbehaviors: an ID token from another issuer, for another audience,
 	// already expired, signed with a key not published, or with another
@@ -143,7 +148,11 @@ func (p *Provider) authorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.mu.Lock()
-	claims := map[string]any{"email": p.Email, "name": p.Name}
+	sub := p.Subject
+	if sub == "" {
+		sub = "sub-" + strings.ToLower(p.Email)
+	}
+	claims := map[string]any{"email": p.Email, "name": p.Name, "sub": sub}
 	if p.Verified != nil {
 		claims["email_verified"] = p.Verified
 	}
@@ -202,7 +211,7 @@ func (p *Provider) IDToken(nonce string, claims map[string]any) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := time.Now()
-	c := map[string]any{"iss": p.Issuer, "sub": "sub-" + p.Email, "aud": p.ClientID, "iat": now.Unix(), "exp": now.Add(time.Hour).Unix(), "nonce": nonce}
+	c := map[string]any{"iss": p.Issuer, "sub": "sub-" + strings.ToLower(p.Email), "aud": p.ClientID, "iat": now.Unix(), "exp": now.Add(time.Hour).Unix(), "nonce": nonce}
 	for k, v := range claims {
 		c[k] = v
 	}

@@ -188,6 +188,11 @@ func (s *Service) DeleteAccount(ctx context.Context, userID, typedEmail string) 
 		if err := q.DeleteUserOIDCSignIns(ctx, sql.NullString{String: userID, Valid: true}); err != nil {
 			return err
 		}
+		// Its links to the provider, so that the account there can be linked
+		// to another here.
+		if _, err := q.DeleteUserOIDCLinks(ctx, userID); err != nil {
+			return err
+		}
 		if err := q.DeleteUserChallenges(ctx, sql.NullString{String: userID, Valid: true}); err != nil {
 			return err
 		}

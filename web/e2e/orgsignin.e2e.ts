@@ -164,6 +164,55 @@ test('someone at the organization joins, and signs in with its button', async ({
 	await page.context().close();
 });
 
+test('another account at the provider with the address is refused until an admin unlinks', async ({
+	browser
+}) => {
+	// Uma's first sign-in links her account to her account at the provider.
+	const email = `uma@${DOMAIN}`;
+	const page = await joinAtOrganization(browser, 'Uma', email);
+	provider.as({ email });
+	await page.getByRole('button', { name: BUTTON }).click();
+	await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
+	await page.context().close();
+
+	// Another account there, given her address, is turned away.
+	provider.as({ email, sub: 'uma-made-anew' });
+	const refused = await signInPage(browser);
+	await refused.getByRole('button', { name: BUTTON }).click();
+	await expect(refused.getByRole('heading', { name: "Signing in didn't work" })).toBeVisible();
+	await expect(said(refused)).toContainText(
+		`The Mila account for ${email} signs in with another account at your organization`
+	);
+	await axe(refused);
+
+	// An admin, signed in lately, unlinks her account.
+	const admin = await serverSignIn(await browser.newContext(SIGNED_OUT), 'owner@example.com');
+	await admin.goto('/settings/admin/sign-in');
+	const row = admin
+		.getByRole('list', { name: "People's second steps" })
+		.getByRole('listitem')
+		.filter({ hasText: email });
+	await expect(row).toContainText('linked to their account at the organization');
+	await row.getByRole('button', { name: 'Unlink: Uma' }).click();
+	await row.getByRole('button', { name: 'Confirm unlink: Uma' }).click();
+	await expect(
+		admin.getByText('Unlinked Uma from their account at the organization')
+	).toBeVisible();
+	await expect(row.getByRole('button', { name: 'Unlink: Uma' })).toHaveCount(0);
+	await admin.context().close();
+
+	// The next sign-in links it again, to the account that signed in.
+	await refused.getByRole('link', { name: 'Back to sign in' }).click();
+	await refused.getByRole('button', { name: BUTTON }).click();
+	await expect(refused.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
+	await refused.goto('/settings/security');
+	const log = refused.getByRole('list', { name: 'Recent activity' });
+	await expect(log.getByText('Unlinked from your account at your organization by')).toBeVisible();
+	await expect(log.getByText('A sign-in with your organization was refused')).toBeVisible();
+	await expect(log.getByText('Linked to your account at your organization')).toHaveCount(2);
+	await refused.context().close();
+});
+
 test('the email link at the organization says to use its button; others keep it', async ({
 	browser
 }) => {

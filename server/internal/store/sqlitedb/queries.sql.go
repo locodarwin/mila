@@ -1686,6 +1686,18 @@ func (q *Queries) DeleteUserOAuthCodes(ctx context.Context, userID string) error
 	return err
 }
 
+const deleteUserOIDCLinks = `-- name: DeleteUserOIDCLinks :execrows
+DELETE FROM oidc_links WHERE user_id = ?1
+`
+
+func (q *Queries) DeleteUserOIDCLinks(ctx context.Context, userID string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteUserOIDCLinks, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteUserOIDCSignIns = `-- name: DeleteUserOIDCSignIns :exec
 DELETE FROM oidc_signins WHERE user_id = ?1
 `
@@ -2520,6 +2532,43 @@ func (q *Queries) GetOAuthCode(ctx context.Context, codeHash string) (OauthCode,
 		&i.TokenID,
 	)
 	return i, err
+}
+
+const getOIDCLink = `-- name: GetOIDCLink :one
+SELECT subject FROM oidc_links
+WHERE user_id = ?1 AND issuer = ?2 AND client_id = ?3
+`
+
+type GetOIDCLinkParams struct {
+	UserID   string
+	Issuer   string
+	ClientID string
+}
+
+func (q *Queries) GetOIDCLink(ctx context.Context, arg GetOIDCLinkParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, getOIDCLink, arg.UserID, arg.Issuer, arg.ClientID)
+	var subject string
+	err := row.Scan(&subject)
+	return subject, err
+}
+
+const getOIDCLinkOwner = `-- name: GetOIDCLinkOwner :one
+SELECT user_id FROM oidc_links
+WHERE issuer = ?1 AND client_id = ?2 AND subject = ?3
+`
+
+type GetOIDCLinkOwnerParams struct {
+	Issuer   string
+	ClientID string
+	Subject  string
+}
+
+// The account a subject is linked to.
+func (q *Queries) GetOIDCLinkOwner(ctx context.Context, arg GetOIDCLinkOwnerParams) (string, error) {
+	row := q.db.QueryRowContext(ctx, getOIDCLinkOwner, arg.Issuer, arg.ClientID, arg.Subject)
+	var user_id string
+	err := row.Scan(&user_id)
+	return user_id, err
 }
 
 const getPairID = `-- name: GetPairID :one
@@ -3675,6 +3724,37 @@ func (q *Queries) LatestTaskActivity(ctx context.Context, arg LatestTaskActivity
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const linkOIDCSubject = `-- name: LinkOIDCSubject :execrows
+INSERT INTO oidc_links (user_id, issuer, client_id, subject, created_at)
+VALUES (?1, ?2, ?3, ?4, ?5)
+ON CONFLICT DO NOTHING
+`
+
+type LinkOIDCSubjectParams struct {
+	UserID   string
+	Issuer   string
+	ClientID string
+	Subject  string
+	Now      time.Time
+}
+
+// Links an account to a subject at the provider, unless the account is
+// linked under this connection already or the subject is linked to
+// another account: then it changes nothing and counts 0.
+func (q *Queries) LinkOIDCSubject(ctx context.Context, arg LinkOIDCSubjectParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, linkOIDCSubject,
+		arg.UserID,
+		arg.Issuer,
+		arg.ClientID,
+		arg.Subject,
+		arg.Now,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const listAccessibleProjects = `-- name: ListAccessibleProjects :many
@@ -5541,6 +5621,39 @@ func (q *Queries) ListOAuthClients(ctx context.Context, now sql.NullTime) ([]Lis
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOIDCLinked = `-- name: ListOIDCLinked :many
+SELECT user_id FROM oidc_links WHERE issuer = ?1 AND client_id = ?2
+`
+
+type ListOIDCLinkedParams struct {
+	Issuer   string
+	ClientID string
+}
+
+// The accounts linked under a connection.
+func (q *Queries) ListOIDCLinked(ctx context.Context, arg ListOIDCLinkedParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listOIDCLinked, arg.Issuer, arg.ClientID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var user_id string
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

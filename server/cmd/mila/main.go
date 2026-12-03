@@ -59,6 +59,10 @@ Commands:
                             take away a user's second step and recovery codes, so an
                             email link alone signs them in until they set one up again
                             or add a passkey; --remove-passkeys takes their passkeys too
+  user unlink-organization <email>
+                            unlink a user's account from their account at the
+                            organization's provider, so the next sign-in with the
+                            organization at that address links it again
   oauth list                list the apps registered by OAuth
   oauth delete <app ID>...  delete apps, ending their tokens
   mailbox connect           sign Mila in to a Microsoft mailbox for email to task
@@ -113,7 +117,10 @@ func run(args []string) error {
 		if len(args) >= 2 && args[1] == "reset-second-step" {
 			return resetSecondStep(args[2:], os.Stdout)
 		}
-		return errors.New(`unknown user command; try "mila user login-link <email>", "mila user make-admin <email>" or "mila user reset-second-step <email>"`)
+		if len(args) >= 2 && args[1] == "unlink-organization" {
+			return unlinkOrganization(args[2:], os.Stdout)
+		}
+		return errors.New(`unknown user command; try "mila user login-link <email>", "mila user make-admin <email>", "mila user reset-second-step <email>" or "mila user unlink-organization <email>"`)
 	case "oauth":
 		return oauthRun(args[1:], os.Stdout)
 	case "mailbox":

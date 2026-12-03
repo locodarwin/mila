@@ -249,6 +249,9 @@ func (h *handlers) GetAdminSecondStep(w http.ResponseWriter, r *http.Request) {
 		if p.Organization {
 			out.People[i].Organization = &p.Organization
 		}
+		if p.OrgLinked {
+			out.People[i].OrganizationLinked = &p.OrgLinked
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

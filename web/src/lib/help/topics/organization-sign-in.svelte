@@ -10,7 +10,7 @@
 </p>
 <p>
 	It's for people already on this Mila with an address at your organization's domains. Your
-	organization tells Mila your email address, and Mila signs in whoever here has it. If nobody does,
+	organization tells Mila your email address, and Mila finds whoever here has it. If nobody does,
 	you're told to ask someone here to invite you; once you've joined, the button works for you. An
 	address anywhere else is told to sign in with the email link instead.
 </p>
@@ -36,6 +36,32 @@
 	While it's on, an address can't be changed into or out of your organization's domains here.
 	Everyone else keeps the email link and passkeys: guests, and people with an address somewhere
 	else.
+</p>
+
+<h2 id="linked" tabindex="-1">Your account there</h2>
+<p>
+	Your organization also tells Mila which of its accounts you are. The first time you sign in with
+	the button, your account here is linked to your account at your organization, and from then on
+	only that account signs in to it. Someone else there who changes their address to yours, or is
+	given it after you leave, can't sign in to your account.
+</p>
+<p>
+	If you're told that your Mila account signs in with another account at your organization, or that
+	your account there signs in to another account here, ask an admin of this Mila. That happens when
+	your account there was made anew, when your address belonged to someone else before you, or when
+	your address changed there and someone here already has the new one.
+</p>
+<p>
+	Admins see who is linked under People's second steps in Settings, Admin, Sign-in. Unlink, beside
+	someone there, removes the link, and their next sign-in with the button links it again: make sure
+	the right person signs in first, since until then whoever signs in with that address gets the
+	account. Unlinking needs a sign-in from the last 10 minutes, and is written to both of your
+	security logs. Whoever runs Mila's server can do the same with
+	<code>mila user unlink-organization</code>, for an admin whose own sign-in is refused.
+</p>
+<p>
+	Accounts from before Mila linked them are linked at their next sign-in with the button. A new
+	issuer or client ID starts afresh: each account is linked again at its next sign-in.
 </p>
 
 <h2 id="setting-up" tabindex="-1">Setting it up</h2>

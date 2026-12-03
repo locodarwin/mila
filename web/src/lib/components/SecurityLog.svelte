@@ -140,6 +140,16 @@
 				return e.detail
 					? `Turned on or changed signing in with your organization (${e.detail})`
 					: 'Turned off signing in with your organization';
+			case 'org_linked':
+				return 'Linked to your account at your organization, which alone signs in to it from now on';
+			case 'org_sign_in_refused':
+				return 'A sign-in with your organization was refused: it was another account there than the one linked';
+			case 'org_unlinked':
+				return e.method === 'command'
+					? 'Unlinked from your account at your organization, from the server'
+					: `Unlinked from your account at your organization by ${e.detail}, an admin`;
+			case 'unlinked_org_of':
+				return `Unlinked ${e.detail} from their account at the organization`;
 		}
 		return e.kind;
 	}
@@ -171,7 +181,11 @@
 		second_step_rule: ShieldCheck,
 		app_code_paused: ShieldCheck,
 		app_code_wrong_before: ShieldCheck,
-		org_sign_in_changed: ShieldCheck
+		org_sign_in_changed: ShieldCheck,
+		org_linked: ShieldCheck,
+		org_sign_in_refused: ShieldCheck,
+		org_unlinked: ShieldCheck,
+		unlinked_org_of: ShieldCheck
 	};
 
 	function when(at: string): string {

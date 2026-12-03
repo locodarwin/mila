@@ -296,7 +296,8 @@
 				Try signing in runs the whole sign-in in a new tab without saving, so a mistake can't lock
 				anyone out. Saving asks for a try that worked first{saved.on
 					? ", unless only the button's words changed"
-					: ''}.
+					: ''}. Each account is linked to its account at the provider by its first sign-in with it;
+				a new issuer or client ID links each one afresh at its next sign-in.
 			</p>
 			{#if tryAt}
 				<p>

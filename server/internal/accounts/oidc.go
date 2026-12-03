@@ -37,6 +37,15 @@ import (
 // someone off there ends their access here, while everyone else keeps the
 // email link.
 //
+// The address only finds the account. Which person may sign in to it is the
+// provider's subject (the ID token's sub), which the account's first sign-in
+// this way links it to (oidc_links), and from then on no other subject signs
+// in to it, whatever address the provider gives: a provider that lets people
+// change their own address, or an address passed on to someone new, would
+// otherwise hand over the account. The first sign-in is trusted as it comes,
+// since an account from before has nothing else to go on; an admin removes a
+// link to let another subject in (UnlinkOrgAccount).
+//
 // The settings are an instance setting, the client secret sealed with the
 // data directory's key. Each sign-in on its way is an oidc_signins row: the
 // authorization code flow with PKCE, a state and a nonce, tied to the browser
@@ -558,9 +567,11 @@ type orgRefusal struct {
 }
 
 // FinishOrgSignIn finishes a sign-in the provider sent back, with the state
-// and code it gave and the browser's cookie. A sign-in matches the person
-// by the verified address the provider gave and starts their session; a
-// try says what it found, for the admin signed in as viewer who began it.
+// and code it gave and the browser's cookie. A sign-in finds the account by
+// the verified address the provider gave, checks the provider's subject
+// against the account's link (linkOrg) and starts their session; a try says
+// what it found, for the admin signed in as viewer who began it, and links
+// nothing.
 func (s *Service) FinishOrgSignIn(ctx context.Context, state, code, browser, viewer string, c Client) (*OrgFinish, error) {
 	expired := fail(Forbidden, "This sign-in has expired or was already used. Start again from the sign-in page.")
 	if state == "" || code == "" || browser == "" {
@@ -610,7 +621,7 @@ func (s *Service) FinishOrgSignIn(ctx context.Context, state, code, browser, vie
 		}
 		conn = o.conn(secret)
 	}
-	email, name, refused, err := s.orgIdentity(ctx, conn, code, row, trying)
+	email, name, subject, refused, err := s.orgIdentity(ctx, conn, code, row, trying)
 	if err != nil {
 		return nil, err
 	}
@@ -646,6 +657,12 @@ func (s *Service) FinishOrgSignIn(ctx context.Context, state, code, browser, vie
 		return nil, &apperr.Error{Kind: Forbidden, Code: "not_invited",
 			Message: "Nobody on this Mila has the address " + email + ". Ask someone here to invite you, then sign in again."}
 	}
+	if refused, err := s.linkOrg(ctx, user, conn, subject, c); err != nil {
+		return nil, err
+	} else if refused != nil {
+		s.log.Warn("organization sign-in refused", "user", user.ID, "why", refused.admin)
+		return nil, &apperr.Error{Kind: Forbidden, Code: "organization_account", Message: refused.person}
+	}
 	in, err := s.startSessionWith(ctx, user, c, MethodOrganization, conn.Button)
 	if err != nil {
 		return nil, err
@@ -653,17 +670,139 @@ func (s *Service) FinishOrgSignIn(ctx context.Context, state, code, browser, vie
 	return &OrgFinish{SignedIn: in, Next: safeNextPath(row.Next)}, nil
 }
 
+// linkOrg checks the provider's subject against the account's link under
+// this connection, and links an account that has none yet. The first
+// organization sign-in to an account is trusted as it comes (trust on first
+// use): accounts from before links had nothing else to go on, and an
+// invitation names only an address. From then on another subject is
+// refused, and so is a subject linked to another account, whatever address
+// the provider gives with it. A new link, or a refusal, goes in the
+// account's security log.
+//
+// A connection (issuer and client ID) has links of its own, since some
+// providers, Microsoft Entra ID among them, give each app its own subjects.
+// So a new issuer or client ID starts afresh, every account's next sign-in
+// linking it again; that is accepted, since only an admin with a recent
+// sign-in and a try that worked can change them, and every admin is told.
+// The old connection's links stay, and hold again if it comes back.
+func (s *Service) linkOrg(ctx context.Context, user store.User, c orgConn, subject string, cl Client) (*orgRefusal, error) {
+	var refused *orgRefusal
+	err := s.st.InTx(ctx, func(q store.Queries) error {
+		now := store.Now()
+		made, err := q.LinkOIDCSubject(ctx, sqlitedb.LinkOIDCSubjectParams{
+			UserID: user.ID, Issuer: c.Issuer, ClientID: c.ClientID, Subject: subject, Now: now,
+		})
+		if err != nil {
+			return err
+		}
+		if made > 0 {
+			_, err := record(ctx, q, user.ID, EventOrgLinked, MethodOrganization, c.Button, cl, false, now)
+			return err
+		}
+		linked, err := q.GetOIDCLink(ctx, sqlitedb.GetOIDCLinkParams{UserID: user.ID, Issuer: c.Issuer, ClientID: c.ClientID})
+		switch {
+		case err == nil && linked == subject:
+			return nil
+		case err == nil:
+			// Nothing about the account it is linked to goes to the person.
+			refused = &orgRefusal{
+				person: "The Mila account for " + user.Email + " signs in with another account at your organization, not this one, so Mila can't sign you in to it. Ask an admin of this Mila.",
+				admin:  "The provider signed in the subject " + strconv.Quote(clip(subject, 100)) + " with the address " + user.Email + ", but that account here is linked to another subject there, so Mila refused it. If the account at the provider was made anew, or the address has passed to someone who should have this account, unlink it in Settings, Admin, Sign-in: the next sign-in links it again.",
+			}
+		case errors.Is(err, sql.ErrNoRows):
+			// Not linked, so the subject is linked to another account.
+			other := "another account"
+			if id, err := q.GetOIDCLinkOwner(ctx, sqlitedb.GetOIDCLinkOwnerParams{Issuer: c.Issuer, ClientID: c.ClientID, Subject: subject}); err == nil {
+				if u, err := q.GetUser(ctx, id); err == nil {
+					other = "the account for " + u.Email
+				}
+			}
+			refused = &orgRefusal{
+				person: "Your account at your organization signs in to another account on this Mila, so it can't sign in to the one for " + user.Email + ". Ask an admin of this Mila.",
+				admin:  "The provider gave the address " + user.Email + " for the subject " + strconv.Quote(clip(subject, 100)) + ", which is linked to " + other + " here, so Mila refused it: one account at the provider signs in to one account here. If it is the same person under a new address, unlink " + other + " in Settings, Admin, Sign-in, and the next sign-in links this one.",
+			}
+		default:
+			return err
+		}
+		_, err = record(ctx, q, user.ID, EventOrgRefused, MethodOrganization, c.Button, cl, false, now)
+		return err
+	})
+	return refused, err
+}
+
+// UnlinkOrgAccount removes an account's links to the organization's
+// provider, as an admin, so that the next organization sign-in with its
+// address links it again: for an account at the provider made anew, or an
+// address passed on to someone who should have this account. It reopens
+// the account to whoever signs in first with its address, so the handler
+// asks for a recent sign-in. It goes in both people's security logs, and
+// says whether there was a link.
+func (s *Service) UnlinkOrgAccount(ctx context.Context, adminID, targetID string, c Client) (bool, error) {
+	var n int64
+	err := s.st.InTx(ctx, func(q store.Queries) error {
+		actor, err := s.admin(ctx, q, adminID, authz.SetUpOrgSignIn)
+		if err != nil {
+			return err
+		}
+		target, err := liveUser(ctx, q, targetID)
+		if err != nil {
+			return err
+		}
+		if n, err = unlinkOrg(ctx, q, target, MethodAdmin, actor.Name, c); err != nil || n == 0 {
+			return err
+		}
+		_, err = record(ctx, q, adminID, EventUnlinkedOrgOf, MethodAdmin, target.Name+" ("+target.Email+")", c, false, store.Now())
+		return err
+	})
+	return n > 0, err
+}
+
+// UnlinkOrgAccountByEmail is UnlinkOrgAccount from the server's command
+// line (`mila user unlink-organization`), for an admin refused by their
+// own link, who can't reach the page. It says whether there was a link.
+func (s *Service) UnlinkOrgAccountByEmail(ctx context.Context, rawEmail string) (store.User, bool, error) {
+	email, err := normalizeEmail(rawEmail)
+	if err != nil {
+		return store.User{}, false, err
+	}
+	u, err := s.st.GetUserByEmail(ctx, email)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && u.DeletedAt.Valid {
+		return u, false, fail(NotFound, "No user has the email %s.", email)
+	}
+	if err != nil {
+		return u, false, err
+	}
+	var n int64
+	err = s.st.InTx(ctx, func(q store.Queries) error {
+		var err error
+		n, err = unlinkOrg(ctx, q, u, MethodCommand, "", Client{})
+		return err
+	})
+	return u, n > 0, err
+}
+
+// unlinkOrg removes the account's links, under every connection, noting
+// it in their security log when there were any.
+func unlinkOrg(ctx context.Context, q store.Queries, target store.User, method, by string, c Client) (int64, error) {
+	n, err := q.DeleteUserOIDCLinks(ctx, target.ID)
+	if err != nil || n == 0 {
+		return n, err
+	}
+	_, err = record(ctx, q, target.ID, EventOrgUnlinked, method, by, c, false, store.Now())
+	return n, err
+}
+
 // orgIdentity trades the code for tokens and checks the ID token: its
 // issuer, audience, expiry and signature (go-oidc, against the provider's
-// keys), its nonce, and a verified email address. It answers with the
-// address, lowercased, and the person's name there.
-func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row sqlitedb.UseOIDCSignInRow, trying bool) (string, string, *orgRefusal, error) {
+// keys), its nonce, its subject, and a verified email address. It answers
+// with the address, lowercased, the person's name there, and the subject.
+func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row sqlitedb.UseOIDCSignInRow, trying bool) (string, string, string, *orgRefusal, error) {
 	broken := func(admin string) *orgRefusal {
 		return &orgRefusal{person: "Your organization's sign-in didn't work with this Mila. Ask an admin of this Mila to look at its settings.", admin: admin}
 	}
 	p, err := s.orgProvider(ctx, c.Issuer, trying)
 	if err != nil {
-		return "", "", &orgRefusal{
+		return "", "", "", &orgRefusal{
 			person: "Mila couldn't reach your organization's sign-in just now. Try again in a minute, or ask an admin of this Mila.",
 			admin:  providerProblem(c.Issuer, err),
 		}, nil
@@ -682,15 +821,15 @@ func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row s
 				why = re.Response.Status
 			}
 		}
-		return "", "", broken("The provider refused to finish the sign-in (" + clip(why, 300) + "). Check the client ID and secret, and that the sign-in address is the provider's redirect address."), nil
+		return "", "", "", broken("The provider refused to finish the sign-in (" + clip(why, 300) + "). Check the client ID and secret, and that the sign-in address is the provider's redirect address."), nil
 	}
 	raw, _ := tok.Extra("id_token").(string)
 	if raw == "" {
-		return "", "", broken("The provider sent no ID token. Make the app there an OpenID Connect app, with the openid scope."), nil
+		return "", "", "", broken("The provider sent no ID token. Make the app there an OpenID Connect app, with the openid scope."), nil
 	}
 	idt, err := p.Verifier(&oidc.Config{ClientID: c.ClientID}).Verify(ctx, raw)
 	if err != nil {
-		return "", "", broken(tokenProblem(err)), nil
+		return "", "", "", broken(tokenProblem(err)), nil
 	}
 	var claims struct {
 		Email         string `json:"email"`
@@ -701,29 +840,34 @@ func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row s
 		AZP           string `json:"azp"`
 	}
 	if err := idt.Claims(&claims); err != nil {
-		return "", "", broken("The ID token's claims couldn't be read: " + err.Error()), nil
+		return "", "", "", broken("The ID token's claims couldn't be read: " + err.Error()), nil
 	}
 	if subtle.ConstantTimeCompare([]byte(idt.Nonce), []byte(row.Nonce)) != 1 {
-		return "", "", broken("The ID token isn't this sign-in's (its nonce is another)."), nil
+		return "", "", "", broken("The ID token isn't this sign-in's (its nonce is another)."), nil
 	}
 	if len(idt.Audience) > 1 && claims.AZP != c.ClientID {
-		return "", "", broken("The ID token was given to another app (its azp isn't this client ID)."), nil
+		return "", "", "", broken("The ID token was given to another app (its azp isn't this client ID)."), nil
+	}
+	// The subject is who the person is at the provider, which their account
+	// here is linked to; OpenID Connect keeps it to 255 ASCII characters.
+	if idt.Subject == "" || len(idt.Subject) > 255 || !isASCII(idt.Subject) || strings.ContainsFunc(idt.Subject, isControl) {
+		return "", "", "", broken("The ID token's subject (sub) is missing or isn't one OpenID Connect allows, at most 255 ASCII characters."), nil
 	}
 	if claims.Email == "" {
-		return "", "", &orgRefusal{
+		return "", "", "", &orgRefusal{
 			person: "Your organization's sign-in didn't give Mila your email address. Ask an admin of this Mila.",
 			admin:  "The provider gave no email address. Let the app have the email scope, and give the people who use it an address.",
 		}, nil
 	}
 	if !isASCII(claims.Email) {
-		return "", "", &orgRefusal{
+		return "", "", "", &orgRefusal{
 			person: "Your organization gave Mila an address with characters beyond plain letters and digits, which Mila doesn't sign in this way. Ask an admin of this Mila.",
 			admin:  "The provider gave " + clip(claims.Email, 100) + ", which has characters beyond ASCII. Mila signs in only ASCII addresses this way, so that two addresses can't be taken for one.",
 		}, nil
 	}
 	email, err := normalizeEmail(claims.Email)
 	if err != nil {
-		return "", "", broken("The provider gave " + clip(claims.Email, 100) + ", which isn't an email address."), nil
+		return "", "", "", broken("The provider gave " + clip(claims.Email, 100) + ", which isn't an email address."), nil
 	}
 	verified := isTrue(claims.EmailVerified) || c.Provider == "entra" && isTrue(claims.DomainOwner)
 	if !verified {
@@ -731,7 +875,7 @@ func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row s
 		if c.Provider == "entra" {
 			admin = "Microsoft Entra ID doesn't say it owns the domain of " + email + ". Add the optional claim xms_edov to the app's ID token in Entra ID (Token configuration), so Mila can tell the address is verified."
 		}
-		return "", "", &orgRefusal{
+		return "", "", "", &orgRefusal{
 			person: "Your organization hasn't verified the address " + email + ", so Mila can't sign you in with it. Ask your organization's admins to verify it.",
 			admin:  admin,
 		}, nil
@@ -739,12 +883,12 @@ func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row s
 	// Google signs in any Google account, not only the Workspace's: its hd
 	// claim says the account is one the Workspace manages.
 	if c.Provider == "google" && !slices.Contains(c.Domains, lowerASCII(claims.HostedDomain)) {
-		return "", "", &orgRefusal{
+		return "", "", "", &orgRefusal{
 			person: "That Google account isn't one of your organization's Google Workspace accounts. Sign in with your organization's account, or with the email link.",
 			admin:  "Google didn't say " + email + " is an account of a Workspace at " + domainWords(c.Domains) + " (its hd claim is " + strconv.Quote(clip(claims.HostedDomain, 100)) + "), so Mila won't sign it in.",
 		}, nil
 	}
-	return email, clip(strings.TrimSpace(claims.Name), 100), nil, nil
+	return email, clip(strings.TrimSpace(claims.Name), 100), idt.Subject, nil, nil
 }
 
 // isTrue takes a claim's true, which some providers send as a string.

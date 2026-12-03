@@ -261,7 +261,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Finishes a sign-in the organization's provider sent back, with the state and code it gave, in the browser that began it. The ID token is checked (issuer, audience, expiry, signature, nonce) and its verified email address matched to someone on this Mila, who is signed in. Only an address at the organization's domains signs in this way; any other is refused with 403 and the code outside_organization. The session lasts 7 days from then, however often it is used. For an admin's Try signing in, nobody is signed in: the answer says what the try found. Each state works once, for ten minutes. */
+		/** @description Finishes a sign-in the organization's provider sent back, with the state and code it gave, in the browser that began it. The ID token is checked (issuer, audience, expiry, signature, nonce) and its verified email address matched to someone on this Mila, who is signed in. Only an address at the organization's domains signs in this way; any other is refused with 403 and the code outside_organization. The account's first sign-in this way links it to the provider's subject (the ID token's sub); from then on a sign-in by another subject, or by a subject linked to another account, is refused with 403 and the code organization_account, until an admin unlinks the account. The session lasts 7 days from then, however often it is used. For an admin's Try signing in, nobody is signed in and nothing is linked: the answer says what the try found. Each state works once, for ten minutes. */
 		post: operations['finishOrgSignIn'];
 		delete?: never;
 		options?: never;
@@ -2482,6 +2482,31 @@ export interface paths {
 		 *     sign-in from the last ten minutes (403 sign_in_again).
 		 */
 		post: operations['resetSecondStep'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/users/{userId}/organization/unlink': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * @description Removes the link between the person's account and their account at the
+		 *     organization's provider, under every connection, so that the next sign-in
+		 *     with the organization at their address links it again: for an account at
+		 *     the provider made anew, or an address passed on to someone who should have
+		 *     this account. Until then whoever signs in first with the address gets the
+		 *     account. In both people's security logs. Needs a sign-in from the last ten
+		 *     minutes (403 sign_in_again).
+		 */
+		post: operations['unlinkOrgAccount'];
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -5000,6 +5025,8 @@ export interface components {
 			pastDue: boolean;
 			/** @description Their address is at the organization sign-in's domains while it is on: they sign in with it, which counts as a second step, so the rule asks nothing of them. */
 			organization?: boolean;
+			/** @description Their account is linked to an account at the organization's provider, under the connection saved: only that account signs in to it with the organization. */
+			organizationLinked?: boolean;
 		};
 		/**
 		 * @description me (tasks assigned to the caller and their My Day), project or view.
@@ -5397,15 +5424,19 @@ export interface components {
 			| 'second_step_rule'
 			| 'org_sign_in_changed'
 			| 'app_code_paused'
-			| 'app_code_wrong_before';
+			| 'app_code_wrong_before'
+			| 'org_linked'
+			| 'org_sign_in_refused'
+			| 'org_unlinked'
+			| 'unlinked_org_of';
 		SecurityEvent: {
 			id: string;
 			kind: components['schemas']['SecurityEventKind'];
-			/** @description For sign_in, how: passkey, magic_link, setup, invite, desktop, second_step (an email link, then a second step), totp (an address and an authenticator app's code, the app named in detail) or organization (the organization's provider). For org_sign_in_changed, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. Otherwise empty. */
+			/** @description For sign_in, how: passkey, magic_link, setup, invite, desktop, second_step (an email link, then a second step), totp (an address and an authenticator app's code, the app named in detail) or organization (the organization's provider). For org_sign_in_changed, admin. For org_linked and org_sign_in_refused, organization. For org_unlinked, admin or command. For unlinked_org_of, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. Otherwise empty. */
 			method: string;
 			/** @description A sign-in from a browser this account had not signed in from before. */
 			newDevice: boolean;
-			/** @description The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). */
+			/** @description The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address. */
 			detail: string;
 			/** @description The address the request came from. */
 			ip: string;
@@ -11785,6 +11816,27 @@ export interface operations {
 		};
 		responses: {
 			/** @description Reset. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	unlinkOrgAccount: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				userId: components['parameters']['UserId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Unlinked */
 			204: {
 				headers: {
 					[name: string]: unknown;

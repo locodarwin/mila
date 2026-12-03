@@ -64,6 +64,19 @@ const (
 	// or changed (detail: its button's words) or turned off (detail empty),
 	// in the log of the admin who did it.
 	EventOrgSignInChanged = "org_sign_in_changed"
+	// EventOrgLinked is the account linked to its account at the
+	// organization's provider, at its first sign-in with it; EventOrgRefused
+	// is a sign-in with it refused because the provider signed in another
+	// account there than the one linked. Both have method organization and
+	// the button's words as detail.
+	EventOrgLinked  = "org_linked"
+	EventOrgRefused = "org_sign_in_refused"
+	// EventOrgUnlinked is that link removed, by an admin (method admin,
+	// detail their name) or from the server (method command);
+	// EventUnlinkedOrgOf is the same in the admin's own log, detail the
+	// person's name and address.
+	EventOrgUnlinked   = "org_unlinked"
+	EventUnlinkedOrgOf = "unlinked_org_of"
 )
 
 // How someone signed in, and who changed something for them.

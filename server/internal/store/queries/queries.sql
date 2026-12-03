@@ -1640,6 +1640,30 @@ DELETE FROM oidc_signins WHERE created_at < sqlc.arg(before);
 -- name: DeleteUserOIDCSignIns :exec
 DELETE FROM oidc_signins WHERE user_id = sqlc.arg(user_id);
 
+-- name: LinkOIDCSubject :execrows
+-- Links an account to a subject at the provider, unless the account is
+-- linked under this connection already or the subject is linked to
+-- another account: then it changes nothing and counts 0.
+INSERT INTO oidc_links (user_id, issuer, client_id, subject, created_at)
+VALUES (sqlc.arg(user_id), sqlc.arg(issuer), sqlc.arg(client_id), sqlc.arg(subject), sqlc.arg(now))
+ON CONFLICT DO NOTHING;
+
+-- name: GetOIDCLink :one
+SELECT subject FROM oidc_links
+WHERE user_id = sqlc.arg(user_id) AND issuer = sqlc.arg(issuer) AND client_id = sqlc.arg(client_id);
+
+-- name: GetOIDCLinkOwner :one
+-- The account a subject is linked to.
+SELECT user_id FROM oidc_links
+WHERE issuer = sqlc.arg(issuer) AND client_id = sqlc.arg(client_id) AND subject = sqlc.arg(subject);
+
+-- name: ListOIDCLinked :many
+-- The accounts linked under a connection.
+SELECT user_id FROM oidc_links WHERE issuer = sqlc.arg(issuer) AND client_id = sqlc.arg(client_id);
+
+-- name: DeleteUserOIDCLinks :execrows
+DELETE FROM oidc_links WHERE user_id = sqlc.arg(user_id);
+
 -- name: ListLiveAutomations :many
 -- The rules a workspace's changes can start.
 SELECT id, project_id, name, made_by, rule, enabled_at FROM automations

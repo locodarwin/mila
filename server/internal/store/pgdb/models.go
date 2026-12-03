@@ -492,6 +492,14 @@ type OauthCode struct {
 	TokenID       sql.NullString
 }
 
+type OidcLink struct {
+	UserID    string
+	Issuer    string
+	ClientID  string
+	Subject   string
+	CreatedAt time.Time
+}
+
 type OidcSignin struct {
 	StateHash   string
 	BrowserHash string

@@ -170,3 +170,17 @@ func (h *handlers) TurnOffOrgSignIn(w http.ResponseWriter, r *http.Request) {
 	}
 	noContent(w)
 }
+
+// UnlinkOrgAccount needs a recent sign-in, as a second step's reset does:
+// it opens the account to whoever signs in first with its address.
+func (h *handlers) UnlinkOrgAccount(w http.ResponseWriter, r *http.Request, userID api.UserId) {
+	a := h.requireUser(w, r)
+	if a == nil || !h.requireRecentSignIn(w, r, a) {
+		return
+	}
+	if _, err := h.acc.UnlinkOrgAccount(r.Context(), a.User.ID, userID, clientOf(r)); err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	noContent(w)
+}

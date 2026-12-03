@@ -140,6 +140,10 @@ type SecondStepPerson struct {
 	// Organization says they sign in with the organization (their address
 	// is at its domains while it is on), so the rule asks nothing of them.
 	Organization bool
+	// OrgLinked says their account is linked to an account at the
+	// organization's provider, under the connection saved, which alone signs
+	// in to it with the organization (see linkOrg).
+	OrgLinked bool
 }
 
 // SecondStepPeople lists everyone's second step, by name.
@@ -181,11 +185,23 @@ func (s *Service) SecondStepPeople(ctx context.Context, adminID string) ([]Secon
 	for _, d := range dues {
 		since[d.UserID] = d.Since
 	}
+	linked := map[string]bool{}
+	if org, ok, err := s.loadOrg(ctx, s.st); err != nil {
+		return nil, err
+	} else if ok {
+		ids, err := s.st.ListOIDCLinked(ctx, sqlitedb.ListOIDCLinkedParams{Issuer: org.Issuer, ClientID: org.ClientID})
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range ids {
+			linked[id] = true
+		}
+	}
 	now := store.Now()
 	out := make([]SecondStepPerson, 0, len(users))
 	for _, u := range users {
 		p := SecondStepPerson{User: u, Kinds: kinds[u.ID], RecoveryLeft: codes[u.ID], Required: rule.appliesTo(u),
-			Organization: atDomain(u.Email, rule.orgDomains)}
+			Organization: atDomain(u.Email, rule.orgDomains), OrgLinked: linked[u.ID]}
 		h, err := s.heldBy(ctx, s.st, u.ID)
 		if err != nil {
 			return nil, err

@@ -108,7 +108,9 @@ If the admins themselves are locked out, someone at the server can run `mila use
 
 If your Mila's admins have set it up, the sign-in page has a button with your organization's name, such as Sign in with Okta, above the email link. It takes you to your organization's sign-in (Okta, Microsoft Entra ID, Google Workspace, Authentik or another) and back to Mila, signed in, to the page you were going to. Your organization's own sign-in, with whatever it asks of you, is all Mila asks for.
 
-It works for people already on this Mila with an address at your organization's domains: your organization gives Mila your email address, and Mila signs in whoever here has it. If nobody does, the page says to ask someone here to invite you. If your organization hasn't verified your address, it says that instead. An address anywhere else is told to use the email link.
+It works for people already on this Mila with an address at your organization's domains: your organization gives Mila your email address, and Mila finds whoever here has it. If nobody does, the page says to ask someone here to invite you. If your organization hasn't verified your address, it says that instead. An address anywhere else is told to use the email link.
+
+Your organization also tells Mila which of its accounts you are. Your first sign-in with the button links your account here to your account there, and from then on only that account signs in to it, so someone else there who changes their address to yours, or is given it after you leave, can't. If the page says your Mila account signs in with another account at your organization, or that your account there signs in to another account here, ask an admin of this Mila: it happens when your account there was made anew, or your address belonged to someone else before you. People's second steps, under Settings, Admin, Sign-in, shows who is linked, and Unlink beside someone removes the link, so their next sign-in with the button links it again; make sure the right person signs in first. Unlink takes a second click, needs a sign-in from the last 10 minutes, and goes in both of your security logs. Whoever runs the server can do the same with `mila user unlink-organization` and the address. A new issuer or client ID starts afresh, each account linked again at its next sign-in.
 
 An address at your organization's domain signs in with the button only: ask for an email link, use a passkey, or type an authenticator app's code, and the page says to use the button. An invitation to such an address makes your account and then points you to the button. A sign-in with the button lasts at most 7 days, and the desktop app signed in through it ends with it, so when your organization turns you off, your access to Mila ends within a week. Your address can't be changed into or out of the domains here while it is on. API tokens keep working; when someone leaves, an admin removes their tokens, or them, in Mila. Guests and people with an address elsewhere keep the email link, passkeys and their authenticator apps.
 
@@ -148,6 +150,7 @@ Some actions need a sign-in from the last 10 minutes:
 - making an email-to-task address, giving it a new one, or adding senders to it
 - signing in the [desktop app](desktop-app.md)
 - making someone an instance admin
+- unlinking someone from their account at your organization
 
 If your account has a passkey, that sign-in must have been with a passkey, your organization's button, or an email link and your second step. A sign-in with only your authenticator app's code never counts here, passkey or not: sign in again with the email link or a passkey.
 

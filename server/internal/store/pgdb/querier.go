@@ -174,6 +174,7 @@ type Querier interface {
 	DeleteUserMemberships(ctx context.Context, userID string) error
 	DeleteUserNotifications(ctx context.Context, userID string) error
 	DeleteUserOAuthCodes(ctx context.Context, userID string) error
+	DeleteUserOIDCLinks(ctx context.Context, userID string) (int64, error)
 	DeleteUserOIDCSignIns(ctx context.Context, userID sql.NullString) error
 	DeleteUserPasskeys(ctx context.Context, userID string) error
 	DeleteUserProjectAccess(ctx context.Context, userID string) error
@@ -235,6 +236,9 @@ type Querier interface {
 	GetNotification(ctx context.Context, id string) (Notification, error)
 	GetOAuthClient(ctx context.Context, id string) (OauthClient, error)
 	GetOAuthCode(ctx context.Context, codeHash string) (OauthCode, error)
+	GetOIDCLink(ctx context.Context, arg GetOIDCLinkParams) (string, error)
+	// The account a subject is linked to.
+	GetOIDCLinkOwner(ctx context.Context, arg GetOIDCLinkOwnerParams) (string, error)
 	// What a pair's row is called now, by what it was called before its ID was
 	// a hash of the pair (migration 38).
 	GetPairID(ctx context.Context, arg GetPairIDParams) (string, error)
@@ -304,6 +308,10 @@ type Querier interface {
 	// A task's newest history entry, so an edit to its notes in the same
 	// editing session updates it rather than adding another.
 	LatestTaskActivity(ctx context.Context, arg LatestTaskActivityParams) (LatestTaskActivityRow, error)
+	// Links an account to a subject at the provider, unless the account is
+	// linked under this connection already or the subject is linked to
+	// another account: then it changes nothing and counts 0.
+	LinkOIDCSubject(ctx context.Context, arg LinkOIDCSubjectParams) (int64, error)
 	ListAccessibleProjects(ctx context.Context, arg ListAccessibleProjectsParams) ([]string, error)
 	ListActiveSessions(ctx context.Context, arg ListActiveSessionsParams) ([]Session, error)
 	ListActivity(ctx context.Context, arg ListActivityParams) ([]ListActivityRow, error)
@@ -377,6 +385,8 @@ type Querier interface {
 	ListOAuthClientTokens(ctx context.Context, arg ListOAuthClientTokensParams) ([]ListOAuthClientTokensRow, error)
 	// Every app registered, oldest first, with how many of its tokens still work.
 	ListOAuthClients(ctx context.Context, now sql.NullTime) ([]ListOAuthClientsRow, error)
+	// The accounts linked under a connection.
+	ListOIDCLinked(ctx context.Context, arg ListOIDCLinkedParams) ([]string, error)
 	// The addresses an admin's tries of one connection signed in since then.
 	ListOIDCTries(ctx context.Context, arg ListOIDCTriesParams) ([]string, error)
 	// A page's versions, newest first, with their sizes in bytes (read from

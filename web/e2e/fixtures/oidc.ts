@@ -13,6 +13,12 @@ export interface Person {
 	name?: string;
 	/** email_verified; undefined leaves it out. */
 	verified?: boolean;
+	/**
+	 * The provider's own name for them, the ID token's sub; undefined makes
+	 * one from the address, lowercased, so one person keeps one however their
+	 * address is written.
+	 */
+	sub?: string;
 }
 
 /** What the next ID tokens get wrong. */
@@ -62,7 +68,7 @@ export async function standInProvider(): Promise<StandIn> {
 		const now = Math.floor(Date.now() / 1000);
 		const claims: Record<string, unknown> = {
 			iss: spoiled.issuer ?? issuer,
-			sub: `sub-${p.email}`,
+			sub: p.sub ?? `sub-${p.email.toLowerCase()}`,
 			aud: spoiled.audience ?? clientId,
 			iat: spoiled.expired ? now - 7200 : now,
 			exp: spoiled.expired ? now - 3600 : now + 3600,
