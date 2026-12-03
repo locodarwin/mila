@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { axe } from './axe';
 import { apiCall, newMember, OWNER, SIGNED_OUT } from './helpers';
 
@@ -140,6 +140,76 @@ test.describe('comments pinned to text', () => {
 		await seed(page);
 		await comment(page, 'Tuesdays and Fridays', 'Thursdays?');
 		await axe(page);
+	});
+
+	test("the panel's contents fill it however wide it is dragged", async ({ page }) => {
+		const { body } = await seed(page, 1900);
+		await body.click();
+		await page.keyboard.press('ControlOrMeta+End');
+		await page.keyboard.type('\n## Roasting days\nSee above.');
+		await comment(page, 'Tuesdays and Fridays', 'Thursdays over the holidays?');
+		const side = page.getByRole('group', { name: 'Beside the page' });
+		const edge = page.getByRole('separator', { name: 'Resize the page' });
+
+		// How far the body's edges are from the panel's, and what is in it from
+		// the body's inside edge, scroll bar and padding aside.
+		const gaps = (what: Locator) =>
+			what.evaluate((el) => {
+				// The panel inside its border.
+				const side = el.closest('.side')!;
+				const box = side.getBoundingClientRect();
+				const panel = {
+					left: box.left + side.clientLeft,
+					right: box.left + side.clientLeft + side.clientWidth,
+					width: side.clientWidth
+				};
+				const body = el.closest('.sidebody')!;
+				const b = body.getBoundingClientRect();
+				const inside =
+					b.left +
+					body.clientLeft +
+					body.clientWidth -
+					parseFloat(getComputedStyle(body).paddingRight);
+				const r = el.getBoundingClientRect();
+				return {
+					body: Math.round(Math.abs(panel.right - b.right) + Math.abs(panel.left - b.left)),
+					content: Math.round(Math.abs(inside - r.right)),
+					width: Math.round(panel.width)
+				};
+			});
+		const contents = side.getByRole('navigation', { name: 'Contents' });
+		const pages = side.getByRole('tree', { name: 'Pages' });
+		const thread = card(page, 'Tuesdays and Fridays');
+
+		let narrow = 0;
+		for (const widen of [false, true]) {
+			if (widen) {
+				// The page as narrow as it goes gives the panel the most room.
+				await edge.focus();
+				await page.keyboard.press('Home');
+			}
+			await side.getByRole('button', { name: /^Comments/ }).click();
+			await expect(thread).toBeVisible();
+			const c = await gaps(thread);
+			expect(c.body, 'the body meets the panel').toBe(0);
+			expect(c.content, 'the thread fills the body').toBeLessThanOrEqual(1);
+			if (widen) expect(c.width).toBeGreaterThan(narrow + 300);
+			narrow = c.width;
+			await side.getByRole('button', { name: 'Contents', exact: true }).click();
+			expect(await gaps(contents)).toMatchObject({ body: 0, content: 0 });
+			await side.getByRole('button', { name: 'Pages', exact: true }).click();
+			expect(await gaps(pages)).toMatchObject({ body: 0, content: 0 });
+		}
+		await axe(page);
+
+		// Over the page's edge, with no room beside it, the same.
+		await page.setViewportSize({ width: 1100, height: 900 });
+		await page.getByRole('button', { name: /^Comments on this page/ }).click();
+		const over = page.getByRole('group', { name: 'Comments' });
+		await expect(over).toBeVisible();
+		const o = await gaps(over.getByRole('article', { name: 'Comments on: Tuesdays and Fridays' }));
+		expect(o.body).toBe(0);
+		expect(o.content).toBeLessThanOrEqual(1);
 	});
 
 	test('the person in the thread is told, and the link opens it', async ({ browser, page }) => {

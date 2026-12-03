@@ -1268,9 +1268,9 @@
 	.hideside {
 		margin-left: auto;
 	}
+	/* Fills the panel at any width, its scroll bar at the panel's right edge. */
 	.sidebody {
 		flex: 1;
-		max-width: 360px;
 		min-height: 0;
 		padding: 0 var(--space-3) var(--space-3) var(--space-2);
 		overflow-y: auto;

@@ -283,7 +283,9 @@
 		font-size: var(--text-xs);
 		color: var(--text-secondary);
 	}
+	/* The card fills a wide panel; its words keep a length of line easy to read. */
 	.body {
+		max-width: 70ch;
 		font-size: var(--text-sm);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
