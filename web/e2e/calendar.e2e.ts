@@ -1,6 +1,10 @@
 import { expect, request, test, type Browser, type Page } from '@playwright/test';
+import { SERVER } from '../playwright.config';
 import { axe } from './axe';
 import { OWNER, SIGNED_OUT, newPerson } from './helpers';
+
+// The test server's own address, whatever port it runs on.
+const escaped = SERVER.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 test.use({ storageState: OWNER });
 
@@ -69,7 +73,7 @@ test('a project feed reaches a calendar app, and revoking it ends it', async ({ 
 
 	const shown = page.getByRole('group', { name: `Your link for ${project}` });
 	const field = shown.getByLabel('Calendar feed link');
-	await expect(field).toHaveValue(/^http:\/\/localhost:4173\/ical\/[A-Za-z0-9_-]{43}\.ics$/);
+	await expect(field).toHaveValue(new RegExp(`^${escaped}/ical/[A-Za-z0-9_-]{43}\\.ics$`));
 	const link = await field.inputValue();
 	await expect(shown.getByRole('link', { name: 'Open in a calendar app' })).toHaveAttribute(
 		'href',
@@ -90,7 +94,7 @@ test('a project feed reaches a calendar app, and revoking it ends it', async ({ 
 	expect(feed.body).toMatch(/^BEGIN:VCALENDAR\r\n/);
 	expect(feed.body).toContain(`X-WR-CALNAME:${project}\r\n`);
 	expect(feed.body).toContain('SUMMARY:Paint the porch\r\n');
-	expect(feed.body).toMatch(/URL:http:\/\/localhost:4173\/\?task=[0-9a-f-]+&ws=/);
+	expect(feed.body).toMatch(new RegExp(`URL:${escaped}/\\?task=[0-9a-f-]+&ws=`));
 	// Unchanged since the app last read it.
 	expect((await fetchFeed(link, feed.headers['etag'])).status).toBe(304);
 
