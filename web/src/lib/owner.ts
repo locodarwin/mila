@@ -1,5 +1,6 @@
 // Whose copy of the workspaces this device holds: the person the app last
-// started for (claimDevice in signout.ts). Small, for the sign-in pages.
+// started for (claimDevice in signout.ts), and whether that copy outlived
+// its session (forgetEnded there). Small, for the sign-in pages.
 export const OWNER_KEY = 'mila.owner';
 
 export function deviceOwner(): string | null {
@@ -32,6 +33,27 @@ export function tookAskedLink(): boolean {
 	} catch {
 		return false;
 	}
+}
+
+/**
+ * Whether an answer to GET /auth/state is the server's own word that this
+ * browser holds no session. Only that may end the copy here: a proxy's
+ * error page or a captive portal's sign-in has not the answer's shape, and
+ * offline there is no answer at all.
+ */
+export function saysNobody(state: unknown): boolean {
+	if (typeof state !== 'object' || state === null) return false;
+	const { setupRequired, passkeys, user } = state as Record<string, unknown>;
+	return typeof setupRequired === 'boolean' && typeof passkeys === 'boolean' && user == null;
+}
+
+/**
+ * Whether the copy here outlived its session: someone's copy is on this
+ * device, and the server said nobody is signed in (`saysNobody`). Where
+ * nobody signed in yet, or the copy went already, there is nothing to end.
+ */
+export function outlived(noSession: boolean, owner = deviceOwner()): boolean {
+	return noSession && owner !== null;
 }
 
 export function setOwner(user: string | null) {

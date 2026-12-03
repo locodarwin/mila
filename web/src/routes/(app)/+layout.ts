@@ -11,7 +11,7 @@ import { isPreset } from '#lib/theme/presetId.js';
 import { themes } from '#lib/theme/themes.svelte.js';
 import { forgetPush, refreshPush } from '#lib/push.js';
 import { session } from '#lib/session.svelte.js';
-import { OWNER_KEY, claimDevice, releaseHeld, sessionEnded } from '#lib/signout.js';
+import { OWNER_KEY, claimDevice, forgetEnded, releaseHeld, sessionEnded } from '#lib/signout.js';
 import { engine } from '#lib/sync/engine.svelte.js';
 import { updates } from '#lib/update.svelte.js';
 import type { LayoutLoad } from './$types';
@@ -40,6 +40,10 @@ export const load: LayoutLoad = async ({ url }) => {
 	// so the next person, or the same one again, starts it afresh here.
 	if (!started || !engine.running) {
 		await session.load();
+		// The session ended while the app was closed, from another device, by
+		// an admin or by age: its copy goes now, as it would have had the app
+		// been open. Only on the server's own word, never offline.
+		await forgetEnded();
 		if (session.setupRequired) redirect(307, '/setup');
 		if (!session.user) {
 			// Signed out while away, maybe from another device: push here

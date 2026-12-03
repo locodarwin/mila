@@ -2,6 +2,7 @@
 // app layout before anything renders.
 import { api, ApiError, call, type Role, type User, type Workspace } from './api/client';
 import { early, forgetEarly } from './api/early';
+import { saysNobody } from './owner';
 import { deviceClock, deviceDateOrder, deviceWeekStart } from './dates';
 import { pictures } from './pictures.svelte';
 import { preferences } from './preferences.svelte';
@@ -122,6 +123,11 @@ class Session {
 	organization = $state('');
 	/** The desktop app's mode: one person on this computer, no sign-in, nobody else. */
 	local = $state(false);
+	/**
+	 * The server itself answered, at the last load, that this browser holds
+	 * no session: never so offline, or for a page from something in between.
+	 */
+	noSession = $state(false);
 	user = $state<User | null>(null);
 	workspaces = $state<Workspace[]>([]);
 	#selected = $state<string | null>(readWorkspace());
@@ -132,8 +138,10 @@ class Session {
 	);
 
 	async load() {
+		this.noSession = false;
 		try {
 			const state = await call(early('/auth/state') ?? api.GET('/auth/state'));
+			this.noSession = saysNobody(state);
 			this.setupRequired = state.setupRequired;
 			this.passkeys = state.passkeys;
 			this.organization = state.organizationButton ?? '';
@@ -469,6 +477,7 @@ class Session {
 
 	signedIn(user: User) {
 		this.user = user;
+		this.noSession = false;
 		this.setupRequired = false;
 		this.loaded = true;
 		// Answers asked for before signing in say nobody is.

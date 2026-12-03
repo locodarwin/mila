@@ -4,13 +4,14 @@
 // gone.
 import { APP_CACHE } from './appCache';
 import { engine } from './sync/engine.svelte';
-import { wipeLocal } from './sync/db';
-import { dropHeld, hold, release } from './sync/held';
+import { local, wipeLocal, type Pending } from './sync/db';
+import { dropHeld, heldFor, hold, release } from './sync/held';
+import { unfinished } from './sync/journal';
 import { toasts } from './toasts.svelte';
 import { notifications } from './notifications.svelte';
 import { forgetPush } from './push';
 import { session, WORKSPACE_KEY } from './session.svelte';
-import { deviceOwner, setOwner } from './owner';
+import { deviceOwner, outlived, setOwner } from './owner';
 import { forgetRegistered } from './forgetting';
 
 export { OWNER_KEY } from './owner';
@@ -100,7 +101,60 @@ let endedNotice: number | undefined;
  */
 export async function sessionEnded() {
 	const user = session.user?.id;
-	const edits = user ? await engine.unsent() : [];
+	await oneTab(() => endedFor(user, () => engine.unsent()));
+}
+
+/**
+ * The app, or the sign-in page, opened to find the session over: ended
+ * from another device, by an admin or by age while the app was closed.
+ * Only once the server itself said so (`session.noSession`): offline, or
+ * with the server out of reach, the copy stays and the app opens from it.
+ * The copy goes as when the open app finds out (sessionEnded), unsent
+ * edits held for the same person. True if there was a copy to forget.
+ */
+export async function forgetEnded(): Promise<boolean> {
+	const user = deviceOwner();
+	if (!user || !outlived(session.noSession, user)) return false;
+	// The session is gone already; the server's answer still tells the
+	// browser to empty its HTTP cache (pictures, attachments).
+	await fetch('/api/v1/auth/sign-out', { method: 'POST' }).catch(() => {});
+	await oneTab(async () => {
+		// Another tab got there first, or someone else signed in since and
+		// claimed the device (claimDevice), which forgot the copy itself.
+		if (deviceOwner() !== user) return;
+		await endedFor(user, leftUnsent);
+	});
+	return true;
+}
+
+/**
+ * One tab at a time forgets an ended session's copy: one that went second
+ * would otherwise drop what the first held.
+ */
+function oneTab(run: () => Promise<void>): Promise<void> {
+	return navigator.locks ? navigator.locks.request('mila-ended', run) : run();
+}
+
+/**
+ * The edits the app left unsent when it last ran here, as the engine's
+ * start would find them: those in IndexedDB, then those the journal kept
+ * on their way in.
+ */
+async function leftUnsent(): Promise<Pending[]> {
+	let edits: Pending[] = [];
+	try {
+		edits = await local.outbox.orderBy('n').toArray();
+	} catch {
+		// Storage blocked: nothing was kept there.
+	}
+	for (const e of unfinished()) {
+		for (const op of e.ops) edits.push({ ws: e.ws, op, schema: e.schema });
+	}
+	return edits;
+}
+
+async function endedFor(user: string | undefined, unsent: () => Promise<Pending[]>) {
+	const edits = user ? [...heldFor(user), ...(await unsent())] : [];
 	// The person is likely back soon, to the workspace they were in.
 	let workspace: string | null = null;
 	try {

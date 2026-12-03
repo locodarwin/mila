@@ -40,7 +40,7 @@ Separately, someone running the Mila server can be an instance admin. That role 
 
 On Settings, Admin, the Admin switch beside an account makes that person an instance admin. Turning it on needs a sign-in from the last 10 minutes, with a passkey if you have one. See [Signing in again for sensitive changes](signing-in.md#signing-in-again-for-sensitive-changes).
 
-Sign out everywhere, beside an account, takes a second click to confirm. It ends that person's sessions on every device, their API tokens, calendar feeds and email-to-task addresses, and any change of address or sign-in link they had asked for, and it removes their passkeys. They are emailed, and sign in again with an email link. Use it when an account may be in someone else's hands.
+Sign out everywhere, beside an account, takes a second click to confirm. It ends that person's sessions on every device, their API tokens, calendar feeds and email-to-task addresses, and any change of address or sign-in link they had asked for, and it removes their passkeys. Each of their devices deletes its copy of their workspaces as soon as Mila there reaches the server. They are emailed, and sign in again with an email link. Use it when an account may be in someone else's hands.
 
 ## Inviting someone
 

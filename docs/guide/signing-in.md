@@ -164,11 +164,11 @@ Signing out deletes this device's copy of your workspaces and the files kept for
 
 Changes that have not been sent yet are deleted with it. Mila tries to send them first, and if it cannot, it says how many there are and offers Sign out anyway.
 
-If your session ends while Mila is open, from another device or because it ran out, the device's copy is deleted the same way. Your unsent changes alone stay on the device. Mila tells you how many, and sends them when you sign in again. If someone else signs in on that browser instead, they are deleted.
+If your session ends, from another device, by an admin signing you out everywhere, or because it ran out, the device's copy is deleted the same way: at once if Mila is open there, or else the next time Mila or its sign-in page opens there and reaches the server. Opened without a connection, Mila keeps working from the copy until then. Your unsent changes alone stay on the device. Mila tells you how many, and sends them when you sign in again. If someone else signs in on that browser instead, they are deleted.
 
 ## Seeing where you are signed in
 
-Settings, Security lists your signed-in devices, with when each was last active and from what address. Sign out beside a device ends its session at once.
+Settings, Security lists your signed-in devices, with when each was last active and from what address. Sign out beside a device ends its session at once, and that device deletes its copy as soon as Mila there hears of it.
 
 Recent activity on the same page lists sign-ins and changes to how you sign in, for the past year. A sign-in from a browser you have not used before is also emailed to you. If something there was not you, sign that device out.
 

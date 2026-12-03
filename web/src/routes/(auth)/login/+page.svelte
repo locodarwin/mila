@@ -9,7 +9,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import TextInput from '#lib/components/TextInput.svelte';
 	import { rememberNext, safeNext } from '#lib/next.js';
-	import { askedForLink } from '#lib/owner.js';
+	import { askedForLink, outlived } from '#lib/owner.js';
 	import { session } from '#lib/session.svelte.js';
 
 	const next = safeNext(page.url.searchParams.get('next'));
@@ -30,9 +30,21 @@
 	// The form is replaced once the link is sent; focus moves to what
 	// replaced it, which a screen reader then reads.
 	const focusNow = (el: HTMLElement) => el.focus();
+	// A copy left here by a session that ended while the app was closed (a
+	// bookmark to this page never passes the app's own check) goes before
+	// anyone signs in, or anything is kept for the sign-in.
+	let forgotten: Promise<unknown> = Promise.resolve();
 
 	$effect(() => {
-		session.load().then(() => {
+		const loaded = session.load();
+		forgotten = loaded
+			.then(async () => {
+				if (!outlived(session.noSession)) return;
+				const { forgetEnded } = await import('#lib/signout.js');
+				await forgetEnded();
+			})
+			.catch(() => {});
+		loaded.then(() => {
 			canPasskey = session.passkeys && browserSupportsWebAuthn();
 			organization = session.organization;
 			if (session.user && again) email ||= session.user.email;
@@ -45,6 +57,7 @@
 		error = '';
 		busy = true;
 		try {
+			await forgotten;
 			session.signedIn(await signInWithPasskey());
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- next is a checked same-site path
 			await goto(next, { replaceState: true });
@@ -61,6 +74,7 @@
 		error = '';
 		busy = true;
 		try {
+			await forgotten;
 			const { url } = await call(api.POST('/auth/oidc/begin', { body: { next } }));
 			location.assign(url);
 		} catch (err) {
@@ -83,6 +97,7 @@
 		error = '';
 		busy = true;
 		try {
+			await forgotten;
 			const user = await call(api.POST('/auth/app-code', { body: { email, code } }));
 			if (session.user && session.user.id !== user.id) {
 				// Someone else was signed in on this browser: start the app again.
@@ -104,6 +119,7 @@
 		error = '';
 		busy = true;
 		try {
+			await forgotten;
 			// First: the link can arrive, and be opened, before the answer.
 			if (next !== '/') rememberNext(next);
 			askedForLink();
