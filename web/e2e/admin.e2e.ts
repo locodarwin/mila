@@ -3,7 +3,7 @@ import { axe } from './axe';
 import {
 	apiCall,
 	emailTo,
-	freshSignIn,
+	serverSignIn,
 	linkFromEmail,
 	newMember,
 	OWNER,
@@ -135,7 +135,7 @@ test('an admin makes someone an admin, and signs them out everywhere', async ({
 	// a sign-in from the last ten minutes, which the owner's session, made
 	// when the run began, may not be.
 	const ownerContext = await browser.newContext(SIGNED_OUT);
-	const owner = await freshSignIn(ownerContext, 'owner@example.com');
+	const owner = await serverSignIn(ownerContext, 'owner@example.com');
 	await owner.goto('/settings/admin');
 	const row = accounts(owner).getByRole('listitem').filter({ hasText: email });
 	await row.getByRole('checkbox', { name: 'Admin: Ada' }).check();
