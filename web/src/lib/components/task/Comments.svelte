@@ -11,6 +11,7 @@
 	import { keymap } from '../../keys/keymap.svelte';
 	import Button from '../Button.svelte';
 	import Avatar from './Avatar.svelte';
+	import BotBadge from '../BotBadge.svelte';
 	import { referenceSection, referenceSource, referenceTitle } from './commentSources';
 	import CommentEditor from './CommentEditor.svelte';
 	import CommentText from './CommentText.svelte';
@@ -63,6 +64,7 @@
 
 <ul aria-label="Comments">
 	{#each items as c (c.id)}
+		{@const author = session.personOf(ws, c.authorId)}
 		<li
 			use:menu={() =>
 				import('../../menus').then((m) =>
@@ -75,14 +77,10 @@
 					)
 				)}
 		>
-			<Avatar
-				name={session.nameOf(ws, c.authorId)}
-				src={session.personOf(ws, c.authorId).avatar}
-				size={26}
-			/>
+			<Avatar name={author.name} src={author.avatar} size={26} />
 			<div class="bubble">
 				<p class="meta">
-					<strong>{session.nameOf(ws, c.authorId)}</strong>
+					<strong>{author.name}</strong>{#if author.bot}<BotBadge owner={author.owner} />{/if}
 					<span>{relative(c.createdAt)}{c.editedAt ? ' · edited' : ''}</span>
 				</p>
 				{#if editing === c.id}
@@ -117,6 +115,7 @@
 					<CommentText
 						body={c.body}
 						nameOf={(id) => session.memberName(ws, id)}
+						botOf={(id) => session.botOf(ws, id)}
 						{titleOf}
 						{sectionOf}
 						ontick={c.authorId === me ? (next) => void editComment(ws, c.id, next) : undefined}

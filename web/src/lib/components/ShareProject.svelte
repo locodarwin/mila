@@ -4,6 +4,7 @@
 	import type { Schemas } from '../api/client';
 	import Announcer from './Announcer.svelte';
 	import Avatar from './task/Avatar.svelte';
+	import BotBadge from './BotBadge.svelte';
 
 	type Guest = Schemas['ProjectGuest'];
 
@@ -44,6 +45,7 @@
 	{:else if guests.length}
 		<ul aria-label="Guests">
 			{#each guests as g (g.userId)}
+				{@const who = session.workspace ? session.personOf(session.workspace.id, g.userId) : null}
 				<li>
 					<label>
 						<input
@@ -55,8 +57,9 @@
 						/>
 						<Avatar name={g.name} src={g.avatar} size={28} />
 						<span class="who">
-							{g.name}
-							<span class="sub">{g.email}</span>
+							{g.name}{#if who?.bot}&nbsp;<BotBadge owner={who.owner} />{/if}
+							<!-- A bot has no address to show. -->
+							{#if !who?.bot}<span class="sub">{g.email}</span>{/if}
 						</span>
 					</label>
 				</li>

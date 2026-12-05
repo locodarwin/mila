@@ -55,6 +55,10 @@ Nothing silences the workspace, with two exceptions: reminders you set yourself 
 
 The choice is yours alone: nobody else in the workspace sees it. Security emails about your account, such as a sign-in on a new device, always come, whatever you choose.
 
+## Your bots
+
+A [bot](api-and-webhooks.md#bots) gets no notifications, email or push. To hear when someone assigns one of your bots a task or mentions it, turn on Tell me about my bots' assignments and mentions. They then reach you as your own assignments and mentions do. It is off until you turn it on.
+
 ## Email
 
 Send a test email, in Settings, Notifications, checks that email reaches you. Email goes to your account's address. If your Mila has no email service set up, the page says so, and emails go to the server's log.

@@ -7,6 +7,7 @@
 	import type { Notification } from '../notifications.svelte';
 	import { relative } from '../time';
 	import Avatar from './task/Avatar.svelte';
+	import { session } from '../session.svelte';
 
 	interface Props {
 		id: string;
@@ -139,7 +140,12 @@
 				<li>
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- an app path the server made, resolved in href() -->
 					<a href={href(n)} class:unread={!n.readAt} onclick={() => open(n)}>
-						<Avatar name={n.actorName ?? 'Mila'} src={n.actorAvatar} size={28} />
+						<Avatar
+							name={n.actorName ?? 'Mila'}
+							src={n.actorAvatar}
+							bot={!!n.actorId && session.personOf(n.workspaceId, n.actorId).bot}
+							size={28}
+						/>
 						<span class="text">
 							<span class="title"
 								>{#if !n.readAt}<span class="visually-hidden">Unread: </span>{/if}{n.title}</span

@@ -158,11 +158,15 @@ const (
 	// SetUpOrgSignIn is setting up, trying and turning off signing in with
 	// the organization's OpenID Connect provider.
 	SetUpOrgSignIn InstanceAction = "instance.org_sign_in"
+	// ManageBots is the switch that lets people make bots, seeing every
+	// bot, giving one to another owner or deleting it, and turning an
+	// account into a bot.
+	ManageBots InstanceAction = "instance.bots"
 )
 
 var instanceActions = map[InstanceAction]bool{
 	ViewInstance: true, ManageUsers: true, ManageInvites: true, BackUpInstance: true, ConnectMailbox: true, LimitFiles: true,
-	ManageSecondSteps: true, SetUpOrgSignIn: true,
+	ManageSecondSteps: true, SetUpOrgSignIn: true, ManageBots: true,
 }
 
 // CanInstance reports whether someone may perform an instance action:
@@ -170,3 +174,31 @@ var instanceActions = map[InstanceAction]bool{
 func CanInstance(isAdmin bool, action InstanceAction) bool {
 	return isAdmin && instanceActions[action]
 }
+
+// Bots are accounts that act only through tokens their owner makes. Their
+// owner manages them; an instance admin may give one to another owner or
+// delete it (ManageBots).
+
+// CanMakeBot reports whether someone may make a bot: a person, not a bot,
+// who is more than a guest in at least one workspace (best is their highest
+// role anywhere), while the instance lets people make bots.
+func CanMakeBot(isBot bool, best Role, botsOn bool) bool {
+	return botsOn && !isBot && best.Valid() && best.rank() >= Member.rank()
+}
+
+// CanManageBot reports whether someone may rename a bot, change its
+// picture, workspaces and tokens, or delete it: its owner alone, and never
+// through another bot.
+func CanManageBot(actorID string, actorIsBot bool, ownerID string) bool {
+	return !actorIsBot && actorID != "" && actorID == ownerID
+}
+
+// CanAddBotAs reports whether someone may add a bot to a workspace with a
+// role: as they may invite a person with it, and a bot is only ever a
+// member or a guest.
+func CanAddBotAs(actor, role Role) bool {
+	return (role == Member || role == Guest) && CanInviteAs(actor, role)
+}
+
+// BotRole reports whether a bot may hold a role in a workspace.
+func BotRole(role Role) bool { return role == Member || role == Guest }

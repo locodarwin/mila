@@ -5,6 +5,8 @@
 	import Button from '#lib/components/Button.svelte';
 	import ShownOnce from '#lib/components/api/ShownOnce.svelte';
 	import TokenList from '#lib/components/api/TokenList.svelte';
+	import TokenReach from '#lib/components/api/TokenReach.svelte';
+	import { reachBody } from '#lib/tokenReach.js';
 	import { session } from '#lib/session.svelte.js';
 	import { showFailure } from '#lib/signInAgain.js';
 	import { toasts } from '#lib/toasts.svelte.js';
@@ -17,8 +19,13 @@
 
 	let name = $state('');
 	let access = $state<'read' | 'write'>('read');
-	let where = $derived(session.workspace?.id ?? '');
+	// The workspace in view, to begin with; null for all of them.
+	let reach = $derived<string[] | null>(session.workspace ? [session.workspace.id] : null);
 	let days = $state('90');
+	let changing = $state<Schemas['ApiToken'] | null>(null);
+	const ChangeReach = $derived(
+		changing ? import('#lib/components/api/ChangeReach.svelte').then((m) => m.default) : null
+	);
 
 	const workspaceName = (id: string) =>
 		session.workspaces.find((w) => w.id === id)?.name ?? 'A workspace you left';
@@ -40,7 +47,7 @@
 					body: {
 						name,
 						canWrite: access === 'write',
-						...(where === 'all' ? {} : { workspaceId: where }),
+						...(reach === null ? {} : { workspaceIds: reach }),
 						...(days === 'never' ? {} : { expiresInDays: Number(days) })
 					}
 				})
@@ -54,6 +61,21 @@
 			showFailure(err);
 		} finally {
 			busy = false;
+		}
+	}
+
+	async function setReach(t: Schemas['ApiToken'], ids: string[] | null) {
+		try {
+			await call(
+				api.PATCH('/me/tokens/{tokenId}', {
+					params: { path: { tokenId: t.id } },
+					body: { workspaceIds: reachBody(ids) }
+				})
+			);
+			toasts.show(`Changed what ${t.name} reaches`);
+			await load();
+		} catch (err) {
+			showFailure(err);
 		}
 	}
 
@@ -94,13 +116,7 @@
 			<label><input type="radio" bind:group={access} value="read" /> Read only</label>
 			<label><input type="radio" bind:group={access} value="write" /> Read and write</label>
 		</fieldset>
-		<label class="field">
-			<span>Where</span>
-			<select bind:value={where}>
-				{#each session.workspaces as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
-				<option value="all">All my workspaces, now and later</option>
-			</select>
-		</label>
+		<TokenReach bind:value={reach} workspaces={session.workspaces} legend="Where" />
 		<label class="field">
 			<span>Expires</span>
 			<select bind:value={days}>
@@ -111,7 +127,11 @@
 			</select>
 		</label>
 		<div>
-			<Button type="submit" variant="primary" disabled={busy || !name.trim()}>Make a token</Button>
+			<Button
+				type="submit"
+				variant="primary"
+				disabled={busy || !name.trim() || (reach !== null && !reach.length)}>Make a token</Button
+			>
 		</div>
 	</form>
 	{#if secret}
@@ -130,12 +150,24 @@
 
 <section>
 	<h2>Your tokens</h2>
-	<TokenList {tokens} {workspaceName} onrevoke={revoke} />
+	<TokenList {tokens} {workspaceName} onrevoke={revoke} onreach={(t) => (changing = t)} />
+	{#if changing && ChangeReach}
+		{#await ChangeReach then Dialog}
+			{@const t = changing}
+			<Dialog
+				token={t}
+				workspaces={session.workspaces}
+				onsave={(ids) => setReach(t, ids)}
+				onclose={() => (changing = null)}
+			/>
+		{/await}
+	{/if}
 	<p class="hint">
-		Each change a token makes is yours in a task's history, marked with the token's name. Making a
-		token asks for a recent sign-in, and it goes in your security log, with an email to you. An app
-		you connected by OAuth has a token here too, named after it, which reaches only the agents'
-		tools.
+		Each change a token makes is yours in a task's history, marked with the token's name. Change
+		picks the workspaces a token reaches without a new secret. Making a token asks for a recent
+		sign-in, and it goes in your security log, with an email to you. An app you connected by OAuth
+		has a token here too, named after it, which reaches only the agents' tools. For an agent, make a
+		bot in Settings, Bots instead: its work shows under its own name.
 	</p>
 </section>
 

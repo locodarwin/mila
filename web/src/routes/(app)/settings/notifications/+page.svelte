@@ -63,7 +63,8 @@
 							kinds: settings.kinds,
 							digest: settings.digest,
 							weekly: settings.weekly,
-							workspaces: settings.workspaces
+							workspaces: settings.workspaces,
+							...(settings.bots === undefined ? {} : { bots: settings.bots })
 						}
 					})
 				);
@@ -301,6 +302,24 @@
 			<div>
 				<Button onclick={testEmail} disabled={sending}>Send a test email</Button>
 			</div>
+		</section>
+	{/if}
+
+	{#if !session.local && settings.bots !== undefined}
+		<section class="half" aria-labelledby="bots-heading">
+			<h2 id="bots-heading">Your bots</h2>
+			<Checkbox
+				label="Tell me about my bots' assignments and mentions"
+				checked={settings.bots}
+				onchange={(on) => {
+					settings!.bots = on;
+					save();
+				}}
+			/>
+			<p class="hint">
+				A bot gets no email or push. With this on, when someone assigns a task to one of your bots
+				or mentions it, you hear of it as you would for yourself.
+			</p>
 		</section>
 	{/if}
 

@@ -1,12 +1,13 @@
 <script lang="ts">
 	// Settings, Admin's tabs, each a page of its own (so a tab's address can
 	// be shared and its parts load only when it is opened): General (this
-	// Mila, Files, accounts and invitations) and Sign-in (how people sign
-	// in). The admin layout shows them above every Admin page.
+	// Mila, Files, accounts and invitations), Sign-in (how people sign in)
+	// and Bots (every bot, and turning an account into one). The admin
+	// layout shows them above every Admin page.
 	import { resolve } from '$app/paths';
 
 	interface Props {
-		current: 'general' | 'sign-in' | undefined;
+		current: 'general' | 'sign-in' | 'bots' | undefined;
 	}
 
 	let { current }: Props = $props();
@@ -20,6 +21,10 @@
 	<a
 		href={resolve('/(app)/settings/admin/sign-in')}
 		aria-current={current === 'sign-in' ? 'page' : undefined}>Sign-in</a
+	>
+	<a
+		href={resolve('/(app)/settings/admin/bots')}
+		aria-current={current === 'bots' ? 'page' : undefined}>Bots</a
 	>
 </nav>
 

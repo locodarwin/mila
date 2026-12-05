@@ -424,8 +424,8 @@ func TestLongUnusedAppsAreCleared(t *testing.T) {
 			client  string
 			revoked any
 		}{{"spent", old}, {"live", nil}} {
-			if _, err := d.ExecContext(ctx, dollars(d, "INSERT INTO api_tokens (id, user_id, name, token_hash, can_write, workspace_id, created_at, revoked_at, oauth_client_id) VALUES (?, ?, 'App', ?, false, ?, ?, ?, ?)"),
-				uuid.NewString(), w.owner.userID(), uuid.NewString(), w.ws, old, tok.revoked, tok.client); err != nil {
+			if _, err := d.ExecContext(ctx, dollars(d, "INSERT INTO api_tokens (id, user_id, name, token_hash, can_write, all_workspaces, created_at, revoked_at, oauth_client_id) VALUES (?, ?, 'App', ?, false, false, ?, ?, ?)"),
+				uuid.NewString(), w.owner.userID(), uuid.NewString(), old, tok.revoked, tok.client); err != nil {
 				t.Fatal(err)
 			}
 		}

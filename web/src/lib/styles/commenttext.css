@@ -30,6 +30,14 @@
 	font-weight: 550;
 	white-space: nowrap;
 }
+/* A mentioned bot's word, as the Bot badge has it. */
+.comment-text .mention .bot {
+	font-size: 0.75em;
+	font-weight: 600;
+	color: var(--text-secondary);
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
 .comment-text .unknown {
 	color: var(--text-secondary);
 	font-style: italic;

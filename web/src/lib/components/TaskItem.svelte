@@ -27,6 +27,7 @@
 	import { bellLabel } from '../reminders';
 	import { formatDate, formatTime } from '../dates';
 	import Avatar from './task/Avatar.svelte';
+	import { sayName } from '../bots';
 	import type { Status, Task } from '../sync/entities';
 	import { toasts } from '../toasts.svelte';
 	import Checkbox from './Checkbox.svelte';
@@ -265,7 +266,8 @@
 					)}<Avatar
 						name={p.name}
 						src={p.avatar}
-						label={`Assigned to ${p.name}`}
+						bot={p.bot}
+						label={`Assigned to ${sayName(p)}`}
 						size={20}
 					/>{/each}{/if}
 			{#each parts.grouped as l (l.id)}<span

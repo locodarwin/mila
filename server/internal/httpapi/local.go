@@ -20,6 +20,7 @@ import (
 var localClosed = regexp.MustCompile(`^/api/v1/(` +
 	`auth/(magic-link|app-code|setup|passkey|desktop|email|sign-out|second-step|oidc)` +
 	`|me/(email|passkeys|tokens|delete|push|sessions|second-step|settings/notifications/test-email)` +
+	`|bots` +
 	`|invites` +
 	`|admin` +
 	`|workspaces/[^/]+/(invites|webhooks|email-to-task|join)` +

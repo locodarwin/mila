@@ -24,6 +24,7 @@
 	import ProjectIcon from '../ProjectIcon.svelte';
 	import StatusIcon from '../StatusIcon.svelte';
 	import Avatar from '../task/Avatar.svelte';
+	import { ownersWord, peopleThenBots, sayName } from '../../bots';
 	import FieldInput from '../task/FieldInput.svelte';
 
 	interface Props {
@@ -136,10 +137,11 @@
 		{/if}
 	{:else if col.id === 'assignees'}
 		{@const can = new Set(session.reachable(ws, task.projectId).map((m) => m.userId))}
+		{@const listed = peopleThenBots(
+			session.members(ws).filter((m) => can.has(m.userId) || assigned.has(m.userId))
+		)}
 		<div role="group" aria-label={col.label} class="checks">
-			{#each session
-				.members(ws)
-				.filter((m) => can.has(m.userId) || assigned.has(m.userId)) as m (m.userId)}
+			{#each listed.people as m (m.userId)}
 				<span class="check" data-opt-row>
 					<Checkbox
 						label={m.name}
@@ -147,6 +149,17 @@
 						onchange={(on) => void setAssignee(ws, task.id, m.userId, on)}
 					/>
 					<Avatar name={m.name} src={m.avatar} />
+				</span>
+			{/each}
+			{#if listed.bots.length}<span class="heading" aria-hidden="true">Bots</span>{/if}
+			{#each listed.bots as m (m.userId)}
+				<span class="check" data-opt-row>
+					<Checkbox
+						label={`${sayName(m)}${ownersWord(m.owner) ? ` · ${ownersWord(m.owner)}` : ''}`}
+						checked={assigned.has(m.userId)}
+						onchange={(on) => void setAssignee(ws, task.id, m.userId, on)}
+					/>
+					<Avatar name={m.name} src={m.avatar} bot />
 				</span>
 			{/each}
 		</div>

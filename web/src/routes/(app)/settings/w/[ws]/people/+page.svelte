@@ -3,6 +3,8 @@
 	import { api, call, messageOf, type Role, type Schemas } from '#lib/api/client.js';
 	import Button from '#lib/components/Button.svelte';
 	import Avatar from '#lib/components/task/Avatar.svelte';
+	import BotBadge from '#lib/components/BotBadge.svelte';
+	import { peopleThenBots } from '#lib/bots.js';
 	import RoleSelect from '#lib/components/RoleSelect.svelte';
 	import TextInput from '#lib/components/TextInput.svelte';
 	import {
@@ -21,6 +23,8 @@
 	const role = $derived<Role>(ws?.role ?? 'guest');
 
 	let members = $state<Schemas['Member'][]>([]);
+	// Bots after people, under a heading of their own, with their owner.
+	const grouped = $derived(peopleThenBots(members));
 	let invites = $state<Schemas['Invite'][]>([]);
 
 	let inviteEmail = $state('');
@@ -130,7 +134,7 @@
 		<section>
 			<h2>Members of {ws.name}</h2>
 			<ul class="rows" aria-label="Members">
-				{#each members as m (m.userId)}
+				{#each grouped.people as m (m.userId)}
 					{@const options = assignableRoles(role, m.role)}
 					<li>
 						<Avatar name={m.name} src={m.avatar} size={28} />
@@ -157,6 +161,42 @@
 					</li>
 				{/each}
 			</ul>
+			{#if grouped.bots.length}
+				<h3>Bots</h3>
+				<ul class="rows" aria-label="Bots">
+					{#each grouped.bots as m (m.userId)}
+						{@const options = assignableRoles(role, m.role, true)}
+						<li>
+							<Avatar name={m.name} src={m.avatar} size={28} />
+							<span class="grow">
+								{m.name}
+								<BotBadge owner={m.owner} />
+								<span class="sub"
+									>{m.owner ? `Owned by ${m.owner} · ` : ''}joined {relative(m.joinedAt)}</span
+								>
+							</span>
+							{#if options.length}
+								<RoleSelect
+									label={`Role for ${m.name}`}
+									value={m.role}
+									roles={options}
+									onchange={(to) => changeRole(m.userId, to)}
+								/>
+							{:else}
+								<span class="sub">{m.role}</span>
+							{/if}
+							{#if canRemove(role, m.role)}
+								<Button
+									size="sm"
+									variant="danger"
+									title={`Take ${m.name} out of ${ws.name}; its owner can add it again`}
+									onclick={() => removeMember(m.userId)}>Remove</Button
+								>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			{/if}
 		</section>
 
 		{#if canInvite(role) && !session.local}

@@ -173,30 +173,7 @@ func (s *Service) DeleteAccount(ctx context.Context, userID, typedEmail string) 
 				pausedIn = append(pausedIn, ws)
 			}
 		}
-		for _, del := range []func(context.Context, string) error{
-			q.DeleteUserMemberships, q.DeleteUserProjectAccess, q.DeleteUserNotifications, q.DeleteUserDigest, q.DeleteUserWeeklyReports,
-			q.DeleteUserDueNotices, q.DeleteUserIcalTokens, q.DeleteUserApiTokens, q.DeleteUserOAuthCodes, q.DeleteUserDesktopCodes, q.DeleteUserInboundAddresses, q.DeleteUserInboundMail, q.DeleteUserPushSubscriptions, q.DeleteUserExports,
-			q.DeleteUserImports, q.DeleteUserCopies, q.DeleteUserPasskeys, q.DeleteUserSessions, q.DeleteUserSecurityEvents,
-			q.DeleteUserKnownDevices, q.DeleteUserThemes, q.DeleteUserEmailChanges,
-			q.DeleteUserSecondSteps, q.DeleteUserRecoveryCodes, q.DeleteUserSignInSteps, q.DeleteUserSecondStepDue, q.DeleteUserSecondStepReset, q.DeleteUserSecondStepFailures, q.DeleteUserAppCodeState,
-		} {
-			if err := del(ctx, userID); err != nil {
-				return err
-			}
-		}
-		// An admin's tries of the organization sign-in.
-		if err := q.DeleteUserOIDCSignIns(ctx, sql.NullString{String: userID, Valid: true}); err != nil {
-			return err
-		}
-		// Its links to the provider, so that the account there can be linked
-		// to another here.
-		if _, err := q.DeleteUserOIDCLinks(ctx, userID); err != nil {
-			return err
-		}
-		if err := q.DeleteUserChallenges(ctx, sql.NullString{String: userID, Valid: true}); err != nil {
-			return err
-		}
-		if err := q.DeleteMagicLinks(ctx, user.Email); err != nil {
+		if err := deleteUserRows(ctx, q, user); err != nil {
 			return err
 		}
 		return q.AnonymizeUser(ctx, sqlitedb.AnonymizeUserParams{
@@ -215,6 +192,52 @@ func (s *Service) DeleteAccount(ctx context.Context, userID, typedEmail string) 
 	}
 	s.events.MembershipChanged(append(others, userID)...)
 	s.log.Info("account deleted", "user", userID, "workspaces_removed", len(purge), "workspaces_left", len(leave))
+	// Their bots go with them. One left behind by a failure here stops
+	// working all the same (AuthenticateToken refuses a bot whose owner is
+	// gone), and an admin can delete it.
+	bots, err := s.st.ListBotsOf(ctx, sql.NullString{String: userID, Valid: true})
+	if err != nil {
+		s.log.Error("listing a deleted account's bots", "user", userID, "err", err)
+		return nil
+	}
+	for _, b := range bots {
+		if err := s.deleteBot(ctx, b, "", "", Client{}); err != nil {
+			s.log.Error("deleting a deleted account's bot", "user", userID, "bot", b.ID, "err", err)
+		}
+	}
+	return nil
+}
+
+// deleteUserRows deletes every per-user row of an account that goes, inside
+// the caller's transaction: what it was in, its ways of signing in, its
+// tokens and what it was told.
+func deleteUserRows(ctx context.Context, q store.Queries, user store.User) error {
+	for _, del := range []func(context.Context, string) error{
+		q.DeleteUserMemberships, q.DeleteUserProjectAccess, q.DeleteUserNotifications, q.DeleteUserDigest, q.DeleteUserWeeklyReports,
+		q.DeleteUserDueNotices, q.DeleteUserIcalTokens, q.DeleteUserApiTokens, q.DeleteUserOAuthCodes, q.DeleteUserDesktopCodes, q.DeleteUserInboundAddresses, q.DeleteUserInboundMail, q.DeleteUserPushSubscriptions, q.DeleteUserExports,
+		q.DeleteUserImports, q.DeleteUserCopies, q.DeleteUserPasskeys, q.DeleteUserSessions, q.DeleteUserSecurityEvents,
+		q.DeleteUserKnownDevices, q.DeleteUserThemes, q.DeleteUserEmailChanges,
+		q.DeleteUserSecondSteps, q.DeleteUserRecoveryCodes, q.DeleteUserSignInSteps, q.DeleteUserSecondStepDue, q.DeleteUserSecondStepReset, q.DeleteUserSecondStepFailures, q.DeleteUserAppCodeState,
+	} {
+		if err := del(ctx, user.ID); err != nil {
+			return err
+		}
+	}
+	// An admin's tries of the organization sign-in.
+	if err := q.DeleteUserOIDCSignIns(ctx, sql.NullString{String: user.ID, Valid: true}); err != nil {
+		return err
+	}
+	// Its links to the provider, so that the account there can be linked
+	// to another here.
+	if _, err := q.DeleteUserOIDCLinks(ctx, user.ID); err != nil {
+		return err
+	}
+	if err := q.DeleteUserChallenges(ctx, sql.NullString{String: user.ID, Valid: true}); err != nil {
+		return err
+	}
+	if err := q.DeleteMagicLinks(ctx, user.Email); err != nil {
+		return err
+	}
 	return nil
 }
 

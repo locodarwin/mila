@@ -27,12 +27,17 @@ type ApiToken struct {
 	Name          string
 	TokenHash     string
 	CanWrite      bool
-	WorkspaceID   sql.NullString
 	CreatedAt     time.Time
 	ExpiresAt     sql.NullTime
 	LastUsedAt    sql.NullTime
 	RevokedAt     sql.NullTime
 	OauthClientID sql.NullString
+	AllWorkspaces bool
+}
+
+type ApiTokenWorkspace struct {
+	TokenID     string
+	WorkspaceID string
 }
 
 type AppCodePerson struct {
@@ -922,6 +927,9 @@ type User struct {
 	UpdatedAt       time.Time
 	DeletedAt       sql.NullTime
 	Avatar          sql.NullString
+	Kind            string
+	OwnerID         sql.NullString
+	BotSince        sql.NullTime
 }
 
 type UserTheme struct {

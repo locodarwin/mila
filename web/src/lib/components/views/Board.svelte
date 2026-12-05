@@ -29,6 +29,7 @@
 	import PriorityIcon from '../PriorityIcon.svelte';
 	import StatusIcon from '../StatusIcon.svelte';
 	import Avatar from '../task/Avatar.svelte';
+	import { session } from '../../session.svelte';
 	import Splitter from '../Splitter.svelte';
 	import { BOARD_COLUMN, layout } from '../../layout.svelte';
 	import TaskCardBody from './TaskCardBody.svelte';
@@ -422,7 +423,11 @@
 						aria-hidden="true"
 						style:--chip={`var(--palette-${column.icon.color})`}
 					></span>
-				{:else if column.icon?.kind === 'person'}<Avatar name={column.icon.name} size={18} />{/if}
+				{:else if column.icon?.kind === 'person'}<Avatar
+						name={column.icon.name}
+						bot={session.personOf(ws, column.id).bot}
+						size={18}
+					/>{/if}
 				<h2>{column.title}</h2>
 				<span class="count tabular">{tasks.length}</span>
 				{#if timeShown}

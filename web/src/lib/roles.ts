@@ -38,11 +38,15 @@ export function invitableRoles(actor: Role): Role[] {
 	return actor === 'owner' ? ['owner', 'admin', 'member', 'guest'] : ['admin', 'member', 'guest'];
 }
 
-/** Roles the actor may move a member with role `from` to; empty if none. */
-export function assignableRoles(actor: Role, from: Role): Role[] {
-	if (actor === 'owner') return ['owner', 'admin', 'member', 'guest'];
-	if (actor === 'admin' && rank[from] < rank.admin) return ['admin', 'member', 'guest'];
-	return [];
+/**
+ * Roles the actor may move a member with role `from` to; empty if none. A
+ * bot is only ever a member or a guest.
+ */
+export function assignableRoles(actor: Role, from: Role, bot = false): Role[] {
+	let out: Role[] = [];
+	if (actor === 'owner') out = ['owner', 'admin', 'member', 'guest'];
+	else if (actor === 'admin' && rank[from] < rank.admin) out = ['admin', 'member', 'guest'];
+	return bot ? out.filter((r) => r === 'member' || r === 'guest') : out;
 }
 
 export function canRemove(actor: Role, target: Role): boolean {

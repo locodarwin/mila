@@ -43,7 +43,7 @@ func (s *Service) SendWeekly(ctx context.Context) error {
 	queued := false
 	for _, u := range users {
 		prefs := PrefsOf(u)
-		if !prefs.Weekly.Enabled || u.Email == "" {
+		if !prefs.Weekly.Enabled || u.Email == "" || accounts.IsBot(u) {
 			continue
 		}
 		local := now.In(accounts.Location(u))

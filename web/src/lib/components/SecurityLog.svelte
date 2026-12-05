@@ -1,4 +1,5 @@
 <script lang="ts">
+	import BotIcon from '@lucide/svelte/icons/bot';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import LogIn from '@lucide/svelte/icons/log-in';
 	import LogOut from '@lucide/svelte/icons/log-out';
@@ -150,6 +151,39 @@
 					: `Unlinked from your account at your organization by ${e.detail}, an admin`;
 			case 'unlinked_org_of':
 				return `Unlinked ${e.detail} from their account at the organization`;
+			case 'token_reach_changed':
+				return `Changed the workspaces the API token ${e.detail} reaches`;
+			case 'bot_made':
+				return `Made the bot ${e.detail}`;
+			case 'bot_deleted': {
+				const [bot, admin] = e.detail.split('\n');
+				return e.method === 'admin'
+					? `Your bot ${bot} was deleted by ${admin}, an admin`
+					: `Deleted the bot ${bot}`;
+			}
+			case 'bot_token_made':
+			case 'bot_token_revoked':
+			case 'bot_token_reach_changed': {
+				const [bot, token] = e.detail.split('\n');
+				if (e.kind === 'bot_token_made') return `Made the API token ${token} for your bot ${bot}`;
+				if (e.kind === 'bot_token_revoked')
+					return `Revoked the API token ${token} of your bot ${bot}`;
+				return `Changed the workspaces your bot ${bot}'s token ${token} reaches`;
+			}
+			case 'bot_received': {
+				const [bot, from, admin] = e.detail.split('\n');
+				return `Given the bot ${bot}, owned by ${from} before, by ${admin}, an admin`;
+			}
+			case 'bot_given_away': {
+				const [bot, to, admin] = e.detail.split('\n');
+				return `Your bot ${bot} was given to ${to} by ${admin}, an admin`;
+			}
+			case 'bot_converted': {
+				const [bot, admin] = e.detail.split('\n');
+				return e.method === 'command'
+					? `The account ${bot} was turned into a bot of yours, from the server`
+					: `The account ${bot} was turned into a bot of yours by ${admin}, an admin`;
+			}
 		}
 		return e.kind;
 	}
@@ -185,7 +219,16 @@
 		org_linked: ShieldCheck,
 		org_sign_in_refused: ShieldCheck,
 		org_unlinked: ShieldCheck,
-		unlinked_org_of: ShieldCheck
+		unlinked_org_of: ShieldCheck,
+		token_reach_changed: KeyRound,
+		bot_made: BotIcon,
+		bot_deleted: BotIcon,
+		bot_token_made: KeyRound,
+		bot_token_revoked: KeyRound,
+		bot_token_reach_changed: KeyRound,
+		bot_received: BotIcon,
+		bot_given_away: BotIcon,
+		bot_converted: BotIcon
 	};
 
 	function when(at: string): string {

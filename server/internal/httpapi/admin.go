@@ -264,6 +264,9 @@ func (h *handlers) ListProjectGuests(w http.ResponseWriter, r *http.Request, wor
 	out := make([]api.ProjectGuest, len(guests))
 	for i, g := range guests {
 		out[i] = api.ProjectGuest{UserId: g.ID, Name: g.Name, Email: g.Email, Avatar: avatarPath(g.Avatar), Shared: g.SharedAt.Valid}
+		if g.Kind == accounts.KindBot {
+			out[i].Email = "" // a reserved address nobody uses
+		}
 		if g.SharedAt.Valid {
 			out[i].SharedAt = &g.SharedAt.Time
 		}

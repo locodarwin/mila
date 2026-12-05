@@ -11,6 +11,7 @@
 	import Stopwatch from '../Stopwatch.svelte';
 	import { tick } from 'svelte';
 	import Avatar from './Avatar.svelte';
+	import BotBadge from '../BotBadge.svelte';
 	import { announce } from '../../announce.svelte';
 	import { formatDate } from '../../dates';
 	import {
@@ -319,7 +320,8 @@
 						{:else}
 							<Avatar name={who.name} src={who.avatar} size={22} />
 							<span class="who"
-								>{who.name}{#if e.note}<span class="note-text">&nbsp;· {e.note}</span
+								>{who.name}{#if who.bot}&nbsp;<BotBadge owner={who.owner} />{/if}{#if e.note}<span
+										class="note-text">&nbsp;· {e.note}</span
 									>{/if}{#if e.startedAt && !e.running}<span class="note-text">&nbsp;· timer</span
 									>{/if}</span
 							>

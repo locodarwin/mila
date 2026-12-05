@@ -124,7 +124,7 @@ func (s *Service) RequestMagicLink(ctx context.Context, rawEmail string) error {
 		return useOrgError(email, button, "by email link")
 	}
 	user, err := s.st.GetUserByEmail(ctx, email)
-	if errors.Is(err, sql.ErrNoRows) {
+	if errors.Is(err, sql.ErrNoRows) || err == nil && isBot(user) {
 		// The same work as for an account, so the time taken tells nothing:
 		// a link nobody is sent, for an address no account has, which
 		// expires unused.
@@ -153,10 +153,12 @@ func (s *Service) LoginLink(ctx context.Context, rawEmail string) (string, error
 	if err != nil {
 		return "", err
 	}
-	if _, err := s.st.GetUserByEmail(ctx, email); errors.Is(err, sql.ErrNoRows) {
+	if u, err := s.st.GetUserByEmail(ctx, email); errors.Is(err, sql.ErrNoRows) {
 		return "", fail(NotFound, "No user has the email %s.", email)
 	} else if err != nil {
 		return "", err
+	} else if isBot(u) {
+		return "", errBotSignIn
 	}
 	token, hash := newToken()
 	now := store.Now()
@@ -210,6 +212,9 @@ func (s *Service) VerifyMagicLink(ctx context.Context, token string, c Client) (
 	user, err := s.st.GetUserByEmail(ctx, email)
 	if err != nil {
 		return nil, err
+	}
+	if isBot(user) {
+		return nil, errBotSignIn
 	}
 	return s.finishEmailLink(ctx, user, c)
 }

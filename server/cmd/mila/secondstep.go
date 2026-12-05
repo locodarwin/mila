@@ -51,3 +51,41 @@ func resetSecondStep(args []string, out io.Writer) error {
 		return err
 	})
 }
+
+// makeBot turns an account into a bot owned by another, as Settings, Admin
+// does: the way an agent's account from before bots moves over.
+func makeBot(args []string, out io.Writer) error {
+	usage := errors.New("usage: mila user make-bot <email> --owner <email> [settings flags]")
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		return usage
+	}
+	email, owner := args[0], ""
+	var rest []string
+	for i := 1; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--owner" || a == "-owner":
+			if i+1 >= len(args) {
+				return usage
+			}
+			owner = args[i+1]
+			i++
+		case strings.HasPrefix(a, "--owner=") || strings.HasPrefix(a, "-owner="):
+			_, owner, _ = strings.Cut(a, "=")
+		default:
+			rest = append(rest, a)
+		}
+	}
+	if owner == "" {
+		return usage
+	}
+	return withAccounts("mila user make-bot", rest, func(ctx context.Context, acc *accounts.Service) error {
+		u, err := acc.MakeBotCommand(ctx, email, owner)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(out, "%s is a bot now, owned by %s. Its email address, passkeys and second step are gone, and it is signed out everywhere; its tokens, workspaces and history stay.\n",
+			printable(u.Name), printable(owner))
+		return err
+	})
+}

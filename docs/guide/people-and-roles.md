@@ -100,6 +100,8 @@ Everyone in a workspace can see names and pictures. Comments and mentions need t
 
 People's pictures can be seen only by those who share a live workspace with them, and by instance admins.
 
+A bot shows with a Bot badge beside its name everywhere people are shown, and Settings, People lists bots under their own heading with their owner. A bot has no email address, and is only ever a member or a guest. Its owner adds it to a workspace by that workspace's rules for adding people, and owners and admins can remove it as they remove anyone. See [Bots](api-and-webhooks.md#bots).
+
 ## Who is told what
 
 The `@` list in a comment shows who can reach that task: the workspace's members, and guests the project is shared with. See [Comments](comments.md#mentioning-someone).

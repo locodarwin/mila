@@ -1,10 +1,11 @@
 <script lang="ts">
-	// Someone's API tokens, each with what it can do, where, and when it was
-	// last used.
+	// Someone's API tokens, or a bot's, each with what it can do, where, and
+	// when it was last used; Change sets where.
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import type { Schemas } from '../../api/client';
 	import { formatDate } from '../../dates';
 	import { relative } from '../../time';
+	import { reachOf } from '../../tokenReach';
 	import Button from '../Button.svelte';
 
 	type Token = Schemas['ApiToken'];
@@ -14,9 +15,13 @@
 		/** A workspace's name by its ID. */
 		workspaceName: (id: string) => string;
 		onrevoke: (token: Token) => void;
+		/** Changes which workspaces a token reaches. */
+		onreach?: (token: Token) => void;
+		/** Whose tokens: a person's own, or a bot's. */
+		whose?: 'your' | 'its';
 	}
 
-	let { tokens, workspaceName, onrevoke }: Props = $props();
+	let { tokens, workspaceName, onrevoke, onreach, whose = 'your' }: Props = $props();
 	let confirming = $state<string | null>(null);
 
 	function revoke(t: Token) {
@@ -37,6 +42,7 @@
 {#if tokens.length}
 	<ul class="rows" aria-label="API tokens">
 		{#each tokens as t (t.id)}
+			{@const reach = reachOf(t.workspaceIds, workspaceName, whose)}
 			<li>
 				<KeyRound size={16} />
 				<span class="grow">
@@ -45,13 +51,22 @@
 					<span class="sub">
 						{t.app ? 'An app, for its tools only · ' : ''}{t.canWrite
 							? 'Read and write'
-							: 'Read only'} · {t.workspaceId
-							? workspaceName(t.workspaceId)
-							: 'All your workspaces'} · {t.lastUsedAt
+							: 'Read only'} ·
+						{#if reach.title}<span class="reach" title={reach.title}
+								>{reach.text}<span class="visually-hidden">: {reach.title}</span></span
+							>{:else}{reach.text}{/if} · {t.lastUsedAt
 							? `last used ${relative(t.lastUsedAt)}`
 							: 'not used yet'} · {ending(t)}
 					</span>
 				</span>
+				{#if onreach}
+					<Button
+						size="sm"
+						title="Choose the workspaces it reaches; the secret stays the same"
+						aria-label={`Change what ${t.name} reaches`}
+						onclick={() => onreach(t)}>Change</Button
+					>
+				{/if}
 				<Button
 					size="sm"
 					variant="danger"
@@ -65,7 +80,7 @@
 		{/each}
 	</ul>
 {:else}
-	<p class="hint">You have no API tokens.</p>
+	<p class="hint">{whose === 'your' ? 'You have' : 'It has'} no API tokens.</p>
 {/if}
 
 <style>
@@ -90,6 +105,11 @@
 		display: block;
 		font-size: var(--text-xs);
 		color: var(--text-secondary);
+	}
+	.reach {
+		position: relative;
+		text-decoration: underline dotted;
+		text-underline-offset: 2px;
 	}
 	.expired {
 		margin-left: var(--space-1);

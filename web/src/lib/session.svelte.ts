@@ -71,12 +71,26 @@ export interface Member {
 	email: string;
 	role?: Role;
 	avatar: string | null;
+	/** A bot: an account that acts only through its owner's tokens. */
+	bot?: boolean;
+	/** A bot's owner's name. */
+	owner?: string;
+}
+
+/** A person as the app shows them: a name and picture, and whether it is a bot. */
+export interface Shown {
+	name: string;
+	avatar: string | null;
+	bot: boolean;
+	/** A bot's owner's name, when known. */
+	owner?: string;
 }
 
 /** Someone who worked in a workspace and is no longer a member. */
 interface Former {
 	userId: string;
 	name: string;
+	bot?: boolean;
 }
 
 interface People {
@@ -295,7 +309,10 @@ class Session {
 				.then((list) => {
 					// Not if they became a guest meanwhile.
 					if (!this.#seesMembers(ws)) return;
-					this.#members[ws] = list;
+					this.#members[ws] = list.map((m) => ({
+						...m,
+						...(m.bot ? { bot: true, owner: m.owner ?? '' } : {})
+					}));
 					this.#keepPeople();
 				})
 				.catch(() => this.#loaded.delete(ws));
@@ -312,7 +329,8 @@ class Session {
 						name: p.name,
 						email: '',
 						role: p.guest ? 'guest' : 'member',
-						avatar: p.avatar ?? null
+						avatar: p.avatar ?? null,
+						...(p.bot ? { bot: true, owner: p.owner ?? '' } : {})
 					}));
 				}
 				this.#keepPeople();
@@ -321,7 +339,11 @@ class Session {
 		call(api.GET('/workspaces/{workspaceId}/former-members', path))
 			.then((list) => {
 				if (!this.#seesPeople(ws)) return;
-				this.#former[ws] = list.map((m) => ({ userId: m.userId, name: m.name }));
+				this.#former[ws] = list.map((m) => ({
+					userId: m.userId,
+					name: m.name,
+					...(m.bot ? { bot: true } : {})
+				}));
 				this.#keepPeople();
 			})
 			.catch(() => this.#loaded.delete(ws));
@@ -413,13 +435,20 @@ class Session {
 		pictures.retry();
 	}
 
-	/** A person's name and picture in a workspace, as nameOf names them. */
-	personOf(ws: string, userId: string): { name: string; avatar: string | null } {
+	/** A person's name and picture in a workspace, as nameOf names them, and whether it is a bot. */
+	personOf(ws: string, userId: string): Shown {
 		if (this.user && userId === this.user.id)
-			return { name: this.user.name, avatar: this.user.avatar ?? null };
+			return { name: this.user.name, avatar: this.user.avatar ?? null, bot: !!this.user.bot };
 		const m = this.#members[ws]?.find((x) => x.userId === userId);
-		if (m) return { name: m.name, avatar: m.avatar ?? null };
-		return { name: this.nameOf(ws, userId), avatar: null };
+		if (m) return { name: m.name, avatar: m.avatar ?? null, bot: !!m.bot, owner: m.owner };
+		const gone = this.#former[ws]?.find((x) => x.userId === userId);
+		return { name: this.nameOf(ws, userId), avatar: null, bot: !!gone?.bot };
+	}
+
+	/** A bot in a workspace, with its owner's name; undefined for a person. */
+	botOf(ws: string, userId: string): { owner?: string } | undefined {
+		const p = this.personOf(ws, userId);
+		return p.bot ? { owner: p.owner } : undefined;
 	}
 
 	/** A name to show: a member's, someone who left ("Deleted user" for a deleted account), else "Someone". */

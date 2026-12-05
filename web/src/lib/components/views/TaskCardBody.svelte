@@ -17,6 +17,7 @@
 	import { bellLabel } from '../../reminders';
 	import { formatDate } from '../../dates';
 	import Avatar from '../task/Avatar.svelte';
+	import { sayName } from '../../bots';
 	import StatusIcon from '../StatusIcon.svelte';
 	import FieldChip from './FieldChip.svelte';
 	import type { LabelSplit } from '../../labelGroupKey';
@@ -148,7 +149,8 @@
 		{#if show('assignees')}{#each assignees as u (u)}{@const who = session.personOf(ws, u)}<Avatar
 					name={who.name}
 					src={who.avatar}
-					label={`assigned to ${who.name}`}
+					bot={who.bot}
+					label={`assigned to ${sayName(who)}`}
 					size={20}
 				/>{/each}{/if}
 		{#each custom as f (f.id)}<FieldChip {ws} field={f} value={values[f.id]} />{/each}

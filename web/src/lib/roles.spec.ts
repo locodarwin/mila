@@ -58,6 +58,10 @@ describe('roles', () => {
 		expect(assignableRoles('admin', 'admin')).toEqual([]);
 		expect(assignableRoles('admin', 'owner')).toEqual([]);
 		expect(assignableRoles('member', 'guest')).toEqual([]);
+		// A bot is a member or a guest, never more.
+		expect(assignableRoles('owner', 'member', true)).toEqual(['member', 'guest']);
+		expect(assignableRoles('admin', 'guest', true)).toEqual(['member', 'guest']);
+		expect(assignableRoles('member', 'guest', true)).toEqual([]);
 		expect(canRemove('admin', 'guest')).toBe(true);
 		expect(canRemove('admin', 'admin')).toBe(false);
 		expect(canRemove('owner', 'owner')).toBe(true);

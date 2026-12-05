@@ -17,7 +17,7 @@ test('a token is made, shown once, works as its owner, and is revoked', async ({
 	await axe(own);
 
 	await own.getByLabel('Name').fill('Backup script');
-	await own.getByLabel('Where').selectOption({ label: 'All my workspaces, now and later' });
+	await own.getByRole('radio', { name: 'All your workspaces, and any you join later' }).check();
 	await own.getByRole('button', { name: 'Make a token' }).click();
 	const secretField = own.getByRole('textbox', { name: 'Your new token, Backup script' });
 	await expect(secretField).toBeFocused();
@@ -47,6 +47,18 @@ test('a token is made, shown once, works as its owner, and is revoked', async ({
 	await own.reload();
 	await expect(own.getByRole('textbox', { name: 'Your new token, Backup script' })).toHaveCount(0);
 	await expect(list).toContainText('last used');
+	await expect(list).toContainText('All your workspaces');
+
+	// Its reach changes and the token stays: one workspace now.
+	await own.getByRole('button', { name: 'Change what Backup script reaches' }).click();
+	const change = own.getByRole('dialog', { name: 'Change what Backup script reaches' });
+	await change.getByRole('radio', { name: 'These workspaces only' }).check();
+	await change.getByRole('checkbox', { name: ws.body[0].name }).check();
+	await axe(own);
+	await change.getByRole('button', { name: 'Save' }).click();
+	await expect(change).toHaveCount(0);
+	await expect(list).toContainText(ws.body[0].name);
+	expect((await request.get(tasks, { headers })).status()).toBe(200);
 
 	// In the security log.
 	await own.goto('/settings/security');
@@ -136,7 +148,7 @@ test("a task's history names the token a change came through", async ({
 	const origin = info.project.use.baseURL!;
 	await own.goto('/settings/tokens');
 	await own.getByLabel('Name').fill('Zapier');
-	await own.getByLabel('Where').selectOption({ label: 'All my workspaces, now and later' });
+	await own.getByRole('radio', { name: 'All your workspaces, and any you join later' }).check();
 	await own.getByRole('radio', { name: 'Read and write' }).check();
 	await own.getByRole('button', { name: 'Make a token' }).click();
 	const secret = await own.getByRole('textbox', { name: 'Your new token, Zapier' }).inputValue();

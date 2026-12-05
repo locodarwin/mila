@@ -15,6 +15,8 @@
 	} from '../../mentions';
 	import { uuid } from '../../uuid';
 	import Avatar from './Avatar.svelte';
+	import BotBadge from '../BotBadge.svelte';
+	import { ownersWord, peopleThenBots } from '../../bots';
 
 	/** Something `/task` or `/wiki` can refer to. */
 	export interface ReferenceChoice {
@@ -86,7 +88,9 @@
 
 	const options = $derived.by((): Option[] => {
 		if (query) {
-			return matching(people, query.query).map((p) => ({
+			// Bots after people, as the assignee list has them.
+			const found = peopleThenBots(matching(people, query.query));
+			return [...found.people, ...found.bots].map((p) => ({
 				kind: 'person',
 				key: p.userId,
 				label: p.name,
@@ -275,17 +279,28 @@
 	{#if open}
 		<ul id={listId} role="listbox" aria-label={what.list}>
 			{#each options as o, i (o.key)}
+				{@const firstBot =
+					o.kind === 'person' &&
+					!!o.person.bot &&
+					!options.slice(0, i).some((x) => x.kind === 'person' && x.person.bot)}
 				<!-- Picked with the keyboard from the text box; the mouse also works. -->
 				<!-- svelte-ignore a11y_click_events_have_key_events -->
 				<li
 					id="{listId}-{i}"
 					role="option"
 					aria-selected={i === active}
+					class:first-bot={firstBot}
 					onmousedown={(e) => e.preventDefault()}
 					onclick={() => pick(o)}
 				>
+					{#if firstBot}<span class="group" aria-hidden="true">Bots</span>{/if}
 					{#if o.kind === 'person'}<Avatar name={o.person.name} src={o.person.avatar} />{/if}
 					<span class="label">{o.label}</span>
+					{#if o.kind === 'person' && o.person.bot}<BotBadge
+							owner={o.person.owner}
+						/>{#if ownersWord(o.person.owner)}<span class="where"
+								>· {ownersWord(o.person.owner)}</span
+							>{/if}{/if}
 					{#if o.kind === 'task' || o.kind === 'page'}<span class="where">{o.where}</span>{/if}
 				</li>
 			{/each}
@@ -341,6 +356,22 @@
 	}
 	li:hover {
 		background: var(--surface-2);
+	}
+	/* Bots come after people, under a heading of their own, drawn above
+	   the first one and left out of what a screen reader hears (each says
+	   Bot). */
+	.first-bot {
+		position: relative;
+		margin-top: calc(var(--text-xs) * 1.8);
+	}
+	.group {
+		position: absolute;
+		bottom: 100%;
+		left: var(--space-2);
+		font-size: var(--text-xs);
+		font-weight: 600;
+		color: var(--text-secondary);
+		pointer-events: none;
 	}
 	li[aria-selected='true'] {
 		background: var(--accent-soft);

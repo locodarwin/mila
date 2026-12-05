@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,20 +29,32 @@ const (
 
 // TokenInput is what a new token is to be.
 type TokenInput struct {
-	Name          string
-	CanWrite      bool
-	WorkspaceID   string // "" for every workspace the person is in
-	ExpiresInDays int    // 0 for never
+	Name     string
+	CanWrite bool
+	// Workspaces are the ones it reaches; none for every workspace the
+	// person is in, now and later.
+	Workspaces    []string
+	ExpiresInDays int // 0 for never
 	// OAuthClientID is the app the token is for, when an app was given it
 	// by OAuth: it reaches only the MCP endpoint, and replaces any the app
 	// had from this person before.
 	OAuthClientID string
 }
 
+// Token is an API token with the workspaces it reaches.
+type Token struct {
+	sqlitedb.ApiToken
+	// Workspaces are the ones it reaches, when not AllWorkspaces.
+	Workspaces []string
+}
+
 // CreateToken makes a token and returns it with its secret, which is never
 // available again. The person is told by email.
-func (s *Service) CreateToken(ctx context.Context, userID string, in TokenInput, c Client) (sqlitedb.ApiToken, string, error) {
-	var t sqlitedb.ApiToken
+func (s *Service) CreateToken(ctx context.Context, userID string, in TokenInput, c Client) (Token, string, error) {
+	if err := s.notBot(ctx, userID); err != nil {
+		return Token{}, "", err
+	}
+	var t Token
 	var secret string
 	var user store.User
 	err := s.st.InTx(ctx, func(q store.Queries) error {
@@ -50,34 +63,52 @@ func (s *Service) CreateToken(ctx context.Context, userID string, in TokenInput,
 		return err
 	})
 	if err != nil {
-		return sqlitedb.ApiToken{}, "", err
+		return Token{}, "", err
 	}
-	s.tokenMail(ctx, user, t)
+	s.tokenMail(ctx, user, t.ApiToken, nil)
 	return t, secret, nil
 }
 
-// makeToken makes a token inside a transaction.
-func (s *Service) makeToken(ctx context.Context, q store.Queries, userID string, in TokenInput, c Client) (sqlitedb.ApiToken, string, store.User, error) {
+// makeToken makes a token inside a transaction. A bot's goes in its
+// owner's security log.
+func (s *Service) makeToken(ctx context.Context, q store.Queries, userID string, in TokenInput, c Client) (Token, string, store.User, error) {
+	t, secret, user, err := s.makeTokenRow(ctx, q, userID, in)
+	if err != nil {
+		return Token{}, "", store.User{}, err
+	}
+	event, logTo, detail := EventTokenMade, userID, t.Name
+	switch {
+	case in.OAuthClientID != "":
+		event = EventAppConnected
+	case isBot(user):
+		event, logTo, detail = EventBotTokenMade, user.OwnerID.String, user.Name+"\n"+t.Name
+	}
+	if _, err := record(ctx, q, logTo, event, "", detail, c, false, t.CreatedAt); err != nil {
+		return Token{}, "", store.User{}, err
+	}
+	return t, secret, user, nil
+}
+
+// makeTokenRow is makeToken's checks and rows, without the log entry.
+func (s *Service) makeTokenRow(ctx context.Context, q store.Queries, userID string, in TokenInput) (Token, string, store.User, error) {
+	none := func(err error) (Token, string, store.User, error) { return Token{}, "", store.User{}, err }
 	name := strings.TrimSpace(in.Name)
 	if name == "" || len([]rune(name)) > maxTokenName {
-		return sqlitedb.ApiToken{}, "", store.User{}, fail(Invalid, "Give the token a name of up to 80 characters.")
+		return none(fail(Invalid, "Give the token a name of up to 80 characters."))
 	}
 	// History names a change by the token that made it, beside the changes
 	// automations and email make; a token must not pass for one of those.
 	if reservedTokenName(name) {
-		return sqlitedb.ApiToken{}, "", store.User{}, fail(Invalid, "History names changes made by email or by an automation so. Give the token a name of its own.")
+		return none(fail(Invalid, "History names changes made by email or by an automation so. Give the token a name of its own."))
 	}
 	if in.ExpiresInDays < 0 || in.ExpiresInDays > 3650 {
-		return sqlitedb.ApiToken{}, "", store.User{}, fail(Invalid, "A token can last up to 10 years, or never expire.")
+		return none(fail(Invalid, "A token can last up to 10 years, or never expire."))
 	}
 	random, _ := newToken()
 	secret := TokenPrefix + random
 	hash := hashToken(secret)
 	now := store.Now()
-	t := sqlitedb.ApiToken{ID: newID(), UserID: userID, Name: name, TokenHash: hash, CanWrite: in.CanWrite, CreatedAt: now}
-	if in.WorkspaceID != "" {
-		t.WorkspaceID = sql.NullString{String: in.WorkspaceID, Valid: true}
-	}
+	t := Token{ApiToken: sqlitedb.ApiToken{ID: newID(), UserID: userID, Name: name, TokenHash: hash, CanWrite: in.CanWrite, CreatedAt: now}}
 	if in.ExpiresInDays > 0 {
 		t.ExpiresAt = sql.NullTime{Time: now.AddDate(0, 0, in.ExpiresInDays), Valid: true}
 	}
@@ -86,39 +117,72 @@ func (s *Service) makeToken(ctx context.Context, q store.Queries, userID string,
 	}
 	user, err := q.GetUser(ctx, userID)
 	if err != nil {
-		return sqlitedb.ApiToken{}, "", store.User{}, err
+		return none(err)
 	}
-	if in.WorkspaceID != "" {
-		if _, _, err := s.access(ctx, q, userID, in.WorkspaceID, authz.ViewWorkspace); err != nil {
-			return sqlitedb.ApiToken{}, "", store.User{}, err
-		}
+	reach, err := s.checkReach(ctx, q, userID, in.Workspaces)
+	if err != nil {
+		return none(err)
 	}
+	t.AllWorkspaces, t.Workspaces = reach == nil, reach
 	if in.OAuthClientID != "" {
 		if err := q.RevokeAppApiTokens(ctx, sqlitedb.RevokeAppApiTokensParams{Now: sql.NullTime{Time: now, Valid: true}, UserID: userID, ClientID: t.OauthClientID}); err != nil {
-			return sqlitedb.ApiToken{}, "", store.User{}, err
+			return none(err)
 		}
 	}
 	n, err := q.CountApiTokens(ctx, userID)
 	if err != nil {
-		return sqlitedb.ApiToken{}, "", store.User{}, err
+		return none(err)
 	}
 	if n >= maxTokens {
-		return sqlitedb.ApiToken{}, "", store.User{}, fail(Invalid, "You can have 20 tokens at most. Revoke one you no longer use.")
+		if isBot(user) {
+			return none(fail(Invalid, "A bot can have 20 tokens at most. Revoke one it no longer uses."))
+		}
+		return none(fail(Invalid, "You can have 20 tokens at most. Revoke one you no longer use."))
 	}
 	if err := q.InsertApiToken(ctx, sqlitedb.InsertApiTokenParams{
 		ID: t.ID, UserID: userID, Name: name, TokenHash: hash, CanWrite: in.CanWrite,
-		WorkspaceID: t.WorkspaceID, Now: now, ExpiresAt: t.ExpiresAt, OauthClientID: t.OauthClientID,
+		AllWorkspaces: t.AllWorkspaces, Now: now, ExpiresAt: t.ExpiresAt, OauthClientID: t.OauthClientID,
 	}); err != nil {
-		return sqlitedb.ApiToken{}, "", store.User{}, err
+		return none(err)
 	}
-	event := EventTokenMade
-	if in.OAuthClientID != "" {
-		event = EventAppConnected
-	}
-	if _, err := record(ctx, q, userID, event, "", name, c, false, now); err != nil {
-		return sqlitedb.ApiToken{}, "", store.User{}, err
+	if err := setReach(ctx, q, t.ID, reach); err != nil {
+		return none(err)
 	}
 	return t, secret, user, nil
+}
+
+// checkReach checks the workspaces a token is to reach: each one its
+// person is in, named once. Nil means all of them, now and later; it
+// sorts the rest.
+func (s *Service) checkReach(ctx context.Context, q store.Queries, userID string, workspaces []string) ([]string, error) {
+	if len(workspaces) == 0 {
+		return nil, nil
+	}
+	out := slices.Clone(workspaces)
+	slices.Sort(out)
+	out = slices.Compact(out)
+	for _, ws := range out {
+		if _, _, err := s.access(ctx, q, userID, ws, authz.ViewWorkspace); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// setReach writes the workspaces a token reaches, nil for all.
+func setReach(ctx context.Context, q store.Queries, tokenID string, reach []string) error {
+	if err := q.SetApiTokenAllWorkspaces(ctx, sqlitedb.SetApiTokenAllWorkspacesParams{ID: tokenID, AllWorkspaces: reach == nil}); err != nil {
+		return err
+	}
+	if err := q.DeleteApiTokenWorkspaces(ctx, tokenID); err != nil {
+		return err
+	}
+	for _, ws := range reach {
+		if err := q.InsertApiTokenWorkspace(ctx, sqlitedb.InsertApiTokenWorkspaceParams{TokenID: tokenID, WorkspaceID: ws}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // reservedTokenName is a name history gives changes that came another way.
@@ -127,8 +191,21 @@ func reservedTokenName(name string) bool {
 	return lower == "email" || strings.HasPrefix(lower, "automation") || lower == "an automation"
 }
 
-// tokenMail tells the person a token was made, or an app connected.
-func (s *Service) tokenMail(ctx context.Context, user store.User, t sqlitedb.ApiToken) {
+// tokenMail tells the person a token was made, or an app connected; for a
+// bot's token, its owner, as owner.
+func (s *Service) tokenMail(ctx context.Context, user store.User, t sqlitedb.ApiToken, bot *store.User) {
+	if bot != nil {
+		m := mailer.Message{
+			To:      user.Email,
+			Subject: "A new API token was made for your bot " + bot.Name,
+			Text: "Hi " + user.Name + ",\n\nAn API token named \"" + t.Name + "\" was just made for your bot " + bot.Name + ". It can act as the bot, so if this was not you, revoke it now in Settings, Bots:\n\n" +
+				s.cfg.BaseURL + "/settings/bots/" + bot.ID + "\n",
+		}
+		if err := s.mail.Send(ctx, m); err != nil {
+			s.log.Warn("API token email not sent", "err", err)
+		}
+		return
+	}
 	m := mailer.Message{
 		To:      user.Email,
 		Subject: "A new API token was made for your Mila account",
@@ -149,24 +226,98 @@ func (s *Service) tokenMail(ctx context.Context, user store.User, t sqlitedb.Api
 }
 
 // Tokens lists someone's tokens that are not revoked, newest first.
-func (s *Service) Tokens(ctx context.Context, userID string) ([]sqlitedb.ApiToken, error) {
-	return s.st.ListApiTokens(ctx, userID)
+func (s *Service) Tokens(ctx context.Context, userID string) ([]Token, error) {
+	return tokens(ctx, s.st, userID)
+}
+
+func tokens(ctx context.Context, q store.Queries, userID string) ([]Token, error) {
+	list, err := q.ListApiTokens(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	reach, err := q.ListUserApiTokenWorkspaces(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	by := map[string][]string{}
+	for _, r := range reach {
+		by[r.TokenID] = append(by[r.TokenID], r.WorkspaceID)
+	}
+	out := make([]Token, len(list))
+	for i, t := range list {
+		out[i] = Token{ApiToken: t}
+		if !t.AllWorkspaces {
+			out[i].Workspaces = by[t.ID]
+			if out[i].Workspaces == nil {
+				out[i].Workspaces = []string{}
+			}
+		}
+	}
+	return out, nil
 }
 
 // RevokeToken stops one of the person's tokens working, at once.
 func (s *Service) RevokeToken(ctx context.Context, userID, tokenID string, c Client) error {
+	if err := s.notBot(ctx, userID); err != nil {
+		return err
+	}
 	return s.st.InTx(ctx, func(q store.Queries) error {
-		now := store.Now()
-		name, err := q.RevokeApiToken(ctx, sqlitedb.RevokeApiTokenParams{ID: tokenID, UserID: userID, Now: sql.NullTime{Time: now, Valid: true}})
-		if errors.Is(err, sql.ErrNoRows) {
-			return fail(NotFound, "No such token.")
-		}
+		return revokeToken(ctx, q, userID, tokenID, userID, EventTokenRevoked, "", c)
+	})
+}
+
+// revokeToken revokes one of someone's tokens and logs it in logTo's
+// security log, the token's name after prefix.
+func revokeToken(ctx context.Context, q store.Queries, userID, tokenID, logTo, event, prefix string, c Client) error {
+	now := store.Now()
+	name, err := q.RevokeApiToken(ctx, sqlitedb.RevokeApiTokenParams{ID: tokenID, UserID: userID, Now: sql.NullTime{Time: now, Valid: true}})
+	if errors.Is(err, sql.ErrNoRows) {
+		return fail(NotFound, "No such token.")
+	}
+	if err != nil {
+		return err
+	}
+	_, err = record(ctx, q, logTo, event, "", prefix+name, c, false, now)
+	return err
+}
+
+// SetTokenReach changes the workspaces one of the person's tokens reaches:
+// none for all of them, now and later. The secret stays, and so does
+// whether it may write.
+func (s *Service) SetTokenReach(ctx context.Context, userID, tokenID string, workspaces []string, c Client) (Token, error) {
+	if err := s.notBot(ctx, userID); err != nil {
+		return Token{}, err
+	}
+	var t Token
+	err := s.st.InTx(ctx, func(q store.Queries) error {
+		var err error
+		t, err = s.setTokenReach(ctx, q, userID, tokenID, workspaces)
 		if err != nil {
 			return err
 		}
-		_, err = record(ctx, q, userID, EventTokenRevoked, "", name, c, false, now)
+		_, err = record(ctx, q, userID, EventTokenReachChanged, "", t.Name, c, false, store.Now())
 		return err
 	})
+	return t, err
+}
+
+func (s *Service) setTokenReach(ctx context.Context, q store.Queries, userID, tokenID string, workspaces []string) (Token, error) {
+	row, err := q.GetApiToken(ctx, sqlitedb.GetApiTokenParams{ID: tokenID, UserID: userID})
+	if errors.Is(err, sql.ErrNoRows) {
+		return Token{}, fail(NotFound, "No such token.")
+	}
+	if err != nil {
+		return Token{}, err
+	}
+	reach, err := s.checkReach(ctx, q, userID, workspaces)
+	if err != nil {
+		return Token{}, err
+	}
+	if err := setReach(ctx, q, tokenID, reach); err != nil {
+		return Token{}, err
+	}
+	row.AllWorkspaces = reach == nil
+	return Token{ApiToken: row, Workspaces: reach}, nil
 }
 
 // AuthenticateToken finds who a token acts as. One that is unknown, revoked or
@@ -194,6 +345,27 @@ func (s *Service) AuthenticateToken(ctx context.Context, secret string) (*Authen
 	if user.DeletedAt.Valid {
 		return nil, refused
 	}
+	if isBot(user) {
+		on, err := s.botsAllowed(ctx, s.st)
+		if err != nil {
+			return nil, err
+		}
+		if !on {
+			return nil, fail(Unauthenticated, "Bots are turned off on this Mila, so a bot's tokens do not work. An instance admin can turn them on again.")
+		}
+		// A bot goes with its owner; one left behind does nothing.
+		if owner, err := s.st.GetUser(ctx, user.OwnerID.String); errors.Is(err, sql.ErrNoRows) || err == nil && owner.DeletedAt.Valid {
+			return nil, refused
+		} else if err != nil {
+			return nil, err
+		}
+	}
+	auth := &Authenticated{User: user, Token: &t}
+	if !t.AllWorkspaces {
+		if auth.Reach, err = s.st.ListApiTokenWorkspaces(ctx, t.ID); err != nil {
+			return nil, err
+		}
+	}
 	if !t.LastUsedAt.Valid || now.Sub(t.LastUsedAt.Time) > tokenTouchEvery {
 		if err := s.st.TouchApiToken(ctx, sqlitedb.TouchApiTokenParams{
 			ID: t.ID, Now: sql.NullTime{Time: now, Valid: true}, Before: sql.NullTime{Time: now.Add(-tokenTouchEvery), Valid: true},
@@ -201,7 +373,7 @@ func (s *Service) AuthenticateToken(ctx context.Context, secret string) (*Authen
 			return nil, err
 		}
 	}
-	return &Authenticated{User: user, Token: &t}, nil
+	return auth, nil
 }
 
 // NoteWebhook puts a change to where a webhook sends, or who can check it, in the

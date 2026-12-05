@@ -102,6 +102,10 @@ func (p pgQueries) CountAutomationRunsSince(ctx context.Context, arg sqlitedb.Co
 	return p.q.CountAutomationRunsSince(ctx, pgdb.CountAutomationRunsSinceParams(arg))
 }
 
+func (p pgQueries) CountBotsOf(ctx context.Context, ownerID sql.NullString) (int64, error) {
+	return p.q.CountBotsOf(ctx, ownerID)
+}
+
 func (p pgQueries) CountIcalTokens(ctx context.Context, userID string) (int64, error) {
 	return p.q.CountIcalTokens(ctx, userID)
 }
@@ -199,6 +203,10 @@ func (p pgQueries) CountWebhooks(ctx context.Context, workspaceID string) (int64
 	return p.q.CountWebhooks(ctx, workspaceID)
 }
 
+func (p pgQueries) CreateBot(ctx context.Context, arg sqlitedb.CreateBotParams) error {
+	return p.q.CreateBot(ctx, pgdb.CreateBotParams(arg))
+}
+
 func (p pgQueries) CreateChallenge(ctx context.Context, arg sqlitedb.CreateChallengeParams) error {
 	return p.q.CreateChallenge(ctx, pgdb.CreateChallengeParams(arg))
 }
@@ -245,6 +253,10 @@ func (p pgQueries) CreateWorkspace(ctx context.Context, arg sqlitedb.CreateWorks
 
 func (p pgQueries) DeleteAllSecondStepDue(ctx context.Context) error {
 	return p.q.DeleteAllSecondStepDue(ctx)
+}
+
+func (p pgQueries) DeleteApiTokenWorkspaces(ctx context.Context, tokenID string) error {
+	return p.q.DeleteApiTokenWorkspaces(ctx, tokenID)
 }
 
 func (p pgQueries) DeleteAppCodeTries(ctx context.Context, email string) error {
@@ -297,6 +309,10 @@ func (p pgQueries) DeleteInstanceSetting(ctx context.Context, key string) error 
 
 func (p pgQueries) DeleteMagicLinks(ctx context.Context, email string) error {
 	return p.q.DeleteMagicLinks(ctx, email)
+}
+
+func (p pgQueries) DeleteMemberApiTokenWorkspaces(ctx context.Context, arg sqlitedb.DeleteMemberApiTokenWorkspacesParams) error {
+	return p.q.DeleteMemberApiTokenWorkspaces(ctx, pgdb.DeleteMemberApiTokenWorkspacesParams(arg))
 }
 
 func (p pgQueries) DeleteMemberExports(ctx context.Context, arg sqlitedb.DeleteMemberExportsParams) error {
@@ -543,6 +559,10 @@ func (p pgQueries) DeleteWorkspace(ctx context.Context, arg sqlitedb.DeleteWorks
 	return p.q.DeleteWorkspace(ctx, pgdb.DeleteWorkspaceParams(arg))
 }
 
+func (p pgQueries) DemoteMemberships(ctx context.Context, userID string) error {
+	return p.q.DemoteMemberships(ctx, userID)
+}
+
 func (p pgQueries) DueNoticeSent(ctx context.Context, arg sqlitedb.DueNoticeSentParams) (int64, error) {
 	return p.q.DueNoticeSent(ctx, pgdb.DueNoticeSentParams(arg))
 }
@@ -596,6 +616,11 @@ func (p pgQueries) GetActiveSession(ctx context.Context, arg sqlitedb.GetActiveS
 func (p pgQueries) GetAnyWorkspace(ctx context.Context, id string) (sqlitedb.Workspace, error) {
 	v, err := p.q.GetAnyWorkspace(ctx, id)
 	return sqlitedb.Workspace(v), err
+}
+
+func (p pgQueries) GetApiToken(ctx context.Context, arg sqlitedb.GetApiTokenParams) (sqlitedb.ApiToken, error) {
+	v, err := p.q.GetApiToken(ctx, pgdb.GetApiTokenParams(arg))
+	return sqlitedb.ApiToken(v), err
 }
 
 func (p pgQueries) GetApiTokenByHash(ctx context.Context, tokenHash string) (sqlitedb.ApiToken, error) {
@@ -792,6 +817,10 @@ func (p pgQueries) InsertApiToken(ctx context.Context, arg sqlitedb.InsertApiTok
 	return p.q.InsertApiToken(ctx, pgdb.InsertApiTokenParams(arg))
 }
 
+func (p pgQueries) InsertApiTokenWorkspace(ctx context.Context, arg sqlitedb.InsertApiTokenWorkspaceParams) error {
+	return p.q.InsertApiTokenWorkspace(ctx, pgdb.InsertApiTokenWorkspaceParams(arg))
+}
+
 func (p pgQueries) InsertAutomationRun(ctx context.Context, arg sqlitedb.InsertAutomationRunParams) error {
 	return p.q.InsertAutomationRun(ctx, pgdb.InsertAutomationRunParams(arg))
 }
@@ -925,6 +954,15 @@ func (p pgQueries) ListActorNotifications(ctx context.Context, actorID sql.NullS
 	return out, err
 }
 
+func (p pgQueries) ListAllBots(ctx context.Context) ([]sqlitedb.ListAllBotsRow, error) {
+	v, err := p.q.ListAllBots(ctx)
+	out := make([]sqlitedb.ListAllBotsRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListAllBotsRow(v[i])
+	}
+	return out, err
+}
+
 func (p pgQueries) ListAllLiveAutomations(ctx context.Context) ([]sqlitedb.ListAllLiveAutomationsRow, error) {
 	v, err := p.q.ListAllLiveAutomations(ctx)
 	out := make([]sqlitedb.ListAllLiveAutomationsRow, len(v))
@@ -958,6 +996,10 @@ func (p pgQueries) ListAllWebhookIDs(ctx context.Context) ([]string, error) {
 
 func (p pgQueries) ListAllWorkspaceIDs(ctx context.Context) ([]string, error) {
 	return p.q.ListAllWorkspaceIDs(ctx)
+}
+
+func (p pgQueries) ListApiTokenWorkspaces(ctx context.Context, tokenID string) ([]string, error) {
+	return p.q.ListApiTokenWorkspaces(ctx, tokenID)
 }
 
 func (p pgQueries) ListApiTokens(ctx context.Context, userID string) ([]sqlitedb.ApiToken, error) {
@@ -1001,6 +1043,24 @@ func (p pgQueries) ListBatchToPush(ctx context.Context, arg sqlitedb.ListBatchTo
 	out := make([]sqlitedb.Notification, len(v))
 	for i := range v {
 		out[i] = sqlitedb.Notification(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListBotTokenUses(ctx context.Context) ([]sqlitedb.ListBotTokenUsesRow, error) {
+	v, err := p.q.ListBotTokenUses(ctx)
+	out := make([]sqlitedb.ListBotTokenUsesRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListBotTokenUsesRow(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListBotsOf(ctx context.Context, ownerID sql.NullString) ([]sqlitedb.User, error) {
+	v, err := p.q.ListBotsOf(ctx, ownerID)
+	out := make([]sqlitedb.User, len(v))
+	for i := range v {
+		out[i] = sqlitedb.User(v[i])
 	}
 	return out, err
 }
@@ -1337,6 +1397,15 @@ func (p pgQueries) ListUnusedRecoveryCodes(ctx context.Context, userID string) (
 	return p.q.ListUnusedRecoveryCodes(ctx, userID)
 }
 
+func (p pgQueries) ListUserApiTokenWorkspaces(ctx context.Context, userID string) ([]sqlitedb.ApiTokenWorkspace, error) {
+	v, err := p.q.ListUserApiTokenWorkspaces(ctx, userID)
+	out := make([]sqlitedb.ApiTokenWorkspace, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ApiTokenWorkspace(v[i])
+	}
+	return out, err
+}
+
 func (p pgQueries) ListUserMemberships(ctx context.Context, userID string) ([]sqlitedb.ListUserMembershipsRow, error) {
 	v, err := p.q.ListUserMemberships(ctx, userID)
 	out := make([]sqlitedb.ListUserMembershipsRow, len(v))
@@ -1413,6 +1482,14 @@ func (p pgQueries) LockOwners(ctx context.Context, workspaceID string) error {
 
 func (p pgQueries) LockUser(ctx context.Context, id string) error {
 	return p.q.LockUser(ctx, id)
+}
+
+func (p pgQueries) MakeBot(ctx context.Context, arg sqlitedb.MakeBotParams) error {
+	return p.q.MakeBot(ctx, pgdb.MakeBotParams(arg))
+}
+
+func (p pgQueries) MakeWorkspaceShared(ctx context.Context, arg sqlitedb.MakeWorkspaceSharedParams) error {
+	return p.q.MakeWorkspaceShared(ctx, pgdb.MakeWorkspaceSharedParams(arg))
 }
 
 func (p pgQueries) MarkAllNotificationsRead(ctx context.Context, arg sqlitedb.MarkAllNotificationsReadParams) error {
@@ -1528,6 +1605,10 @@ func (p pgQueries) RestartSecondStepDue(ctx context.Context, arg sqlitedb.Restar
 	return p.q.RestartSecondStepDue(ctx, pgdb.RestartSecondStepDueParams(arg))
 }
 
+func (p pgQueries) RetireBot(ctx context.Context, arg sqlitedb.RetireBotParams) error {
+	return p.q.RetireBot(ctx, pgdb.RetireBotParams(arg))
+}
+
 func (p pgQueries) RetryJob(ctx context.Context, arg sqlitedb.RetryJobParams) error {
 	return p.q.RetryJob(ctx, pgdb.RetryJobParams(arg))
 }
@@ -1548,16 +1629,16 @@ func (p pgQueries) RevokeAppApiTokens(ctx context.Context, arg sqlitedb.RevokeAp
 	return p.q.RevokeAppApiTokens(ctx, pgdb.RevokeAppApiTokensParams(arg))
 }
 
+func (p pgQueries) RevokeEmptyApiTokens(ctx context.Context, arg sqlitedb.RevokeEmptyApiTokensParams) error {
+	return p.q.RevokeEmptyApiTokens(ctx, pgdb.RevokeEmptyApiTokensParams(arg))
+}
+
 func (p pgQueries) RevokeIcalToken(ctx context.Context, arg sqlitedb.RevokeIcalTokenParams) (int64, error) {
 	return p.q.RevokeIcalToken(ctx, pgdb.RevokeIcalTokenParams(arg))
 }
 
 func (p pgQueries) RevokeInvite(ctx context.Context, arg sqlitedb.RevokeInviteParams) (int64, error) {
 	return p.q.RevokeInvite(ctx, pgdb.RevokeInviteParams(arg))
-}
-
-func (p pgQueries) RevokeMemberApiTokens(ctx context.Context, arg sqlitedb.RevokeMemberApiTokensParams) error {
-	return p.q.RevokeMemberApiTokens(ctx, pgdb.RevokeMemberApiTokensParams(arg))
 }
 
 func (p pgQueries) RevokeMemberIcalTokens(ctx context.Context, arg sqlitedb.RevokeMemberIcalTokensParams) error {
@@ -1590,6 +1671,14 @@ func (p pgQueries) RevokeUserSessions(ctx context.Context, arg sqlitedb.RevokeUs
 
 func (p pgQueries) RevokeUserSessionsByOthers(ctx context.Context, arg sqlitedb.RevokeUserSessionsByOthersParams) ([]string, error) {
 	return p.q.RevokeUserSessionsByOthers(ctx, pgdb.RevokeUserSessionsByOthersParams(arg))
+}
+
+func (p pgQueries) SetApiTokenAllWorkspaces(ctx context.Context, arg sqlitedb.SetApiTokenAllWorkspacesParams) error {
+	return p.q.SetApiTokenAllWorkspaces(ctx, pgdb.SetApiTokenAllWorkspacesParams(arg))
+}
+
+func (p pgQueries) SetBotOwner(ctx context.Context, arg sqlitedb.SetBotOwnerParams) error {
+	return p.q.SetBotOwner(ctx, pgdb.SetBotOwnerParams(arg))
 }
 
 func (p pgQueries) SetInboundAddressToken(ctx context.Context, arg sqlitedb.SetInboundAddressTokenParams) error {

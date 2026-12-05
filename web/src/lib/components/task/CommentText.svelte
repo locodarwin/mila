@@ -9,6 +9,7 @@
 	import { goto } from '$app/navigation';
 	import '../../styles/doctext.css';
 	import '../../styles/commenttext.css';
+	import { botTitle } from '../../bots';
 	import { linkTarget } from '../../links';
 	import { openTask } from '../../taskLink';
 	import { toasts } from '../../toasts.svelte';
@@ -18,6 +19,8 @@
 		body: string;
 		/** A mentioned person's name now; the name stored with the mention otherwise. */
 		nameOf?: (userId: string) => string | undefined;
+		/** A mentioned bot, with its owner's name; undefined for a person. */
+		botOf?: (userId: string) => { owner?: string } | undefined;
 		/** A task or page's title now, if this person can open it. */
 		titleOf?: (target: Target) => string | undefined;
 		/** A page's heading now, by the slug a link to it ends with. */
@@ -29,6 +32,7 @@
 	let {
 		body,
 		nameOf = () => undefined,
+		botOf = () => undefined,
 		titleOf = () => undefined,
 		sectionOf,
 		ontick
@@ -57,6 +61,15 @@
 			const id = span.dataset.userId ?? '';
 			const name = id ? nameOf(id) : undefined;
 			if (name) span.textContent = `@${name}`;
+			// A bot's mention says so, as its name does everywhere.
+			const bot = id ? botOf(id) : undefined;
+			if (bot) {
+				const mark = document.createElement('span');
+				mark.className = 'bot';
+				mark.title = botTitle(bot.owner);
+				mark.textContent = 'Bot';
+				span.append(' ', mark);
+			}
 		}
 		for (const a of fragment.querySelectorAll('a')) {
 			const href = a.getAttribute('href') ?? '';

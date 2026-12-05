@@ -386,12 +386,13 @@ func (s *Service) ExchangeOAuthCode(ctx context.Context, clientID, code, redirec
 		if err != nil {
 			return err
 		}
-		t, secret, user, err = s.makeToken(ctx, q, row.UserID, TokenInput{
-			Name: app.Name, CanWrite: row.CanWrite, WorkspaceID: row.WorkspaceID, ExpiresInDays: int(row.ExpiresInDays), OAuthClientID: app.ID,
+		made, sec, u, err := s.makeToken(ctx, q, row.UserID, TokenInput{
+			Name: app.Name, CanWrite: row.CanWrite, Workspaces: []string{row.WorkspaceID}, ExpiresInDays: int(row.ExpiresInDays), OAuthClientID: app.ID,
 		}, c)
 		if err != nil {
 			return err
 		}
+		t, secret, user = made.ApiToken, sec, u
 		return q.SetOAuthCodeToken(ctx, sqlitedb.SetOAuthCodeTokenParams{CodeHash: hash, TokenID: sql.NullString{String: t.ID, Valid: true}})
 	})
 	var oe *OAuthError
@@ -409,7 +410,7 @@ func (s *Service) ExchangeOAuthCode(ctx context.Context, clientID, code, redirec
 	case secret == "":
 		return sqlitedb.ApiToken{}, "", refused
 	}
-	s.tokenMail(ctx, user, t)
+	s.tokenMail(ctx, user, t, nil)
 	return t, secret, nil
 }
 

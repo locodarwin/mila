@@ -20,9 +20,11 @@
 		picture?: string | null;
 		/** Whose initials show without one; by default, yours. */
 		name?: string;
+		/** Whose picture it is, for what a screen reader hears; by default, yours. */
+		whose?: 'your' | 'its';
 	}
 
-	let { save = upload, remove = removeMine, picture, name }: Props = $props();
+	let { save = upload, remove = removeMine, picture, name, whose = 'your' }: Props = $props();
 	const shown = $derived(picture === undefined ? (session.user?.avatar ?? null) : picture);
 
 	let cropping = $state<Blob | null>(null);
@@ -139,7 +141,7 @@
 	class="picture"
 	class:dragging
 	role="group"
-	aria-label="Your picture"
+	aria-label={whose === 'your' ? 'Your picture' : 'Its picture'}
 	ondragenter={over}
 	ondragover={over}
 	ondragleave={() => (dragging = false)}
@@ -149,7 +151,9 @@
 		name={name ?? session.user?.name ?? ''}
 		src={shown}
 		size={96}
-		label={shown ? 'Your picture' : 'No picture; your initials show instead'}
+		label={shown
+			? `${whose === 'your' ? 'Your' : 'Its'} picture`
+			: `No picture; ${whose} initials show instead`}
 	/>
 	<div class="side">
 		<div class="buttons">

@@ -12,6 +12,9 @@ export interface Person {
 	name: string;
 	/** Their picture's path, where the list knows it. */
 	avatar?: string | null;
+	/** A bot, and its owner's name. */
+	bot?: boolean;
+	owner?: string;
 }
 
 export type Segment = { text: string } | { userId: string; name: string };

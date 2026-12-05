@@ -39,6 +39,19 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 		status_id: status,
 		sort_key: 'a0'
 	});
+	// A bot in it, for its page and its badge. The admin's switch may be off
+	// for a moment in another test.
+	let bot = '';
+	await expect
+		.poll(async () => {
+			const made = await apiCall(page, 'POST', '/bots', {
+				name: 'Hover bot',
+				workspaces: [{ workspaceId: ws, role: 'member' }]
+			});
+			bot = made.body?.bot?.id ?? '';
+			return made.status;
+		})
+		.toBe(201);
 	await page.goto(`/?ws=${ws}`);
 	await expect(page.getByRole('button', { name: 'New task' }).first()).toBeVisible();
 
@@ -71,8 +84,11 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 		'/settings/notifications',
 		'/settings/security',
 		'/settings/tokens',
+		'/settings/bots',
+		`/settings/bots/${bot}`,
 		'/settings/admin',
 		'/settings/admin/sign-in',
+		'/settings/admin/bots',
 		...DATA_PAGES,
 		...WORKSPACE_SETTINGS.map((p) => `/settings/w/${ws}/${p}`)
 	];

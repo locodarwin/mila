@@ -24,6 +24,7 @@
 	import { toasts } from '../../toasts.svelte';
 	import Button from '../Button.svelte';
 	import Avatar from '../task/Avatar.svelte';
+	import BotBadge from '../BotBadge.svelte';
 	import { referenceSource, referenceTitle } from '../task/commentSources';
 	import MentionInput from '../task/MentionInput.svelte';
 	import MentionText from '../task/MentionText.svelte';
@@ -111,15 +112,12 @@
 	{/if}
 	<ul>
 		{#each comments as c (c.id)}
+			{@const author = session.personOf(ws, c.authorId)}
 			<li>
-				<Avatar
-					name={session.nameOf(ws, c.authorId)}
-					src={session.personOf(ws, c.authorId).avatar}
-					size={22}
-				/>
+				<Avatar name={author.name} src={author.avatar} size={22} />
 				<div class="bubble">
 					<p class="meta">
-						<strong>{session.nameOf(ws, c.authorId)}</strong>
+						<strong>{author.name}</strong>{#if author.bot}<BotBadge owner={author.owner} />{/if}
 						<span>{relative(c.createdAt)}{c.editedAt ? ' · edited' : ''}</span>
 					</p>
 					{#if editing === c.id}
@@ -149,7 +147,12 @@
 						</div>
 					{:else}
 						<p class="body">
-							<MentionText body={c.body} nameOf={(id) => session.memberName(ws, id)} {titleOf} />
+							<MentionText
+								body={c.body}
+								nameOf={(id) => session.memberName(ws, id)}
+								botOf={(id) => session.botOf(ws, id)}
+								{titleOf}
+							/>
 						</p>
 						{#if c.authorId === me}
 							<div class="links">

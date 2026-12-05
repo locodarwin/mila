@@ -1,17 +1,21 @@
 <script lang="ts">
+	import BotIcon from '@lucide/svelte/icons/bot';
 	import { pictures } from '../../pictures.svelte';
 
 	// label: what a screen reader hears ("Assigned to Ann") where the
 	// avatar stands alone; left out where the name is written beside it.
 	// src: the person's picture, drawn over the initials once it loads;
 	// any failure (offline and not cached, signed out, removed) leaves the
-	// initials until pictures are tried again.
+	// initials until pictures are tried again. bot: a small robot at its
+	// corner, for where the avatar stands alone (the caller says "(bot)" in
+	// label); beside a name, BotBadge says it instead.
 	let {
 		name,
 		size = 22,
 		label,
-		src = null
-	}: { name: string; size?: number; label?: string; src?: string | null } = $props();
+		src = null,
+		bot = false
+	}: { name: string; size?: number; label?: string; src?: string | null; bot?: boolean } = $props();
 	const initials = $derived(
 		name
 			.split(/\s+/)
@@ -37,7 +41,8 @@
 	class="avatar"
 	class:pictured={picture}
 	class:loaded={picture && loadedSrc === picture}
-	title={name}
+	class:bot
+	title={bot ? `${name} (bot)` : name}
 	role={label ? 'img' : undefined}
 	aria-label={label}
 	aria-hidden={label ? undefined : 'true'}
@@ -54,7 +59,8 @@
 			draggable="false"
 			onload={() => (loadedSrc = picture)}
 			onerror={() => (failed = picture ? { src: picture, round: pictures.round } : null)}
-		/>{/if}</span
+		/>{/if}{#if bot}<span class="mark"><BotIcon size={Math.max(8, Math.round(size * 0.42))} /></span
+		>{/if}</span
 >
 
 <style>
@@ -68,8 +74,23 @@
 		font-size: calc(10px * var(--ui-scale));
 		font-weight: 700;
 	}
-	.pictured {
+	.pictured,
+	.bot {
 		position: relative;
+	}
+	/* A bot's robot, at the bottom right, over the picture. */
+	.mark {
+		position: absolute;
+		right: -3px;
+		bottom: -3px;
+		z-index: 1;
+		display: grid;
+		place-items: center;
+		padding: 1px;
+		border-radius: var(--radius-full);
+		background: var(--surface-0);
+		color: var(--text-primary);
+		line-height: 0;
 	}
 	.loaded {
 		color: transparent;

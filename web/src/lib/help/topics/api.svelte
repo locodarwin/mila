@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HelpLink from '../../components/help/HelpLink.svelte';
 	import Tip from '../../components/help/Tip.svelte';
 	import { resolve } from '$app/paths';
 </script>
@@ -16,10 +17,20 @@
 </p>
 <Tip>A token acts as you, and can never do more than you can.</Tip>
 <p>
-	Leave a workspace and it stops reaching that workspace. Each one is read only or read and write,
-	for one workspace or all of yours, and each change it makes is yours in a task's history, marked
-	with its name.
+	Each one is read only or read and write, and reaches all your workspaces (and any you join later),
+	or just the ones you choose. Each change it makes is yours in a task's history, marked with its
+	name.
 </p>
+<p>
+	To change which workspaces a token reaches, choose Change beside it in the list. The token stays
+	the same, so whatever uses it goes on working, and read only or read and write stays as it was.
+	The list says how many workspaces each one reaches; point at the number for their names. Leave a
+	workspace and your tokens stop reaching it; one that reached only that workspace stops working.
+</p>
+<Tip
+	>For an agent, make a <HelpLink topic="bots">bot</HelpLink> rather than a token of your own: its work
+	then shows under its own name.</Tip
+>
 <p>
 	A token works on tasks and the rest of your work. It cannot sign in, manage your account or other
 	tokens, change who is in a workspace, or use admin powers. An export takes a token that can write.
