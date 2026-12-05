@@ -279,6 +279,10 @@ func (p pgQueries) DeleteDeadPushSubscriptions(ctx context.Context, now time.Tim
 	return p.q.DeleteDeadPushSubscriptions(ctx, now)
 }
 
+func (p pgQueries) DeleteEmailServer(ctx context.Context, id string) (int64, error) {
+	return p.q.DeleteEmailServer(ctx, id)
+}
+
 func (p pgQueries) DeleteEndedSessions(ctx context.Context, before time.Time) (int64, error) {
 	return p.q.DeleteEndedSessions(ctx, before)
 }
@@ -650,6 +654,11 @@ func (p pgQueries) GetDigest(ctx context.Context, userID string) (sqlitedb.Diges
 	return sqlitedb.Digest(v), err
 }
 
+func (p pgQueries) GetEmailServer(ctx context.Context, id string) (sqlitedb.EmailServer, error) {
+	v, err := p.q.GetEmailServer(ctx, id)
+	return sqlitedb.EmailServer(v), err
+}
+
 func (p pgQueries) GetExport(ctx context.Context, id string) (sqlitedb.Export, error) {
 	v, err := p.q.GetExport(ctx, id)
 	return sqlitedb.Export(v), err
@@ -843,6 +852,10 @@ func (p pgQueries) InsertCopy(ctx context.Context, arg sqlitedb.InsertCopyParams
 
 func (p pgQueries) InsertDesktopCode(ctx context.Context, arg sqlitedb.InsertDesktopCodeParams) error {
 	return p.q.InsertDesktopCode(ctx, pgdb.InsertDesktopCodeParams(arg))
+}
+
+func (p pgQueries) InsertEmailServer(ctx context.Context, arg sqlitedb.InsertEmailServerParams) error {
+	return p.q.InsertEmailServer(ctx, pgdb.InsertEmailServerParams(arg))
 }
 
 func (p pgQueries) InsertExport(ctx context.Context, arg sqlitedb.InsertExportParams) error {
@@ -1106,6 +1119,15 @@ func (p pgQueries) ListDueJobsOfKind(ctx context.Context, arg sqlitedb.ListDueJo
 
 func (p pgQueries) ListDueJobsOfLane(ctx context.Context, arg sqlitedb.ListDueJobsOfLaneParams) ([]string, error) {
 	return p.q.ListDueJobsOfLane(ctx, pgdb.ListDueJobsOfLaneParams(arg))
+}
+
+func (p pgQueries) ListEmailServers(ctx context.Context) ([]sqlitedb.EmailServer, error) {
+	v, err := p.q.ListEmailServers(ctx)
+	out := make([]sqlitedb.EmailServer, len(v))
+	for i := range v {
+		out[i] = sqlitedb.EmailServer(v[i])
+	}
+	return out, err
 }
 
 func (p pgQueries) ListExportIDs(ctx context.Context) ([]string, error) {
@@ -1593,6 +1615,10 @@ func (p pgQueries) ReopenAppCode(ctx context.Context, email string) error {
 	return p.q.ReopenAppCode(ctx, email)
 }
 
+func (p pgQueries) ReplaceEmailServerSecret(ctx context.Context, arg sqlitedb.ReplaceEmailServerSecretParams) (int64, error) {
+	return p.q.ReplaceEmailServerSecret(ctx, pgdb.ReplaceEmailServerSecretParams(arg))
+}
+
 func (p pgQueries) ReplaceInstanceSetting(ctx context.Context, arg sqlitedb.ReplaceInstanceSettingParams) (int64, error) {
 	return p.q.ReplaceInstanceSetting(ctx, pgdb.ReplaceInstanceSettingParams(arg))
 }
@@ -1687,6 +1713,10 @@ func (p pgQueries) SetApiTokenAllWorkspaces(ctx context.Context, arg sqlitedb.Se
 
 func (p pgQueries) SetBotOwner(ctx context.Context, arg sqlitedb.SetBotOwnerParams) error {
 	return p.q.SetBotOwner(ctx, pgdb.SetBotOwnerParams(arg))
+}
+
+func (p pgQueries) SetEmailServerSecret(ctx context.Context, arg sqlitedb.SetEmailServerSecretParams) (int64, error) {
+	return p.q.SetEmailServerSecret(ctx, pgdb.SetEmailServerSecretParams(arg))
 }
 
 func (p pgQueries) SetInboundAddressToken(ctx context.Context, arg sqlitedb.SetInboundAddressTokenParams) error {
@@ -1835,6 +1865,10 @@ func (p pgQueries) TrySignInStep(ctx context.Context, arg sqlitedb.TrySignInStep
 
 func (p pgQueries) UpdateActivityData(ctx context.Context, arg sqlitedb.UpdateActivityDataParams) error {
 	return p.q.UpdateActivityData(ctx, pgdb.UpdateActivityDataParams(arg))
+}
+
+func (p pgQueries) UpdateEmailServer(ctx context.Context, arg sqlitedb.UpdateEmailServerParams) (int64, error) {
+	return p.q.UpdateEmailServer(ctx, pgdb.UpdateEmailServerParams(arg))
 }
 
 func (p pgQueries) UpdateInboundAddress(ctx context.Context, arg sqlitedb.UpdateInboundAddressParams) error {

@@ -328,7 +328,7 @@ docker compose exec mila mila oidc status
 
 ## Email
 
-Set two lines in `.env`, then run `docker compose up -d` again:
+An admin can set up the server Mila sends email through, and email to task's mailbox, in Settings, Admin, Email, with nothing to restart: see [Email servers in Settings](#email-servers-in-settings). The settings below are the server's own, a default that shows there as Server settings until an admin chooses another profile. To set them here instead, set two lines in `.env`, then run `docker compose up -d` again:
 
 ```sh
 MILA_SMTP_URL=smtp://user:password@smtp.example.com:587
@@ -394,6 +394,21 @@ A mailbox of its own is best. If it shares one with other mail, Mila reads the h
 When a mailbox is first set, Mila starts from the newest mail, so what is already there stays out of it. It remembers how far it has read, so mail that arrives while Mila is stopped is read when it starts again. Sign-in failures slow its checks down, up to one every half hour, so that a wrong password doesn't get an account locked.
 
 Mail stays in the mailbox unless you set `MILA_IMAP_AFTER=delete`, which deletes what was addressed to Mila once dealt with, and nothing else. A server that can't delete one message alone keeps it, and says so in the log.
+
+## Email servers in Settings
+
+Settings, Admin, Email keeps profiles of email servers: sending ones (an SMTP server, for sign-in links, invitations and notifications) and receiving ones (an IMAP mailbox for email to task, signed in with a password or through Microsoft). One of each kind is in use, and choosing another takes effect at once, with no restart: email under way finishes through the server it began on, and the mailbox reader stops and starts on the new one. With no receiving profile in use, email to task is off.
+
+The server's own settings (`MILA_SMTP_URL` and `MILA_MAIL_FROM`; `MILA_IMAP_URL` and the rest of email to task's) show there as a read-only profile, Server settings, in use until an admin chooses another; choosing it again goes back to it. With none set and no sending profile in use, email goes to the log as before.
+
+- Passwords and Microsoft sign-ins are kept in the database sealed with `secret.key` in the data directory, as the organization sign-in's secret is, and never shown again. A saved password goes only to the host and user name it was saved with. Restored on another server without that key, a profile in use can't open its password: Mila uses the server's own settings meanwhile, Settings, Admin, Email says why, and entering the password again fixes it.
+- Security is STARTTLS, TLS or none. None is for a relay on a network you trust, as `?tls=none` is, and Mila sends a password that way only to a server on the same computer; a mailbox without TLS must be on the same computer.
+- Check signs in without sending or reading anything, and Send a test emails the admin through a sending profile.
+- Export saves one profile or all of them as a JSON file without any password or sign-in; Import adds a file's profiles beside the ones there, never over them, each needing its password (or a Microsoft sign-in, which uses `MILA_MICROSOFT_CLIENT_ID` unless the profile names its own app) before it can be used.
+- Every change needs a sign-in from the last 10 minutes and goes in the admin's security log. API tokens can't reach any of it, and the desktop app's own mode has no Email tab.
+- `mila config check` tries the server's own settings only, not the profiles; use Check on each profile for those.
+
+Profiles are kept in the database, so backups and `mila migrate-db` take them along.
 
 ## Settings
 

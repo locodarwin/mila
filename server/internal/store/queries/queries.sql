@@ -1848,3 +1848,32 @@ SELECT category FROM statuses WHERE id = sqlc.arg(id);
 -- What a pair's row is called now, by what it was called before its ID was
 -- a hash of the pair (migration 38).
 SELECT new_id FROM pair_ids WHERE entity = sqlc.arg(entity) AND old_id = sqlc.arg(old_id);
+
+-- Email server profiles (Settings, Admin, Email)
+
+-- name: ListEmailServers :many
+SELECT * FROM email_servers ORDER BY kind, name, id;
+
+-- name: GetEmailServer :one
+SELECT * FROM email_servers WHERE id = sqlc.arg(id);
+
+-- name: InsertEmailServer :exec
+INSERT INTO email_servers (id, kind, name, settings, secret, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(kind), sqlc.arg(name), sqlc.arg(settings), sqlc.arg(secret), sqlc.arg(now), sqlc.arg(now));
+
+-- name: UpdateEmailServer :execrows
+UPDATE email_servers SET name = sqlc.arg(name), settings = sqlc.arg(settings), secret = sqlc.arg(secret), updated_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id);
+
+-- ReplaceEmailServerSecret changes a profile's secret only if it still
+-- holds what was read, and says whether it did: a Microsoft sign-in
+-- refreshed while someone disconnected it stays disconnected.
+-- name: ReplaceEmailServerSecret :execrows
+UPDATE email_servers SET secret = sqlc.arg(secret), updated_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id) AND secret = sqlc.arg(was);
+
+-- name: DeleteEmailServer :execrows
+DELETE FROM email_servers WHERE id = sqlc.arg(id);
+
+-- name: SetEmailServerSecret :execrows
+UPDATE email_servers SET secret = sqlc.arg(secret), updated_at = sqlc.arg(now) WHERE id = sqlc.arg(id);

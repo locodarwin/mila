@@ -12,7 +12,7 @@ import (
 
 func (h *handlers) emailAddressJSON(a sqlitedb.InboundAddress) api.EmailAddress {
 	out := api.EmailAddress{
-		Id: a.ID, Address: strings.Replace(h.inboundAddress, "{token}", a.Token, 1),
+		Id: a.ID, Address: strings.Replace(h.inboundTemplate(), "{token}", a.Token, 1),
 		AssignToMe: a.AssignSelf, Senders: []string{}, CreatedAt: a.CreatedAt,
 	}
 	_ = json.Unmarshal([]byte(a.Senders), &out.Senders)
@@ -33,7 +33,7 @@ func (h *handlers) GetEmailToTask(w http.ResponseWriter, r *http.Request, worksp
 		return
 	}
 	out := api.EmailToTask{
-		Enabled: h.inboundAddress != "", SignInAddress: own,
+		Enabled: h.inboundTemplate() != "", SignInAddress: own,
 		Addresses: make([]api.EmailAddress, len(addresses)), Recent: make([]api.EmailReceived, len(recent)),
 	}
 	for i, x := range addresses {
@@ -57,7 +57,7 @@ func (h *handlers) CreateEmailAddress(w http.ResponseWriter, r *http.Request, wo
 	if a == nil || !h.requireRecentSignIn(w, r, a) || !h.decode(w, r, &body) {
 		return
 	}
-	if h.inboundAddress == "" {
+	if h.inboundTemplate() == "" {
 		writeError(w, http.StatusBadRequest, "invalid", "This server has no mailbox set up to receive email.")
 		return
 	}

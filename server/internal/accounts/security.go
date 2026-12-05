@@ -107,6 +107,24 @@ const (
 	// EventBotsSignedOut is an admin signing someone out everywhere ending
 	// their bots' tokens too: detail is how many, in the person's log.
 	EventBotsSignedOut = "bot_tokens_ended"
+	// EventEmailServerChanged is an admin changing how Mila reaches email
+	// servers (Settings, Admin, Email), in their own log. method is what
+	// was done (EmailServerAdded and the rest); detail is the profile's
+	// kind (sending or receiving) and its name, a line each, or for an
+	// import, how many profiles came in.
+	EventEmailServerChanged = "email_server_changed"
+)
+
+// What an admin did to an email server profile, the method of
+// EventEmailServerChanged.
+const (
+	EmailServerAdded        = "added"
+	EmailServerChanged      = "changed"
+	EmailServerRemoved      = "removed"
+	EmailServerChosen       = "chosen"
+	EmailServersImported    = "imported"
+	EmailServerConnected    = "connected"
+	EmailServerDisconnected = "disconnected"
 )
 
 // How someone signed in, and who changed something for them.

@@ -526,6 +526,7 @@ test('controls are big enough to tap', async ({ page }) => {
 		['security', () => page.goto('/settings/security')],
 		['admin', () => page.goto('/settings/admin')],
 		['admin sign-in', () => page.goto('/settings/admin/sign-in')],
+		['admin email', () => page.goto('/settings/admin/email')],
 		['admin bots', () => page.goto('/settings/admin/bots')],
 		['bots', () => page.goto('/settings/bots')],
 		[

@@ -1,0 +1,84 @@
+<script lang="ts">
+	import HelpLink from '../../components/help/HelpLink.svelte';
+	import Tip from '../../components/help/Tip.svelte';
+</script>
+
+<p>
+	Admins of this Mila set up how it reaches email in Settings, Admin, Email: the server it sends
+	email through, such as sign-in links and reminders, and the mailbox <HelpLink
+		topic="email-to-task">email to task</HelpLink
+	> reads. Each is a profile, and you can keep several of each kind.
+</p>
+
+<h2 id="profiles" tabindex="-1">Sending and receiving profiles</h2>
+<p>
+	A sending profile names an SMTP server: its host, port, security, user name, password and the From
+	address on everything Mila sends. Leave the user name empty for a relay that asks no sign-in.
+</p>
+<p>
+	A receiving profile names an IMAP mailbox: its host, port, security, user name and folder, and
+	signs in with a password or, for Outlook.com and Microsoft 365, through Microsoft. It also says
+	what each person's address looks like, with {'{token}'} where their own part goes, how often to check,
+	and whether mail dealt with stays or is deleted.
+</p>
+<p>
+	Security is TLS or STARTTLS. None sends in plain text, so it is only for a relay on a network you
+	trust, and Mila signs in that way only to a server on the same computer.
+</p>
+
+<h2 id="in-use" tabindex="-1">Choosing the one in use</h2>
+<p>
+	One profile of each kind is in use. Choose Use on another, and Mila switches to it at once, with
+	no restart. Email already on its way finishes through the one it started on.
+</p>
+<p>
+	With no receiving profile in use, email to task is off, and people's addresses stop working until
+	one is. A profile in use can't be deleted; choose another first.
+</p>
+
+<h2 id="server-settings" tabindex="-1">The server's own settings</h2>
+<p>
+	When Mila was started with an email server or a mailbox in its settings, they show as Server
+	settings. They are in use until you choose another profile, and choosing them again goes back. You
+	can't change them here; whoever runs the server changes them there.
+</p>
+<p>
+	Without them, and with no sending profile in use, email is written to the server's log instead of
+	sent.
+</p>
+
+<h2 id="passwords" tabindex="-1">Passwords and sign-ins</h2>
+<p>
+	A password is kept sealed with a key in Mila's data directory and is never shown again. The form
+	says when one is saved; leave the field empty to keep it.
+</p>
+<p>
+	A saved password goes only to the host and user name it was saved with. Change either, and type
+	the password again, so it never reaches another server.
+</p>
+<p>
+	For a Microsoft mailbox, save the profile, then choose Connect under it and enter the code at
+	Microsoft. Each profile keeps its own sign-in.
+</p>
+
+<h2 id="checking" tabindex="-1">Check and Send a test</h2>
+<p>
+	Check connects to the server and signs in, without sending or reading anything, and says what it
+	found or what failed. Send a test sends you an email through a sending profile, right away.
+</p>
+<Tip>Check a profile before you put it in use, so nobody misses a sign-in link.</Tip>
+
+<h2 id="sharing" tabindex="-1">Export and import</h2>
+<p>
+	Export saves one profile, or every one, as a file to bring into another Mila. The file never holds
+	a password or a Microsoft sign-in.
+</p>
+<p>
+	Import adds the file's profiles beside the ones here. One with the same name as a profile here
+	gets a number after its name, and never replaces it. Each needs its password, or a Microsoft
+	sign-in, before it can be used.
+</p>
+<p>
+	Every change here asks for a recent sign-in, and goes in your security log under Settings,
+	Security.
+</p>

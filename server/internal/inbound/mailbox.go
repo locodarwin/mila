@@ -62,6 +62,9 @@ type Reader struct {
 	// ms signs in to a Microsoft mailbox, which takes no password; nil for
 	// a password in the URL.
 	ms *Microsoft
+	// position is the instance setting holding how far it has read: each
+	// mailbox has its own, so going back to one goes on where it left off.
+	position string
 
 	mu     sync.Mutex
 	status Status
@@ -74,8 +77,18 @@ func NewReader(svc *Service, imapURL string, poll time.Duration, deleteAfter boo
 	if err != nil {
 		return nil, errors.New("imap_url is not a URL")
 	}
-	return &Reader{svc: svc, source: u, poll: poll, delete: deleteAfter, ms: ms}, nil
+	return NewReaderAt(svc, u, poll, deleteAfter, ms, positionKey), nil
 }
+
+// NewReaderAt makes a reader of the mailbox u names (imaps://, imap:// or
+// file://), keeping its place in the instance setting position.
+func NewReaderAt(svc *Service, u *url.URL, poll time.Duration, deleteAfter bool, ms *Microsoft, position string) *Reader {
+	return &Reader{svc: svc, source: u, poll: poll, delete: deleteAfter, ms: ms, position: position}
+}
+
+// PositionKey is the instance setting the server's own mailbox keeps its
+// place in; a profile's is PositionKey, a dot and its ID.
+const PositionKey = positionKey
 
 // Status says how the last check went.
 func (r *Reader) Status() Status {
@@ -299,6 +312,11 @@ func CheckMailbox(ctx context.Context, imapURL string, ms *Microsoft) (string, e
 	if err != nil {
 		return "", errors.New("imap_url is not a URL")
 	}
+	return CheckMailboxAt(ctx, u, ms)
+}
+
+// CheckMailboxAt is CheckMailbox for the mailbox u names.
+func CheckMailboxAt(ctx context.Context, u *url.URL, ms *Microsoft) (string, error) {
 	if u.Scheme == "file" {
 		dir := folderOf(u)
 		info, err := os.Stat(dir)
@@ -464,7 +482,7 @@ func (r *Reader) remove(client *imapclient.Client, uid imap.UID) {
 
 func (r *Reader) loadPosition(ctx context.Context) (position, bool, error) {
 	var at position
-	raw, err := r.svc.st.GetInstanceSetting(ctx, positionKey)
+	raw, err := r.svc.st.GetInstanceSetting(ctx, r.position)
 	if errors.Is(err, sql.ErrNoRows) {
 		return at, false, nil
 	}
@@ -483,6 +501,6 @@ func (r *Reader) savePosition(ctx context.Context, at position) error {
 		return err
 	}
 	return r.svc.st.UpsertInstanceSetting(context.WithoutCancel(ctx), sqlitedb.UpsertInstanceSettingParams{
-		Key: positionKey, Value: string(raw), UpdatedAt: r.svc.now(),
+		Key: r.position, Value: string(raw), UpdatedAt: r.svc.now(),
 	})
 }

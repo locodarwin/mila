@@ -25,6 +25,35 @@ func (s *Service) InstanceAccess(ctx context.Context, userID string, action auth
 	return err
 }
 
+// Admin is the caller, once they may perform action: for work done outside
+// accounts that needs the admin themselves (their address, say).
+func (s *Service) Admin(ctx context.Context, userID string, action authz.InstanceAction) (store.User, error) {
+	return s.admin(ctx, s.st, userID, action)
+}
+
+// AdminEvent is what an admin's change puts in their security log.
+type AdminEvent struct {
+	Kind, Method, Detail string
+}
+
+// AdminChange runs fn as the admin, once they may perform action, in a
+// transaction that then puts ev in their security log: for an admin's
+// change made outside accounts (email server profiles). fn may fill in ev's
+// detail; its error undoes both.
+func (s *Service) AdminChange(ctx context.Context, userID string, action authz.InstanceAction, ev *AdminEvent, c Client, fn func(q store.Queries, admin store.User) error) error {
+	return s.st.InTx(ctx, func(q store.Queries) error {
+		u, err := s.admin(ctx, q, userID, action)
+		if err != nil {
+			return err
+		}
+		if err := fn(q, u); err != nil {
+			return err
+		}
+		_, err = record(ctx, q, u.ID, ev.Kind, ev.Method, ev.Detail, c, false, store.Now())
+		return err
+	})
+}
+
 // admin loads the caller and checks they may perform action.
 func (s *Service) admin(ctx context.Context, q store.Queries, userID string, action authz.InstanceAction) (store.User, error) {
 	u, err := q.GetUser(ctx, userID)

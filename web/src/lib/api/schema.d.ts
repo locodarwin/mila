@@ -2523,6 +2523,162 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/admin/email-servers': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description Settings, Admin, Email: the profiles of the servers Mila sends email through and the mailboxes email to task reads, the server's own settings first as a read-only profile when they name a server, and which of each kind is in use. Passwords and sign-ins are never given. */
+		get: operations['listEmailServers'];
+		put?: never;
+		/** @description Adds a profile. Needs a sign-in from the last ten minutes (403 sign_in_again), and goes in the admin's security log. */
+		post: operations['createEmailServer'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/email-servers/in-use': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Puts a profile of a kind in use at once, without a restart: a profile's ID, the server's own (server-sending or server-receiving), or none (absent), which writes email to the log or turns email to task off. A profile without its password or Microsoft sign-in is refused. Needs a sign-in from the last ten minutes. */
+		put: operations['useEmailServer'];
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/email-servers/export': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description One profile (id) or every one, the server's settings among them, as a file to import into another Mila. It holds no password or sign-in. */
+		get: operations['exportEmailServers'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/email-servers/import': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Adds the profiles of an export as new ones, names made unique, all or none. Each needs its password, or a Microsoft sign-in, before it can be put in use. Needs a sign-in from the last ten minutes. */
+		post: operations['importEmailServers'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/email-servers/{serverId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		post?: never;
+		/** @description Deletes a profile, unless it is in use. Needs a sign-in from the last ten minutes. */
+		delete: operations['deleteEmailServer'];
+		options?: never;
+		head?: never;
+		/** @description Changes a profile; one in use takes effect at once. An empty password keeps the one kept, but only for the host and user name it was saved with. Needs a sign-in from the last ten minutes. */
+		patch: operations['updateEmailServer'];
+		trace?: never;
+	};
+	'/admin/email-servers/{serverId}/check': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Connects to a profile's server and signs in, sending and reading nothing. */
+		post: operations['checkEmailServer'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/email-servers/{serverId}/test': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Sends the admin a test email through a sending profile, now. */
+		post: operations['testEmailServer'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/email-servers/{serverId}/microsoft': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Starts signing a receiving profile's Microsoft mailbox in: answers with a code for an admin to enter at Microsoft, and waits in the background. Needs a sign-in from the last ten minutes. */
+		post: operations['connectEmailServerMicrosoft'];
+		/** @description Forgets a profile's Microsoft sign-in. Needs a sign-in from the last ten minutes. */
+		delete: operations['disconnectEmailServerMicrosoft'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/email-servers/{serverId}/microsoft/cancel': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Stops waiting for a code to be entered. */
+		post: operations['cancelEmailServerMicrosoft'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/admin/users': {
 		parameters: {
 			query?: never;
@@ -4705,6 +4861,95 @@ export interface components {
 			/** Format: date-time */
 			expiresAt: string;
 		};
+		/** @enum {string} */
+		EmailServerKind: 'sending' | 'receiving';
+		/** @description A profile's settings, never its password. Sending profiles use from; receiving ones auth and what follows it. */
+		EmailServerSettings: {
+			/**
+			 * @description files writes or reads .eml files in the folder the server's own settings name: only where the server itself does (tests).
+			 * @enum {string}
+			 */
+			transport: 'smtp' | 'imap' | 'files';
+			host?: string;
+			port?: number;
+			/** @enum {string} */
+			security?: 'starttls' | 'tls' | 'none';
+			username?: string;
+			/** @description The From address of email sent. */
+			from?: string;
+			/** @enum {string} */
+			auth?: 'password' | 'microsoft';
+			/** @description The folder read; INBOX unless said. */
+			mailbox?: string;
+			/** @description What a person's address for email to task looks like, with {token} in it. */
+			address?: string;
+			/** @description How often the mailbox is checked */
+			poll?: number;
+			/** @enum {string} */
+			after?: 'keep' | 'delete';
+			/** @description The app registered in Microsoft Entra; empty takes the server's. */
+			clientId?: string;
+			tenant?: string;
+		};
+		EmailServer: {
+			id: string;
+			kind: components['schemas']['EmailServerKind'];
+			name: string;
+			/** @description The server's own settings, read-only. */
+			server: boolean;
+			settings: components['schemas']['EmailServerSettings'];
+			passwordSet: boolean;
+			/**
+			 * @description What it lacks before it can be put in use.
+			 * @enum {string}
+			 */
+			needs?: 'password' | 'microsoft';
+			microsoft?: components['schemas']['MicrosoftMailbox'];
+			/** Format: date-time */
+			createdAt?: string;
+			/** Format: date-time */
+			updatedAt?: string;
+		};
+		EmailServerInput: {
+			kind: components['schemas']['EmailServerKind'];
+			name: string;
+			settings: components['schemas']['EmailServerSettings'];
+			/** @description A new password; empty or absent keeps the one kept. */
+			password?: string;
+		};
+		EmailServerList: {
+			sending: components['schemas']['EmailServer'][];
+			receiving: components['schemas']['EmailServer'][];
+			/** @description The ID in use of each kind; absent for none (email to the log, or email to task off). */
+			inUse: {
+				sending?: string;
+				receiving?: string;
+			};
+			/** @description Why the profile chosen of a kind can't be used, so the server's settings are. */
+			problems: {
+				sending?: string;
+				receiving?: string;
+			};
+			/** @description Whether profiles may write or read files, as the server's own settings do (tests). */
+			files: {
+				sending: boolean;
+				receiving: boolean;
+			};
+			/** @description The server's settings name an app in Microsoft Entra, which profiles may leave out. */
+			microsoftApp: boolean;
+		};
+		EmailServerExport: {
+			/** @enum {string} */
+			kind: 'mila-email-servers';
+			version: number;
+			/** Format: date-time */
+			exportedAt: string;
+			servers: {
+				kind: components['schemas']['EmailServerKind'];
+				name: string;
+				settings: components['schemas']['EmailServerSettings'];
+			}[];
+		};
 		/** @description How Mila's sign-in to a Microsoft mailbox stands. */
 		MicrosoftMailbox: {
 			/**
@@ -5734,15 +5979,16 @@ export interface components {
 			| 'bot_given_away'
 			| 'bot_converted'
 			| 'made_bot_of'
-			| 'bot_tokens_ended';
+			| 'bot_tokens_ended'
+			| 'email_server_changed';
 		SecurityEvent: {
 			id: string;
 			kind: components['schemas']['SecurityEventKind'];
-			/** @description For sign_in, how: passkey, magic_link, setup, invite, desktop, second_step (an email link, then a second step), totp (an address and an authenticator app's code, the app named in detail) or organization (the organization's provider). For org_sign_in_changed, admin. For org_linked and org_sign_in_refused, organization. For org_unlinked, admin or command. For unlinked_org_of, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. Otherwise empty. */
+			/** @description For sign_in, how: passkey, magic_link, setup, invite, desktop, second_step (an email link, then a second step), totp (an address and an authenticator app's code, the app named in detail) or organization (the organization's provider). For org_sign_in_changed, admin. For org_linked and org_sign_in_refused, organization. For org_unlinked, admin or command. For unlinked_org_of, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. For email_server_changed, what was done: added, changed, removed, chosen (put in use), imported, connected (a Microsoft sign-in begun) or disconnected. Otherwise empty. */
 			method: string;
 			/** @description A sign-in from a browser this account had not signed in from before. */
 			newDevice: boolean;
-			/** @description The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made, token_revoked and token_reach_changed, the token's name; for app_connected, the app's; for webhook_changed, its address. About one of the person's bots: for bot_made, the bot's name; for bot_deleted and bot_converted, its name, and with method admin the admin's on a line of its own; for bot_token_made, bot_token_revoked and bot_token_reach_changed, the bot's name and the token's, a line each; for bot_received and bot_given_away, the bot's name, the other owner's and the admin's, a line each. For made_bot_of (in the converting admin's log), the account's name, the address it had and its new owner's name, a line each; for bot_tokens_ended (signed out everywhere by an admin), how many of the person's bots' tokens ended. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address. */
+			/** @description The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made, token_revoked and token_reach_changed, the token's name; for app_connected, the app's; for webhook_changed, its address. About one of the person's bots: for bot_made, the bot's name; for bot_deleted and bot_converted, its name, and with method admin the admin's on a line of its own; for bot_token_made, bot_token_revoked and bot_token_reach_changed, the bot's name and the token's, a line each; for bot_received and bot_given_away, the bot's name, the other owner's and the admin's, a line each. For made_bot_of (in the converting admin's log), the account's name, the address it had and its new owner's name, a line each; for bot_tokens_ended (signed out everywhere by an admin), how many of the person's bots' tokens ended. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For email_server_changed, the profile's kind (sending or receiving) and name, a line each (none for no profile put in use), or for imported, how many came in. For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address. */
 			detail: string;
 			/** @description The address the request came from. */
 			ip: string;
@@ -8181,6 +8427,8 @@ export interface components {
 		/** @description Groups the writes under a name of yours, which undo-batch undoes. Without it, an action makes its own batch and names it in its answer. */
 		MilaBatch: string;
 		UserId: string;
+		/** @description An email server profile's ID, or server-sending or server-receiving for the server's own settings. */
+		ServerId: string;
 		BotId: string;
 		InviteId: string;
 		SessionId: string;
@@ -12411,6 +12659,304 @@ export interface operations {
 			query?: never;
 			header?: never;
 			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Stopped. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listEmailServers: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['EmailServerList'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	createEmailServer: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['EmailServerInput'];
+			};
+		};
+		responses: {
+			/** @description Added. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['EmailServer'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	useEmailServer: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					kind: components['schemas']['EmailServerKind'];
+					/** @description The profile to use; absent for none. */
+					id?: string;
+				};
+			};
+		};
+		responses: {
+			/** @description In use. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['EmailServerList'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	exportEmailServers: {
+		parameters: {
+			query?: {
+				id?: string;
+			};
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The export. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['EmailServerExport'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	importEmailServers: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					/** @description The export file as it is. */
+					text: string;
+				};
+			};
+		};
+		responses: {
+			/** @description Added. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['EmailServer'][];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	deleteEmailServer: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				/** @description An email server profile's ID, or server-sending or server-receiving for the server's own settings. */
+				serverId: components['parameters']['ServerId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Deleted. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	updateEmailServer: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				/** @description An email server profile's ID, or server-sending or server-receiving for the server's own settings. */
+				serverId: components['parameters']['ServerId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['EmailServerInput'];
+			};
+		};
+		responses: {
+			/** @description Changed. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['EmailServer'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	checkEmailServer: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				/** @description An email server profile's ID, or server-sending or server-receiving for the server's own settings. */
+				serverId: components['parameters']['ServerId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description It worked. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': {
+						/** @description What was found. */
+						what: string;
+					};
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	testEmailServer: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				/** @description An email server profile's ID, or server-sending or server-receiving for the server's own settings. */
+				serverId: components['parameters']['ServerId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Sent. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': {
+						/** @description The address it went to. */
+						to: string;
+					};
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	connectEmailServerMicrosoft: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				/** @description An email server profile's ID, or server-sending or server-receiving for the server's own settings. */
+				serverId: components['parameters']['ServerId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Waiting for someone to sign in at Microsoft. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['MicrosoftMailbox'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	disconnectEmailServerMicrosoft: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				/** @description An email server profile's ID, or server-sending or server-receiving for the server's own settings. */
+				serverId: components['parameters']['ServerId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Forgotten. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	cancelEmailServerMicrosoft: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				/** @description An email server profile's ID, or server-sending or server-receiving for the server's own settings. */
+				serverId: components['parameters']['ServerId'];
+			};
 			cookie?: never;
 		};
 		requestBody?: never;

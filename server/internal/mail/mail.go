@@ -244,6 +244,11 @@ func Check(ctx context.Context, rawURL, from string) (ok bool, what string, err 
 	if err != nil {
 		return false, "", err
 	}
+	return CheckSender(ctx, s)
+}
+
+// CheckSender is Check for a sender already made.
+func CheckSender(ctx context.Context, s Sender) (ok bool, what string, err error) {
 	switch s := s.(type) {
 	case logSender:
 		return false, "not set up: sign-in links, invitations and reminders are printed in the log; smtp_url sends them", nil

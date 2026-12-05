@@ -61,9 +61,13 @@ func microsoftMailbox(cfg config.Config, st *store.Store, log *slog.Logger, runn
 	if u, err := url.Parse(cfg.IMAPURL); err == nil && u.User != nil {
 		mailbox = u.User.Username()
 	}
-	return inbound.NewMicrosoft(msauth.Config{
-		ClientID: cfg.MicrosoftClientID, Tenant: cfg.MicrosoftTenant, Authority: cfg.MicrosoftAuthority,
-	}, mailbox, st, keyfile.At(cfg.DataDir), log, queueMail(st, runner), cfg.BaseURL)
+	return inbound.NewMicrosoft(microsoftApp(cfg), mailbox, st, keyfile.At(cfg.DataDir), log, queueMail(st, runner), cfg.BaseURL)
+}
+
+// microsoftApp is the app registered in Microsoft Entra that the server's
+// settings name, which mailboxes sign in through.
+func microsoftApp(cfg config.Config) msauth.Config {
+	return msauth.Config{ClientID: cfg.MicrosoftClientID, Tenant: cfg.MicrosoftTenant, Authority: cfg.MicrosoftAuthority}
 }
 
 // interrupted is a context that ends on Ctrl+C, for the long commands.

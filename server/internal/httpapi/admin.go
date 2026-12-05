@@ -32,12 +32,12 @@ func (h *handlers) GetAdminStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	out := api.AdminStatus{
 		Version: version.Version, Commit: version.Commit, Dialect: api.AdminStatusDialect(h.dialect),
-		EmailMode: api.AdminStatusEmailMode(h.mailMode), Passkeys: h.acc.PasskeysAvailable(),
+		EmailMode: api.AdminStatusEmailMode(h.mailModeNow()), Passkeys: h.acc.PasskeysAvailable(),
 		BaseUrl: h.baseURL, Users: users,
 	}
-	if h.emailIn != nil {
-		at, why := h.emailIn()
-		auth := api.Password
+	on, authName, at, why, ms := h.emailInNow()
+	if on {
+		auth := api.AdminStatusEmailInAuth(authName)
 		out.EmailIn = &struct {
 			Auth      *api.AdminStatusEmailInAuth `json:"auth,omitempty"`
 			Enabled   bool                        `json:"enabled"`
@@ -45,16 +45,15 @@ func (h *handlers) GetAdminStatus(w http.ResponseWriter, r *http.Request) {
 			LastError *string                     `json:"lastError,omitempty"`
 			Microsoft *api.MicrosoftMailbox       `json:"microsoft,omitempty"`
 		}{Enabled: true, Auth: &auth}
-		if h.microsoft != nil {
-			auth = api.Microsoft
+		if ms != nil {
 			// The sign-in's trouble is the mailbox's, said there, never the
 			// whole page's: the rest of the status still shows.
-			st, err := h.microsoft.State(ctx)
+			st, err := ms.State(ctx)
 			if err != nil {
 				h.log.Error("admin status: reading the Microsoft sign-in", "err", err)
 				st = inbound.MicrosoftState{State: "lost", Problem: "Mila couldn't read the mailbox's sign-in; the server's log says why."}
 			}
-			m := microsoftJSON(h.microsoft.Mailbox(), st)
+			m := microsoftJSON(ms.Mailbox(), st)
 			out.EmailIn.Microsoft = &m
 		}
 		if !at.IsZero() {
@@ -292,6 +291,47 @@ func (h *handlers) share(w http.ResponseWriter, r *http.Request, workspaceID, pr
 		return
 	}
 	noContent(w)
+}
+
+// mailModeNow is how email goes out now: smtp, file or log.
+func (h *handlers) mailModeNow() string {
+	if h.emailServers != nil {
+		return h.emailServers.Mode()
+	}
+	return h.mailMode
+}
+
+// inboundTemplate is what a person's address for email to task looks like
+// now; empty while email to task is off.
+func (h *handlers) inboundTemplate() string {
+	if h.emailServers != nil {
+		return h.emailServers.InboundAddress()
+	}
+	return h.inboundAddress
+}
+
+// emailInNow is how email to task reads now: whether it is on, how it signs
+// in, its last check and its trouble, and the server's own Microsoft
+// mailbox when that is the one in use.
+func (h *handlers) emailInNow() (bool, string, time.Time, string, MicrosoftMailbox) {
+	if h.emailServers != nil {
+		on, auth, st, ms := h.emailServers.EmailIn()
+		if !on {
+			return false, "", time.Time{}, "", nil
+		}
+		if ms != nil && h.microsoft != nil {
+			return true, auth, st.LastCheck, st.LastError, h.microsoft
+		}
+		return true, auth, st.LastCheck, st.LastError, nil
+	}
+	if h.emailIn == nil {
+		return false, "", time.Time{}, "", nil
+	}
+	at, why := h.emailIn()
+	if h.microsoft != nil {
+		return true, string(api.AdminStatusEmailInAuthMicrosoft), at, why, h.microsoft
+	}
+	return true, string(api.AdminStatusEmailInAuthPassword), at, why, nil
 }
 
 // MicrosoftMailbox keeps Mila's sign-in to a Microsoft mailbox for email to

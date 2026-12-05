@@ -163,9 +163,9 @@ func (h *handlers) StartImport(w http.ResponseWriter, r *http.Request) {
 		case "ids":
 			b, _ := io.ReadAll(io.LimitReader(part, 16))
 			switch string(b) {
-			case string(api.Keep):
+			case string(api.StartImportMultipartBodyIdsKeep):
 				keep = true
-			case string(api.Fresh):
+			case string(api.StartImportMultipartBodyIdsFresh):
 			default:
 				writeError(w, http.StatusBadRequest, "invalid", "ids must be keep or fresh.")
 				return

@@ -19,7 +19,7 @@
 	const EMAIL: Record<Schemas['AdminStatus']['emailMode'], string> = {
 		smtp: 'Sent by SMTP',
 		file: 'Written to a folder (for tests)',
-		log: 'Printed in the server log: set MILA_SMTP_URL to send it'
+		log: 'Printed in the server log: add a sending profile in Email, or set MILA_SMTP_URL'
 	};
 	const KINDS: Record<Schemas['BackupKind'], string> = {
 		nightly: 'Nightly',
@@ -56,7 +56,7 @@
 		[
 			status.emailMode === 'log' && {
 				what: 'Email',
-				why: 'Sign-in links, invitations and reminders are only printed in the server log. MILA_SMTP_URL sends them.'
+				why: 'Sign-in links, invitations and reminders are only printed in the server log. A sending profile in the Email tab sends them, as MILA_SMTP_URL does.'
 			},
 			status.baseUrl.startsWith('http://') &&
 				!loopback(host) && {
@@ -94,8 +94,9 @@
 			{/each}
 		</ul>
 		<p class="sub">
-			After a change, restart Mila. On the server, <code>mila config check</code> tries the email server,
-			the mailbox and the address without sending anything.
+			After a change to the server's settings, restart Mila; the Email tab changes email servers at
+			once. On the server, <code>mila config check</code> tries the email server, the mailbox and the
+			address without sending anything.
 		</p>
 	</section>
 {/if}

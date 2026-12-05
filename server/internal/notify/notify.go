@@ -87,6 +87,9 @@ type Config struct {
 	// Email is true when email is set up; otherwise messages go to the
 	// server log, which settings tell people.
 	Email bool
+	// EmailOn, when set, says so as it stands now, in place of Email: an
+	// admin can change the server in use while Mila runs.
+	EmailOn func() bool
 }
 
 // Service creates and delivers notifications.
@@ -99,7 +102,7 @@ type Service struct {
 	poker   Poker
 	pusher  Pusher
 	baseURL string
-	email   bool
+	email   func() bool
 }
 
 // mailWorkers is how many emails of each kind go out at once.
@@ -109,7 +112,11 @@ const mailWorkers = 2
 // runner.
 func New(st *store.Store, log *slog.Logger, runner *jobs.Runner, sender mail.Sender, tasks Tasks, poker Poker, cfg Config) *Service {
 	s := &Service{st: st, log: log, jobs: runner, mail: sender, tasks: tasks, poker: poker,
-		baseURL: strings.TrimSuffix(cfg.BaseURL, "/"), email: cfg.Email}
+		baseURL: strings.TrimSuffix(cfg.BaseURL, "/"), email: cfg.EmailOn}
+	if s.email == nil {
+		on := cfg.Email
+		s.email = func() bool { return on }
+	}
 	runner.Handle(jobChange, s.handleChange)
 	// Mail waits on the mail server, which may not answer for a while;
 	// in a lane of its own it holds up nothing else.
@@ -134,7 +141,7 @@ func QueueMail(ctx context.Context, q store.Queries, m mail.Message, now time.Ti
 }
 
 // CanEmail reports whether email is set up on this instance.
-func (s *Service) CanEmail() bool { return s.email }
+func (s *Service) CanEmail() bool { return s.email() }
 
 // CanPush reports whether web push is available on this instance.
 func (s *Service) CanPush() bool { return s.pusher != nil }

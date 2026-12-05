@@ -272,6 +272,16 @@ type EmailChange struct {
 	SessionID sql.NullString
 }
 
+type EmailServer struct {
+	ID        string
+	Kind      string
+	Name      string
+	Settings  string
+	Secret    string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type Export struct {
 	ID          string
 	UserID      string
