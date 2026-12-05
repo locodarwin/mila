@@ -20,6 +20,7 @@
 	import Type from '@lucide/svelte/icons/type';
 	import Ungroup from '@lucide/svelte/icons/ungroup';
 	import { Fragment } from '@tiptap/pm/model';
+	import { NodeSelection } from '@tiptap/pm/state';
 	import BetweenHorizontalEnd from '@lucide/svelte/icons/between-horizontal-end';
 	import BetweenVerticalEnd from '@lucide/svelte/icons/between-vertical-end';
 	import Code from '@lucide/svelte/icons/code';
@@ -84,6 +85,8 @@
 		PAGE_FONTS,
 		WORD_SIZES
 	} from '../../docs/formatting';
+	import { stepSize, typedSize } from '../../docs/imageResize';
+	import { resizeSelected, shownPercent, sizedAttrs } from '../../docs/imageView';
 
 	interface Props {
 		ws: string;
@@ -747,6 +750,21 @@
 			side?: string | null;
 			caption?: string | null;
 		};
+	/** How wide the selected image is now, as a percent of its column: its size, or as drawn. */
+	function imageWidth(): number {
+		const size = image().size;
+		if (size != null) return size;
+		const shown = shownPercent(editor.view.nodeDOM(editor.state.selection.from) as Element | null);
+		return Math.min(100, shown ?? 100);
+	}
+	// The Size field among the image's sizes: any whole percent from 10 to 100.
+	let sizeValue = $state<number | null>(null);
+	function applySize() {
+		const n = typedSize(String(sizeValue ?? ''));
+		if (n == null) return;
+		edit().updateAttributes('image', sizedAttrs(image(), n)).run();
+		closeBar();
+	}
 	const choices = $derived.by((): Choice[] => {
 		void version;
 		// A choice made, back to the text, as setting a link is.
@@ -815,19 +833,13 @@
 										? 'Half'
 										: 'Three quarters',
 						pressed: image().size === n,
-						run: pick(() =>
-							edit()
-								.updateAttributes('image', { size: n, side: image().side ?? 'center' })
-								.run()
-						)
+						run: pick(() => edit().updateAttributes('image', sizedAttrs(image(), n)).run())
 					})),
 					{
 						id: 'natural',
 						label: 'As it is',
 						pressed: image().size == null,
-						run: pick(() =>
-							edit().updateAttributes('image', { size: null, side: null, caption: null }).run()
-						)
+						run: pick(() => edit().updateAttributes('image', sizedAttrs(image(), null)).run())
 					}
 				];
 			case 'drawing-size':
@@ -903,6 +915,7 @@
 		return [];
 	});
 	async function choose(kind: NonNullable<typeof choosing>) {
+		if (kind === 'image-size') sizeValue = Math.round(imageWidth());
 		choosing = kind;
 		summoned = true;
 		await tick();
@@ -985,8 +998,14 @@
 			run: () => void choose('drawing-size')
 		}
 	];
+	const IMAGE_SIZE: Tool = {
+		id: 'image-size',
+		label: 'Image size',
+		icon: Scaling,
+		run: () => void choose('image-size')
+	};
 	const IMAGE: Tool[] = [
-		{ id: 'image-size', label: 'Image size', icon: Scaling, run: () => void choose('image-size') },
+		IMAGE_SIZE,
 		{
 			id: 'image-side',
 			label: 'Where it sits',
@@ -1075,7 +1094,9 @@
 	};
 	const tools = $derived(
 		comment
-			? [...FORMAT, ...LISTS]
+			? sel.image
+				? [IMAGE_SIZE]
+				: [...FORMAT, ...LISTS]
 			: sel.image
 				? IMAGE
 				: sel.drawing
@@ -1177,7 +1198,7 @@
 			} else closeBar();
 			return;
 		}
-		if (linking || captioning) return;
+		if (linking || captioning || (e.target as HTMLElement).tagName === 'INPUT') return;
 		const buttons = [...(bar?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
 		const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
 		let next = -1;
@@ -1213,12 +1234,21 @@
 					return true;
 			}
 		}
-		if (
-			oncomment &&
-			keymap.match('elsewhere', e, { field: true, handled: false }) === 'doc.comment'
-		) {
+		const command = keymap.match('elsewhere', e, { field: true, handled: false });
+		if (oncomment && command === 'doc.comment') {
 			e.preventDefault();
 			oncomment();
+			return true;
+		}
+		// The selected image a step bigger or smaller.
+		if (
+			(command === 'doc.image-grow' || command === 'doc.image-shrink') &&
+			editor.isActive('image') &&
+			editor.state.selection instanceof NodeSelection
+		) {
+			e.preventDefault();
+			const size = stepSize(imageWidth(), command === 'doc.image-grow');
+			if (resizeSelected(editor, size)) announce(`Image size ${size}%`);
 			return true;
 		}
 		if (e.key === 'F10' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
@@ -1307,7 +1337,9 @@
 							? 'Show as'
 							: choosing === 'chart'
 								? 'Chart'
-								: 'Choices'}
+								: choosing === 'image-size'
+									? 'Image size'
+									: 'Choices'}
 			>
 				{#each choices as c (c.id)}
 					<button
@@ -1322,6 +1354,34 @@
 						>{#if choosing !== 'highlight' || c.id === 'none'}{c.label}{/if}</button
 					>
 				{/each}
+				{#if choosing === 'image-size'}
+					<!-- Any size: a whole percent of the column, from 10 to 100. -->
+					<span class="size-field">
+						<label for="image-size-{uid}">Size</label>
+						<input
+							id="image-size-{uid}"
+							class="href size"
+							type="number"
+							min="10"
+							max="100"
+							step="1"
+							inputmode="numeric"
+							aria-label="Size in percent"
+							title="A share of the width it sits in, from 10 to 100 percent"
+							bind:value={sizeValue}
+							onkeydown={(e) => {
+								if (e.key === 'Enter') {
+									e.preventDefault();
+									applySize();
+								}
+							}}
+						/>
+						<span aria-hidden="true">%</span>
+						<button type="button" class="text" title="Give the image this size" onclick={applySize}
+							>Set</button
+						>
+					</span>
+				{/if}
 			</div>
 		{:else}
 			{#each tools as t, i (t.id)}
@@ -1433,6 +1493,17 @@
 	.bar button.text {
 		padding: 0 var(--space-2);
 		font-size: var(--text-sm);
+	}
+	.size-field {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		padding-left: var(--space-1);
+		font-size: var(--text-sm);
+		color: var(--text-secondary);
+	}
+	.href.size {
+		width: 4.5em;
 	}
 	.choices {
 		display: flex;

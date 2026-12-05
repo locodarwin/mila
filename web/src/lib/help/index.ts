@@ -217,6 +217,8 @@ export const HELP: Topic[] = [
 					'attachment',
 					'caption',
 					'size',
+					'resize',
+					'width',
 					'float',
 					'paste',
 					'screenshot',

@@ -114,7 +114,8 @@
 			import('@tiptap/extensions'),
 			import('../../docs/comments'),
 			import('../doc/DocTools.svelte'),
-			import('../../docs/imageInput')
+			import('../../docs/imageInput'),
+			import('../../docs/imageView')
 		]).then(
 			([
 				{ Editor },
@@ -122,7 +123,8 @@
 				{ Placeholder },
 				comments,
 				{ default: DocTools },
-				{ ImageInput }
+				{ ImageInput },
+				{ imageView }
 			]) => {
 				if (destroyed) return;
 				lib = comments;
@@ -148,7 +150,7 @@
 				made = editor = new Editor({
 					element: el,
 					extensions: [
-						...comments.commentExtensions(),
+						...comments.commentExtensions({ image: imageView }),
 						Markdown.configure({ marked: comments.commentMarked() }),
 						// Pasted or dropped images go to the task's or page's files.
 						ImageInput.configure({ ws, target: untrack(() => target) }),

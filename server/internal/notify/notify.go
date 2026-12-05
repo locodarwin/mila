@@ -871,6 +871,7 @@ func excerpt(body string, max int, title func(href string) string) string {
 }
 
 // What plainComment takes out of a comment's Markdown (web/src/lib/docs/comments.ts).
+// An image takes the marker after it that gives its size (ydoc's imageMarker).
 var (
 	fencePattern     = regexp.MustCompile("^\\s*(?:>\\s?)*(```|~~~)")
 	quotePattern     = regexp.MustCompile(`^\s*(?:>\s?)+`)
@@ -879,7 +880,7 @@ var (
 	bulletPattern    = regexp.MustCompile(`^(\s*)[-*+]\s+`)
 	rulePattern      = regexp.MustCompile(`^\s*(?:[-*_]\s*){3,}$`)
 	linkPattern      = regexp.MustCompile(`\[([^\]\n]{1,500})\]\(((?:https?|mailto):[^)\s]+)\)`)
-	imagePattern     = regexp.MustCompile(`!\[([^\]\n]{0,500})\]\(([^)\s]+)\)`)
+	imagePattern     = regexp.MustCompile(`!\[([^\]\n]{0,500})\]\(([^)\s]+)\)(?:<!-- mila:image (?:100|[1-9][0-9]) (?:left|center|right) -->)?`)
 	codeSpanPattern  = regexp.MustCompile("`([^`\n]+)`")
 	strongPattern    = regexp.MustCompile(`\*\*([^*\n]+?)\*\*|__([^_\n]+?)__|~~([^~\n]+?)~~`)
 	emPattern        = regexp.MustCompile(`(^|[^\w*])\*([^*\s](?:[^*\n]*?[^*\s])?)\*`)

@@ -24,7 +24,9 @@ import (
 // two IDs XORed: an app of 4 would make pair rows under IDs refused now.
 // 8 let a wiki page's thread be on the page as a whole (an empty quote),
 // which an app of 7 would show as a thread whose words were removed.
-const Schema = 8
+// 10 let an image be any whole percent from 10 to 100 of its column,
+// which an app of 9 would write as the whole width.
+const Schema = 10
 
 type kind int
 

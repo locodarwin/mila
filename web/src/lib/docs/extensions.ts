@@ -14,7 +14,7 @@ import {
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import Image from '@tiptap/extension-image';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
-import BaseParagraph from '@tiptap/extension-paragraph';
+import BaseParagraph, { type ParagraphOptions } from '@tiptap/extension-paragraph';
 import { Link } from '@tiptap/extension-link';
 import { Fragment, type Node as PMNode } from '@tiptap/pm/model';
 import { Table, TableKit } from '@tiptap/extension-table';
@@ -23,8 +23,8 @@ import {
 	captionLine,
 	formattingExtensions,
 	IMAGE_SIDES,
-	IMAGE_SIZES,
 	imageExtras,
+	imageSize,
 	imageMarkers
 } from './formatting';
 import { common, createLowlight } from 'lowlight';
@@ -122,7 +122,11 @@ export const Callout = Node.create({
  * only an image stays a paragraph: images here are inline, and the
  * default reading lifts a lone one out, where an inline node cannot be.
  */
-export const Paragraph = BaseParagraph.extend({
+export const Paragraph = BaseParagraph.extend<ParagraphOptions & { captions: boolean }>({
+	addOptions() {
+		// A comment's images take a size alone, never the line under them as a caption.
+		return { ...this.parent!(), captions: true };
+	},
 	parseMarkdown(token, helpers) {
 		const tokens = token.tokens ?? [];
 		const node: JSONContent =
@@ -131,7 +135,7 @@ export const Paragraph = BaseParagraph.extend({
 				: this.parent!(token, helpers);
 		// An image's size, side and caption (formatting.ts).
 		if (node?.type === 'paragraph' && node.content?.some((n) => n.type === 'image'))
-			node.content = imageMarkers(node.content);
+			node.content = imageMarkers(node.content, this.options.captions);
 		return node;
 	},
 	renderMarkdown(node, helpers, context) {
@@ -147,11 +151,10 @@ const SizedImage = Image.extend({
 			...this.parent?.(),
 			size: {
 				default: null,
-				parseHTML: (el) => {
-					const n = Number(el.getAttribute('data-size'));
-					return IMAGE_SIZES.includes(n as never) ? n : null;
-				},
-				renderHTML: (a) => (a.size ? { 'data-size': a.size } : {})
+				parseHTML: (el) => imageSize(Number(el.getAttribute('data-size'))),
+				// The width as a style too, for wherever the HTML goes (a copy pasted elsewhere).
+				renderHTML: (a) =>
+					imageSize(a.size) ? { 'data-size': a.size, style: `width: ${a.size}%` } : {}
 			},
 			side: {
 				default: null,

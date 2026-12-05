@@ -65,7 +65,14 @@ export type WordSize = (typeof WORD_SIZES)[number];
 export const PAGE_SIZES = ['small', 'large'] as const;
 export type PageSize = (typeof PAGE_SIZES)[number];
 export const COLUMN_LAYOUTS: Record<2 | 3, string[]> = { 2: ['1:1', '2:1', '1:2'], 3: ['1:1:1'] };
+/** The quick sizes an image is given from its tools, and a drawing's only sizes. */
 export const IMAGE_SIZES = [25, 50, 75, 100] as const;
+/** The narrowest an image may be, as a percent of the column it sits in. */
+export const IMAGE_MIN = 10;
+/** An image's size: a whole percent from IMAGE_MIN to 100 of its column, or null for none. */
+export function imageSize(v: unknown): number | null {
+	return typeof v === 'number' && Number.isInteger(v) && v >= IMAGE_MIN && v <= 100 ? v : null;
+}
 export const IMAGE_SIDES = ['left', 'center', 'right'] as const;
 export type ImageSide = (typeof IMAGE_SIDES)[number];
 
@@ -86,7 +93,7 @@ const REPORT = new RegExp(`^<!-- mila:report (${UUID}) (${CHART}) -->[ \\t]*(?:\
 const PAGE = new RegExp(
 	`^<!-- mila:page(?: font=(${FONT}))?(?: size=(small|large))? -->[ \\t]*(?:\\n|$)`
 );
-export const IMAGE_MARKER = /^<!-- mila:image (25|50|75|100) (left|center|right) -->/;
+export const IMAGE_MARKER = /^<!-- mila:image (100|[1-9][0-9]) (left|center|right) -->/;
 
 /** The address of a saved view in the app. */
 export const viewAddress = (id: string) => `/views/${id}`;
@@ -780,7 +787,7 @@ export function imageExtras(attrs: Record<string, unknown> | undefined): string 
 	const size = attrs?.size;
 	const side = attrs?.side;
 	if (size == null && side == null) return '';
-	const s = IMAGE_SIZES.includes(size as never) ? size : 100;
+	const s = imageSize(size) ?? 100;
 	const d = IMAGE_SIDES.includes(side as never) ? side : 'center';
 	return `<!-- mila:image ${s} ${d} -->`;
 }
@@ -789,7 +796,7 @@ export function imageExtras(attrs: Record<string, unknown> | undefined): string 
  * Takes up the marker after an image, its size and side, and the italic line
  * under an image alone in its paragraph, its caption, as the server does.
  */
-export function imageMarkers(content: JSONContent[]): JSONContent[] {
+export function imageMarkers(content: JSONContent[], captions = true): JSONContent[] {
 	const out = content.map((n) => ({ ...n }));
 	for (let i = 0; i + 1 < out.length; i++) {
 		const img = out[i];
@@ -803,6 +810,7 @@ export function imageMarkers(content: JSONContent[]): JSONContent[] {
 	}
 	const [img, br, cap] = out;
 	if (
+		captions &&
 		out.length === 3 &&
 		img.type === 'image' &&
 		img.attrs?.size != null &&

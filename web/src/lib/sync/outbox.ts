@@ -50,7 +50,11 @@ export const UPGRADES: Record<number, (op: Op) => Op> = {
 	// 8 let a wiki page's thread be on the page as a whole (an empty quote),
 	// which an app of 7 would show as a thread whose words were removed. What
 	// it kept is sent as it is.
-	7: (op) => op
+	7: (op) => op,
+	// 10 let an image be any whole percent from 10 to 100 of its column, which
+	// an app of 9 would write as the whole width when it edited the document.
+	// What it kept is sent as it is.
+	9: (op) => op
 };
 
 /**

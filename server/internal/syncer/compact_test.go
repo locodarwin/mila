@@ -195,6 +195,9 @@ var fingerprints = map[int]string{
 	// with an empty quote, which an app of 7 would show as a thread whose
 	// words were removed.
 	8: "b92e7d12142a091f",
+	// 10: the same fields. An image may be any whole percent from 10 to 100
+	// of its column, which an app of 9 would write as the whole width.
+	10: "b92e7d12142a091f",
 }
 
 func TestSchemaFingerprint(t *testing.T) {

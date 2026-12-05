@@ -86,6 +86,11 @@
 	the comment. A comment shows only pictures attached to its own task. Paste an image's address and
 	Mila keeps a copy of the image, as in notes.
 </p>
+<p>
+	Click a picture in the comment box to give it a size, as in notes: drag its handles, or choose
+	Image size in the bar for a quarter, half, three quarters, the full width or any whole percent
+	from 10 to 100. The height follows the width.
+</p>
 
 <h2 id="help" tabindex="-1">The question marks</h2>
 <p>

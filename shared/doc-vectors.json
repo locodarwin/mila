@@ -4383,6 +4383,210 @@
 			}
 		},
 		{
+			"name": "image of any size",
+			"md": "![Beds](/files/b.png)<!-- mila:image 37 left -->",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/files/b.png",
+									"title": null,
+									"alt": "Beds",
+									"size": 37,
+									"side": "left"
+								}
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "image at the narrowest",
+			"md": "![Beds](/b.png)<!-- mila:image 10 center -->",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds",
+									"size": 10,
+									"side": "center"
+								}
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "an image narrower than that stays text",
+			"md": "![Beds](/b.png)<!-- mila:image 9 center -->",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image 9 center -->"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "an image wider than its column stays text",
+			"md": "![Beds](/b.png)<!-- mila:image 101 center -->",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image 101 center -->"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "an image size with a fraction stays text",
+			"md": "![Beds](/b.png)<!-- mila:image 50.5 center -->",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image 50.5 center -->"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "an image size of 0 stays text",
+			"md": "![Beds](/b.png)<!-- mila:image 0 center -->",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image 0 center -->"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "an image size in words stays text",
+			"md": "![Beds](/b.png)<!-- mila:image half center -->",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image half center -->"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "an image size with a leading zero stays text",
+			"md": "![Beds](/b.png)<!-- mila:image 050 center -->",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image 050 center -->"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
 			"name": "written by the editor: empty paragraphs",
 			"md": "a\n\n\n\n&nbsp;\n\nb",
 			"json": {
@@ -6477,6 +6681,153 @@
 							{
 								"type": "text",
 								"text": " here"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "written by the editor: images of any size",
+			"md": "![B](/b.png)<!-- mila:image 37 right -->\n*Beds*\n\n![C](/c.png)<!-- mila:image 10 left -->\n\nsee ![D](/d.png)<!-- mila:image 99 center --> here",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "B",
+									"size": 37,
+									"side": "right",
+									"caption": "Beds"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/c.png",
+									"title": null,
+									"alt": "C",
+									"size": 10,
+									"side": "left"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "see "
+							},
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/d.png",
+									"title": null,
+									"alt": "D",
+									"size": 99,
+									"side": "center"
+								}
+							},
+							{
+								"type": "text",
+								"text": " here"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "written by the editor: images of sizes they cannot have",
+			"md": "![E](/e.png)<!-- mila:image 100 center -->\n\n![E](/e.png)<!-- mila:image 100 center -->\n\n![E](/e.png)<!-- mila:image 100 center -->\n\n![E](/e.png)<!-- mila:image 100 center -->\n\n![E](/e.png)<!-- mila:image 100 center -->",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"title": null,
+									"alt": "E",
+									"size": 100,
+									"side": "center"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"title": null,
+									"alt": "E",
+									"size": 100,
+									"side": "center"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"title": null,
+									"alt": "E",
+									"size": 100,
+									"side": "center"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"title": null,
+									"alt": "E",
+									"size": 100,
+									"side": "center"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"title": null,
+									"alt": "E",
+									"size": 100,
+									"side": "center"
+								}
 							}
 						]
 					}
@@ -8662,6 +9013,153 @@
 				]
 			},
 			"md": "![Beds](/b.png)<!-- mila:image 50 right -->\n*The beds*\n\n![C](/c.png)<!-- mila:image 25 left -->\n\nsee ![D](/d.png)<!-- mila:image 100 center --> here"
+		},
+		{
+			"name": "images of any size",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"alt": "B",
+									"title": null,
+									"size": 37,
+									"side": "right",
+									"caption": "Beds"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/c.png",
+									"alt": "C",
+									"title": null,
+									"size": 10,
+									"side": "left"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "see "
+							},
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/d.png",
+									"alt": "D",
+									"title": null,
+									"size": 99,
+									"side": "center"
+								}
+							},
+							{
+								"type": "text",
+								"text": " here"
+							}
+						]
+					}
+				]
+			},
+			"md": "![B](/b.png)<!-- mila:image 37 right -->\n*Beds*\n\n![C](/c.png)<!-- mila:image 10 left -->\n\nsee ![D](/d.png)<!-- mila:image 99 center --> here"
+		},
+		{
+			"name": "images of sizes they cannot have",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"alt": "E",
+									"title": null,
+									"size": 0,
+									"side": "center"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"alt": "E",
+									"title": null,
+									"size": 9,
+									"side": "center"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"alt": "E",
+									"title": null,
+									"size": 101,
+									"side": "center"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"alt": "E",
+									"title": null,
+									"size": 50.5,
+									"side": "center"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"alt": "E",
+									"title": null,
+									"size": "50",
+									"side": "center"
+								}
+							}
+						]
+					}
+				]
+			},
+			"md": "![E](/e.png)<!-- mila:image 100 center -->\n\n![E](/e.png)<!-- mila:image 100 center -->\n\n![E](/e.png)<!-- mila:image 100 center -->\n\n![E](/e.png)<!-- mila:image 100 center -->\n\n![E](/e.png)<!-- mila:image 100 center -->"
 		},
 		{
 			"name": "groceries",
@@ -12970,6 +13468,210 @@
 			"md": "Text &lt;!-- mila:image 25 left --> here"
 		},
 		{
+			"name": "read from image of any size",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/files/b.png",
+									"title": null,
+									"alt": "Beds",
+									"size": 37,
+									"side": "left"
+								}
+							}
+						]
+					}
+				]
+			},
+			"md": "![Beds](/files/b.png)<!-- mila:image 37 left -->"
+		},
+		{
+			"name": "read from image at the narrowest",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds",
+									"size": 10,
+									"side": "center"
+								}
+							}
+						]
+					}
+				]
+			},
+			"md": "![Beds](/b.png)<!-- mila:image 10 center -->"
+		},
+		{
+			"name": "read from an image narrower than that stays text",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image 9 center -->"
+							}
+						]
+					}
+				]
+			},
+			"md": "![Beds](/b.png)&lt;!-- mila:image 9 center -->"
+		},
+		{
+			"name": "read from an image wider than its column stays text",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image 101 center -->"
+							}
+						]
+					}
+				]
+			},
+			"md": "![Beds](/b.png)&lt;!-- mila:image 101 center -->"
+		},
+		{
+			"name": "read from an image size with a fraction stays text",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image 50.5 center -->"
+							}
+						]
+					}
+				]
+			},
+			"md": "![Beds](/b.png)&lt;!-- mila:image 50.5 center -->"
+		},
+		{
+			"name": "read from an image size of 0 stays text",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image 0 center -->"
+							}
+						]
+					}
+				]
+			},
+			"md": "![Beds](/b.png)&lt;!-- mila:image 0 center -->"
+		},
+		{
+			"name": "read from an image size in words stays text",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image half center -->"
+							}
+						]
+					}
+				]
+			},
+			"md": "![Beds](/b.png)&lt;!-- mila:image half center -->"
+		},
+		{
+			"name": "read from an image size with a leading zero stays text",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image 050 center -->"
+							}
+						]
+					}
+				]
+			},
+			"md": "![Beds](/b.png)&lt;!-- mila:image 050 center -->"
+		},
+		{
 			"name": "read from written by the editor: one empty paragraph",
 			"json": {
 				"type": "doc",
@@ -14345,6 +15047,153 @@
 				]
 			},
 			"md": "![Beds](/b.png)<!-- mila:image 50 right -->\n*The beds*\n\n![C](/c.png)<!-- mila:image 25 left -->\n\nsee ![D](/d.png)<!-- mila:image 100 center --> here"
+		},
+		{
+			"name": "read from written by the editor: images of any size",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "B",
+									"size": 37,
+									"side": "right",
+									"caption": "Beds"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/c.png",
+									"title": null,
+									"alt": "C",
+									"size": 10,
+									"side": "left"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "see "
+							},
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/d.png",
+									"title": null,
+									"alt": "D",
+									"size": 99,
+									"side": "center"
+								}
+							},
+							{
+								"type": "text",
+								"text": " here"
+							}
+						]
+					}
+				]
+			},
+			"md": "![B](/b.png)<!-- mila:image 37 right -->\n*Beds*\n\n![C](/c.png)<!-- mila:image 10 left -->\n\nsee ![D](/d.png)<!-- mila:image 99 center --> here"
+		},
+		{
+			"name": "read from written by the editor: images of sizes they cannot have",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"title": null,
+									"alt": "E",
+									"size": 100,
+									"side": "center"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"title": null,
+									"alt": "E",
+									"size": 100,
+									"side": "center"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"title": null,
+									"alt": "E",
+									"size": 100,
+									"side": "center"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"title": null,
+									"alt": "E",
+									"size": 100,
+									"side": "center"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"title": null,
+									"alt": "E",
+									"size": 100,
+									"side": "center"
+								}
+							}
+						]
+					}
+				]
+			},
+			"md": "![E](/e.png)<!-- mila:image 100 center -->\n\n![E](/e.png)<!-- mila:image 100 center -->\n\n![E](/e.png)<!-- mila:image 100 center -->\n\n![E](/e.png)<!-- mila:image 100 center -->\n\n![E](/e.png)<!-- mila:image 100 center -->"
 		},
 		{
 			"name": "read from written by the editor: groceries",

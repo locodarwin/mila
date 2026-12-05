@@ -354,6 +354,71 @@ describe('images in a comment', () => {
 		};
 		expect(imagesShown(odd, () => true).content![0].content![0].type).toBe('text');
 	});
+
+	it("takes the notes' size marker right after an image, and writes it back", () => {
+		for (const size of [10, 37, 50, 100]) {
+			const body = `Look ![the beds](${own})<!-- mila:image ${size} center --> here`;
+			const inline = parseComment(body).content![0].content!;
+			expect(inline.map((n) => n.type)).toEqual(['text', 'image', 'text']);
+			expect(inline[1].attrs).toMatchObject({ src: own, size });
+			expect(inline[2].text).toBe(' here');
+			expect(serializeComment(parseComment(body))).toBe(body);
+		}
+		// Its width alone: a side is read and left, written back in the middle.
+		const side = parseComment(`![b](${own})<!-- mila:image 40 right -->`);
+		expect(schema.nodeFromJSON(side).firstChild!.firstChild!.attrs).toEqual({
+			src: own,
+			alt: 'b',
+			size: 40
+		});
+		expect(serializeComment(side)).toBe(`![b](${own})<!-- mila:image 40 center -->`);
+		// Drawn at that share of the comment's width.
+		expect(drawnInline(`![b](${own})<!-- mila:image 40 center -->`)).toEqual([
+			'img',
+			{ src: own, alt: 'b', 'data-size': 40, style: 'width: 40%' }
+		]);
+		expect(drawnInline(`![b](${own})`)).toEqual(['img', { src: own, alt: 'b' }]);
+	});
+
+	it('leaves the marker as words anywhere else, with odd sizes, and with any other HTML', () => {
+		const words = (body: string) => {
+			const doc = parseComment(body);
+			expect(JSON.stringify(doc)).not.toContain('"size":');
+			return text(doc);
+		};
+		expect(words('Text <!-- mila:image 25 left --> here')).toBe(
+			'Text <!-- mila:image 25 left --> here'
+		);
+		// After an image that shows as its words, and before one.
+		expect(words('![x](https://example.com/p.png)<!-- mila:image 50 center -->')).toBe(
+			'![x](https://example.com/p.png)<!-- mila:image 50 center -->'
+		);
+		expect(text(parseComment(`<!-- mila:image 50 center -->![b](${own})`))).toBe(
+			'<!-- mila:image 50 center -->'
+		);
+		for (const odd of ['0', '9', '101', '50.5', 'half', '050']) {
+			const body = `![b](${own})<!-- mila:image ${odd} center -->`;
+			const inline = parseComment(body).content![0].content!;
+			expect(inline[0].attrs?.size ?? null).toBeNull();
+			expect(inline[1].text).toBe(`<!-- mila:image ${odd} center -->`);
+		}
+		for (const html of ['<!-- mila:columns -->', '<!-- note -->', '<b>x</b>', '<img src=x>']) {
+			const inline = parseComment(`![b](${own})${html}`).content![0].content!;
+			expect(inline[0].attrs?.size ?? null).toBeNull();
+			expect(inline[1].text).toBe(html);
+		}
+		// The line under it stays words: a comment's image has no caption.
+		const under = parseComment(`![b](${own})<!-- mila:image 50 center -->\n*Beds*`);
+		expect(under.content![0].content!.map((n) => n.type)).toEqual(['image', 'hardBreak', 'text']);
+		expect(marks(`![b](${own})<!-- mila:image 50 center -->\n*Beds*`).Beds).toEqual(['italic']);
+	});
+
+	it('keeps the size in the words of an image it may not show', () => {
+		const doc = parseComment(`![b](${own})<!-- mila:image 30 center -->`);
+		expect(imagesShown(doc, () => false).content![0].content).toEqual([
+			{ type: 'text', text: `![b](${own})<!-- mila:image 30 center -->` }
+		]);
+	});
 });
 
 describe('page comments from before', () => {
