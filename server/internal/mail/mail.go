@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/mail"
 	"net/smtp"
+	"net/textproto"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -188,25 +189,27 @@ func (s *smtpSender) open(ctx context.Context) (*smtp.Client, error) {
 	addr := net.JoinHostPort(host, port)
 	dialer := &net.Dialer{Timeout: 15 * time.Second}
 
-	var conn net.Conn
-	var err error
-	if s.u.Scheme == "smtps" {
-		conn, err = (&tls.Dialer{NetDialer: dialer, Config: &tls.Config{ServerName: host}}).DialContext(ctx, "tcp", addr)
-	} else {
-		conn, err = dialer.DialContext(ctx, "tcp", addr)
-	}
+	conn, err := dialer.DialContext(ctx, "tcp", addr)
 	if err != nil {
-		return nil, fmt.Errorf("smtp dial: %w", err)
+		return nil, &Failure{Say: "Mila couldn't reach " + addr, Err: err}
 	}
 	if deadline, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(deadline)
 	} else {
 		_ = conn.SetDeadline(time.Now().Add(time.Minute))
 	}
+	if s.u.Scheme == "smtps" {
+		tc := tls.Client(conn, &tls.Config{ServerName: host})
+		if err := tc.HandshakeContext(ctx); err != nil {
+			_ = conn.Close()
+			return nil, &Failure{Say: "TLS with " + addr + " failed", Err: err}
+		}
+		conn = tc
+	}
 	c, err := smtp.NewClient(conn, host)
 	if err != nil {
 		_ = conn.Close()
-		return nil, err
+		return nil, &Failure{Say: addr + " didn't answer as a mail server", Err: err}
 	}
 	fail := func(err error) (*smtp.Client, error) {
 		_ = c.Close()
@@ -218,19 +221,19 @@ func (s *smtpSender) open(ctx context.Context) (*smtp.Client, error) {
 		switch {
 		case ok:
 			if err := c.StartTLS(&tls.Config{ServerName: host}); err != nil {
-				return fail(fmt.Errorf("smtp starttls: %w", err))
+				return fail(&Failure{Say: "TLS with " + addr + " failed", Reply: true, Err: err})
 			}
 		case !plainAllowed(s.u):
 			// Someone between here and the server can take STARTTLS out of
 			// its answer, and read every sign-in link sent after.
-			return fail(errors.New("smtp: the server offers no STARTTLS; use smtps://, or add ?tls=none to the URL to send in plain text on a network you trust"))
+			return fail(&Failure{Say: "the server offers no STARTTLS; use smtps://, or add ?tls=none to the URL to send in plain text on a network you trust"})
 		}
 	}
 	if user := s.u.User; user != nil {
 		pass, _ := user.Password()
 		// net/smtp refuses PLAIN auth over an unencrypted connection.
 		if err := c.Auth(smtp.PlainAuth("", user.Username(), pass, host)); err != nil {
-			return fail(fmt.Errorf("smtp auth: %w", err))
+			return fail(&Failure{Say: "the server refused the sign-in", Reply: true, Err: err})
 		}
 	}
 	return c, nil
@@ -269,4 +272,49 @@ func CheckSender(ctx context.Context, s Sender) (ok bool, what string, err error
 		return true, "signed in to " + s.u.Host + "; nothing was sent", nil
 	}
 	return false, "", errors.New("mail: unknown sender")
+}
+
+// Failure is a step of reaching a mail server that failed: Say is what an
+// admin is told of it, in fixed words, and Err the whole of it, for the
+// log. Reply says the server had answered as a mail server by then, so its
+// reply may be passed on too.
+type Failure struct {
+	Say   string
+	Reply bool
+	Err   error
+}
+
+func (f *Failure) Error() string {
+	if f.Err == nil {
+		return f.Say
+	}
+	return f.Say + ": " + f.Err.Error()
+}
+
+func (f *Failure) Unwrap() error { return f.Err }
+
+// Plainly is what an admin is told of err, from reaching a mail server:
+// fixed words for each step up to the server answering as a mail server
+// (reaching it, TLS, its greeting), and after that its reply code and text
+// alone. Nothing else of what came back is said, so that checking a
+// server is no way to learn what answers at a host and port.
+func Plainly(err error) string {
+	var reply *textproto.Error
+	gotReply := errors.As(err, &reply)
+	var f *Failure
+	if errors.As(err, &f) {
+		if f.Reply && gotReply {
+			return f.Say + ": " + replyOf(reply)
+		}
+		return f.Say
+	}
+	if gotReply {
+		return "the server answered " + replyOf(reply)
+	}
+	return "the connection to the server broke off"
+}
+
+// replyOf is a server's reply, on one line.
+func replyOf(e *textproto.Error) string {
+	return strings.Join(strings.Fields(fmt.Sprintf("%d %s", e.Code, e.Msg)), " ")
 }

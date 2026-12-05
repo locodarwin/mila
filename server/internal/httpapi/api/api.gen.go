@@ -4044,6 +4044,9 @@ type CopyReport struct {
 	// Left Rows left out, by entity: assignments and time of people who are not in the workspace copied into, dependencies on tasks that do not come, rows that do not fit.
 	Left map[string]int `json:"left"`
 
+	// Locked Originals a moving copy leaves where they are, since they are or hold a locked page: a project whose wiki has one, or a page that is locked or has one under it.
+	Locked *int `json:"locked,omitempty"`
+
 	// Made Projects made.
 	Made []string `json:"made"`
 
@@ -4737,6 +4740,9 @@ type EmailServerSettings struct {
 	// Transport files writes or reads .eml files in the folder the server's own settings name: only where the server itself does (tests).
 	Transport EmailServerSettingsTransport `json:"transport"`
 	Username  *string                      `json:"username,omitempty"`
+
+	// UsernameSecret A sending profile's user name is its password, as with a service that takes one token as both: username is then empty, and the token is kept sealed as the password, never shown or exported. A new password, or a user name, replaces both.
+	UsernameSecret *bool `json:"usernameSecret,omitempty"`
 }
 
 // EmailServerSettingsAfter defines model for EmailServerSettings.After.
@@ -5520,7 +5526,7 @@ type Page struct {
 	DeletedAt *time.Time `json:"deleted_at"`
 	Id        *string    `json:"id,omitempty"`
 
-	// LockedAt When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in.
+	// LockedAt When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
 	LockedAt *time.Time `json:"locked_at"`
 
 	// LockedBy Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null).
@@ -5635,7 +5641,7 @@ type PageCreate struct {
 	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shapes Mila works IDs out in (version 8, or another variant) is refused unless it is the one Mila would work out for the row.
 	Id *string `json:"id,omitempty"`
 
-	// LockedAt When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in.
+	// LockedAt When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
 	LockedAt *time.Time `json:"locked_at,omitempty"`
 
 	// LockedBy Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null).
@@ -5768,7 +5774,7 @@ type PagePatch struct {
 	Body      *string    `json:"body,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 
-	// LockedAt When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in.
+	// LockedAt When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
 	LockedAt *time.Time `json:"locked_at,omitempty"`
 
 	// LockedBy Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null).

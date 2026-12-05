@@ -4879,6 +4879,8 @@ export interface components {
 			/** @enum {string} */
 			security?: 'starttls' | 'tls' | 'none';
 			username?: string;
+			/** @description A sending profile's user name is its password, as with a service that takes one token as both: username is then empty, and the token is kept sealed as the password, never shown or exported. A new password, or a user name, replaces both. */
+			usernameSecret?: boolean;
 			/** @description The From address of email sent. */
 			from?: string;
 			/** @enum {string} */
@@ -5930,6 +5932,8 @@ export interface components {
 			automations: number;
 			/** @description Originals sent to the trash: projects, tasks and pages, each with what is under it. */
 			moved: number;
+			/** @description Originals a moving copy leaves where they are, since they are or hold a locked page: a project whose wiki has one, or a page that is locked or has one under it. */
+			locked?: number;
 		};
 		Copy: {
 			id: string;
@@ -7110,7 +7114,7 @@ export interface components {
 			locked_by: string | null;
 			/**
 			 * Format: date-time
-			 * @description When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in.
+			 * @description When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
 			 */
 			locked_at: string | null;
 			/** Format: date-time */
@@ -7154,7 +7158,7 @@ export interface components {
 			locked_by?: string | null;
 			/**
 			 * Format: date-time
-			 * @description When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in.
+			 * @description When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
 			 * @default null
 			 */
 			locked_at: string | null;
@@ -7173,7 +7177,7 @@ export interface components {
 			locked_by?: string | null;
 			/**
 			 * Format: date-time
-			 * @description When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in.
+			 * @description When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken.
 			 */
 			locked_at?: string | null;
 		};

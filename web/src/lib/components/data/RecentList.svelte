@@ -150,6 +150,8 @@
 											'pages'
 										)} came across{c.report.moved
 											? `; ${plural(c.report.moved, 'original', 'originals')} in the trash of ${c.fromName}`
+											: ''}{c.report.locked
+											? `; ${plural(c.report.locked, 'original', 'originals')} left in ${c.fromName}, held by a locked page`
 											: ''}.
 										{#if left(c.report.left)}
 											Left out: {counted(c.report.left)}.

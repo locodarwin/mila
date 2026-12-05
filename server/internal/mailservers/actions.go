@@ -47,19 +47,26 @@ func (s *Service) find(ctx context.Context, id string) (*stored, string, error) 
 	return &p, row.Kind, err
 }
 
-// failed is an error from a server, for the admin, with the password taken
-// out should the server have repeated it.
-func failed(what string, err error, password string) error {
-	msg := err.Error()
-	if len(password) >= 4 {
-		msg = strings.ReplaceAll(msg, password, "(the password)")
-		msg = strings.ReplaceAll(msg, url.QueryEscape(password), "(the password)")
-		msg = strings.ReplaceAll(msg, url.PathEscape(password), "(the password)")
+// failed is an error from a server, for the admin: fixed words for each
+// step up to the server answering as a mail server, and after that its
+// reply alone (mailer.Plainly), so that Check is no way to learn what
+// answers at a host and port. The whole error goes in the server's log.
+// The password is taken out of both, should the server have repeated it.
+func (s *Service) failed(what string, err error, password string) error {
+	scrub := func(msg string) string {
+		if len(password) >= 4 {
+			msg = strings.ReplaceAll(msg, password, "(the password)")
+			msg = strings.ReplaceAll(msg, url.QueryEscape(password), "(the password)")
+			msg = strings.ReplaceAll(msg, url.PathEscape(password), "(the password)")
+		}
+		return msg
 	}
+	s.d.Log.Info("email servers: "+what, "err", scrub(err.Error()))
+	msg := scrub(mailer.Plainly(err))
 	if utf8.RuneCountInString(msg) > 400 {
 		msg = string([]rune(msg)[:400]) + "…"
 	}
-	return apperr.New(apperr.Unavailable, "%s: %s", what, msg)
+	return apperr.New(apperr.Unavailable, "%s: %s.", what, strings.TrimSuffix(msg, "."))
 }
 
 // Check connects to a profile's server and signs in, sending or reading
@@ -95,7 +102,7 @@ func (s *Service) Check(ctx context.Context, adminID, id string) (string, error)
 		ok, what, err := mailer.CheckSender(ctx, sender)
 		switch {
 		case err != nil:
-			return "", failed("Mila couldn't sign in to the server", err, password)
+			return "", s.failed("The check failed", err, password)
 		case !ok:
 			return "", invalid("%s", what)
 		}
@@ -113,7 +120,7 @@ func (s *Service) Check(ctx context.Context, adminID, id string) (string, error)
 	}
 	what, err := inbound.CheckMailboxAt(ctx, u, ms)
 	if err != nil {
-		return "", failed("Mila couldn't open the mailbox", err, password)
+		return "", s.failed("The check failed", err, password)
 	}
 	return what, nil
 }
@@ -157,7 +164,7 @@ func (s *Service) SendTest(ctx context.Context, adminID, id string) (string, err
 			"It arrived, so this profile sends email. Nothing more needs doing.\n", name),
 	}
 	if err := sender.Send(ctx, m); err != nil {
-		return "", failed("The test email didn't go", err, password)
+		return "", s.failed("The test email didn't go", err, password)
 	}
 	return admin.Email, nil
 }
@@ -227,6 +234,13 @@ func (s *Service) DisconnectMicrosoft(ctx context.Context, adminID, id string, c
 	m, p, err := s.microsoftProfile(ctx, id)
 	if err != nil {
 		return err
+	}
+	// As a change that leaves it without its sign-in is refused: the
+	// mailbox in use would stop reading.
+	if used, err := s.inUse(ctx, s.d.Store, Receiving); err != nil {
+		return err
+	} else if used == id {
+		return invalid("%s is in use. Choose another mailbox first, or turn off email to task.", p.row.Name)
 	}
 	if err := m.Disconnect(ctx); err != nil {
 		return err

@@ -58,6 +58,7 @@
 			parts.push(`${s.host}:${s.port}, ${SECURITY[s.security ?? ''] ?? ''}`);
 			if (s.auth === 'microsoft') parts.push(`Microsoft sign-in for ${s.username}`);
 			else if (s.username) parts.push(`as ${s.username}`);
+			else if (s.usernameSecret) parts.push('user name same as the password');
 			else if (p.kind === 'sending' && !p.server) parts.push('no sign-in');
 		}
 		if (p.kind === 'sending' && s.from) parts.push(`from ${s.from}`);

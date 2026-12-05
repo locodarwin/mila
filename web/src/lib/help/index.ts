@@ -536,7 +536,18 @@ export const HELP: Topic[] = [
 			{
 				id: 'profiles',
 				title: 'Sending and receiving profiles',
-				keywords: ['smtp', 'imap', 'host', 'port', 'starttls', 'tls', 'from', 'folder', 'token']
+				keywords: [
+					'smtp',
+					'imap',
+					'host',
+					'port',
+					'starttls',
+					'tls',
+					'from',
+					'folder',
+					'token',
+					'postmark'
+				]
 			},
 			{
 				id: 'in-use',

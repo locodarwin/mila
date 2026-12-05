@@ -1321,6 +1321,15 @@ func (p pgQueries) ListOIDCTries(ctx context.Context, arg sqlitedb.ListOIDCTries
 	return p.q.ListOIDCTries(ctx, pgdb.ListOIDCTriesParams(arg))
 }
 
+func (p pgQueries) ListPageEvents(ctx context.Context, arg sqlitedb.ListPageEventsParams) ([]sqlitedb.ListPageEventsRow, error) {
+	v, err := p.q.ListPageEvents(ctx, pgdb.ListPageEventsParams(arg))
+	out := make([]sqlitedb.ListPageEventsRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListPageEventsRow(v[i])
+	}
+	return out, err
+}
+
 func (p pgQueries) ListPageVersionSizes(ctx context.Context, pageID string) ([]sqlitedb.ListPageVersionSizesRow, error) {
 	v, err := p.q.ListPageVersionSizes(ctx, pageID)
 	out := make([]sqlitedb.ListPageVersionSizesRow, len(v))
@@ -1559,6 +1568,10 @@ func (p pgQueries) ProjectOfTask(ctx context.Context, id string) (string, error)
 	return p.q.ProjectOfTask(ctx, id)
 }
 
+func (p pgQueries) PrunePageEvents(ctx context.Context, arg sqlitedb.PrunePageEventsParams) error {
+	return p.q.PrunePageEvents(ctx, pgdb.PrunePageEventsParams(arg))
+}
+
 func (p pgQueries) PurgeAutomationFired(ctx context.Context, before time.Time) error {
 	return p.q.PurgeAutomationFired(ctx, before)
 }
@@ -1717,6 +1730,10 @@ func (p pgQueries) SetBotOwner(ctx context.Context, arg sqlitedb.SetBotOwnerPara
 
 func (p pgQueries) SetEmailServerSecret(ctx context.Context, arg sqlitedb.SetEmailServerSecretParams) (int64, error) {
 	return p.q.SetEmailServerSecret(ctx, pgdb.SetEmailServerSecretParams(arg))
+}
+
+func (p pgQueries) SetEmailServerSecretIf(ctx context.Context, arg sqlitedb.SetEmailServerSecretIfParams) (int64, error) {
+	return p.q.SetEmailServerSecretIf(ctx, pgdb.SetEmailServerSecretIfParams(arg))
 }
 
 func (p pgQueries) SetInboundAddressToken(ctx context.Context, arg sqlitedb.SetInboundAddressTokenParams) error {

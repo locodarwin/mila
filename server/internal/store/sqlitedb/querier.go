@@ -425,9 +425,13 @@ type Querier interface {
 	ListOIDCLinked(ctx context.Context, arg ListOIDCLinkedParams) ([]string, error)
 	// The addresses an admin's tries of one connection signed in since then.
 	ListOIDCTries(ctx context.Context, arg ListOIDCTriesParams) ([]string, error)
-	// A page's versions, newest first, with their sizes in bytes (read from
-	// the row's header, not the body), for pruning.
+	ListPageEvents(ctx context.Context, arg ListPageEventsParams) ([]ListPageEventsRow, error)
+	// A page's versions of its body, newest first, with their sizes in bytes
+	// (read from the row's header, not the body), for pruning. Locks and
+	// unlocks are kept apart (PrunePageEvents).
 	ListPageVersionSizes(ctx context.Context, pageID string) ([]ListPageVersionSizesRow, error)
+	// A page's versions of its body, newest first; its locks and unlocks are
+	// ListPageEvents, so that neither crowds out the other.
 	ListPageVersions(ctx context.Context, arg ListPageVersionsParams) ([]ListPageVersionsRow, error)
 	ListPasskeys(ctx context.Context, userID string) ([]Passkey, error)
 	ListPendingInvites(ctx context.Context, arg ListPendingInvitesParams) ([]Invite, error)
@@ -497,6 +501,9 @@ type Querier interface {
 	ProjectOfPage(ctx context.Context, id string) (string, error)
 	// A task's project, to tell whether a webhook for one project hears of what hangs off it.
 	ProjectOfTask(ctx context.Context, id string) (string, error)
+	// Deletes a page's locks and unlocks past its newest keep, so that they
+	// never take the place of versions of its body.
+	PrunePageEvents(ctx context.Context, arg PrunePageEventsParams) error
 	PurgeAutomationFired(ctx context.Context, before time.Time) error
 	PurgeAutomationRuns(ctx context.Context, before time.Time) error
 	PurgeDesktopCodes(ctx context.Context, now time.Time) error
@@ -561,6 +568,10 @@ type Querier interface {
 	SetApiTokenAllWorkspaces(ctx context.Context, arg SetApiTokenAllWorkspacesParams) error
 	SetBotOwner(ctx context.Context, arg SetBotOwnerParams) error
 	SetEmailServerSecret(ctx context.Context, arg SetEmailServerSecretParams) (int64, error)
+	// SetEmailServerSecretIf keeps a profile's new Microsoft sign-in only while
+	// its settings are still those read, so a sign-in made for a mailbox or an
+	// app it no longer names is not kept for the new one.
+	SetEmailServerSecretIf(ctx context.Context, arg SetEmailServerSecretIfParams) (int64, error)
 	SetInboundAddressToken(ctx context.Context, arg SetInboundAddressTokenParams) error
 	SetInstanceAdmin(ctx context.Context, arg SetInstanceAdminParams) error
 	SetMemberResetSeq(ctx context.Context, arg SetMemberResetSeqParams) error

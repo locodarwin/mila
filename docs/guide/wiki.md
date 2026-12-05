@@ -68,7 +68,9 @@ A lock guards against accidents; it is not a permission. Anyone who can change t
 
 If you change a page while offline and someone locks it before your changes reach the server, they are taken back. A message says so and offers Copy my changes, which copies the page as you had it, as Markdown, so nothing you typed is lost.
 
-Exports, imports and copies to another workspace keep a page's lock. A template saved from a locked page makes pages that are not locked.
+A file from Files shown on a locked page still belongs to Files: it can get new versions, be renamed or be deleted there. Deleting a project puts its wiki in the trash, locked pages too, and restoring the project brings them back, still locked.
+
+Exports, imports and copies to another workspace keep a page's lock. A template saved from a locked page makes pages that are not locked. A copy never changes a locked page in the workspace it goes to: if the wiki's main page there is locked, the main page copied comes as a page under it. A copy that moves leaves a locked page where it is, with the pages above it and its project, and says so when it is done.
 
 ## Comments on a page
 
@@ -104,7 +106,7 @@ Templates belong to the workspace, and guests do not see them. See [Templates](t
 
 History, in a page's menu, lists a version of the page for each time someone wrote in it. The same person's writing counts as one version until they stop for five minutes or leave the page. Each version shows who wrote it and when, with the words it added underlined and those it removed struck through.
 
-Locking and unlocking the page are listed among the versions too, with who did it and when.
+Locking and unlocking the page are listed among the versions too, with who did it and when. They are kept apart from the versions, the newest 100 of them, so they never push a version out.
 
 Restore this version puts a page back as it was then. The page as it was before stays in the history too, so a restore can be undone, or restored over in turn.
 

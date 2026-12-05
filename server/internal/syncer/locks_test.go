@@ -69,9 +69,8 @@ func TestALockedPageRefusesChanges(t *testing.T) {
 		l := newLockWorld(t, w)
 		member := w.users["member"]
 
-		// Locking names who locked it, and both fields go together.
+		// Locking names who locked it.
 		wantStatus(t, w.push("member", lockOp(l.page, w.users["owner"], 10))[0], "rejected")
-		wantStatus(t, w.push("member", op("page", l.page, later(10), map[string]any{"locked_by": member}))[0], "rejected")
 		wantStatus(t, w.push("member", lockOp(l.page, member, 11))[0], "applied")
 		if f := w.rowFields("page", l.page); f["locked_by"] != member || f["locked_at"] == nil {
 			t.Fatalf("the lock: %v", f)
@@ -290,8 +289,331 @@ func TestCopiesKeepTheLock(t *testing.T) {
 		// Moving it away would delete the original, which its lock refuses.
 		rep, err := f.svc.Copy(ctx, owner, syncer.CopyRequest{From: f.ws, To: p.ws, Pages: []string{page}, Into: syncer.IntoWiki, Move: true}, "seed-lock-2", false)
 		must(t, err)
-		if rep.Moved != 0 {
-			t.Errorf("moved %d locked pages", rep.Moved)
+		if rep.Moved != 0 || rep.Locked != 1 {
+			t.Errorf("moved %d locked pages, left %d for their lock", rep.Moved, rep.Locked)
+		}
+	})
+}
+
+// The server says when a page was locked, whatever time a write gives: as
+// locked_by comes to name someone, under the edit's own clock, and cleared
+// with the lock.
+func TestTheServerTimesALock(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		l := newLockWorld(t, w)
+		member, owner := w.users["member"], w.users["owner"]
+		lockedAt := func() any { return w.rowFields("page", l.page)["locked_at"] }
+		near := func(what string, h string) {
+			t.Helper()
+			s, _ := lockedAt().(string)
+			at, err := time.Parse(time.RFC3339Nano, s)
+			if err != nil || !at.Equal(hlcTime(h).Truncate(time.Microsecond)) {
+				t.Errorf("%s: locked_at = %v, want %v", what, lockedAt(), hlcTime(h))
+			}
+		}
+		old := "2001-01-01T00:00:00Z"
+		h := later(10)
+		wantStatus(t, w.push("member", op("page", l.page, h, map[string]any{"locked_by": member, "locked_at": old}))[0], "applied")
+		near("a lock giving its own time", h)
+		// A time alone changes nothing; nor does the same lock again.
+		wantStatus(t, w.push("member", op("page", l.page, later(11), map[string]any{"locked_at": old}))[0], "applied")
+		near("a time alone", h)
+		wantStatus(t, w.push("member", op("page", l.page, later(12), map[string]any{"locked_by": member, "locked_at": old}))[0], "applied")
+		near("the same lock again", h)
+		// Someone else's lock is theirs from then.
+		h = later(13)
+		wantStatus(t, w.push("owner", op("page", l.page, h, map[string]any{"locked_by": owner}))[0], "applied")
+		near("someone else's lock", h)
+		// Unlocking clears it, whatever the write says.
+		wantStatus(t, w.push("owner", op("page", l.page, later(14), map[string]any{"locked_by": nil, "locked_at": old}))[0], "applied")
+		if at := lockedAt(); at != nil {
+			t.Errorf("unlocked, locked_at = %v", at)
+		}
+		// locked_by alone is a lock, timed.
+		h = later(15)
+		wantStatus(t, w.push("member", op("page", l.page, h, map[string]any{"locked_by": member}))[0], "applied")
+		near("locked_by alone", h)
+	})
+}
+
+// A copy never writes into a page locked in the workspace copied to: a
+// locked main page there stays as it is, and the copied one comes as a
+// page under it, with what hangs off it.
+func TestACopyLeavesALockedPageThereAlone(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := fill(t, d)
+		p := newPersonal(t, f)
+		owner := f.users["owner"]
+		h := hlcAt(time.Now().Add(-time.Minute), "a")
+		here, there, thread := syncer.MainPageID(f.ws), syncer.MainPageID(p.ws), uuid.NewString()
+		mainHere := newPage(nil, nil, "")
+		mainHere["body"] = "Our words"
+		for _, res := range f.push("owner",
+			op("page", here, h, mainHere),
+			op("page_thread", thread, h, map[string]any{"page_id": here, "created_by": owner, "quote": ""}),
+		) {
+			wantStatus(t, res, "applied")
+		}
+		res, _, err := f.svc.Push(ctx, owner, p.ws, []syncer.Op{op("page", there, h, newPage(nil, nil, "")), lockOp(there, owner, 1)})
+		must(t, err)
+		for _, r := range res {
+			wantStatus(t, r, "applied")
+		}
+		_, err = f.svc.Copy(ctx, owner, syncer.CopyRequest{From: f.ws, To: p.ws, Wiki: true}, "seed-locked-main", false)
+		must(t, err)
+		rows := rowsOf(t, f, owner, p.ws)
+		var under *syncer.Row
+		for i, r := range rows {
+			switch {
+			case r.Entity == "page" && r.ID == there:
+				if r.Fields["body"] != "" || r.Fields["locked_by"] != owner {
+					t.Errorf("the locked main page there: %v", r.Fields)
+				}
+			case r.Entity == "page" && r.Fields["parent_id"] == there && r.Fields["body"] == "Our words":
+				under = &rows[i]
+			case r.Entity == "page_thread" && r.Fields["page_id"] == there:
+				t.Errorf("a thread was copied onto the locked page: %v", r.Fields)
+			}
+		}
+		if under == nil {
+			t.Fatal("the main page copied didn't come as a page under the locked one")
+		}
+		threads := 0
+		for _, r := range rows {
+			if r.Entity == "page_thread" && r.Fields["page_id"] == under.ID {
+				threads++
+			}
+		}
+		if threads != 1 {
+			t.Errorf("the page copied has %d threads, want 1", threads)
+		}
+	})
+}
+
+// What lets a copy write past a lock is only what it makes: a page, and
+// rows on one it made. A row on a page locked before, or a change to a
+// row there already, is held by the lock.
+func TestACopyGoesPastOnlyItsOwnLocks(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		w := newWorld(t, d)
+		l := newLockWorld(t, w)
+		owner := w.users["owner"]
+		wantStatus(t, w.push("member", lockOp(l.page, w.users["member"], 10))[0], "applied")
+		thread := func(n int) syncer.Op {
+			return op("page_thread", uuid.NewString(), later(n), map[string]any{"page_id": l.page, "created_by": owner, "quote": ""})
+		}
+		res, err := w.svc.ApplyCopied(ctx, owner, w.ws, thread(11))
+		must(t, err)
+		wantLocked(t, "a copy's thread on a page locked before it", res)
+		res, err = w.svc.ApplyCopied(ctx, owner, w.ws, op("page", l.page, later(12), map[string]any{"body": "Copied over"}))
+		must(t, err)
+		wantLocked(t, "a copy's change to a locked page there", res)
+		res, err = w.svc.ApplyCopied(ctx, owner, w.ws, thread(13), l.page)
+		must(t, err)
+		wantStatus(t, res, "applied")
+	})
+}
+
+// A page of another workspace is missing, locked or not: a refusal never
+// says whether it is locked.
+func TestALockIsNoClueAcrossWorkspaces(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		w := newWorld(t, d)
+		l := newLockWorld(t, w)
+		wantStatus(t, w.push("member", lockOp(l.page, w.users["member"], 10))[0], "applied")
+		outsider := uuid.NewString()
+		must(t, w.st.CreateUser(ctx, sqlitedb.CreateUserParams{ID: outsider, Email: "out-" + outsider[:8] + "@example.com", Name: "Out", Now: store.Now()}))
+		elsewhere := newHidden(t, w.st)
+		must(t, w.st.CreateMembership(ctx, sqlitedb.CreateMembershipParams{WorkspaceID: elsewhere, UserID: outsider, Role: "owner", Now: store.Now()}))
+		var said []string
+		for i, page := range []string{l.page, l.sub} {
+			res, _, err := w.svc.Push(ctx, outsider, elsewhere, []syncer.Op{
+				op("page_thread", uuid.NewString(), later(11+i), map[string]any{"page_id": page, "created_by": outsider, "quote": ""}),
+			})
+			must(t, err)
+			if res[0].Status != "rejected" || res[0].Code == syncer.LockedCode {
+				t.Fatalf("a thread on a page of another workspace: %+v", res[0])
+			}
+			said = append(said, res[0].Message)
+		}
+		if said[0] != said[1] {
+			t.Errorf("a locked page and an unlocked one answer apart: %q, %q", said[0], said[1])
+		}
+	})
+}
+
+// On Postgres a lock made while a change to the page is on its way holds
+// that change: the change waits for it, then is refused.
+func TestALockMadeMeanwhileHolds(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		if d.Dialect != db.Postgres {
+			t.Skip("SQLite's writes take turns")
+		}
+		ctx := context.Background()
+		w := newWorld(t, d)
+		l := newLockWorld(t, w)
+		member := w.users["member"]
+		for what, change := range map[string]syncer.Op{
+			"a new title":   op("page", l.page, later(20), map[string]any{"title": "Meanwhile"}),
+			"a new comment": op("page_comment", uuid.NewString(), later(20), map[string]any{"page_id": l.page, "thread_id": l.thread, "author_id": member, "body": "Meanwhile"}),
+			"moving it":     op("page", l.main, later(20), map[string]any{"sort_key": "a9"}),
+		} {
+			target := l.page
+			if what == "moving it" {
+				// A lock under a page being moved holds it too.
+				target = l.sub
+			}
+			tx, err := d.BeginTx(ctx, nil)
+			must(t, err)
+			_, err = tx.ExecContext(ctx, "UPDATE pages SET locked_by = $1, locked_at = now() WHERE id = $2", member, target)
+			must(t, err)
+			done := make(chan syncer.Result, 1)
+			go func() {
+				res, _, err := w.svc.Push(ctx, member, w.ws, []syncer.Op{change})
+				if err != nil {
+					res = []syncer.Result{{Status: "error", Message: err.Error()}}
+				}
+				done <- res[0]
+			}()
+			// Once the change waits on the lock, or is done, the lock lands.
+			var res *syncer.Result
+			for deadline := time.Now().Add(10 * time.Second); res == nil && time.Now().Before(deadline); {
+				var waiting int
+				must(t, d.QueryRowContext(ctx, "SELECT COUNT(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()").Scan(&waiting))
+				if waiting > 0 {
+					break
+				}
+				select {
+				case r := <-done:
+					res = &r
+				case <-time.After(10 * time.Millisecond):
+				}
+			}
+			must(t, tx.Commit())
+			if res == nil {
+				r := <-done
+				res = &r
+			}
+			wantLocked(t, what, *res)
+			_, err = d.ExecContext(ctx, "UPDATE pages SET locked_by = NULL, locked_at = NULL WHERE id = $1", target)
+			must(t, err)
+		}
+	})
+}
+
+// Locking and unlocking are kept apart from the page's versions: however
+// often a page is locked, what it said before stays in its history.
+func TestLocksNeverCrowdOutVersions(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		w := newWorld(t, d)
+		l := newLockWorld(t, w)
+		member := w.users["member"]
+		n := 10
+		for _, body := range []string{"First", "Second", "Third"} {
+			wantStatus(t, w.push("member", op("page", l.page, later(n), map[string]any{"body": body}))[0], "applied")
+			n++
+		}
+		for range 5 {
+			var ops []syncer.Op
+			for range 50 {
+				ops = append(ops, lockOp(l.page, member, n), unlockOp(l.page, n+1))
+				n += 2
+			}
+			for _, res := range w.push("member", ops...) {
+				wantStatus(t, res, "applied")
+			}
+		}
+		wantStatus(t, w.push("member", op("page", l.page, later(n), map[string]any{"body": "Fourth"}))[0], "applied")
+		versions, err := w.svc.PageVersions(ctx, member, w.ws, l.page)
+		must(t, err)
+		var bodies []string
+		events := 0
+		for _, v := range versions {
+			if v.Event == "" {
+				bodies = append(bodies, v.Body)
+			} else {
+				events++
+			}
+		}
+		if strings.Join(bodies, ",") != "Fourth,Third,Second,First" {
+			t.Errorf("versions of the body: %q", bodies)
+		}
+		if events != 100 {
+			t.Errorf("%d locks and unlocks kept, want the newest 100", events)
+		}
+		var stored int
+		query := "SELECT COUNT(*) FROM page_versions WHERE page_id = ? AND event <> ''"
+		if d.Dialect == db.Postgres {
+			query = strings.Replace(query, "?", "$1", 1)
+		}
+		must(t, d.QueryRowContext(ctx, query, l.page).Scan(&stored))
+		if stored != 100 {
+			t.Errorf("%d locks and unlocks stored, want 100", stored)
+		}
+	})
+}
+
+// A copy of a locked page is the copy's, made by whoever copies it, with
+// its lock as it was.
+func TestACopiedLockIsNotItsAuthor(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := fill(t, d)
+		p := newPersonal(t, f)
+		owner, member := f.users["owner"], f.users["member"]
+		must(t, f.st.CreateMembership(ctx, sqlitedb.CreateMembershipParams{WorkspaceID: p.ws, UserID: member, Role: "member", Now: store.Now()}))
+		h := hlcAt(time.Now().Add(-time.Minute), "a")
+		main, page := syncer.MainPageID(f.shared), uuid.NewString()
+		paint := newPage(f.shared, main, "Paint")
+		paint["body"] = "Two coats"
+		for _, res := range f.push("owner", op("page", main, h, newPage(f.shared, nil, "")), op("page", page, h, paint)) {
+			wantStatus(t, res, "applied")
+		}
+		wantStatus(t, f.push("member", lockOp(page, member, 1))[0], "applied")
+		_, err := f.svc.Copy(ctx, owner, syncer.CopyRequest{From: f.ws, To: p.ws, Pages: []string{page}, Into: syncer.IntoWiki}, "seed-credit", false)
+		must(t, err)
+		pages := titled(rowsOf(t, f, owner, p.ws), "page", "title", "Paint")
+		if len(pages) != 1 || pages[0].Fields["locked_by"] != member {
+			t.Fatalf("the copied page: %+v", pages)
+		}
+		versions, err := f.svc.PageVersions(ctx, owner, p.ws, pages[0].ID)
+		must(t, err)
+		for _, v := range versions {
+			if v.Event == "" && v.ActorID != owner {
+				t.Errorf("the copy's version is %s's, want the owner's, who copied it", v.ActorName)
+			}
+		}
+	})
+}
+
+// A moving copy leaves a project whose wiki holds a locked page where it
+// is, and says so.
+func TestAMovingCopyLeavesALockedProject(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := fill(t, d)
+		p := newPersonal(t, f)
+		owner := f.users["owner"]
+		h := hlcAt(time.Now().Add(-time.Minute), "a")
+		main, page := syncer.MainPageID(f.shared), uuid.NewString()
+		for _, res := range f.push("owner", op("page", main, h, newPage(f.shared, nil, "")), op("page", page, h, newPage(f.shared, main, "Paint")), lockOp(page, owner, 1)) {
+			wantStatus(t, res, "applied")
+		}
+		rep, err := f.svc.Copy(ctx, owner, syncer.CopyRequest{From: f.ws, To: p.ws, Projects: []string{f.shared, f.private}, Move: true}, "seed-move-locked", false)
+		must(t, err)
+		if rep.Locked != 1 || rep.Moved != 1 {
+			t.Errorf("moved %d, left %d for a lock; want 1 and 1", rep.Moved, rep.Locked)
+		}
+		if got := f.rowFields("project", f.shared)["deleted_at"]; got != nil {
+			t.Errorf("the project with the locked page went to the trash at %v", got)
+		}
+		if got := f.rowFields("page", page)["locked_by"]; got != owner {
+			t.Errorf("the locked page: locked_by %v", got)
 		}
 	})
 }

@@ -6128,9 +6128,64 @@ func (q *Queries) ListOIDCTries(ctx context.Context, arg ListOIDCTriesParams) ([
 	return items, nil
 }
 
+const listPageEvents = `-- name: ListPageEvents :many
+SELECT v.id, v.actor_id, COALESCE(u.name, '') AS actor_name, v.body, v.event, v.created_at, v.updated_at
+FROM page_versions v LEFT JOIN users u ON u.id = v.actor_id
+WHERE v.workspace_id = $1 AND v.page_id = $2 AND v.event <> ''
+ORDER BY v.created_at DESC, v.id DESC
+LIMIT CAST($3 AS BIGINT)
+`
+
+type ListPageEventsParams struct {
+	WorkspaceID string
+	PageID      string
+	MaxRows     int64
+}
+
+type ListPageEventsRow struct {
+	ID        string
+	ActorID   sql.NullString
+	ActorName string
+	Body      string
+	Event     string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+func (q *Queries) ListPageEvents(ctx context.Context, arg ListPageEventsParams) ([]ListPageEventsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPageEvents, arg.WorkspaceID, arg.PageID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPageEventsRow
+	for rows.Next() {
+		var i ListPageEventsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ActorID,
+			&i.ActorName,
+			&i.Body,
+			&i.Event,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPageVersionSizes = `-- name: ListPageVersionSizes :many
 SELECT id, CAST(octet_length(body) AS BIGINT) AS size
-FROM page_versions WHERE page_id = $1
+FROM page_versions WHERE page_id = $1 AND event = ''
 ORDER BY created_at DESC, id DESC
 `
 
@@ -6139,8 +6194,9 @@ type ListPageVersionSizesRow struct {
 	Size int64
 }
 
-// A page's versions, newest first, with their sizes in bytes (read from
-// the row's header, not the body), for pruning.
+// A page's versions of its body, newest first, with their sizes in bytes
+// (read from the row's header, not the body), for pruning. Locks and
+// unlocks are kept apart (PrunePageEvents).
 func (q *Queries) ListPageVersionSizes(ctx context.Context, pageID string) ([]ListPageVersionSizesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listPageVersionSizes, pageID)
 	if err != nil {
@@ -6167,7 +6223,7 @@ func (q *Queries) ListPageVersionSizes(ctx context.Context, pageID string) ([]Li
 const listPageVersions = `-- name: ListPageVersions :many
 SELECT v.id, v.actor_id, COALESCE(u.name, '') AS actor_name, v.body, v.event, v.created_at, v.updated_at
 FROM page_versions v LEFT JOIN users u ON u.id = v.actor_id
-WHERE v.workspace_id = $1 AND v.page_id = $2
+WHERE v.workspace_id = $1 AND v.page_id = $2 AND v.event = ''
 ORDER BY v.created_at DESC, v.id DESC
 LIMIT CAST($3 AS BIGINT)
 `
@@ -6188,6 +6244,8 @@ type ListPageVersionsRow struct {
 	UpdatedAt time.Time
 }
 
+// A page's versions of its body, newest first; its locks and unlocks are
+// ListPageEvents, so that neither crowds out the other.
 func (q *Queries) ListPageVersions(ctx context.Context, arg ListPageVersionsParams) ([]ListPageVersionsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listPageVersions, arg.WorkspaceID, arg.PageID, arg.MaxRows)
 	if err != nil {
@@ -7296,6 +7354,25 @@ func (q *Queries) ProjectOfTask(ctx context.Context, id string) (string, error) 
 	return project_id, err
 }
 
+const prunePageEvents = `-- name: PrunePageEvents :exec
+DELETE FROM page_versions WHERE page_versions.page_id = $1 AND page_versions.event <> '' AND page_versions.id NOT IN (
+    SELECT k.id FROM page_versions k WHERE k.page_id = $1 AND k.event <> ''
+    ORDER BY k.created_at DESC, k.id DESC LIMIT CAST($2 AS BIGINT)
+)
+`
+
+type PrunePageEventsParams struct {
+	PageID string
+	Keep   int64
+}
+
+// Deletes a page's locks and unlocks past its newest keep, so that they
+// never take the place of versions of its body.
+func (q *Queries) PrunePageEvents(ctx context.Context, arg PrunePageEventsParams) error {
+	_, err := q.db.ExecContext(ctx, prunePageEvents, arg.PageID, arg.Keep)
+	return err
+}
+
 const purgeAutomationFired = `-- name: PurgeAutomationFired :exec
 DELETE FROM automation_fired WHERE created_at < $1
 `
@@ -7968,6 +8045,34 @@ type SetEmailServerSecretParams struct {
 
 func (q *Queries) SetEmailServerSecret(ctx context.Context, arg SetEmailServerSecretParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setEmailServerSecret, arg.Secret, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setEmailServerSecretIf = `-- name: SetEmailServerSecretIf :execrows
+UPDATE email_servers SET secret = $1, updated_at = $2
+WHERE id = $3 AND settings = $4
+`
+
+type SetEmailServerSecretIfParams struct {
+	Secret   string
+	Now      time.Time
+	ID       string
+	Settings string
+}
+
+// SetEmailServerSecretIf keeps a profile's new Microsoft sign-in only while
+// its settings are still those read, so a sign-in made for a mailbox or an
+// app it no longer names is not kept for the new one.
+func (q *Queries) SetEmailServerSecretIf(ctx context.Context, arg SetEmailServerSecretIfParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setEmailServerSecretIf,
+		arg.Secret,
+		arg.Now,
+		arg.ID,
+		arg.Settings,
+	)
 	if err != nil {
 		return 0, err
 	}

@@ -161,3 +161,28 @@ func TestEmailServersUnavailable(t *testing.T) {
 		t.Fatalf("list = %d", resp.StatusCode)
 	}
 }
+
+// Checks and test emails, each a connection to a host and port an admin
+// names, are limited for each admin: ten at once, then ten a minute.
+func TestEmailServerChecksAreLimited(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		s := emailServersOn(t, d)
+		owner := s.browser(t)
+		s.setup(t, owner)
+		for i := range 10 {
+			path := "/admin/email-servers/" + mailservers.ServerSending + "/check"
+			if i%2 == 1 {
+				path = "/admin/email-servers/" + mailservers.ServerSending + "/test"
+			}
+			if resp, body := owner.do("POST", path, nil); resp.StatusCode != 200 {
+				t.Fatalf("%d: %s = %d %v", i, path, resp.StatusCode, body)
+			}
+		}
+		for _, what := range []string{"check", "test"} {
+			resp, body := owner.do("POST", "/admin/email-servers/"+mailservers.ServerSending+"/"+what, nil)
+			if resp.StatusCode != 429 || body["error"] != "rate_limited" || resp.Header.Get("Retry-After") == "" {
+				t.Errorf("one %s too many = %d %v", what, resp.StatusCode, body)
+			}
+		}
+	})
+}

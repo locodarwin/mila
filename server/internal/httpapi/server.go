@@ -165,7 +165,9 @@ func New(d Deps) (http.Handler, error) {
 		notify:      d.Notify,
 		// Three at once, then three an hour.
 		testMailLimit: ratelimit.NewPerHour(3, 3),
-		push:          d.Push,
+		// Ten at once, then ten a minute.
+		emailCheckLimit: ratelimit.New(10, 10),
+		push:            d.Push,
 		// Five at once, then one a minute.
 		testPushLimit: ratelimit.New(1, 5),
 		calendar:      d.Calendar,

@@ -1364,19 +1364,37 @@ VALUES (sqlc.arg(id), sqlc.arg(workspace_id), sqlc.arg(page_id), sqlc.narg(actor
 UPDATE page_versions SET body = sqlc.arg(body), updated_at = sqlc.arg(now) WHERE id = sqlc.arg(id);
 
 -- name: ListPageVersionSizes :many
--- A page's versions, newest first, with their sizes in bytes (read from
--- the row's header, not the body), for pruning.
+-- A page's versions of its body, newest first, with their sizes in bytes
+-- (read from the row's header, not the body), for pruning. Locks and
+-- unlocks are kept apart (PrunePageEvents).
 SELECT id, CAST(octet_length(body) AS BIGINT) AS size
-FROM page_versions WHERE page_id = sqlc.arg(page_id)
+FROM page_versions WHERE page_id = sqlc.arg(page_id) AND event = ''
 ORDER BY created_at DESC, id DESC;
+
+-- name: PrunePageEvents :exec
+-- Deletes a page's locks and unlocks past its newest keep, so that they
+-- never take the place of versions of its body.
+DELETE FROM page_versions WHERE page_versions.page_id = sqlc.arg(page_id) AND page_versions.event <> '' AND page_versions.id NOT IN (
+    SELECT k.id FROM page_versions k WHERE k.page_id = sqlc.arg(page_id) AND k.event <> ''
+    ORDER BY k.created_at DESC, k.id DESC LIMIT CAST(sqlc.arg(keep) AS BIGINT)
+);
 
 -- name: DeletePageVersion :exec
 DELETE FROM page_versions WHERE id = sqlc.arg(id);
 
 -- name: ListPageVersions :many
+-- A page's versions of its body, newest first; its locks and unlocks are
+-- ListPageEvents, so that neither crowds out the other.
 SELECT v.id, v.actor_id, COALESCE(u.name, '') AS actor_name, v.body, v.event, v.created_at, v.updated_at
 FROM page_versions v LEFT JOIN users u ON u.id = v.actor_id
-WHERE v.workspace_id = sqlc.arg(workspace_id) AND v.page_id = sqlc.arg(page_id)
+WHERE v.workspace_id = sqlc.arg(workspace_id) AND v.page_id = sqlc.arg(page_id) AND v.event = ''
+ORDER BY v.created_at DESC, v.id DESC
+LIMIT CAST(sqlc.arg(max_rows) AS BIGINT);
+
+-- name: ListPageEvents :many
+SELECT v.id, v.actor_id, COALESCE(u.name, '') AS actor_name, v.body, v.event, v.created_at, v.updated_at
+FROM page_versions v LEFT JOIN users u ON u.id = v.actor_id
+WHERE v.workspace_id = sqlc.arg(workspace_id) AND v.page_id = sqlc.arg(page_id) AND v.event <> ''
 ORDER BY v.created_at DESC, v.id DESC
 LIMIT CAST(sqlc.arg(max_rows) AS BIGINT);
 
@@ -1878,3 +1896,10 @@ DELETE FROM email_servers WHERE id = sqlc.arg(id);
 
 -- name: SetEmailServerSecret :execrows
 UPDATE email_servers SET secret = sqlc.arg(secret), updated_at = sqlc.arg(now) WHERE id = sqlc.arg(id);
+
+-- SetEmailServerSecretIf keeps a profile's new Microsoft sign-in only while
+-- its settings are still those read, so a sign-in made for a mailbox or an
+-- app it no longer names is not kept for the new one.
+-- name: SetEmailServerSecretIf :execrows
+UPDATE email_servers SET secret = sqlc.arg(secret), updated_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id) AND settings = sqlc.arg(settings);

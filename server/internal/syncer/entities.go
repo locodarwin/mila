@@ -293,7 +293,7 @@ var entities = map[string]*entity{
 			{name: "deleted_at", kind: kTime, nullable: true},
 			// A lock against accidents, not a permission (locks.go).
 			{name: "locked_by", kind: kSelf, nullable: true, doc: lockedByDoc},
-			{name: "locked_at", kind: kTime, nullable: true, doc: "When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in."},
+			{name: "locked_at", kind: kTime, nullable: true, doc: "When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken."},
 		},
 	},
 	"page_update": {

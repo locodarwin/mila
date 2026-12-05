@@ -16,6 +16,11 @@
 	address on everything Mila sends. Leave the user name empty for a relay that asks no sign-in.
 </p>
 <p>
+	Some services, such as Postmark, take one token as both the user name and the password. Enter it
+	in both, and Mila keeps it only as the password: the user name shows as Same as the password, and
+	is never shown or exported. A new password then changes both; type a user name to use another.
+</p>
+<p>
 	A receiving profile names an IMAP mailbox: its host, port, security, user name and folder, and
 	signs in with a password or, for Outlook.com and Microsoft 365, through Microsoft. It also says
 	what each person's address looks like, with {'{token}'} where their own part goes, how often to check,
@@ -60,18 +65,31 @@
 	For a Microsoft mailbox, save the profile, then choose Connect under it and enter the code at
 	Microsoft. Each profile keeps its own sign-in.
 </p>
+<p>
+	A sign-in goes only with the mailbox and app it was made for. Change the mailbox's address or
+	host, or the app's client or tenant ID, and connect again, even if a code was waiting to be
+	entered.
+</p>
+<p>
+	The mailbox in use can't be disconnected. Choose another mailbox first, or turn off email to task.
+</p>
 
 <h2 id="checking" tabindex="-1">Check and Send a test</h2>
 <p>
 	Check connects to the server and signs in, without sending or reading anything, and says what it
 	found or what failed. Send a test sends you an email through a sending profile, right away.
 </p>
+<p>
+	When something fails, it says which step: Mila couldn't reach the host and port, what answered
+	there wasn't a mail server, TLS failed, or the server refused, with what the server said. The
+	server's log has the rest. You can check or send a test ten times a minute.
+</p>
 <Tip>Check a profile before you put it in use, so nobody misses a sign-in link.</Tip>
 
 <h2 id="sharing" tabindex="-1">Export and import</h2>
 <p>
 	Export saves one profile, or every one, as a file to bring into another Mila. The file never holds
-	a password or a Microsoft sign-in.
+	a password or a Microsoft sign-in, nor a user name that is the password.
 </p>
 <p>
 	Import adds the file's profiles beside the ones here. One with the same name as a profile here

@@ -72,8 +72,11 @@ type Op struct {
 	// names none), rather than whoever sent the op.
 	serverID bool
 	// copied ops make a copy of rows from another workspace (copy.go):
-	// nobody is told of them and no rule starts for them.
-	copied bool
+	// nobody is told of them and no rule starts for them. copyPages are
+	// the pages the copy makes, by their IDs there: what hangs off one
+	// comes with its lock (checkLock).
+	copied    bool
+	copyPages map[string]bool
 	// Bulk marks one of many rows made at once: a template's or an import's.
 	Bulk bool `json:"bulk,omitempty"`
 	// Batch names one change to many tasks (selecting several in the app):
@@ -835,6 +838,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	}
 	wasDeleted := r.exists && r.values["deleted_at"] != nil
 	previous := maps.Clone(r.values)
+	lockedAtClock := r.clocks["locked_at"]
 
 	// Merge: a field is taken only if this op is newer than the write
 	// that set it. Older fields are dropped quietly; the client gets
@@ -854,7 +858,11 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		if f.serverSet && !op.trusted {
 			return refuse(apperr.Forbidden, name, "%s is set by the server.", name)
 		}
-		if f.kind == kSelf && val != nil && val != v.userID {
+		// A copy is written as the person copying, and brings a page's
+		// lock as it was: the person who locked it, if they are in the
+		// workspace copied to (copy.go's read), stays who locked it.
+		lockCopied := op.copied && e.name == "page" && name == "locked_by"
+		if f.kind == kSelf && val != nil && val != v.userID && !lockCopied {
 			return refuse(apperr.Forbidden, name, "%s must be you.", name)
 		}
 		// A REST write that sets a field to what it holds already is still
@@ -892,6 +900,10 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		if err := fillTaskDates(ctx, tx, d.Dialect, r, op.HLC, &accepted); err != nil {
 			return err
 		}
+	}
+	if e.name == "page" {
+		fillLockedAt(r, previous, lockedAtClock, op, &accepted)
+		news = slices.DeleteFunc(news, func(name string) bool { return name == "locked_at" && !slices.Contains(accepted, name) })
 	}
 	if !r.exists {
 		for _, f := range e.fields {

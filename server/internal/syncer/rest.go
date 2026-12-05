@@ -503,15 +503,6 @@ func (s *Service) Write(ctx context.Context, userID, workspaceID string, w Write
 			return nil, false, &apperr.Error{Kind: apperr.Forbidden, Message: f.name + " must be you.", Field: f.name}
 		}
 	}
-	if raw, given := fields["locked_by"]; e.name == "page" && given {
-		// A page's lock and when it was made go together.
-		if _, stamped := fields["locked_at"]; !stamped {
-			fields["locked_at"] = json.RawMessage("null")
-			if string(raw) != "null" {
-				fields["locked_at"], _ = json.Marshal(s.now().UTC().Format(time.RFC3339Nano))
-			}
-		}
-	}
 	if e.name == "automation" {
 		// A rule runs as whoever last wrote what it does.
 		if _, given := fields["rule"]; given {

@@ -118,14 +118,23 @@ type Service struct {
 	address atomic.Pointer[string]
 	auth    atomic.Pointer[string]
 
-	mu        sync.Mutex
-	problems  map[string]string
-	microsoft map[string]*inbound.Microsoft
+	mu       sync.Mutex
+	problems map[string]string
+	// microsoft are the Microsoft sign-ins kept in memory, by profile, each
+	// with what it was made for (signInOf).
+	microsoft map[string]kept
+}
+
+// kept is a profile's Microsoft sign-in in memory, and the mailbox and app
+// it was made for.
+type kept struct {
+	m       *inbound.Microsoft
+	madeFor string
 }
 
 // New makes the service. Start puts what is in use in place.
 func New(d Deps, cfg Config) (*Service, error) {
-	s := &Service{d: d, cfg: cfg, problems: map[string]string{}, microsoft: map[string]*inbound.Microsoft{}}
+	s := &Service{d: d, cfg: cfg, problems: map[string]string{}, microsoft: map[string]kept{}}
 	var err error
 	if s.serverSender, err = mailer.New(cfg.SMTPURL, cfg.MailFrom, d.Log); err != nil {
 		return nil, err
@@ -441,6 +450,7 @@ func (s *Service) Create(ctx context.Context, adminID string, in Input, c accoun
 	if err := checkPassword(in.Password); err != nil {
 		return Profile{}, err
 	}
+	set = tokenAsBoth(in.Kind, set, in.Password)
 	id := uuid.Must(uuid.NewV7()).String()
 	secret := ""
 	if secretKind(in.Kind, set) == AuthPassword && in.Password != "" {
@@ -499,7 +509,9 @@ func (s *Service) Update(ctx context.Context, adminID, id string, in Input, c ac
 	if err := checkPassword(in.Password); err != nil {
 		return Profile{}, err
 	}
-	var dropped *inbound.Microsoft
+	// A Microsoft sign-in kept in memory goes once the change is made, not
+	// before: a change refused leaves it as it was.
+	drop := false
 	var kind string
 	ev := accounts.AdminEvent{Kind: accounts.EventEmailServerChanged, Method: accounts.EmailServerChanged}
 	err = s.d.Accounts.AdminChange(ctx, adminID, authz.ManageEmailServers, &ev, c, func(q store.Queries, _ store.User) error {
@@ -522,6 +534,7 @@ func (s *Service) Update(ctx context.Context, adminID, id string, in Input, c ac
 		if err != nil {
 			return err
 		}
+		set = tokenAsBoth(row.Kind, set, in.Password)
 		if err := uniqueName(ctx, q, row.Kind, name, id); err != nil {
 			return err
 		}
@@ -535,22 +548,22 @@ func (s *Service) Update(ctx context.Context, adminID, id string, in Input, c ac
 				return err
 			}
 		case after == AuthPassword && before == AuthPassword && secret != "":
-			if was.settings.Host != set.Host || was.settings.Username != set.Username || was.settings.Transport != set.Transport {
+			if was.settings.Host != set.Host || was.settings.Username != set.Username ||
+				was.settings.UsernameSecret != set.UsernameSecret || was.settings.Transport != set.Transport {
 				return invalid("Enter the password again: the one kept goes only with the host and user name it was saved with.")
 			}
 		case after == AuthPassword:
 			secret = ""
 		case after == AuthMicrosoft && before == AuthMicrosoft:
-			if was.settings.Host != set.Host || !strings.EqualFold(was.settings.Username, set.Username) ||
-				was.settings.ClientID != set.ClientID || was.settings.Tenant != set.Tenant {
+			if signInOf(was.settings) != signInOf(set) {
 				secret = ""
-				dropped = s.forget(id)
+				drop = true
 			}
 		case after == AuthMicrosoft:
 			secret = ""
 		}
 		if before == AuthMicrosoft && after != AuthMicrosoft {
-			dropped = s.forget(id)
+			drop = true
 		}
 		if needs(row.Kind, set, secret) != "" {
 			if used, err := s.inUse(ctx, q, row.Kind); err != nil {
@@ -567,11 +580,13 @@ func (s *Service) Update(ctx context.Context, adminID, id string, in Input, c ac
 		_, err = q.UpdateEmailServer(ctx, sqlitedb.UpdateEmailServerParams{ID: id, Name: name, Settings: string(raw), Secret: secret, Now: store.Now()})
 		return err
 	})
-	if dropped != nil {
-		dropped.Cancel()
-	}
 	if err != nil {
 		return Profile{}, err
+	}
+	if drop {
+		if m := s.forget(id); m != nil {
+			m.Cancel()
+		}
 	}
 	// A profile in use takes its new settings at once.
 	if used, err := s.inUse(ctx, s.d.Store, kind); err == nil && used == id {
@@ -585,9 +600,9 @@ func (s *Service) Update(ctx context.Context, adminID, id string, in Input, c ac
 func (s *Service) forget(id string) *inbound.Microsoft {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	m := s.microsoft[id]
+	k := s.microsoft[id]
 	delete(s.microsoft, id)
-	return m
+	return k.m
 }
 
 // Delete removes a profile, unless it is in use.
@@ -792,9 +807,13 @@ func (s *Service) senderOf(p stored) (mailer.Sender, error) {
 	if err != nil {
 		return nil, err
 	}
+	user := p.settings.Username
+	if p.settings.UsernameSecret {
+		user = password
+	}
 	return mailer.NewServer(mailer.Server{
 		Host: p.settings.Host, Port: p.settings.Port, Security: p.settings.Security,
-		Username: p.settings.Username, Password: password, From: p.settings.From,
+		Username: user, Password: password, From: p.settings.From,
 	})
 }
 
@@ -864,11 +883,18 @@ func (s *Service) mailboxOf(p stored) (*url.URL, *inbound.Microsoft, error) {
 	return u, nil, nil
 }
 
-// rowStore keeps a profile's Microsoft sign-in in its row.
+// rowStore keeps a profile's Microsoft sign-in in its row, for the mailbox
+// and app it was made for (signInOf): a sign-in that comes back after the
+// profile was changed to another is not kept.
 type rowStore struct {
-	st *store.Store
-	id string
+	st      *store.Store
+	id      string
+	madeFor string
 }
+
+// errProfileChanged is a sign-in made for a mailbox or app the profile no
+// longer names.
+var errProfileChanged = errors.New("the profile's mailbox or app changed while it signed in, so the sign-in wasn't kept; connect again")
 
 func (r rowStore) Get(ctx context.Context) (string, error) {
 	row, err := r.st.GetEmailServer(ctx, r.id)
@@ -881,24 +907,56 @@ func (r rowStore) Get(ctx context.Context) (string, error) {
 	return row.Secret, nil
 }
 
+// Put keeps a new sign-in while the profile still names what it was made
+// for: the write holds only if the settings are still those read.
 func (r rowStore) Put(ctx context.Context, raw string) error {
-	_, err := r.st.SetEmailServerSecret(ctx, sqlitedb.SetEmailServerSecretParams{ID: r.id, Secret: raw, Now: store.Now()})
-	return err
+	for range 3 {
+		row, err := r.st.GetEmailServer(ctx, r.id)
+		if err != nil {
+			return err
+		}
+		p, err := load(row)
+		if err != nil {
+			return err
+		}
+		if signInOf(p.settings) != r.madeFor {
+			return errProfileChanged
+		}
+		n, err := r.st.SetEmailServerSecretIf(ctx, sqlitedb.SetEmailServerSecretIfParams{ID: r.id, Secret: raw, Now: store.Now(), Settings: row.Settings})
+		if err != nil || n == 1 {
+			return err
+		}
+		// Changed meanwhile: read it again.
+	}
+	return errProfileChanged
 }
 
 func (r rowStore) Replace(ctx context.Context, was, raw string) (int64, error) {
 	return r.st.ReplaceEmailServerSecret(ctx, sqlitedb.ReplaceEmailServerSecretParams{ID: r.id, Secret: raw, Now: store.Now(), Was: was})
 }
 
-func (r rowStore) Delete(ctx context.Context) error { return r.Put(ctx, "") }
+func (r rowStore) Delete(ctx context.Context) error {
+	_, err := r.st.SetEmailServerSecret(ctx, sqlitedb.SetEmailServerSecretParams{ID: r.id, Secret: "", Now: store.Now()})
+	return err
+}
+
+// signInOf is what a Microsoft sign-in is made for: the mailbox's host and
+// address, and the app it signs in through. Another of any of them needs
+// a sign-in of its own.
+func signInOf(set Settings) string {
+	return strings.Join([]string{set.Auth, set.Transport, set.Host, strings.ToLower(set.Username), set.ClientID, set.Tenant}, "\n")
+}
 
 // microsoftOf is a Microsoft mailbox profile's sign-in, kept in memory so
 // that a code waiting to be entered outlasts the request that asked for it.
+// One kept for settings the profile no longer has is made again.
 func (s *Service) microsoftOf(p stored) *inbound.Microsoft {
+	what := signInOf(p.settings)
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if m := s.microsoft[p.row.ID]; m != nil {
-		return m
+	k, ok := s.microsoft[p.row.ID]
+	if ok && k.madeFor == what {
+		s.mu.Unlock()
+		return k.m
 	}
 	app := s.cfg.MicrosoftApp
 	if p.settings.ClientID != "" {
@@ -912,8 +970,13 @@ func (s *Service) microsoftOf(p stored) *inbound.Microsoft {
 		app.Tenant = "common"
 	}
 	m := inbound.NewMicrosoft(app, p.settings.Username, s.d.Store, s.cfg.Secrets, s.d.Log, s.d.Tell, s.cfg.BaseURL).
-		KeptIn(rowStore{s.d.Store, p.row.ID}, purpose(p.row.ID)+".microsoft", page)
-	s.microsoft[p.row.ID] = m
+		KeptIn(rowStore{s.d.Store, p.row.ID, what}, purpose(p.row.ID)+".microsoft", page)
+	s.microsoft[p.row.ID] = kept{m, what}
+	s.mu.Unlock()
+	if ok {
+		// A code asked for the old settings is no use for the new ones.
+		k.m.Cancel()
+	}
 	return m
 }
 

@@ -2,7 +2,9 @@
 	// Settings, Admin, Email: a profile's form, to add one or change it. The
 	// password is never shown: a profile that has one says so, and leaving
 	// the field empty keeps it, but only for the host and user name it was
-	// saved with (the server holds to that too).
+	// saved with (the server holds to that too). A user name that is the
+	// password (one token as both) is kept as the password, so it is never
+	// shown either: its field stays empty, saying so, until one is typed.
 	import { untrack } from 'svelte';
 	import { ApiError, api, call, messageOf, type Schemas } from '../../api/client';
 	import { showFailure } from '../../signInAgain';
@@ -41,6 +43,7 @@
 	let port = $state(start.port ? String(start.port) : '');
 	let security = $state(start.security ?? (sendingFirst ? 'starttls' : 'tls'));
 	let username = $state(start.username ?? '');
+	const sameAsPassword = untrack(() => !!start.usernameSecret);
 	let password = $state('');
 	let from = $state(start.from ?? '');
 	let auth = $state(start.auth ?? 'password');
@@ -80,6 +83,7 @@
 		s.port = Number(port) || 0;
 		s.security = security;
 		s.username = username.trim();
+		if (sending && sameAsPassword && !s.username) s.usernameSecret = true;
 		if (!sending) {
 			s.auth = auth;
 			s.mailbox = mailbox.trim();
@@ -197,7 +201,13 @@
 					autocomplete="off"
 					spellcheck="false"
 					required={!sending}
-					placeholder={microsoft ? 'tasks@example.com' : sending ? 'Empty for no sign-in' : ''}
+					placeholder={microsoft
+						? 'tasks@example.com'
+						: sending && sameAsPassword
+							? 'Same as the password'
+							: sending
+								? 'Empty for no sign-in'
+								: ''}
 				/>
 			</label>
 			{#if !microsoft}

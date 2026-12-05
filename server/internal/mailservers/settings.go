@@ -60,8 +60,13 @@ type Settings struct {
 	// Security is starttls, tls or none.
 	Security string `json:"security,omitempty"`
 	Username string `json:"username,omitempty"`
-	From     string `json:"from,omitempty"`
-	Auth     string `json:"auth,omitempty"`
+	// UsernameSecret says a sending profile's user name is its password,
+	// as with a service that takes one token as both (Postmark): Username
+	// is then empty, and the token is kept sealed as the password, never
+	// shown or exported.
+	UsernameSecret bool   `json:"usernameSecret,omitempty"`
+	From           string `json:"from,omitempty"`
+	Auth           string `json:"auth,omitempty"`
 	// Mailbox is the folder read, INBOX unless said.
 	Mailbox string `json:"mailbox,omitempty"`
 	// Address is what a person's address for email to task looks like, with
@@ -185,6 +190,8 @@ func cleanSending(in Settings, o Options) (Settings, error) {
 	if out.Username, err = cleanUser(in.Username); err != nil {
 		return out, err
 	}
+	// A user name typed in takes the place of one that was the password.
+	out.UsernameSecret = in.UsernameSecret && out.Username == ""
 	out.Security = in.Security
 	switch in.Security {
 	case "", mailer.STARTTLS:
@@ -196,7 +203,7 @@ func cleanSending(in Settings, o Options) (Settings, error) {
 		// As ?tls=none in the server's URL: for a relay on a network
 		// trusted. A password still goes only over TLS, or to this
 		// computer, as SMTP's PLAIN sign-in requires.
-		if out.Username != "" && !local(out.Host) {
+		if (out.Username != "" || out.UsernameSecret) && !local(out.Host) {
 			return out, invalid("Without TLS, Mila signs in only to a server on this computer. Use STARTTLS or TLS, or leave the user name empty for a relay that asks no sign-in.")
 		}
 		out.Port, err = cleanPort(in.Port, 25)
@@ -306,8 +313,18 @@ func secretKind(kind string, s Settings) string {
 		return ""
 	case kind == Receiving && s.Auth == AuthMicrosoft:
 		return AuthMicrosoft
-	case s.Username == "":
+	case s.Username == "" && !s.UsernameSecret:
 		return ""
 	}
 	return AuthPassword
+}
+
+// tokenAsBoth is a sending profile's settings with a user name that is its
+// password taken out and marked, so that it is kept sealed with the
+// password rather than in the settings, which the list and exports show.
+func tokenAsBoth(kind string, set Settings, password string) Settings {
+	if kind == Sending && password != "" && set.Username == password {
+		set.Username, set.UsernameSecret = "", true
+	}
+	return set
 }

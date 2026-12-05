@@ -12,6 +12,7 @@ import (
 	"database/sql"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -120,9 +121,14 @@ func recordVersion(ctx context.Context, q store.Queries, workspaceID, pageID, ac
 // versions of a page of the largest size, thousands of an ordinary one.
 var maxHistory int64 = 50_000_000
 
-// pruneVersions deletes a page's versions past its newest maxVersions,
-// and past maxHistory bytes of them, oldest first.
+// pruneVersions deletes a page's versions of its body past its newest
+// maxVersions, and past maxHistory bytes of them, oldest first, and its
+// locks and unlocks past its newest maxEvents. The two are counted apart,
+// so that locking and unlocking never pushes out what the page said.
 func pruneVersions(ctx context.Context, q store.Queries, pageID string) error {
+	if err := q.PrunePageEvents(ctx, sqlitedb.PrunePageEventsParams{PageID: pageID, Keep: maxEvents}); err != nil {
+		return err
+	}
 	rows, err := q.ListPageVersionSizes(ctx, pageID)
 	if err != nil {
 		return err
@@ -154,9 +160,13 @@ type PageVersion struct {
 	At    time.Time `json:"at"`
 }
 
-// maxVersions is how many versions of a page are kept, and so all one
+// maxVersions is how many versions of a page's body are kept, and
+// maxEvents how many of its locks and unlocks, apart from them: all one
 // answer of its history holds.
-const maxVersions = 500
+const (
+	maxVersions = 500
+	maxEvents   = 100
+)
 
 // PageVersions is a page's history, newest first, for someone who sees it.
 func (s *Service) PageVersions(ctx context.Context, userID, workspaceID, pageID string) ([]PageVersion, error) {
@@ -176,6 +186,20 @@ func (s *Service) PageVersions(ctx context.Context, userID, workspaceID, pageID 
 	if err != nil {
 		return nil, err
 	}
+	events, err := s.st.ListPageEvents(ctx, sqlitedb.ListPageEventsParams{WorkspaceID: workspaceID, PageID: pageID, MaxRows: maxEvents})
+	if err != nil {
+		return nil, err
+	}
+	// The two lists, each newest first, as one.
+	for _, e := range events {
+		rows = append(rows, sqlitedb.ListPageVersionsRow(e))
+	}
+	slices.SortStableFunc(rows, func(a, b sqlitedb.ListPageVersionsRow) int {
+		if c := b.CreatedAt.Compare(a.CreatedAt); c != 0 {
+			return c
+		}
+		return strings.Compare(b.ID, a.ID)
+	})
 	// Named as task history names them: a guest sees "Someone" for another
 	// guest they share no project with.
 	hidden, err := s.hiddenFrom(ctx, v, workspaceID)

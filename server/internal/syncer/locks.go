@@ -50,49 +50,79 @@ func lockRefusal(field, format string, args ...any) error {
 // checkLock refuses an op that would change a locked page, or something
 // that hangs off one (its document, threads, comments, files and
 // drawings). The server's own follow-ups (a document's rendered body, its
-// merged rows, links renamed for a page renamed elsewhere) and a copy's
-// rows, which bring a lock along with the page, go through.
+// merged rows, links renamed for a page renamed elsewhere) go through, and
+// so do the rows a copy makes, which bring a lock along with the page: a
+// page it makes, and what hangs off one. A copy's change to a row there
+// already, or a row it adds to a page locked before it ran, is held by the
+// lock as any other write is.
 func checkLock(ctx context.Context, tx *sql.Tx, dialect db.Dialect, e *entity, r *row, previous map[string]any, accepted []string, op Op) error {
-	if op.derived || op.copied {
+	if op.derived {
 		return nil
 	}
 	if e.name == "page" {
+		if op.copied && !r.exists {
+			return nil
+		}
 		return checkPageLock(ctx, tx, dialect, r, previous, accepted, op)
 	}
 	if e.parentEntity != "page" {
 		return nil
 	}
 	pageID, _ := r.values["page_id"].(string)
-	if pageID == "" {
+	if pageID == "" || op.copied && !r.exists && op.copyPages[pageID] {
 		return nil
 	}
-	page, err := loadRow(ctx, tx, dialect, entities["page"], pageID)
+	// Read for share on Postgres, so that a lock being made meanwhile is
+	// waited for and seen; SQLite's write transactions take turns already.
+	workspaceID, lockedBy, found, err := pageLock(ctx, tx, dialect, pageID, "FOR SHARE")
 	if err != nil {
 		return err
 	}
-	if page.exists && page.values["locked_by"] != nil {
+	// A page of another workspace is no page here, which checkRefs says:
+	// whether it is locked is not this workspace's to know.
+	if found && workspaceID == r.workspaceID && lockedBy {
 		return lockRefusal("", "%s", LockedMessage)
 	}
 	return nil
 }
 
+// pageLock reads whether a page is locked, and its workspace, locking the
+// row on Postgres as lock says (FOR SHARE or FOR UPDATE).
+func pageLock(ctx context.Context, q querier, dialect db.Dialect, pageID, lock string) (workspaceID string, locked, found bool, err error) {
+	query := "SELECT workspace_id, locked_by FROM pages WHERE id = ?"
+	if dialect == db.Postgres {
+		query += " " + lock
+	}
+	var by sql.NullString
+	err = q.QueryRowContext(ctx, rebind(dialect, query), pageID).Scan(&workspaceID, &by)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, false, nil
+	}
+	return workspaceID, by.Valid, err == nil, err
+}
+
 func checkPageLock(ctx context.Context, tx *sql.Tx, dialect db.Dialect, r *row, previous map[string]any, accepted []string, op Op) error {
-	// The two go together: a write gives both or neither.
-	_, by := op.Fields["locked_by"]
-	_, at := op.Fields["locked_at"]
-	if by != at {
-		return refuse(apperr.Invalid, "locked_at", "locked_by and locked_at are written together.")
-	}
-	if (r.values["locked_by"] == nil) != (r.values["locked_at"] == nil) {
-		return refuse(apperr.Invalid, "locked_at", "locked_at is set while locked_by is, and only then.")
-	}
 	others := slices.DeleteFunc(slices.Clone(accepted), func(name string) bool { return slices.Contains(lockFields, name) })
 	if len(others) == 0 || !r.exists {
 		return nil
 	}
+	wasLocked, isLocked := previous["locked_by"] != nil, r.values["locked_by"] != nil
+	if dialect == db.Postgres {
+		// The page as it is now, held until this op is done: a lock made
+		// since it was read is waited for and counts, and none can be made
+		// until this op has landed.
+		_, locked, _, err := pageLock(ctx, tx, dialect, r.id, "FOR UPDATE")
+		if err != nil {
+			return err
+		}
+		wasLocked = locked
+		if !slices.Contains(accepted, "locked_by") {
+			isLocked = locked
+		}
+	}
 	// Locked before this op and still locked after it: unlocking and
 	// changing in one op is an unlock first.
-	if previous["locked_by"] != nil && r.values["locked_by"] != nil {
+	if wasLocked && isLocked {
 		return lockRefusal(others[0], "%s", LockedMessage)
 	}
 	// Moving or deleting a page takes its subpages with it.
@@ -115,9 +145,61 @@ func checkPageLock(ctx context.Context, tx *sql.Tx, dialect db.Dialect, r *row, 
 	return lockRefusal(others[0], "The page %q under this one is locked. Unlock it to %s this page.", title, what)
 }
 
+// fillLockedAt gives a page's lock its time: the server sets locked_at,
+// as it does a task's started_at, under the edit's own clock, whenever
+// locked_by comes to name someone (no one, or someone else, before), and
+// clears it with the lock. Whatever time a write gave is not taken. Rows
+// the server brings from elsewhere (an import, a copy) keep the time they
+// had.
+func fillLockedAt(r *row, previous map[string]any, atClock string, op Op, accepted *[]string) {
+	if op.trusted || op.copied {
+		return
+	}
+	if i := slices.Index(*accepted, "locked_at"); i >= 0 {
+		*accepted = slices.Delete(*accepted, i, i+1)
+		r.values["locked_at"] = previous["locked_at"]
+		if atClock == "" {
+			delete(r.clocks, "locked_at")
+		} else {
+			r.clocks["locked_at"] = atClock
+		}
+	}
+	if !slices.Contains(*accepted, "locked_by") {
+		return
+	}
+	var at any
+	switch {
+	case r.values["locked_by"] == nil:
+	case r.exists && previous["locked_by"] == r.values["locked_by"]:
+		return // the same lock, written again
+	default:
+		t := hlcTime(op.HLC).Truncate(time.Microsecond)
+		if t.IsZero() {
+			return
+		}
+		at = t
+	}
+	r.values["locked_at"] = at
+	r.clocks["locked_at"] = op.HLC
+	*accepted = append(*accepted, "locked_at")
+}
+
 // lockedUnder finds a locked page anywhere under a page, among those not
 // in the trash, and gives its title.
 func lockedUnder(ctx context.Context, q querier, dialect db.Dialect, pageID string) (string, bool, error) {
+	if dialect == db.Postgres {
+		// Every page under it held as it is until this op is done, so that
+		// none is locked while it moves or goes to the trash.
+		var held int
+		if err := q.QueryRowContext(ctx, rebind(dialect, `WITH RECURSIVE under(id) AS (
+				SELECT id FROM pages WHERE parent_id = ? AND deleted_at IS NULL
+				UNION
+				SELECT p.id FROM pages p JOIN under u ON p.parent_id = u.id WHERE p.deleted_at IS NULL
+			)
+			SELECT COUNT(*) FROM (SELECT p.id FROM pages p JOIN under u ON p.id = u.id FOR SHARE OF p) held`), pageID).Scan(&held); err != nil {
+			return "", false, err
+		}
+	}
 	var title string
 	err := q.QueryRowContext(ctx, rebind(dialect, `WITH RECURSIVE under(id) AS (
 			SELECT id FROM pages WHERE parent_id = ? AND deleted_at IS NULL
@@ -138,8 +220,11 @@ func recordLock(ctx context.Context, q store.Queries, workspaceID, pageID, actor
 	if locked {
 		event = eventLocked
 	}
-	return q.InsertPageVersion(ctx, sqlitedb.InsertPageVersionParams{
+	if err := q.InsertPageVersion(ctx, sqlitedb.InsertPageVersionParams{
 		ID: uuid.Must(uuid.NewV7()).String(), WorkspaceID: workspaceID, PageID: pageID,
 		ActorID: sql.NullString{String: actor, Valid: actor != ""}, Event: event, Now: now,
-	})
+	}); err != nil {
+		return err
+	}
+	return q.PrunePageEvents(ctx, sqlitedb.PrunePageEventsParams{PageID: pageID, Keep: maxEvents})
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 
+	mailer "github.com/locodarwin/mila/server/internal/mail"
 	"github.com/locodarwin/mila/server/internal/msauth"
 	"github.com/locodarwin/mila/server/internal/store/sqlitedb"
 )
@@ -253,7 +254,7 @@ func (r *Reader) connect(ctx context.Context) (*imapclient.Client, func(), error
 	dialer := net.Dialer{Timeout: 30 * time.Second}
 	conn, err := dialer.DialContext(ctx, "tcp", host)
 	if err != nil {
-		return nil, nil, fmt.Errorf("could not reach %s", host)
+		return nil, nil, &mailer.Failure{Say: "Mila couldn't reach " + host}
 	}
 	_ = conn.SetDeadline(time.Now().Add(checkTimeout))
 	// A server stopping must not wait out a slow mailbox, or a silent one.
@@ -274,7 +275,7 @@ func (r *Reader) connect(ctx context.Context) (*imapclient.Client, func(), error
 	case r.source.Scheme == "imaps":
 		tlsConn := tls.Client(conn, config)
 		if err := tlsConn.HandshakeContext(ctx); err != nil {
-			return fail(fmt.Errorf("could not set up TLS with %s: %w", host, err))
+			return fail(&mailer.Failure{Say: "TLS with " + host + " failed", Err: err})
 		}
 		conn = tlsConn
 		client = imapclient.New(conn, options)
@@ -282,25 +283,32 @@ func (r *Reader) connect(ctx context.Context) (*imapclient.Client, func(), error
 		client = imapclient.New(conn, options)
 	default:
 		if client, err = imapclient.NewStartTLS(conn, options); err != nil {
-			return fail(fmt.Errorf("could not start TLS with %s: %w", host, err))
+			return fail(&mailer.Failure{Say: "STARTTLS with " + host + " failed", Err: err})
 		}
+	}
+	// What answers must be a mail server before anything it says is passed
+	// on (mailer.Plainly).
+	if err := client.WaitGreeting(); err != nil {
+		_ = client.Close()
+		return fail(&mailer.Failure{Say: host + " didn't answer as a mail server", Err: err})
 	}
 	if r.ms != nil {
 		token, err := r.ms.Token(ctx)
 		if err != nil {
 			_ = client.Close()
-			return fail(err)
+			// About Microsoft's sign-in, not the mailbox's server.
+			return fail(&mailer.Failure{Say: err.Error(), Err: err})
 		}
 		if err := client.Authenticate(xoauth2{user: r.source.User.Username(), token: token}); err != nil {
 			_ = client.Close()
-			return fail(fmt.Errorf("%s refused Microsoft's sign-in for %s; check that the account signed in can open that mailbox, and that IMAP is on for it", host, r.source.User.Username()))
+			return fail(&mailer.Failure{Say: fmt.Sprintf("%s refused Microsoft's sign-in for %s; check that the account signed in can open that mailbox, and that IMAP is on for it", host, r.source.User.Username())})
 		}
 		return client, func() { stop() }, nil
 	}
 	password, _ := r.source.User.Password()
 	if err := client.Login(r.source.User.Username(), password).Wait(); err != nil {
 		_ = client.Close()
-		return fail(fmt.Errorf("%s refused the sign-in; check the user and the password, or the app password", host))
+		return fail(&mailer.Failure{Say: host + " refused the sign-in; check the user and the password, or the app password"})
 	}
 	return client, func() { stop() }, nil
 }
@@ -321,7 +329,7 @@ func CheckMailboxAt(ctx context.Context, u *url.URL, ms *Microsoft) (string, err
 		dir := folderOf(u)
 		info, err := os.Stat(dir)
 		if err != nil || !info.IsDir() {
-			return "", fmt.Errorf("%s is not a folder", dir)
+			return "", &mailer.Failure{Say: dir + " is not a folder"}
 		}
 		return "reads .eml files from " + dir + " (for tests)", nil
 	}
@@ -343,7 +351,7 @@ func CheckMailboxAt(ctx context.Context, u *url.URL, ms *Microsoft) (string, err
 	name := r.mailboxName()
 	selected, err := client.Select(name, &imap.SelectOptions{ReadOnly: true}).Wait()
 	if err != nil {
-		return "", fmt.Errorf("signed in to %s, but could not open the mailbox %q", u.Host, name)
+		return "", &mailer.Failure{Say: fmt.Sprintf("signed in to %s, but couldn't open the mailbox %q", u.Host, name)}
 	}
 	return fmt.Sprintf("signed in to %s and opened %s, with %d messages; nothing was read", u.Host, name, selected.NumMessages), nil
 }

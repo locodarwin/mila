@@ -130,8 +130,21 @@
 	Markdown, so nothing is lost.
 </p>
 <p>
+	A file from Files shown on a locked page still belongs to Files. It can get new versions, be
+	renamed or be deleted there, and the page shows it as it is then.
+</p>
+<p>
+	Deleting a project puts its wiki in the trash, locked pages too. Restoring the project brings them
+	back, still locked.
+</p>
+<p>
 	Exports and imports keep a page's lock, and so do copies to another workspace. A template saved
 	from a locked page makes pages that are not locked.
+</p>
+<p>
+	A copy never changes a locked page in the workspace it goes to. If the wiki's main page there is
+	locked, the main page copied comes as a page under it. A copy that moves leaves a locked page
+	where it is, with the pages above it and its project, and says so when it is done.
 </p>
 
 <h2 id="history" tabindex="-1">History</h2>
@@ -147,6 +160,7 @@
 </p>
 <p>
 	A page keeps its newest 500 versions. On a very long page it keeps fewer, the oldest going first.
+	Locking and unlocking are kept apart, their newest 100, so they never push out a version.
 </p>
 
 <h2 id="deleting" tabindex="-1">Deleting pages</h2>

@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/locodarwin/mila/server/internal/authz"
 	"github.com/locodarwin/mila/server/internal/store"
 )
 
@@ -131,4 +132,16 @@ func SetMaxHistory(t interface{ Cleanup(func()) }, n int64) {
 	was := maxHistory
 	maxHistory = n
 	t.Cleanup(func() { maxHistory = was })
+}
+
+// ApplyCopied applies op as a copy writes a row (copy.go): as userID, the
+// server's own, among the pages a copy makes.
+func (s *Service) ApplyCopied(ctx context.Context, userID, workspaceID string, op Op, made ...string) (Result, error) {
+	op.trusted, op.copied, op.Bulk = true, true, true
+	op.copyPages = map[string]bool{}
+	for _, id := range made {
+		op.copyPages[id] = true
+	}
+	res, _, err := s.apply(ctx, &viewer{userID: userID, role: authz.Owner, server: true}, workspaceID, op)
+	return res, err
 }

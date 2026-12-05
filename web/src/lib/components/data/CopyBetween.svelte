@@ -450,6 +450,12 @@
 						{counted(report.moved, 'original goes', 'originals go')} to {fromName}'s trash after
 					</li>
 				{/if}
+				{#if move && report.locked}
+					<li>
+						{counted(report.locked, 'original stays', 'originals stay')} in {fromName}, held by a
+						locked page
+					</li>
+				{/if}
 			</ul>
 			<div class="go">
 				<Button variant="primary" onclick={copy} disabled={busy}
@@ -479,6 +485,8 @@
 						'pages'
 					)} came across{job.report.moved
 						? `; ${counted(job.report.moved, 'original is', 'originals are')} in ${job.fromName}'s trash`
+						: ''}{job.report.locked
+						? `; ${counted(job.report.locked, 'original stays', 'originals stay')} in ${job.fromName}, held by a locked page`
 						: ''}.
 				</p>
 				<div>

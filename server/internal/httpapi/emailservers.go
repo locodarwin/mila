@@ -176,9 +176,20 @@ func (h *handlers) UseEmailServer(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, emailServerListJSON(l))
 }
 
+// emailCheckAllowed spends one of the admin's checks and test emails, or
+// answers that they have had enough for now.
+func (h *handlers) emailCheckAllowed(w http.ResponseWriter, a *accounts.Authenticated) bool {
+	if h.emailCheckLimit.Allow(a.User.ID) {
+		return true
+	}
+	w.Header().Set("Retry-After", "60")
+	writeError(w, http.StatusTooManyRequests, "rate_limited", "That is enough checks and test emails for now. Try again in a minute.")
+	return false
+}
+
 func (h *handlers) CheckEmailServer(w http.ResponseWriter, r *http.Request, serverID api.ServerId) {
 	a := h.emailServersOn(w, r)
-	if a == nil {
+	if a == nil || !h.emailCheckAllowed(w, a) {
 		return
 	}
 	what, err := h.emailServers.Check(r.Context(), a.User.ID, serverID)
@@ -193,7 +204,7 @@ func (h *handlers) CheckEmailServer(w http.ResponseWriter, r *http.Request, serv
 
 func (h *handlers) TestEmailServer(w http.ResponseWriter, r *http.Request, serverID api.ServerId) {
 	a := h.emailServersOn(w, r)
-	if a == nil {
+	if a == nil || !h.emailCheckAllowed(w, a) {
 		return
 	}
 	to, err := h.emailServers.SendTest(r.Context(), a.User.ID, serverID)

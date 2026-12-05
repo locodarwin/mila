@@ -66,7 +66,7 @@ type world struct {
 	client  accounts.Client
 }
 
-func newWorld(t *testing.T, d *db.DB) *world {
+func newWorld(t *testing.T, d *db.DB, with ...func(*mailservers.Config)) *world {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -83,15 +83,19 @@ func newWorld(t *testing.T, d *db.DB) *world {
 	fs, err := files.New(t.TempDir())
 	must(t, err)
 	w.boxes = inbound.NewSwitch(nil)
+	cfg := mailservers.Config{
+		SMTPURL: "file://" + w.mailDir, MailFrom: "Mila <mila@example.test>",
+		IMAPURL: "file://" + w.inbox, InboundAddress: "mila+{token}@example.test", Poll: time.Second,
+		BaseURL: "http://mila.test", Secrets: w.secrets,
+	}
+	for _, f := range with {
+		f(&cfg)
+	}
 	w.svc, err = mailservers.New(mailservers.Deps{
 		Store: st, Log: log, Accounts: w.acc, Sender: w.sender, Mailboxes: w.boxes,
 		Inbound: func(template string) *inbound.Service { return inbound.New(st, log, sync, fs, quiet{}, template) },
 		Tell:    func(context.Context, mail.Message) error { return nil },
-	}, mailservers.Config{
-		SMTPURL: "file://" + w.mailDir, MailFrom: "Mila <mila@example.test>",
-		IMAPURL: "file://" + w.inbox, InboundAddress: "mila+{token}@example.test", Poll: time.Second,
-		BaseURL: "http://mila.test", Secrets: w.secrets,
-	})
+	}, cfg)
 	must(t, err)
 	w.svc.Start(ctx)
 	done := make(chan struct{})

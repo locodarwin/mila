@@ -69,6 +69,10 @@ type CopyReport struct {
 	// projects, tasks, pages and Workspace Files' folders and files, each
 	// with what is under it.
 	Moved int `json:"moved"`
+	// Locked counts the originals a moving copy leaves where they are,
+	// since they are, or hold, a locked page: a project whose wiki has
+	// one, or a page that is locked or has one under it.
+	Locked int `json:"locked,omitempty"`
 }
 
 // copySpace makes a copy's IDs from its seed and the rows copied.
@@ -137,6 +141,8 @@ type copying struct {
 	// bytes are the files' versions copied, which the workspace copied to
 	// must have room for.
 	bytes int64
+	// made are the pages the copy makes there, by ID.
+	made map[string]bool
 }
 
 // Copy copies projects, the Inbox, the wiki, or single tasks and pages from
@@ -288,19 +294,42 @@ func (s *Service) Copy(ctx context.Context, userID string, req CopyRequest, seed
 		}
 		if req.Move {
 			rep.Moved = len(moves)
+			for _, m := range moves {
+				if held, err := c.heldByLock(m); err != nil {
+					return rep, err
+				} else if held {
+					rep.Moved--
+					if m.counts {
+						rep.Locked++
+					}
+				}
+			}
 		}
 		return rep, nil
 	}
 
-	// Written as the caller, or as the person whose work a row is.
+	// Written as the caller, or as the person whose work a row is. Who
+	// locked a page is not who made it: a copy of a locked page is the
+	// caller's, and keeps its lock.
 	actor := func(r *restoring) *viewer {
 		for _, f := range r.e.fields {
+			if f.name == "locked_by" {
+				continue
+			}
 			if u, ok := r.values[f.name].(string); ok && f.kind == kSelf && u != userID {
 				return &viewer{userID: u, role: authz.Owner, server: true}
 			}
 		}
 		return dst
 	}
+	// The pages the copy makes: what hangs off one comes with its lock.
+	made := map[string]bool{}
+	for _, r := range ordered {
+		if r.e.name == "page" {
+			made[r.id] = true
+		}
+	}
+	c.made = made
 	for _, r := range append(ordered, updates...) {
 		if err := ctx.Err(); err != nil {
 			return rep, err
@@ -331,6 +360,16 @@ func (s *Service) Copy(ctx context.Context, userID string, req CopyRequest, seed
 		if err := ctx.Err(); err != nil {
 			return rep, err
 		}
+		// A locked page stays where it is, with what holds it: the pages
+		// above it, and its project.
+		if held, err := c.heldByLock(m); err != nil {
+			return rep, err
+		} else if held {
+			if m.counts {
+				rep.Locked++
+			}
+			continue
+		}
 		r := &restoring{row: &row{id: m.id, values: map[string]any{"deleted_at": at}, exists: true}, e: entities[m.entity], given: []string{"deleted_at"}}
 		ok, err := c.write(req.From, src, r, "move/"+m.id, false)
 		if err != nil {
@@ -341,6 +380,28 @@ func (s *Service) Copy(ctx context.Context, userID string, req CopyRequest, seed
 		}
 	}
 	return rep, s.changed(ctx, req.From)
+}
+
+// heldByLock says an original a moving copy would send to the trash is, or
+// holds, a locked page: a project whose wiki has one, or a page that is
+// locked or has one under it. It stays where it is.
+func (c *copying) heldByLock(m move) (bool, error) {
+	d := c.s.st.DB()
+	switch m.entity {
+	case "project":
+		var n int
+		err := d.QueryRowContext(c.ctx, rebind(d.Dialect, `SELECT COUNT(*) FROM pages
+			WHERE project_id = ? AND deleted_at IS NULL AND locked_by IS NOT NULL`), m.id).Scan(&n)
+		return n > 0, err
+	case "page":
+		_, locked, _, err := pageLock(c.ctx, d, d.Dialect, m.id, "")
+		if err != nil || locked {
+			return locked, err
+		}
+		_, under, err := lockedUnder(c.ctx, d, d.Dialect, m.id)
+		return under, err
+	}
+	return false, nil
 }
 
 // write applies one row of a copy as an op of the server's: one of many
@@ -357,6 +418,9 @@ func (c *copying) write(workspace string, v *viewer, r *restoring, key string, c
 	}
 	op := Op{OpID: copyID(c.seed, key), Entity: r.e.name, ID: r.id, HLC: serverHLC(c.s.now()), Fields: fields,
 		trusted: true, copied: copied, Bulk: copied}
+	if copied {
+		op.copyPages = c.made
+	}
 	res, _, err := c.s.apply(c.ctx, v, workspace, op)
 	if err != nil {
 		return false, err
@@ -1075,6 +1139,9 @@ func (c *copying) wikis(byEntity map[string][]*restoring) ([]*restoring, error) 
 				made[there] = true
 				kept = append(kept, r)
 				continue
+			case have.values["locked_by"] != nil:
+				// A locked main page there is left as it is: this one
+				// comes as a page under it, as when both have text.
 			case body == "":
 				c.pre[r.id] = have.id
 				continue

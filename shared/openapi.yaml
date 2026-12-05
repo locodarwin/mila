@@ -7845,6 +7845,13 @@ components:
         port: { type: integer }
         security: { type: string, enum: [starttls, tls, none] }
         username: { type: string }
+        usernameSecret:
+          type: boolean
+          description: >-
+            A sending profile's user name is its password, as with a service
+            that takes one token as both: username is then empty, and the
+            token is kept sealed as the password, never shown or exported. A
+            new password, or a user name, replaces both.
         from: { type: string, description: The From address of email sent. }
         auth: { type: string, enum: [password, microsoft] }
         mailbox: { type: string, description: The folder read; INBOX unless said. }
@@ -8969,6 +8976,7 @@ components:
         views: { type: integer, description: Saved views of what is copied, which stay behind. }
         automations: { type: integer, description: Automations of what is copied, which stay behind. }
         moved: { type: integer, description: "Originals sent to the trash: projects, tasks and pages, each with what is under it." }
+        locked: { type: integer, description: "Originals a moving copy leaves where they are, since they are or hold a locked page: a project whose wiki has one, or a page that is locked or has one under it." }
 
     Copy:
       type: object
@@ -10406,7 +10414,7 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: "When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in."
+          description: "When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken."
         created_at: { type: string, format: date-time, readOnly: true }
         updated_at: { type: string, format: date-time, readOnly: true }
     PagePage:
@@ -10465,7 +10473,7 @@ components:
           format: date-time
           nullable: true
           default: null
-          description: "When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in."
+          description: "When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken."
     PagePatch:
       type: object
       additionalProperties: false
@@ -10499,7 +10507,7 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: "When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in."
+          description: "When the page was locked, or null while it is not. The server sets it when locked_by comes to name someone, and clears it with the lock; a time a write gives is not taken."
 
     PageThread:
       description: "Comments pinned to some words of a wiki page. Anyone who can read the page can comment and can resolve or reopen a thread. Only an owner or admin can delete one that holds other people's comments."

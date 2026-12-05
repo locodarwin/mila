@@ -73,7 +73,10 @@ type handlers struct {
 	notify      *notify.Service
 	// testMailLimit keeps "send a test email" from becoming a spam button.
 	testMailLimit *ratelimit.Limiter
-	push          *push.Service
+	// emailCheckLimit bounds an admin's checks and test emails of email
+	// server profiles, each a connection to a host and port they name.
+	emailCheckLimit *ratelimit.Limiter
+	push            *push.Service
 	// testPushLimit does the same for "send a test push".
 	testPushLimit *ratelimit.Limiter
 	calendar      *ical.Service
