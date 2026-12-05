@@ -5,7 +5,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
 	import { tick } from 'svelte';
-	import Checkbox from '../Checkbox.svelte';
+	import ToggleChip from './ToggleChip.svelte';
 	import type { ViewEdit } from '../../sync/data';
 	import type { SortBy, SortRule, ViewDisplay } from '../../sync/entities';
 	import {
@@ -58,6 +58,7 @@
 
 	let { type, display, look, onchange, onclose, ownGroup }: Props = $props();
 	let panel = $state<HTMLElement>();
+	const uid = $props.id();
 
 	const resolved = $derived(resolveDisplay(display, type, look));
 	const SORTABLE = ['text', 'url', 'number', 'date', 'select', 'user', 'checkbox'];
@@ -233,144 +234,186 @@
 		}
 	}}
 >
-	<div class="part" role="group" aria-label="Sort">
-		<span class="name">Sort</span>
-		<div class="rows">
-			{#each rules as rule, i (i)}
-				{@const valid = sortRuleValid(rule, look)}
-				{@const r = rule as SortRule}
-				{@const field = valid ? look.fields.find((f) => f.id === r.field) : undefined}
-				<div class="rule">
-					<select
-						aria-label={SAY_KEY[i]}
-						value={valid ? keyOf(rule) : ''}
-						onchange={(e) => void setKey(i, e.currentTarget.value)}
-					>
-						{#if !valid}<option value="" disabled>Not available</option>{/if}
-						{#each keys as k (k.by)}<option value={k.by}>{k.label}</option>{/each}
-						{#each sortFields as f (f.id)}<option value={`field:${f.id}`}>{f.name}</option>{/each}
-						{#if labelGroups.length}<optgroup label="Label groups">
-								{#each labelGroups as g (g.key)}<option value={GROUP_PREFIX + g.name}
-										>{g.name}</option
-									>{/each}
-							</optgroup>{/if}
-					</select>
-					{#if valid}
+	<div class="top"><span class="title">Display</span></div>
+
+	<div class="section">
+		<div class="row" role="group" aria-label="Sort">
+			<span class="name">Sort</span>
+			<div class="rows">
+				{#each rules as rule, i (i)}
+					{@const valid = sortRuleValid(rule, look)}
+					{@const r = rule as SortRule}
+					{@const field = valid ? look.fields.find((f) => f.id === r.field) : undefined}
+					<div class="rule">
 						<select
-							aria-label={`Direction of ${sortLabel(r, look.fields, look.labels)}`}
-							value={r.dir}
-							onchange={(e) => void setDir(i, e.currentTarget.value as 'asc' | 'desc')}
+							aria-label={SAY_KEY[i]}
+							value={valid ? keyOf(rule) : ''}
+							onchange={(e) => void setKey(i, e.currentTarget.value)}
 						>
-							<option value="asc">{dirLabel({ ...r, dir: 'asc' }, field)}</option>
-							<option value="desc">{dirLabel({ ...r, dir: 'desc' }, field)}</option>
+							{#if !valid}<option value="" disabled>Not available</option>{/if}
+							{#each keys as k (k.by)}<option value={k.by}>{k.label}</option>{/each}
+							{#each sortFields as f (f.id)}<option value={`field:${f.id}`}>{f.name}</option>{/each}
+							{#if labelGroups.length}<optgroup label="Label groups">
+									{#each labelGroups as g (g.key)}<option value={GROUP_PREFIX + g.name}
+											>{g.name}</option
+										>{/each}
+								</optgroup>{/if}
 						</select>
-					{/if}
-					<button
-						class="icon"
-						data-remove-sort
-						type="button"
-						aria-label={`Remove sort by ${valid ? sortLabel(r, look.fields, look.labels) : 'something not available'}`}
-						title="Remove sort"
-						onclick={() => removeSort(i)}><X size={14} /></button
-					>
-				</div>
-			{:else}
-				<span class="note">Manual order</span>
-			{/each}
-			{#if rules.length < 3}
-				<button class="add" type="button" data-add-sort onclick={addSort}
-					><Plus size={14} />Add a sort</button
-				>
-			{/if}
-		</div>
-	</div>
-	{#if type === 'list' || type === 'table' || type === 'timeline'}
-		<label class="part">
-			<span class="name">Group by</span>
-			<select
-				value={groupLost ? '' : ownGroup && type === 'list' && !display.group ? 'own' : groupKey}
-				onchange={(e) =>
-					e.currentTarget.value === 'own'
-						? void onchange({ group: undefined }, () => ownGroup ?? '')
-						: setGroup(e.currentTarget.value)}
-			>
-				{#if groupLost}<option value="" disabled>Not available</option>{/if}
-				{#if ownGroup && type === 'list'}<option value="own">{ownGroup}</option>{/if}
-				{#each groupChoices as g (g.value)}<option value={g.value}>{g.label}</option>{/each}
-				{#if labelGroups.length}<optgroup label="Label groups">
-						{#each labelGroups as g (g.key)}<option value={GROUP_PREFIX + g.name}>{g.name}</option
-							>{/each}
-					</optgroup>{/if}
-			</select>
-		</label>
-	{:else if type === 'board'}
-		<label class="part">
-			<span class="name">Columns</span>
-			<select
-				value={columnsLost ? '' : columnsKey}
-				onchange={(e) => setColumns(e.currentTarget.value)}
-			>
-				{#if columnsLost}<option value="" disabled>Not available</option>{/if}
-				{#if look.projectId}<option value="status">Status</option>{/if}
-				<option value="priority">Priority</option>
-				<option value="due">Due date</option>
-				{#each columnFields(look) as f (f.id)}<option value={`field:${f.id}`}>{f.name}</option
-					>{/each}
-				{#if labelGroups.length}<optgroup label="Label groups">
-						{#each labelGroups as g (g.key)}<option value={GROUP_PREFIX + g.name}>{g.name}</option
-							>{/each}
-					</optgroup>{/if}
-			</select>
-		</label>
-	{/if}
-	{#if type !== 'timeline'}
-		<div class="part" role="group" aria-label="Show">
-			<span class="name">Show</span>
-			<div class="shown">
-				{#each offered as f (f.id)}
-					<Checkbox
-						label={f.label}
-						checked={resolved.shown.includes(f.id)}
-						onchange={(on) => setShown(f.id, on)}
-					/>
+						{#if valid}
+							<select
+								aria-label={`Direction of ${sortLabel(r, look.fields, look.labels)}`}
+								value={r.dir}
+								onchange={(e) => void setDir(i, e.currentTarget.value as 'asc' | 'desc')}
+							>
+								<option value="asc">{dirLabel({ ...r, dir: 'asc' }, field)}</option>
+								<option value="desc">{dirLabel({ ...r, dir: 'desc' }, field)}</option>
+							</select>
+						{/if}
+						<button
+							class="icon"
+							data-remove-sort
+							type="button"
+							aria-label={`Remove sort by ${valid ? sortLabel(r, look.fields, look.labels) : 'something not available'}`}
+							title="Remove sort"
+							onclick={() => removeSort(i)}><X size={14} /></button
+						>
+					</div>
+				{:else}
+					<span class="note">Manual order</span>
 				{/each}
+				{#if rules.length < 3}
+					<button class="link" type="button" data-add-sort onclick={addSort}
+						><Plus size={14} />Add a sort</button
+					>
+				{/if}
+			</div>
+		</div>
+		{#if type === 'list' || type === 'table' || type === 'timeline'}
+			<div class="row">
+				<label class="name" for={`${uid}-group`}>Group by</label>
+				<select
+					id={`${uid}-group`}
+					value={groupLost ? '' : ownGroup && type === 'list' && !display.group ? 'own' : groupKey}
+					onchange={(e) =>
+						e.currentTarget.value === 'own'
+							? void onchange({ group: undefined }, () => ownGroup ?? '')
+							: setGroup(e.currentTarget.value)}
+				>
+					{#if groupLost}<option value="" disabled>Not available</option>{/if}
+					{#if ownGroup && type === 'list'}<option value="own">{ownGroup}</option>{/if}
+					{#each groupChoices as g (g.value)}<option value={g.value}>{g.label}</option>{/each}
+					{#if labelGroups.length}<optgroup label="Label groups">
+							{#each labelGroups as g (g.key)}<option value={GROUP_PREFIX + g.name}>{g.name}</option
+								>{/each}
+						</optgroup>{/if}
+				</select>
+			</div>
+		{:else if type === 'board'}
+			<div class="row">
+				<label class="name" for={`${uid}-columns`}>Columns</label>
+				<select
+					id={`${uid}-columns`}
+					value={columnsLost ? '' : columnsKey}
+					onchange={(e) => setColumns(e.currentTarget.value)}
+				>
+					{#if columnsLost}<option value="" disabled>Not available</option>{/if}
+					{#if look.projectId}<option value="status">Status</option>{/if}
+					<option value="priority">Priority</option>
+					<option value="due">Due date</option>
+					{#each columnFields(look) as f (f.id)}<option value={`field:${f.id}`}>{f.name}</option
+						>{/each}
+					{#if labelGroups.length}<optgroup label="Label groups">
+							{#each labelGroups as g (g.key)}<option value={GROUP_PREFIX + g.name}>{g.name}</option
+								>{/each}
+						</optgroup>{/if}
+				</select>
+			</div>
+		{/if}
+	</div>
+
+	{#if type !== 'timeline'}
+		<div class="section">
+			<div class="row" role="group" aria-label="Show">
+				<span class="name">Show</span>
+				<div class="chips">
+					{#each offered as f (f.id)}
+						{@const on = resolved.shown.includes(f.id)}
+						<ToggleChip pressed={on} onclick={() => setShown(f.id, !on)}>{f.label}</ToggleChip>
+					{/each}
+				</div>
 			</div>
 		</div>
 	{/if}
 	{#if type === 'table'}
-		<div class="part" role="group" aria-label="Columns">
-			<span class="name">Columns</span>
-			<div class="rows">
-				{#if laidOut}
-					<button class="add" type="button" onclick={resetLayout}>Reset order and widths</button>
-				{:else}
-					<span class="note">Drag a heading to move a column, or its edge to resize it.</span>
-				{/if}
+		<div class="section">
+			<div class="row" role="group" aria-label="Columns">
+				<span class="name">Columns</span>
+				<div class="rows">
+					{#if laidOut}
+						<button class="link" type="button" onclick={resetLayout}>Reset order and widths</button>
+					{:else}
+						<span class="note">Drag a heading to move a column, or its edge to resize it.</span>
+					{/if}
+				</div>
 			</div>
 		</div>
 	{/if}
 </div>
 
 <style>
+	/* The filter's layout (FilterPanel.svelte): names right aligned in a
+	   column every row shares through subgrid, sections between lines. */
 	.panel {
 		position: relative;
 		display: grid;
-		gap: var(--space-3);
+		grid-template-columns: fit-content(calc(10rem * var(--ui-scale))) minmax(0, 1fr);
+		column-gap: var(--space-4);
 		padding: var(--space-3) var(--space-4) calc(var(--space-3) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 		background: var(--surface-1);
 	}
-	.part {
-		display: grid;
-		grid-template-columns: 80px 1fr;
-		gap: var(--space-3);
-		align-items: start;
+	.top {
+		grid-column: 1 / -1;
+		display: flex;
+		align-items: center;
+		min-height: max(var(--tap-min), calc(28px * var(--control-scale)));
+		padding-bottom: var(--space-2);
 	}
-	.name,
-	.note {
-		padding-top: 5px;
+	.title {
 		font-size: var(--text-sm);
+		font-weight: 600;
+	}
+	.section {
+		grid-column: 1 / -1;
+		display: grid;
+		grid-template-columns: subgrid;
+		row-gap: var(--space-3);
+		padding-block: var(--space-4);
+		border-top: var(--border-width) solid var(--border);
+	}
+	.top + .section {
+		padding-top: var(--space-2);
+		border-top: none;
+	}
+	.section:last-child {
+		padding-bottom: var(--space-2);
+	}
+	/* Each name sits on the first line of its controls: their text shares a baseline. */
+	.row {
+		grid-column: 1 / -1;
+		display: grid;
+		grid-template-columns: subgrid;
+		align-items: baseline;
+	}
+	.name {
 		color: var(--text-secondary);
+		font-size: var(--text-sm);
+		text-align: right;
+		overflow-wrap: anywhere;
+	}
+	.note {
+		color: var(--text-secondary);
+		font-size: var(--text-sm);
 	}
 	.rows {
 		display: grid;
@@ -386,7 +429,7 @@
 	select {
 		justify-self: start;
 		max-width: 360px;
-		min-height: max(var(--tap-min), 30px);
+		min-height: max(var(--tap-min), calc(30px * var(--control-scale)));
 		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--input-border);
 		border-radius: var(--input-radius);
@@ -395,7 +438,7 @@
 		font-size: var(--text-sm);
 	}
 	.icon,
-	.add {
+	.link {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -410,24 +453,35 @@
 		font-size: var(--text-sm);
 		cursor: pointer;
 	}
-	.add {
+	/* Add a sort and Reset order and widths: words in the accent, as links read. */
+	.link {
 		padding: 0 var(--space-2);
+		color: var(--accent-text);
 	}
 	.icon:hover,
-	.add:hover {
-		background: var(--surface-3);
+	.link:hover {
+		background: var(--button-ghost-hover);
+	}
+	.icon:hover {
 		color: var(--text-primary);
 	}
-	.shown {
+	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-2) var(--space-4);
-		padding-top: 4px;
+		align-items: center;
+		gap: calc(var(--space-1) + 2px);
 	}
 	@media (max-width: 720px) {
-		.part {
-			grid-template-columns: 1fr;
-			gap: var(--space-1);
+		/* On a phone each name goes above its controls. */
+		.panel,
+		.row {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.row {
+			row-gap: var(--space-1);
+		}
+		.name {
+			text-align: left;
 		}
 	}
 </style>

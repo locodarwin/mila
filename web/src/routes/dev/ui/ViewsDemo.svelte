@@ -9,6 +9,7 @@
 	import FilterPanel from '#lib/components/views/FilterPanel.svelte';
 	import TableView from '#lib/components/views/TableView.svelte';
 	import TimelineView from '#lib/components/views/TimelineView.svelte';
+	import ToggleChip from '#lib/components/views/ToggleChip.svelte';
 	import ViewNav from '#lib/components/ViewNav.svelte';
 	import TaskItem from '#lib/components/TaskItem.svelte';
 	import { engine } from '#lib/sync/engine.svelte.js';
@@ -53,6 +54,7 @@
 		table: { summaries: [{ col: 'priority', fn: 'bar' }] }
 	});
 	let timelineDisplay = $state<ViewDisplay>({ group: { by: 'none' }, timeline: { zoom: 'day' } });
+	let chipStates = $state<(boolean | 'mixed')[]>([false, true, 'mixed']);
 	const chipShown = new Set(['priority', 'labels', 'due', 'f-budget', 'f-size', 'f-ordered']);
 </script>
 
@@ -68,6 +70,21 @@
 				demoFilter = { ...demoFilter, ...(typeof edit === 'function' ? edit(demoFilter) : edit) };
 			}}
 		/>
+	</div>
+</section>
+
+<section>
+	<h2>Toggle chips</h2>
+	<p class="note">
+		The filter's, a field condition's and Display's choices: off, on, and on in some projects only.
+	</p>
+	<div class="chips-demo">
+		{#each ['Off', 'On', 'Some'] as name, i (name)}
+			<ToggleChip
+				pressed={chipStates[i]}
+				onclick={() => (chipStates[i] = chipStates[i] === true ? false : true)}>{name}</ToggleChip
+			>
+		{/each}
 	</div>
 </section>
 

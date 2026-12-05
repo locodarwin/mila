@@ -89,6 +89,9 @@ export const INTERNAL: ReadonlySet<string> = new Set([
 	'doc-size',
 	// How deep a page sits in the wiki's tree (WikiTree).
 	'depth',
+	// The surface a report's chart is drawn on, which the rings around its
+	// dots and bands match (ChartCard, Reports).
+	'chart-ground',
 	// A note, tip or warning box's color and its tint, from the palette (DocEditor).
 	'box',
 	'box-soft',

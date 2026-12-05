@@ -207,7 +207,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.dot {
-		stroke: var(--surface-0);
+		stroke: var(--chart-ground, var(--surface-0));
 		stroke-width: 2;
 		transition: opacity var(--dur-micro) var(--ease);
 	}
@@ -224,7 +224,7 @@
 		font-weight: 550;
 		font-variant-numeric: tabular-nums;
 		paint-order: stroke;
-		stroke: var(--surface-0);
+		stroke: var(--chart-ground, var(--surface-0));
 		stroke-width: 3px;
 	}
 	.hit {

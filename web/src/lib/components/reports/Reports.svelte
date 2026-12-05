@@ -786,42 +786,44 @@
 							{/if}
 							{#if shows('attention')}
 								<section class="attention" aria-labelledby={`${uid}-att`}>
-									<h2 id={`${uid}-att`}>Needs attention</h2>
-									{#if status.attention.length}
-										<ul>
-											{#each status.attention.slice(0, attention.limit) as a (a.task.id)}
-												<li>
-													<button
-														type="button"
-														class="item"
-														title={`Open ${a.task.title}`}
-														onclick={() => openTask(a.task.id)}
-													>
-														<span class="t">{a.task.title}</span>
-														<span class="pills">
-															{#if a.late !== null}<span class="pill late"
-																	><CircleAlert size={12} aria-hidden="true" />{lateWords(
-																		a.late
-																	)}</span
-																>{/if}
-															{#if a.waiting}<span class="pill"
-																	><Hourglass size={12} aria-hidden="true" />Waiting on {a.waiting}</span
-																>{/if}
-															{#if a.over !== null}<span class="pill"
-																	><Timer size={12} aria-hidden="true" />{formatDuration(a.over)} over</span
-																>{/if}
-														</span>
-														<span class="m">{metaOf(a.task)}</span>
-													</button>
-												</li>
-											{/each}
-										</ul>
-										<div use:attention.more></div>
-									{:else}
-										<p class="quiet">
-											Nothing is overdue, waiting on other tasks or past its estimate.
-										</p>
-									{/if}
+									<div class="head"><h2 id={`${uid}-att`}>Needs attention</h2></div>
+									<div class="body">
+										{#if status.attention.length}
+											<ul>
+												{#each status.attention.slice(0, attention.limit) as a (a.task.id)}
+													<li>
+														<button
+															type="button"
+															class="item"
+															title={`Open ${a.task.title}`}
+															onclick={() => openTask(a.task.id)}
+														>
+															<span class="t">{a.task.title}</span>
+															<span class="pills">
+																{#if a.late !== null}<span class="pill late"
+																		><CircleAlert size={12} aria-hidden="true" />{lateWords(
+																			a.late
+																		)}</span
+																	>{/if}
+																{#if a.waiting}<span class="pill"
+																		><Hourglass size={12} aria-hidden="true" />Waiting on {a.waiting}</span
+																	>{/if}
+																{#if a.over !== null}<span class="pill"
+																		><Timer size={12} aria-hidden="true" />{formatDuration(a.over)} over</span
+																	>{/if}
+															</span>
+															<span class="m">{metaOf(a.task)}</span>
+														</button>
+													</li>
+												{/each}
+											</ul>
+											<div use:attention.more></div>
+										{:else}
+											<p class="quiet">
+												Nothing is overdue, waiting on other tasks or past its estimate.
+											</p>
+										{/if}
+									</div>
 								</section>
 							{/if}
 						</div>
@@ -1297,17 +1299,20 @@
 		align-content: start;
 		padding: var(--space-4) var(--space-5) var(--space-6);
 	}
+	/* The number tiles and every chart (ChartCard) and section are panels:
+	   a step above the page, a thin edge, larger corners, no shadow. */
 	.tiles {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-		gap: var(--space-3);
+		gap: var(--space-4);
 	}
 	.tile {
 		display: grid;
 		gap: 2px;
-		padding: calc(var(--space-3) - 1px);
+		padding: calc(var(--space-3) - 1px) var(--space-4);
 		border: var(--border-width) solid var(--border);
-		border-radius: var(--radius-md);
+		border-radius: var(--radius-lg);
+		background: var(--surface-1);
 	}
 	.tile .n {
 		display: inline-flex;
@@ -1331,24 +1336,53 @@
 	.only .grid {
 		grid-template-columns: minmax(0, 1fr);
 	}
+	/* Panels in one row stretch to one height. */
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-		gap: var(--space-5) var(--space-6);
-		align-items: start;
+		gap: var(--space-4);
 	}
 	.stack {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-5);
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
 		min-width: 0;
 	}
+	.stack > :global(:last-child) {
+		flex: 1;
+	}
 	.attention {
-		display: grid;
-		gap: var(--space-1);
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		border: var(--border-width) solid var(--border);
+		border-radius: var(--radius-lg);
+		background: var(--surface-1);
+	}
+	.attention .head {
+		padding: calc(var(--space-3) - 1px) var(--space-4) calc(var(--space-3) - 2px);
+		border-bottom: var(--border-width) solid var(--border);
 	}
 	.attention h2 {
 		font-size: var(--text-md);
+	}
+	.attention .body {
+		padding: var(--space-2) var(--space-3) var(--space-3);
+	}
+	.attention .quiet {
+		padding: var(--space-1);
+	}
+	.only .attention {
+		border: none;
+		border-radius: 0;
+		background: none;
+	}
+	.only .attention .head {
+		padding: 0 0 var(--space-2);
+		border-bottom: none;
+	}
+	.only .attention .body {
+		padding: 0;
 	}
 	.attention ul {
 		margin: 0;
@@ -1427,6 +1461,12 @@
 		max-width: 48ch;
 		margin: 0;
 		color: var(--text-secondary);
+	}
+	@media print {
+		.tile,
+		.attention {
+			break-inside: avoid;
+		}
 	}
 	@media (max-width: 720px) {
 		.controls,

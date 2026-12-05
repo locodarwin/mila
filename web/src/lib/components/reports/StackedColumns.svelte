@@ -199,7 +199,7 @@
 		stroke-width: 1;
 	}
 	.seam {
-		stroke: var(--surface-0);
+		stroke: var(--chart-ground, var(--surface-0));
 		stroke-width: 1;
 	}
 	.tick {
