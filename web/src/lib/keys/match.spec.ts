@@ -214,3 +214,34 @@ describe('changed keys', () => {
 		expect(match('anywhere', press('q'))).toBe('quick-add');
 	});
 });
+
+describe("a wiki page's comment key", () => {
+	// It was once left out of the keys matched at all, so it never worked.
+	it('is heard, with either of its keys', () => {
+		expect(match('elsewhere', press('M', { ctrlKey: true, shiftKey: true }), { field: true })).toBe(
+			'doc.comment'
+		);
+		expect(match('elsewhere', press('m', { ctrlKey: true, altKey: true }), { field: true })).toBe(
+			'doc.comment'
+		);
+		expect(match('elsewhere', press('m', { metaKey: true, altKey: true }))).toBe('doc.comment');
+	});
+
+	it('follows a change of key, and the keys no widget may change stay out', () => {
+		index = buildIndex(effective({ 'doc.comment': ['Alt+Shift+c'] }), true);
+		expect(match('elsewhere', press('C', { altKey: true, shiftKey: true }))).toBe('doc.comment');
+		expect(match('elsewhere', press('M', { ctrlKey: true, shiftKey: true }))).toBeNull();
+		expect(match('elsewhere', press('b', { ctrlKey: true }))).toBeNull();
+	});
+
+	it('is not Ctrl and Alt where they type a character (AltGr)', () => {
+		const altGr = press('m', {
+			ctrlKey: true,
+			altKey: true,
+			getModifierState: (k: string) => k === 'AltGraph'
+		});
+		expect(match('elsewhere', altGr, { field: true })).toBeNull();
+		const shifted = press('M', { ctrlKey: true, shiftKey: true });
+		expect(match('elsewhere', shifted, { field: true })).toBe('doc.comment');
+	});
+});

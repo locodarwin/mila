@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"runtime"
 	"time"
@@ -23,6 +24,7 @@ import (
 	"github.com/locodarwin/mila/server/internal/files"
 	"github.com/locodarwin/mila/server/internal/httpapi/api"
 	"github.com/locodarwin/mila/server/internal/ical"
+	"github.com/locodarwin/mila/server/internal/linkimage"
 	"github.com/locodarwin/mila/server/internal/notify"
 	"github.com/locodarwin/mila/server/internal/ownership"
 	"github.com/locodarwin/mila/server/internal/push"
@@ -113,6 +115,9 @@ type Deps struct {
 	// InvitesPerHour limits the invitations each person sends, after a
 	// burst of ten times as many (at least 20). Zero means the default of 2.
 	InvitesPerHour int
+	// ImageLinkAllow are addresses inside this server's network that images
+	// put in by their link may be fetched from all the same.
+	ImageLinkAllow []netip.AddrPort
 	// OAuth lets apps connect to the MCP endpoint by OAuth, once a person
 	// says yes.
 	OAuth bool
@@ -181,6 +186,9 @@ func New(d Deps) (http.Handler, error) {
 		// Files take whole folders at once: three hundred, then a thousand
 		// an hour, with each workspace's limit and the disk's room behind it.
 		fileUploadLimit: ratelimit.NewPerHour(1000, 300),
+		// Images fetched by their link: ten at once, then sixty an hour.
+		linkImages:     linkimage.New(d.ImageLinkAllow),
+		linkImageLimit: ratelimit.NewPerHour(60, 10),
 		// Eight under way at once for each person, attachments and Files
 		// together. The app sends Files two at a time and an attachment
 		// one at a time from each tab, so a few tabs or devices, or a

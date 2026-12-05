@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	checkCount,
 	commentExtensions,
+	imagesShown,
 	labelReferences,
 	MAX_EMPHASIS,
 	mentionTyped,
@@ -318,5 +319,60 @@ describe('names typed out in full', () => {
 		expect(serializeComment(mentionTyped(para({ type: 'text', text: 'me@Bo' }), people))).toBe(
 			'me@Bo'
 		);
+	});
+});
+
+describe('images in a comment', () => {
+	const own = '/api/v1/workspaces/ws-1/attachments/att-1/file';
+	it('reads an image of this Mila as one, and any other as the words typed', () => {
+		const doc = parseComment(`Look ![the beds](${own}) and ![x](https://example.com/p.png)`);
+		const inline = doc.content![0].content!;
+		expect(inline.map((n) => n.type)).toEqual(['text', 'image', 'text']);
+		expect(inline[1].attrs).toMatchObject({ src: own, alt: 'the beds' });
+		expect(inline[2].text).toBe(' and ![x](https://example.com/p.png)');
+		// A path of this Mila that is no attachment is words too.
+		expect(types('![x](/api/v1/me)')).toEqual(['paragraph']);
+		expect(parseComment('![x](/api/v1/me)').content![0].content![0].type).toBe('text');
+		expect(serializeComment(doc)).toContain(`![the beds](${own})`);
+	});
+
+	it("shows only its task's or page's own files, the rest as their words", () => {
+		const doc = parseComment(`![the beds](${own})`);
+		const shown = imagesShown(doc, (src) => src === own);
+		expect(shown).toBe(doc);
+		const hidden = imagesShown(doc, () => false);
+		expect(hidden.content![0].content).toEqual([{ type: 'text', text: `![the beds](${own})` }]);
+		// Another workspace's attachment never shows, whatever the rule says.
+		const odd: JSONContent = {
+			type: 'doc',
+			content: [
+				{
+					type: 'paragraph',
+					content: [{ type: 'image', attrs: { src: 'https://x.test/a.png', alt: 'a' } }]
+				}
+			]
+		};
+		expect(imagesShown(odd, () => true).content![0].content![0].type).toBe('text');
+	});
+});
+
+describe('page comments from before', () => {
+	it('keep their references to pages, with the title now', () => {
+		// A page's comment was plain text, its references stored with their titles.
+		const body =
+			'See [Old title](/wiki?ws=w1&page=0192f0a0-0000-7000-8000-00000000000a#soil) and @[Ana](user:u-1)\nthanks';
+		const doc = parseComment(body);
+		const shown = labelReferences(doc, (t, href, stored) =>
+			t.kind === 'page' && t.id === '0192f0a0-0000-7000-8000-00000000000a'
+				? (referenceWords(
+						t,
+						href,
+						stored,
+						() => 'Beds',
+						() => 'Soil'
+					) ?? '')
+				: stored
+		);
+		expect(text(shown)).toBe('See Beds › Soil and @Ana\nthanks');
 	});
 });

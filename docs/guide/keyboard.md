@@ -109,7 +109,7 @@ The keys for a task in a list also work on any cell of a row.
 
 | Key | Does |
 |---|---|
-| `Ctrl+Alt+M` | Comment on the selected words. Select some words first. This works while you type, and can be changed |
+| `Ctrl+Shift+M`, `Ctrl+Alt+M` | Comment on the selected words, or with none selected, on the page as a whole. This works while you type, and can be changed. Where `Ctrl+Alt` types characters (AltGr, on many Windows keyboards), use `Ctrl+Shift+M` |
 
 ## Anywhere on this computer
 

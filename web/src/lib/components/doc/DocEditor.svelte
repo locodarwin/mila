@@ -241,6 +241,7 @@
 			import('../../docs/nodeviews.svelte'),
 			import('../../docs/formatting'),
 			import('../../docs/diagrams'),
+			import('../../docs/imageInput'),
 			page ? import('./DocToolbar.svelte') : null
 		]).then(
 			([
@@ -265,6 +266,7 @@
 				},
 				{ FONT_STACKS, PAGE_SCALE },
 				{ DiagramEditing },
+				{ ImageInput },
 				toolbarModule
 			]) => {
 				if (destroyed) return;
@@ -291,6 +293,8 @@
 						}),
 						FoldReveal,
 						DiagramEditing,
+						// Pasted and dropped images, and other sites', go to the task's or page's files.
+						ImageInput.configure({ ws, target: t }),
 						LinkView.configure({ noteFor, follow }),
 						CommentMarks.configure({ pins: untrack(() => pins) ?? null }),
 						Markdown,
@@ -338,6 +342,7 @@
 					held.begin = () => {
 						const pin = pinSelection(ed.state);
 						if (!pin) return false;
+						held.whole = false;
 						held.draft = pin;
 						held.active = DRAFT;
 						held.onshow();
@@ -491,7 +496,7 @@
 			{version}
 			{focused}
 			{frame}
-			oncomment={pins ? () => pins.begin?.() : undefined}
+			oncomment={pins ? () => pins.comment() : undefined}
 			ontoolbar={() => toolbarFocus?.() ?? false}
 		/>
 	{/if}

@@ -58,13 +58,15 @@ The Markdown button above a page shows it as Markdown, to read or edit. Press it
 
 ## Comments on a page
 
-Select some words in a page and choose Comment in the formatting bar, or press `Ctrl+Alt+M`. Write your comment and choose Comment, or press `Ctrl+Enter`. `Escape` or Cancel drops it.
+Select some words in a page and choose Comment in the formatting bar, or press `Ctrl+Shift+M` (`Ctrl+Alt+M` works too, where the browser and keyboard let it through). Write your comment and choose Comment, or press `Ctrl+Enter`. `Escape` or Cancel drops it.
 
 Your comment goes in the Comments tab beside the page, and the words are highlighted. Selecting a highlight, or moving the cursor into one, picks its thread. Anyone who can read the page can comment, guests included.
 
+To comment on the page as a whole, choose Comment on the page at the top of the Comments tab or in the page's menu, or press the same key with no words selected. Those threads come first in the tab, marked On the whole page, and highlight nothing.
+
 The comments button above the page opens the tab, and shows how many threads are open. When there is no room beside the page, the comments open over the page's edge, and on a phone as a sheet.
 
-Each thread can take replies. Mentions, `/task` and `/wiki` work as they do in a task's comments, and the people you can mention are those who can reach the page. See [Comments](comments.md). You can edit and delete your own comments. Owners and admins can also delete other people's, with Undo.
+Comments take Markdown, as a task's comments do: bold, italic, lists, checklists, quotes and code blocks, from the formatting bar or typed. Each thread can take replies. Mentions, `/task` and `/wiki` work as they do in a task's comments, and the people you can mention are those who can reach the page. See [Comments](comments.md). You can edit and delete your own comments, and tick the boxes in your own checklists. Owners and admins can also delete other people's, with Undo.
 
 A highlight follows its words as people edit around them. If the words are deleted, the thread stays and shows what it was on. Highlights are never part of the page's text, so they stay out of its Markdown and its history.
 

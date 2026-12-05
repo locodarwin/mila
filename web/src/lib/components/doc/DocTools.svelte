@@ -60,7 +60,7 @@
 		type Person
 	} from '../../mentions';
 	import Avatar from '../task/Avatar.svelte';
-	import type { ReferenceChoice, ReferenceSource } from '../task/MentionInput.svelte';
+	import type { ReferenceChoice, ReferenceSource } from '../task/commentSources';
 	import { createPage } from '../../sync/data';
 	import { engine } from '../../sync/engine.svelte';
 	import { wikiMain, wikiOfMain } from '../../sync/pages';

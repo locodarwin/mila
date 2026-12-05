@@ -81,6 +81,11 @@
 	A web address you type or paste becomes a link when the comment shows. An address of this Mila,
 	such as a project, a page or a task, opens here in the app; any other opens in a new tab.
 </p>
+<p>
+	Paste a picture or drop image files in a comment, and they are attached to the task and show in
+	the comment. A comment shows only pictures attached to its own task. Paste an image's address and
+	Mila keeps a copy of the image, as in notes.
+</p>
 
 <h2 id="help" tabindex="-1">The question marks</h2>
 <p>

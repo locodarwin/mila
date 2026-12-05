@@ -106,3 +106,44 @@ func TestPageNotificationsFollowThePage(t *testing.T) {
 		want(t, w.inbox("owner"))
 	})
 }
+
+// A page's comment is Markdown, as a task's is: a mention in code tells
+// nobody, the excerpt is its words without the marks, and a reference shows
+// its title only to who may see it, as it is now.
+func TestPageCommentsAreMarkdown(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		private := uuid.NewString()
+		w.push("owner", "project", private, map[string]any{"name": "Private", "sort_key": "a1"})
+		secret := w.task("owner", private, "Secret plans", nil)
+		shared := w.task("owner", w.project, "Fix the gate", nil)
+		page := w.page("owner", w.project, "Roasting schedule")
+		thread := w.thread("owner", page)
+		w.threadComment("owner", page, thread, "**Ask** "+w.mention("guest")+" and `"+w.mention("member")+"`:\n\n"+
+			"- [ ] see [Old title](/?task="+shared+")\n- [x] and [task](/?task="+secret+")\n\n```\nrows: 6\n```")
+		w.run()
+		want(t, w.inbox("member"))
+		want(t, w.inbox("guest"), "mention: Shawn mentioned you in Roasting schedule")
+		list, err := w.svc.List(w.ctx, w.users["guest"], "", 10)
+		must(t, err)
+		if got := list.Items[0].Body; got != "Ask @Lee and @Dana: ☐ see Fix the gate ☑ and a task rows: 6" {
+			t.Fatalf("the guest's excerpt = %q", got)
+		}
+	})
+}
+
+// A thread on the page as a whole tells people as one on some words does.
+func TestPageWideThreadsTell(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		page := w.page("member", w.project, "Roasting schedule")
+		thread := uuid.NewString()
+		w.push("member", "page_thread", thread, map[string]any{"page_id": page, "created_by": w.users["member"], "quote": ""})
+		w.threadComment("member", page, thread, "Is this page still right? "+w.mention("owner"))
+		w.run()
+		want(t, w.inbox("owner"), "mention: Dana mentioned you in Roasting schedule")
+		w.threadComment("owner", page, thread, "Yes")
+		w.run()
+		want(t, w.inbox("member"), "page_comment: Shawn commented on Roasting schedule")
+	})
+}

@@ -319,6 +319,8 @@ func serve(args []string) error {
 	}()
 
 	proxies, _ := cfg.ProxyNets() // validated by config
+	// Checked when the settings were read.
+	imageLinkAllow, _ := cfg.ImageLinkAddresses()
 	handler, err := httpapi.New(httpapi.Deps{
 		Log:             log,
 		DB:              d,
@@ -351,6 +353,7 @@ func serve(args []string) error {
 		TrustedProxies:  proxies,
 		SignInPerMinute: cfg.SignInPerMinute(),
 		InvitesPerHour:  cfg.InvitesPerHour(),
+		ImageLinkAllow:  imageLinkAllow,
 		// The desktop app's mode makes no tokens, so it lets no app connect.
 		OAuth: cfg.OAuth == "on" && localKeyOf(cfg) == "",
 	})

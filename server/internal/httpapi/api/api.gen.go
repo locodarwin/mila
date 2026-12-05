@@ -3672,7 +3672,7 @@ type Comment struct {
 	// AuthorId The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
 	AuthorId string `json:"author_id"`
 
-	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it.
+	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the task's or page's own files, ![words](/api/v1/workspaces/<workspace ID>/attachments/<attachment ID>/file); any other stays as the words written.
 	Body      string     `json:"body"`
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at"`
@@ -3689,7 +3689,7 @@ type CommentCreate struct {
 	// AuthorId The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
 	AuthorId *string `json:"author_id,omitempty"`
 
-	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it.
+	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the task's or page's own files, ![words](/api/v1/workspaces/<workspace ID>/attachments/<attachment ID>/file); any other stays as the words written.
 	Body      string     `json:"body"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	EditedAt  *time.Time `json:"edited_at,omitempty"`
@@ -3711,7 +3711,7 @@ type CommentPage struct {
 
 // CommentPatch defines model for CommentPatch.
 type CommentPatch struct {
-	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it.
+	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the task's or page's own files, ![words](/api/v1/workspaces/<workspace ID>/attachments/<attachment ID>/file); any other stays as the words written.
 	Body      *string    `json:"body,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	EditedAt  *time.Time `json:"edited_at,omitempty"`
@@ -4694,6 +4694,12 @@ type LabelTaskAction struct {
 	Task string `json:"task"`
 }
 
+// LinkedImage defines model for LinkedImage.
+type LinkedImage struct {
+	// Url The image's address, starting with http:// or https://.
+	Url string `json:"url"`
+}
+
 // LocalWatch defines model for LocalWatch.
 type LocalWatch struct {
 	// Cursor What to ask after next time.
@@ -5103,7 +5109,9 @@ type PageAttachmentPatch struct {
 // PageComment A comment in a thread on a wiki page. Only its author changes it; admins may delete it.
 type PageComment struct {
 	// AuthorId The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	AuthorId  string     `json:"author_id"`
+	AuthorId string `json:"author_id"`
+
+	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the task's or page's own files, ![words](/api/v1/workspaces/<workspace ID>/attachments/<attachment ID>/file); any other stays as the words written.
 	Body      string     `json:"body"`
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at"`
@@ -5121,7 +5129,9 @@ type PageComment struct {
 // PageCommentCreate defines model for PageCommentCreate.
 type PageCommentCreate struct {
 	// AuthorId The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes.
-	AuthorId  *string    `json:"author_id,omitempty"`
+	AuthorId *string `json:"author_id,omitempty"`
+
+	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the task's or page's own files, ![words](/api/v1/workspaces/<workspace ID>/attachments/<attachment ID>/file); any other stays as the words written.
 	Body      string     `json:"body"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	EditedAt  *time.Time `json:"edited_at,omitempty"`
@@ -5146,6 +5156,7 @@ type PageCommentPage struct {
 
 // PageCommentPatch defines model for PageCommentPatch.
 type PageCommentPatch struct {
+	// Body The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the task's or page's own files, ![words](/api/v1/workspaces/<workspace ID>/attachments/<attachment ID>/file); any other stays as the words written.
 	Body      *string    `json:"body,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	EditedAt  *time.Time `json:"edited_at,omitempty"`
@@ -5309,7 +5320,7 @@ type PageThread struct {
 	// PageId The ID of a page in this workspace. Set when the row is made; it never changes.
 	PageId string `json:"page_id"`
 
-	// Quote The words the thread was pinned to when it was made. It goes back to them if its pin stops resolving. Set when the row is made; it never changes.
+	// Quote The words the thread was pinned to when it was made. It goes back to them if its pin stops resolving. Empty (with an empty anchor) for a thread on the page as a whole, pinned to no words. Set when the row is made; it never changes.
 	Quote      string     `json:"quote"`
 	ResolvedAt *time.Time `json:"resolved_at"`
 	UpdatedAt  *time.Time `json:"updated_at,omitempty"`
@@ -5330,7 +5341,7 @@ type PageThreadCreate struct {
 	// PageId The ID of a page in this workspace. Set when the row is made; it never changes.
 	PageId string `json:"page_id"`
 
-	// Quote The words the thread was pinned to when it was made. It goes back to them if its pin stops resolving. Set when the row is made; it never changes.
+	// Quote The words the thread was pinned to when it was made. It goes back to them if its pin stops resolving. Empty (with an empty anchor) for a thread on the page as a whole, pinned to no words. Set when the row is made; it never changes.
 	Quote      string     `json:"quote"`
 	ResolvedAt *time.Time `json:"resolved_at,omitempty"`
 }
@@ -9361,6 +9372,9 @@ type UpdatePageJSONRequestBody = PagePatch
 // UploadPageAttachmentMultipartRequestBody defines body for UploadPageAttachment for multipart/form-data ContentType.
 type UploadPageAttachmentMultipartRequestBody UploadPageAttachmentMultipartBody
 
+// FetchPageLinkedImageJSONRequestBody defines body for FetchPageLinkedImage for application/json ContentType.
+type FetchPageLinkedImageJSONRequestBody = LinkedImage
+
 // CreateProjectTimeEntryJSONRequestBody defines body for CreateProjectTimeEntry for application/json ContentType.
 type CreateProjectTimeEntryJSONRequestBody = ProjectTimeEntryCreate
 
@@ -9414,6 +9428,9 @@ type UpdateTaskJSONRequestBody = TaskPatch
 
 // UploadAttachmentMultipartRequestBody defines body for UploadAttachment for multipart/form-data ContentType.
 type UploadAttachmentMultipartRequestBody UploadAttachmentMultipartBody
+
+// FetchLinkedImageJSONRequestBody defines body for FetchLinkedImage for application/json ContentType.
+type FetchLinkedImageJSONRequestBody = LinkedImage
 
 // CreateTemplateJSONRequestBody defines body for CreateTemplate for application/json ContentType.
 type CreateTemplateJSONRequestBody = TemplateCreate
@@ -10735,6 +10752,9 @@ type ServerInterface interface {
 	// (POST /workspaces/{workspaceId}/pages/{pageId}/attachments)
 	UploadPageAttachment(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, pageId PageId)
 
+	// (POST /workspaces/{workspaceId}/pages/{pageId}/linked-images)
+	FetchPageLinkedImage(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, pageId PageId)
+
 	// (GET /workspaces/{workspaceId}/pages/{pageId}/versions)
 	ListPageVersions(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, pageId PageId)
 
@@ -10902,6 +10922,9 @@ type ServerInterface interface {
 
 	// (POST /workspaces/{workspaceId}/tasks/{taskId}/attachments)
 	UploadAttachment(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, taskId TaskId)
+
+	// (POST /workspaces/{workspaceId}/tasks/{taskId}/linked-images)
+	FetchLinkedImage(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, taskId TaskId)
 	// ListTemplates List templates
 	// (GET /workspaces/{workspaceId}/templates)
 	ListTemplates(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params ListTemplatesParams)
@@ -20352,6 +20375,41 @@ func (siw *ServerInterfaceWrapper) UploadPageAttachment(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// FetchPageLinkedImage operation middleware
+func (siw *ServerInterfaceWrapper) FetchPageLinkedImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId PageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", r.PathValue("pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FetchPageLinkedImage(w, r, workspaceId, pageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPageVersions operation middleware
 func (siw *ServerInterfaceWrapper) ListPageVersions(w http.ResponseWriter, r *http.Request) {
 
@@ -23833,6 +23891,41 @@ func (siw *ServerInterfaceWrapper) UploadAttachment(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// FetchLinkedImage operation middleware
+func (siw *ServerInterfaceWrapper) FetchLinkedImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "taskId" -------------
+	var taskId TaskId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "taskId", r.PathValue("taskId"), &taskId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "taskId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FetchLinkedImage(w, r, workspaceId, taskId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTemplates operation middleware
 func (siw *ServerInterfaceWrapper) ListTemplates(w http.ResponseWriter, r *http.Request) {
 
@@ -25363,6 +25456,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/tasks/{taskId}/attachments", wrapper.UploadAttachment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/pages/{pageId}/versions", wrapper.ListPageVersions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/pages/{pageId}/attachments", wrapper.UploadPageAttachment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/tasks/{taskId}/linked-images", wrapper.FetchLinkedImage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/pages/{pageId}/linked-images", wrapper.FetchPageLinkedImage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/attachments/{attachmentId}/file", wrapper.DownloadAttachment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/file-uploads", wrapper.UploadFile)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/files/{fileId}/versions", wrapper.UploadFileVersion)

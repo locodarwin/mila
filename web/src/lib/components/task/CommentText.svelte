@@ -5,7 +5,9 @@
 	// title now, or only "a task" or "a page" to someone who cannot open it;
 	// an address of this Mila opens in the app, any other in a new tab.
 	// Checklist boxes tick for whoever may change the comment (ontick), and
-	// are only shown to everyone else. Drawn once the editor's parts load.
+	// are only shown to everyone else. An image shows only when it is one of
+	// the task's or page's own files (images); any other stays the words
+	// written. Drawn once the editor's parts load.
 	import { goto } from '$app/navigation';
 	import '../../styles/doctext.css';
 	import '../../styles/commenttext.css';
@@ -24,6 +26,8 @@
 		sectionOf?: (pageId: string, slug: string) => string | undefined;
 		/** Ticks a checklist box, writing the comment anew; none for someone who may not. */
 		ontick?: (body: string) => void;
+		/** Whether an image shows: one of the task's or page's own files. Others stay words. */
+		images?: (src: string) => boolean;
 	}
 
 	let {
@@ -31,7 +35,8 @@
 		nameOf = () => undefined,
 		titleOf = () => undefined,
 		sectionOf,
-		ontick
+		ontick,
+		images = () => false
 	}: Props = $props();
 
 	type Module = typeof import('../../docs/comments');
@@ -52,7 +57,11 @@
 		const el = element;
 		const m = lib;
 		if (!el || !m) return;
-		const fragment = m.renderComment(body, document);
+		const fragment = m.renderComment(body, document, images);
+		for (const img of fragment.querySelectorAll('img')) {
+			img.loading = 'lazy';
+			img.draggable = false;
+		}
 		for (const span of fragment.querySelectorAll<HTMLElement>('span[data-mention]')) {
 			const id = span.dataset.userId ?? '';
 			const name = id ? nameOf(id) : undefined;

@@ -22,6 +22,7 @@ import (
 	"github.com/locodarwin/mila/server/internal/files"
 	"github.com/locodarwin/mila/server/internal/httpapi/api"
 	"github.com/locodarwin/mila/server/internal/ical"
+	"github.com/locodarwin/mila/server/internal/linkimage"
 	"github.com/locodarwin/mila/server/internal/notify"
 	"github.com/locodarwin/mila/server/internal/ownership"
 	"github.com/locodarwin/mila/server/internal/push"
@@ -95,6 +96,10 @@ type handlers struct {
 	uploadLimit *ratelimit.Limiter
 	// fileUploadLimit is uploads to Files, per person.
 	fileUploadLimit *ratelimit.Limiter
+	// linkImages fetches images put in by their link, and linkImageLimit
+	// bounds how many each person has it fetch.
+	linkImages     *linkimage.Fetcher
+	linkImageLimit *ratelimit.Limiter
 	// uploading is attachments and uploads to Files under way at once, per
 	// person (uploading.go).
 	uploading *uploading

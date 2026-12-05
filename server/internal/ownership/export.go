@@ -940,7 +940,8 @@ func writeMarkdown(z *zip.Writer, m *model) error {
 }
 
 // pageComments is a page's threads as the end of its Markdown file: the words
-// each is on, and its comments, as a task's are written.
+// each is on (or that it is on the whole page), and its comments, as a task's
+// are written.
 func (m *model) pageComments(pageID string) string {
 	var b strings.Builder
 	for _, t := range m.threads[pageID] {
@@ -951,7 +952,11 @@ func (m *model) pageComments(pageID string) string {
 		if b.Len() == 0 {
 			b.WriteString("\n## Comments\n")
 		}
-		b.WriteString("\n> " + strings.Join(strings.Fields(t.str("quote")), " ") + "\n")
+		if quote := strings.Join(strings.Fields(t.str("quote")), " "); quote != "" {
+			b.WriteString("\n> " + quote + "\n")
+		} else {
+			b.WriteString("\nOn the whole page\n")
+		}
 		if t.str("resolved_at") != "" {
 			b.WriteString("\nResolved\n")
 		}

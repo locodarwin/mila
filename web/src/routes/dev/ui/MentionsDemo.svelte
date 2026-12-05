@@ -1,7 +1,8 @@
 <script lang="ts">
 	// A comment's box and what it shows, loaded apart from the style guide so it
-	// stays inside its script budget. Nothing here is saved. A task's comments
-	// are Markdown (CommentEditor, CommentText); a wiki page's are plain.
+	// stays inside its script budget. Nothing here is saved. Comments, a task's
+	// and a wiki page's, are Markdown (CommentEditor, CommentText); the plain box
+	// below (MentionInput, MentionText) is what comments were before.
 	import CommentEditor from '#lib/components/task/CommentEditor.svelte';
 	import CommentText from '#lib/components/task/CommentText.svelte';
 	import { referenceSource } from '#lib/components/task/commentSources.js';
@@ -28,7 +29,7 @@
 <div class="field">
 	<CommentEditor
 		ws={SAMPLE_WS}
-		taskId={task}
+		target={{ kind: 'task', id: task }}
 		label="Sample Markdown comment"
 		placeholder="Write a comment. @ mentions someone, / adds a list or refers to a task or page"
 		{people}

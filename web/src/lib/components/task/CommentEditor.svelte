@@ -3,19 +3,22 @@
 	// (docs/comments.ts), and the notes' formatting bar and menus (DocTools),
 	// where `@` mentions someone and `/task` or `/wiki` refers to a task or a
 	// page. What is typed as Markdown (**bold**, "- ", "1. ", "[ ] ", "> ",
-	// "```") turns into what it makes, as in the notes. Loaded only when shown.
+	// "```") turns into what it makes, as in the notes. A pasted or dropped
+	// image goes into the task's or page's files and shows in the comment
+	// (docs/imageInput.ts). Loaded only when shown.
 	import type { Editor } from '@tiptap/core';
 	import { untrack, type Component } from 'svelte';
 	import '../../styles/doctext.css';
 	import '../../styles/commenttext.css';
 	import type { Person } from '../../mentions';
 	import type { DocToolsApi } from '../../docs/toolbar';
-	import type { ReferenceSource } from './MentionInput.svelte';
+	import type { DocTarget } from '../../sync/docs';
+	import { imageShows, type ReferenceSource } from './commentSources';
 
 	interface Props {
 		ws: string;
-		/** The task the comment is on, which its links leave out. */
-		taskId: string;
+		/** The task or wiki page the comment is on. */
+		target: DocTarget;
 		/** The Markdown to start from: the comment being edited. */
 		initial?: string;
 		/** The box's name for screen readers: "New comment", "Edit comment". */
@@ -34,11 +37,13 @@
 		empty?: boolean;
 		/** Ctrl+Enter (Command+Enter on a Mac): send. */
 		onsend?: () => void;
+		/** Escape, when no menu is open: drop what was written. */
+		onescape?: () => void;
 	}
 
 	let {
 		ws,
-		taskId,
+		target,
 		initial = '',
 		label,
 		placeholder = '',
@@ -49,7 +54,8 @@
 		autofocus = false,
 		// eslint-disable-next-line no-useless-assignment -- read by the parent, through bind:empty
 		empty = $bindable(true),
-		onsend
+		onsend,
+		onescape
 	}: Props = $props();
 
 	let element = $state<HTMLDivElement>();
@@ -107,60 +113,83 @@
 			import('@tiptap/markdown'),
 			import('@tiptap/extensions'),
 			import('../../docs/comments'),
-			import('../doc/DocTools.svelte')
-		]).then(([{ Editor }, { Markdown }, { Placeholder }, comments, { default: DocTools }]) => {
-			if (destroyed) return;
-			lib = comments;
-			// Read as a comment shows (its words alone when it can't be read as
-			// Markdown), its references with the titles this person may see.
-			const shown = comments.labelReferences(
-				comments.parseComment(untrack(() => initial)),
-				(target, href, words) =>
-					comments.referenceWords(
-						target,
-						href,
-						words,
-						untrack(() => titleOf),
-						untrack(() => sectionOf)
-					) ?? (target.kind === 'task' ? 'a task' : 'a page')
-			);
-			made = editor = new Editor({
-				element: el,
-				extensions: [
-					...comments.commentExtensions(),
-					Markdown.configure({ marked: comments.commentMarked() }),
-					Placeholder.configure({ placeholder: untrack(() => placeholder) })
-				],
-				content: shown,
-				editorProps: {
-					attributes: {
-						'aria-label': untrack(() => label),
-						role: 'textbox',
-						'aria-multiline': 'true',
-						class: 'comment-body doc-text comment-text'
-					},
-					handleKeyDown: (_view, e) => {
-						if (tools?.keydown(e)) return true;
-						if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
-							e.preventDefault();
-							onsend?.();
-							return true;
+			import('../doc/DocTools.svelte'),
+			import('../../docs/imageInput')
+		]).then(
+			([
+				{ Editor },
+				{ Markdown },
+				{ Placeholder },
+				comments,
+				{ default: DocTools },
+				{ ImageInput }
+			]) => {
+				if (destroyed) return;
+				lib = comments;
+				// Read as a comment shows (its words alone when it can't be read as
+				// Markdown), its references with the titles this person may see.
+				const shown = comments.labelReferences(
+					comments.imagesShown(
+						comments.parseComment(untrack(() => initial)),
+						imageShows(
+							ws,
+							untrack(() => target)
+						)
+					),
+					(target, href, words) =>
+						comments.referenceWords(
+							target,
+							href,
+							words,
+							untrack(() => titleOf),
+							untrack(() => sectionOf)
+						) ?? (target.kind === 'task' ? 'a task' : 'a page')
+				);
+				made = editor = new Editor({
+					element: el,
+					extensions: [
+						...comments.commentExtensions(),
+						Markdown.configure({ marked: comments.commentMarked() }),
+						// Pasted or dropped images go to the task's or page's files.
+						ImageInput.configure({ ws, target: untrack(() => target) }),
+						Placeholder.configure({ placeholder: untrack(() => placeholder) })
+					],
+					content: shown,
+					editorProps: {
+						attributes: {
+							'aria-label': untrack(() => label),
+							role: 'textbox',
+							'aria-multiline': 'true',
+							class: 'comment-body doc-text comment-text'
+						},
+						handleKeyDown: (_view, e) => {
+							if (tools?.keydown(e)) return true;
+							if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+								e.preventDefault();
+								onsend?.();
+								return true;
+							}
+							if (e.key === 'Escape' && onescape && !e.defaultPrevented) {
+								e.preventDefault();
+								onescape();
+								return true;
+							}
+							return false;
 						}
-						return false;
-					}
-				},
-				onTransaction: ({ editor: ed }) => {
-					version++;
-					empty = ed.isEmpty;
-				},
-				onFocus: () => (focused = true),
-				onBlur: () => (focused = false)
-			});
-			empty = made.isEmpty;
-			Tools = DocTools as never;
-			shownEditor = made;
-			if (untrack(() => autofocus)) made.commands.focus('end');
-		});
+					},
+					onTransaction: ({ editor: ed }) => {
+						version++;
+						empty = ed.isEmpty;
+					},
+					onFocus: () => (focused = true),
+					onBlur: () => (focused = false)
+				});
+				empty = made.isEmpty;
+				Tools = DocTools as never;
+				shownEditor = made;
+				if (untrack(() => autofocus)) made.commands.focus('end');
+			}
+		);
 		return () => {
 			destroyed = true;
 			if (editor === made) editor = undefined;
@@ -177,7 +206,7 @@
 		<Tools
 			bind:this={tools}
 			{ws}
-			target={{ kind: 'task', id: taskId }}
+			{target}
 			editor={shownEditor}
 			{version}
 			{focused}

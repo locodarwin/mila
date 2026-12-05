@@ -241,6 +241,124 @@ test.describe('comments pinned to text', () => {
 		await other.page.goto(told.url);
 		await expect(card(other.page, 'Tuesdays and Fridays').getByRole('textbox')).toBeVisible();
 	});
+
+	test('a comment takes Markdown, a mention and a checklist', async ({ browser, page }) => {
+		const other = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Wren');
+		const ws = other.workspace.id;
+		await page.goto(`/wiki?ws=${ws}`);
+		const body = page.getByLabel('Page', { exact: true });
+		await body.click();
+		await page.keyboard.type('We roast on Tuesdays and Fridays for wholesale.');
+		await expect(body).toContainText('Fridays');
+
+		const button = page
+			.getByRole('toolbar', { name: 'Formatting' })
+			.getByRole('button', { name: 'Comment' });
+		await expect(async () => {
+			await select(page, 'Tuesdays and Fridays');
+			await expect(button).toBeVisible({ timeout: 1000 });
+		}).toPass();
+		await button.click();
+		const box = page.getByLabel('Your comment on the selected words');
+		await expect(box).toBeFocused();
+		// Typed as Markdown, it turns into what it makes, as in a task's comments.
+		await page.keyboard.type('**Soon** please, @Wr');
+		await expect(page.getByRole('listbox', { name: 'People to mention' })).toBeVisible();
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('[ ] Order beans');
+		await page.keyboard.press('ControlOrMeta+Enter');
+
+		const thread = card(page, 'Tuesdays and Fridays');
+		await expect(thread.locator('strong', { hasText: 'Soon' })).toBeVisible();
+		await expect(thread.locator('.mention')).toHaveText('@Wren');
+		// The author ticks their own box, right where it shows.
+		const tick = thread.getByRole('checkbox', { name: 'Order beans' });
+		await expect(tick).toBeEnabled();
+		await tick.check();
+		await expect(tick).toBeChecked();
+
+		// Wren is told, the words without their marks.
+		const told = async () =>
+			(await apiCall(other.page, 'GET', '/me/notifications')).body.items as {
+				kind: string;
+				body: string;
+			}[];
+		await expect.poll(async () => (await told()).map((n) => n.kind)).toContain('mention');
+		const n = (await told()).find((n) => n.kind === 'mention')!;
+		expect(n.body).toContain('Soon please, @Wren');
+		expect(n.body).not.toContain('**');
+
+		// Wren sees the box, and may not tick it.
+		await other.page.goto(`/wiki?ws=${ws}`);
+		await other.page.getByRole('button', { name: /^Comments on this page/ }).click();
+		await expect(
+			card(other.page, 'Tuesdays and Fridays').getByRole('checkbox', { name: 'Order beans' })
+		).toBeDisabled();
+	});
+
+	test('a comment on the whole page, from its button and from the key', async ({ page }) => {
+		const { body } = await seed(page);
+		const panel = page.getByRole('group', { name: 'Beside the page' });
+		await page.getByRole('button', { name: /^Comments on this page/ }).click();
+		const start = panel.getByRole('button', { name: 'Comment on the page' });
+		await expect(start).toHaveAttribute('title', /whole page/);
+		await start.click();
+		const box = page.getByLabel('Your comment on the page');
+		await expect(box).toBeFocused();
+		await page.keyboard.type('Is this still how we work?');
+		await page.keyboard.press('ControlOrMeta+Enter');
+		const whole = page.getByRole('article', { name: 'Comments on the page' });
+		await expect(whole).toContainText('Is this still how we work?');
+		await expect(whole.getByRole('button', { name: 'On the whole page' })).toBeVisible();
+		await expect(mark(page)).toHaveCount(0);
+
+		// The key, with nothing selected, does the same from the text.
+		await body.click();
+		await page.keyboard.press('ControlOrMeta+End');
+		await page.keyboard.press('ControlOrMeta+Shift+m');
+		await expect(box).toBeFocused();
+		await page.keyboard.press('Escape');
+		await expect(box).toHaveCount(0);
+
+		// With words selected, it comments on them, with either key.
+		for (const key of ['ControlOrMeta+Shift+m', 'Control+Alt+m']) {
+			await expect(async () => {
+				await body.click();
+				await select(page, 'Tuesdays and Fridays');
+				await page.keyboard.press(key);
+				await expect(page.getByLabel('Your comment on the selected words')).toBeFocused({
+					timeout: 1000
+				});
+			}).toPass();
+			await page.keyboard.press('Escape');
+		}
+		await expect(async () => {
+			await body.click();
+			await select(page, 'Tuesdays and Fridays');
+			await page.keyboard.press('ControlOrMeta+Shift+m');
+			await expect(page.getByLabel('Your comment on the selected words')).toBeFocused({
+				timeout: 1000
+			});
+		}).toPass();
+		await page.keyboard.type('Thursdays?');
+		await page.keyboard.press('ControlOrMeta+Enter');
+		await expect(card(page, 'Tuesdays and Fridays')).toContainText('Thursdays?');
+		// The thread on the whole page stays first.
+		await expect(panel.getByRole('article').first()).toHaveAccessibleName('Comments on the page');
+
+		// It resolves like any other, and the page's menu offers one too.
+		await whole.getByRole('button', { name: 'On the whole page' }).click();
+		await whole.getByRole('button', { name: 'Resolve' }).click();
+		await expect(page.getByRole('heading', { name: 'Resolved' })).toBeVisible();
+		await page.getByRole('button', { name: 'More for this page' }).click();
+		await page
+			.locator('.menu:popover-open')
+			.getByRole('button', { name: 'Comment on the page' })
+			.click();
+		await expect(box).toBeFocused();
+		await axe(page);
+	});
 });
 
 test('on a phone, comments open in a sheet', async ({ page, isMobile }) => {

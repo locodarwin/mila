@@ -1830,6 +1830,40 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/workspaces/{workspaceId}/tasks/{taskId}/linked-images': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Fetches an image from another site's address, once, and adds it to the task as an attachment, which Mila serves from then on: pages never load images from other sites. Only web servers on the public internet are reached, on ports 80 and 443 and never at the server's own addresses, checked again at every redirect (three at most) and for every address a name answers with. Addresses the server's MILA_IMAGE_LINK_ALLOW names are reached only when the address given names them, never by a redirect. The file must be a PNG, JPEG, GIF, WebP or SVG image by its bytes, whatever its name or type say, 25 MB at most, fetched within 20 seconds. Refused with 400 (invalid) for what is not a web address, and with 422 and a code with words for people: refused (an address not fetched from), not_image, or unfetchable for anything else that went wrong, said no more precisely; 413 when too large. Limited per person. Not open to API tokens. The new row also arrives by sync. */
+		post: operations['fetchLinkedImage'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/workspaces/{workspaceId}/pages/{pageId}/linked-images': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Fetches an image from another site's address, once, and adds it to the wiki page as an attachment, which Mila serves from then on: pages never load images from other sites. Only web servers on the public internet are reached, on ports 80 and 443 and never at the server's own addresses, checked again at every redirect (three at most) and for every address a name answers with. Addresses the server's MILA_IMAGE_LINK_ALLOW names are reached only when the address given names them, never by a redirect. The file must be a PNG, JPEG, GIF, WebP or SVG image by its bytes, whatever its name or type say, 25 MB at most, fetched within 20 seconds. Refused with 400 (invalid) for what is not a web address, and with 422 and a code with words for people: refused (an address not fetched from), not_image, or unfetchable for anything else that went wrong, said no more precisely; 413 when too large. Limited per person. Not open to API tokens. The new row also arrives by sync. */
+		post: operations['fetchPageLinkedImage'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/workspaces/{workspaceId}/attachments/{attachmentId}/file': {
 		parameters: {
 			query?: never;
@@ -4810,6 +4844,10 @@ export interface components {
 				mustUse: boolean;
 			};
 		};
+		LinkedImage: {
+			/** @description The image's address, starting with http:// or https://. */
+			url: string;
+		};
 		SyncRow: {
 			/** @enum {string} */
 			entity:
@@ -6470,7 +6508,7 @@ export interface components {
 			task_id: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			author_id: string;
-			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it. */
+			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the task's or page's own files, ![words](/api/v1/workspaces/<workspace ID>/attachments/<attachment ID>/file); any other stays as the words written. */
 			body: string;
 			/** Format: date-time */
 			edited_at: string | null;
@@ -6493,7 +6531,7 @@ export interface components {
 			task_id: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			author_id?: string;
-			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it. */
+			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the task's or page's own files, ![words](/api/v1/workspaces/<workspace ID>/attachments/<attachment ID>/file); any other stays as the words written. */
 			body: string;
 			/**
 			 * Format: date-time
@@ -6507,7 +6545,7 @@ export interface components {
 			deleted_at: string | null;
 		};
 		CommentPatch: {
-			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it. */
+			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the task's or page's own files, ![words](/api/v1/workspaces/<workspace ID>/attachments/<attachment ID>/file); any other stays as the words written. */
 			body?: string;
 			/** Format: date-time */
 			edited_at?: string | null;
@@ -6588,7 +6626,7 @@ export interface components {
 			page_id: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			created_by: string;
-			/** @description The words the thread was pinned to when it was made. It goes back to them if its pin stops resolving. Set when the row is made; it never changes. */
+			/** @description The words the thread was pinned to when it was made. It goes back to them if its pin stops resolving. Empty (with an empty anchor) for a thread on the page as a whole, pinned to no words. Set when the row is made; it never changes. */
 			quote: string;
 			/** @description Where the thread is pinned: positions in the page's live document, which only the app reads. Empty pins it by its quote. Set when the row is made; it never changes. */
 			anchor: string;
@@ -6613,7 +6651,7 @@ export interface components {
 			page_id: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			created_by?: string;
-			/** @description The words the thread was pinned to when it was made. It goes back to them if its pin stops resolving. Set when the row is made; it never changes. */
+			/** @description The words the thread was pinned to when it was made. It goes back to them if its pin stops resolving. Empty (with an empty anchor) for a thread on the page as a whole, pinned to no words. Set when the row is made; it never changes. */
 			quote: string;
 			/**
 			 * @description Where the thread is pinned: positions in the page's live document, which only the app reads. Empty pins it by its quote. Set when the row is made; it never changes.
@@ -6646,6 +6684,7 @@ export interface components {
 			thread_id: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			author_id: string;
+			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the task's or page's own files, ![words](/api/v1/workspaces/<workspace ID>/attachments/<attachment ID>/file); any other stays as the words written. */
 			body: string;
 			/** Format: date-time */
 			edited_at: string | null;
@@ -6670,6 +6709,7 @@ export interface components {
 			thread_id: string;
 			/** @description The ID of the user who made it: you. Left out, it is filled in. Set when the row is made; it never changes. */
 			author_id?: string;
+			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the task's or page's own files, ![words](/api/v1/workspaces/<workspace ID>/attachments/<attachment ID>/file); any other stays as the words written. */
 			body: string;
 			/**
 			 * Format: date-time
@@ -6683,6 +6723,7 @@ export interface components {
 			deleted_at: string | null;
 		};
 		PageCommentPatch: {
+			/** @description The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the task's or page's own files, ![words](/api/v1/workspaces/<workspace ID>/attachments/<attachment ID>/file); any other stays as the words written. */
 			body?: string;
 			/** Format: date-time */
 			edited_at?: string | null;
@@ -10644,6 +10685,62 @@ export interface operations {
 					/** Format: binary */
 					file: string;
 				};
+			};
+		};
+		responses: {
+			/** @description Added. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SyncRow'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	fetchLinkedImage: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				taskId: components['parameters']['TaskId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['LinkedImage'];
+			};
+		};
+		responses: {
+			/** @description Added. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['SyncRow'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	fetchPageLinkedImage: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				pageId: components['parameters']['PageId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['LinkedImage'];
 			};
 		};
 		responses: {

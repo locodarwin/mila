@@ -4,6 +4,7 @@
 	// badges. Nothing is uploaded from here; the sample has no bytes to show.
 	import FileBadge from '#lib/components/files/FileBadge.svelte';
 	import Files from '#lib/components/files/Files.svelte';
+	import ImageFiles from '#lib/components/doc/ImageFiles.svelte';
 	import { SAMPLE_PROJECT, SAMPLE_WS } from './sample';
 
 	let folder = $state<string | null>(null);
@@ -42,6 +43,13 @@
 			}}
 		/>
 	</div>
+	<p class="note">
+		Insert an image's Files: the project's and Workspace Files, folders and images only, with a
+		search. Picking one copies it onto the task or page; here it does nothing.
+	</p>
+	<div class="images">
+		<ImageFiles ws={SAMPLE_WS} projectId={SAMPLE_PROJECT} onpick={() => {}} />
+	</div>
 	<p class="note">Badges: a few letters of the extension, colored by the kind of file.</p>
 	<div class="badges">
 		{#each badges as name (name)}
@@ -54,6 +62,9 @@
 	.files {
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
+	}
+	.images {
+		max-width: 520px;
 	}
 	.badges {
 		display: flex;
