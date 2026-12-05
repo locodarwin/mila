@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"net"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -69,6 +70,10 @@ type Config struct {
 	InviteRate string `toml:"invite_rate"`
 	// WebhookAllowPrivate lets webhooks reach inside this server's network: on or off.
 	WebhookAllowPrivate string `toml:"webhook_allow_private"`
+	// ImageLinkAllow lists addresses inside this server's network (IP and
+	// port, separated by commas) that images put in by their link may be
+	// fetched from all the same; any other inside address is refused.
+	ImageLinkAllow string `toml:"image_link_allow"`
 	// OAuth lets apps that sign in by OAuth, such as hosted assistants,
 	// connect to the MCP endpoint once a person says yes: on or off.
 	OAuth string `toml:"oauth"`
@@ -131,6 +136,7 @@ var settings = []setting{
 	{"backup-dir", "MILA_BACKUP_DIR", "directory for backups; defaults to backups in the data directory", func(c *Config) *string { return &c.BackupDir }},
 	{"backup-hour", "MILA_BACKUP_HOUR", "hour of the day, UTC, from 0 to 23, at which the nightly backup is made", func(c *Config) *string { return &c.BackupHour }},
 	{"webhook-allow-private", "MILA_WEBHOOK_ALLOW_PRIVATE", "let webhooks reach addresses inside this server's network, and plain http: on or off", func(c *Config) *string { return &c.WebhookAllowPrivate }},
+	{"image-link-allow", "MILA_IMAGE_LINK_ALLOW", "addresses inside this server's network, as IP:port separated by commas, that images put in by their link may still be fetched from", func(c *Config) *string { return &c.ImageLinkAllow }},
 	{"oauth", "MILA_OAUTH", "let apps connect to the MCP endpoint by OAuth, once a person says yes: on or off", func(c *Config) *string { return &c.OAuth }},
 	{"tls-domain", "MILA_TLS_DOMAIN", "a domain to get Mila's own HTTPS certificate for, from Let's Encrypt; empty leaves HTTPS to a proxy", func(c *Config) *string { return &c.TLSDomain }},
 	{"tls-email", "MILA_TLS_EMAIL", "an address Let's Encrypt writes to about the certificate; optional", func(c *Config) *string { return &c.TLSEmail }},
@@ -436,6 +442,9 @@ func (c Config) Validate() error {
 	default:
 		return fmt.Errorf("webhook_allow_private: %q is not on or off", c.WebhookAllowPrivate)
 	}
+	if _, err := c.ImageLinkAddresses(); err != nil {
+		return err
+	}
 	switch c.OAuth {
 	case "on", "off":
 	default:
@@ -570,4 +579,21 @@ func redactURL(raw string) string {
 		return u.String()
 	}
 	return raw
+}
+
+// ImageLinkAddresses are the addresses inside this server's network that
+// images put in by their link may be fetched from (image_link_allow).
+func (c Config) ImageLinkAddresses() ([]netip.AddrPort, error) {
+	var out []netip.AddrPort
+	for _, part := range strings.Split(c.ImageLinkAllow, ",") {
+		if part = strings.TrimSpace(part); part == "" {
+			continue
+		}
+		ap, err := netip.ParseAddrPort(part)
+		if err != nil {
+			return nil, fmt.Errorf("image_link_allow: %q is not an IP address and port, such as 192.168.1.10:443", part)
+		}
+		out = append(out, ap)
+	}
+	return out, nil
 }

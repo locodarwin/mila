@@ -391,11 +391,11 @@ export const COMMANDS = [
 	},
 	{
 		id: 'doc.comment',
-		name: 'Comment on the selected words',
+		name: 'Comment on the selected words, or on the page',
 		scope: 'elsewhere',
-		keys: ['Mod+Alt+m'],
+		keys: ['Mod+Shift+m', 'Mod+Alt+m'],
 		inFields: true,
-		help: 'On a wiki page. Select some words first.'
+		help: 'On a wiki page: on the words selected, or with none selected, on the page as a whole.'
 	},
 	{
 		id: 'doc.bold',

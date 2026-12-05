@@ -401,6 +401,15 @@ func TestMarkdownExportHoldsTheWikis(t *testing.T) {
 				t.Errorf("Paint.md lacks %q:\n%s", want, got)
 			}
 		}
+		// A thread on the whole page says so in place of the words.
+		whole := uuid.NewString()
+		f.push("owner", "page_thread", whole, map[string]any{"page_id": f.id("paint"), "created_by": f.users["owner"], "quote": ""})
+		f.push("owner", "page_comment", uuid.NewString(), map[string]any{"page_id": f.id("paint"), "thread_id": whole, "author_id": f.users["owner"], "body": "**All** of it?"})
+		z = f.export("owner", ownership.Markdown)
+		got = read(t, z, "Launch- v2/Wiki/Colors/Paint.md")
+		if !strings.Contains(got, "\nOn the whole page\n\n**Owner**") || strings.Contains(got, "\n> \n") {
+			t.Errorf("Paint.md's thread on the whole page:\n%s", got)
+		}
 		// The guest sees the project's wiki and not the workspace's.
 		z = f.export("guest", ownership.Markdown)
 		read(t, z, "Launch- v2/Wiki/Colors.md")

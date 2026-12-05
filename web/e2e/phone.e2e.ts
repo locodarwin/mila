@@ -324,6 +324,30 @@ test('controls are big enough to tap', async ({ page }) => {
 			}
 		],
 		[
+			'wiki comments',
+			async () => {
+				await page.goto(url + '?tab=wiki');
+				await page.getByRole('button', { name: /^Comments on this page/ }).click();
+				await page
+					.getByRole('dialog', { name: 'Comments' })
+					.getByRole('button', { name: 'Comment on the page' })
+					.click();
+				await expect(page.getByLabel('Your comment on the page')).toBeVisible();
+			}
+		],
+		[
+			'image picker',
+			async () => {
+				await page.goto(url + '?tab=wiki');
+				await page.getByLabel('Page', { exact: true }).click();
+				await page.keyboard.type('/ima');
+				await page.keyboard.press('Enter');
+				const picker = page.getByRole('dialog', { name: 'Insert an image' });
+				await picker.getByRole('button', { name: 'Files', exact: true }).click();
+				await expect(picker.getByLabel('Find an image in Files')).toBeVisible();
+			}
+		],
+		[
 			'project time log',
 			async () => {
 				await page.goto(url + '?tab=time');

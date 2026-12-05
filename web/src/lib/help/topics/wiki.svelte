@@ -79,6 +79,16 @@
 	page can comment.
 </p>
 <p>
+	To comment on the page as a whole, choose Comment on the page at the top of the Comments tab or in
+	the page's menu<Keys id="doc.comment" lead=", or press " trail=" with no words selected" />. Those
+	threads come first in the tab, with no words highlighted.
+</p>
+<p>
+	Comments take Markdown, as a task's comments do: bold, italic, lists, checklists, quotes, code
+	blocks, mentions, and /task and /wiki to refer to a task or page. You can tick the boxes in a
+	comment you wrote.
+</p>
+<p>
 	The comments button above the page opens the tab. When there is no room beside the page it opens
 	over the page's edge, and on a phone as a sheet.
 </p>

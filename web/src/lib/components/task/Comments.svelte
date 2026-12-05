@@ -11,7 +11,7 @@
 	import { keymap } from '../../keys/keymap.svelte';
 	import Button from '../Button.svelte';
 	import Avatar from './Avatar.svelte';
-	import { referenceSection, referenceSource, referenceTitle } from './commentSources';
+	import { imageShows, referenceSection, referenceSource, referenceTitle } from './commentSources';
 	import CommentEditor from './CommentEditor.svelte';
 	import CommentText from './CommentText.svelte';
 
@@ -32,6 +32,7 @@
 	const titleOf = $derived(referenceTitle(ws));
 
 	const sectionOf = $derived(referenceSection(ws));
+	const images = $derived(imageShows(ws, { kind: 'task', id: taskId }));
 
 	function post(e?: Event) {
 		e?.preventDefault();
@@ -89,7 +90,7 @@
 					<CommentEditor
 						bind:this={draftBox}
 						{ws}
-						{taskId}
+						target={{ kind: 'task', id: taskId }}
 						initial={c.body}
 						label="Edit comment"
 						{people}
@@ -119,6 +120,7 @@
 						nameOf={(id) => session.memberName(ws, id)}
 						{titleOf}
 						{sectionOf}
+						{images}
 						ontick={c.authorId === me ? (next) => void editComment(ws, c.id, next) : undefined}
 					/>
 					{#if c.authorId === me}
@@ -147,7 +149,7 @@
 		bind:this={box}
 		bind:empty
 		{ws}
-		{taskId}
+		target={{ kind: 'task', id: taskId }}
 		label="New comment"
 		placeholder="Write a comment. @ mentions someone, / adds a list or refers to a task or page"
 		{people}

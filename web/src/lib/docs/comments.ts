@@ -17,6 +17,7 @@ import {
 	type AnyExtension,
 	type JSONContent
 } from '@tiptap/core';
+import Image from '@tiptap/extension-image';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { MarkdownManager } from '@tiptap/markdown';
 import { DOMSerializer, Node as PMNode, type Schema } from '@tiptap/pm/model';
@@ -24,6 +25,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { Marked, Tokenizer, type marked, type Tokens } from 'marked';
 import { linkTarget } from '../links';
 import { SECTION_MARK, type Person } from '../mentions';
+import { attachmentOf } from '../attachmentUrl';
 import { Paragraph, SafeCodeBlock, SafeLink } from './extensions';
 
 /** A user ID as a mention may hold one (mentions.ts, notify.go). */
@@ -112,9 +114,20 @@ export const Mention = Node.create({
 });
 
 /**
+ * An image in a comment: one of its task's or page's own files, nothing more
+ * (no size, side or caption). Any other image shows as the words written.
+ */
+const CommentImage = Image.extend({
+	addAttributes() {
+		return { src: { default: null }, alt: { default: null } };
+	}
+}).configure({ inline: true });
+
+/**
  * What a comment may hold: text with bold, italic, strikethrough, code and links;
- * headings, lists, checklists, quotes, code blocks and dividers; and mentions. The
- * notes' own nodes, so a comment looks like notes do.
+ * headings, lists, checklists, quotes, code blocks and dividers; mentions; and
+ * images of its task's or page's files. The notes' own nodes, so a comment looks
+ * like notes do.
  */
 export function commentExtensions(): AnyExtension[] {
 	return [
@@ -127,7 +140,8 @@ export function commentExtensions(): AnyExtension[] {
 			nested: true,
 			a11y: { checkboxLabel: (node) => node.textContent.trim() || 'Checklist item' }
 		}),
-		Mention
+		Mention,
+		CommentImage
 	];
 }
 
@@ -136,7 +150,9 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 /**
  * A Markdown reader of its own for comments (the notes' is shared): GitHub's
  * Markdown with a line break kept as one, and no HTML, tables, indented code,
- * underlined headings or images, which stay as the words typed.
+ * underlined headings, or images but those of an attachment of this Mila,
+ * which stay as the words typed. Whether an attachment's image shows is for
+ * where the comment is (imagesShown).
  */
 export function commentMarked(): typeof marked {
 	const m = new Marked({ gfm: true, breaks: true });
@@ -163,8 +179,10 @@ export function commentMarked(): typeof marked {
 				level: 'inline',
 				start: (src: string) => src.indexOf('!['),
 				tokenizer(src: string) {
-					const m = /^!\[[^\]\n]*\]\([^)\n]*\)/.exec(src);
-					return m ? { type: 'text', raw: m[0], text: m[0] } : undefined;
+					const m = /^!\[[^\]\n]*\]\(([^)\n]*)\)/.exec(src);
+					// An attachment's image is read as one; anything else as its words.
+					if (!m || attachmentOf(m[1])) return undefined;
+					return { type: 'text', raw: m[0], text: m[0] };
 				}
 			}
 		]
@@ -252,12 +270,44 @@ export function serializeComment(doc: JSONContent): string {
 		.replace(/(\s|&nbsp;)+$/, '');
 }
 
-/** A comment drawn as the notes are, by the same nodes: no HTML of its own reaches the page. */
-export function renderComment(body: string, document: Document): DocumentFragment {
+/**
+ * The document with each image it may not show as the words written: a comment
+ * shows only the images of its own task's or page's files (shows), never one
+ * from another site, which would tell that site who reads it.
+ */
+export function imagesShown(doc: JSONContent, shows: (src: string) => boolean): JSONContent {
+	const walk = (n: JSONContent): JSONContent => {
+		if (!n.content) return n;
+		let changed = false;
+		const content = n.content.map((c): JSONContent => {
+			if (c.type === 'image') {
+				const src = String(c.attrs?.src ?? '');
+				if (attachmentOf(src) && shows(src)) return c;
+				changed = true;
+				return { type: 'text', text: `![${c.attrs?.alt ?? ''}](${src})` };
+			}
+			const next = walk(c);
+			if (next !== c) changed = true;
+			return next;
+		});
+		return changed ? { ...n, content } : n;
+	};
+	return walk(doc);
+}
+
+/**
+ * A comment drawn as the notes are, by the same nodes: no HTML of its own
+ * reaches the page. Its images show where shows says they may.
+ */
+export function renderComment(
+	body: string,
+	document: Document,
+	shows: (src: string) => boolean = () => false
+): DocumentFragment {
 	const { schema, serializer } = parts();
 	let node: PMNode;
 	try {
-		node = schema.nodeFromJSON(parseComment(body));
+		node = schema.nodeFromJSON(imagesShown(parseComment(body), shows));
 		node.check();
 	} catch {
 		node = schema.nodeFromJSON(plainDoc(body));

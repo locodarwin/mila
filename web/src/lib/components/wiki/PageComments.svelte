@@ -1,19 +1,23 @@
 <script lang="ts">
 	// The comments on a wiki page, beside it or over its
-	// edge, or in a sheet on a phone: the open threads in the order they come in
-	// the page, those whose words are gone after them, and the resolved below.
-	// Loaded when the Comments tab or a thread first shows.
+	// edge, or in a sheet on a phone: the threads on the page as a whole first,
+	// then the open threads in the order they come in the page, those whose
+	// words are gone after them, and the resolved below. A comment is Markdown,
+	// as a task's is (docs/comments.ts). Loaded when the Comments tab or a
+	// thread first shows.
+	import MessageSquarePlus from '@lucide/svelte/icons/message-square-plus';
 	import { tick } from 'svelte';
 	import { DRAFT, type CommentPins } from '../../docs/commentPins.svelte';
-	import { referencesToStored, toStored, type Person, type Reference } from '../../mentions';
+	import { label } from '../../keys/chord';
+	import { keymap } from '../../keys/keymap.svelte';
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import type { PageComment } from '../../sync/entities';
 	import { startThread } from '../../sync/pageComments';
 	import Button from '../Button.svelte';
 	import Kbd from '../Kbd.svelte';
-	import { referenceSource } from '../task/commentSources';
-	import MentionInput from '../task/MentionInput.svelte';
+	import CommentEditor from '../task/CommentEditor.svelte';
+	import { referenceSection, referenceSource, referenceTitle } from '../task/commentSources';
 	import PageThread from './PageThread.svelte';
 
 	interface Props {
@@ -29,6 +33,8 @@
 	const me = $derived(session.user?.id ?? '');
 	const people = $derived(session.mentionable(ws, projectId));
 	const references = $derived(referenceSource(ws));
+	const titleOf = $derived(referenceTitle(ws));
+	const sectionOf = $derived(referenceSection(ws));
 
 	const byThread = $derived.by(() => {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- made afresh by each derivation
@@ -44,8 +50,10 @@
 	const threads = $derived((replica?.pageThreads(pageId) ?? []).filter((t) => byThread.has(t.id)));
 	const open = $derived.by(() => {
 		const place = new Map(pins.order.map((id, i) => [id, i]));
-		const at = (id: string) => place.get(id) ?? Infinity;
-		return threads.filter((t) => !t.resolvedAt).sort((a, b) => at(a.id) - at(b.id));
+		// Threads on the whole page come first, oldest first; then the page's order.
+		const at = (t: { id: string; quote: string }) =>
+			t.quote ? (place.get(t.id) ?? Infinity) : -Infinity;
+		return threads.filter((t) => !t.resolvedAt).sort((a, b) => at(a) - at(b));
 	});
 	const resolved = $derived(threads.filter((t) => t.resolvedAt));
 
@@ -66,61 +74,74 @@
 		});
 	});
 
-	// The first comment of a thread being begun on the words picked.
-	let body = $state('');
-	let picked = $state<Person[]>([]);
-	let refs = $state<Reference[]>([]);
+	// The first comment of a thread being begun, on the words picked or the page.
+	let box = $state<CommentEditor>();
+	let empty = $state(true);
+	const drafting = $derived(!!pins.draft || pins.whole);
 	function clear() {
-		body = '';
-		picked = [];
-		refs = [];
+		box?.clear();
 		pins.draft = null;
+		pins.whole = false;
 		if (pins.active === DRAFT) pins.active = null;
 	}
 	async function send(e?: Event) {
 		e?.preventDefault();
-		const pin = pins.draft;
-		if (!pin || !body.trim() || !me) return;
-		const text = toStored(referencesToStored(body, refs), picked, people);
+		const pin = pins.draft ?? (pins.whole ? { anchor: '', quote: '' } : null);
+		const text = box?.markdown() ?? '';
+		if (!pin || !text.trim() || !me) return;
 		clear();
 		pins.active = await startThread(ws, pageId, me, pin, text);
 	}
 </script>
 
 <div class="comments" bind:this={list}>
-	{#if pins.draft}
-		<form class="new" aria-label="New comment" onsubmit={send}>
-			<p class="quote">{pins.draft.quote}</p>
-			<MentionInput
-				label="Your comment on the selected words"
-				placeholder="Write a comment. @ mentions someone, / refers to a task or wiki page"
-				bind:value={body}
-				bind:picked
-				bind:refs
-				{people}
-				{references}
-				autofocus
-				onkeydown={(e) => {
-					if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void send(e);
-					else if (e.key === 'Escape' && !e.defaultPrevented) {
-						e.preventDefault();
-						clear();
-					}
-				}}
-			/>
-			<div class="actions">
-				<Button
-					title="Post your comment"
-					type="submit"
-					size="sm"
-					variant="primary"
-					disabled={!body.trim()}>Comment</Button
-				>
-				<Button title="Drop this comment" size="sm" variant="ghost" onclick={clear}>Cancel</Button>
-			</div>
-		</form>
+	{#if drafting}
+		{#key pins.draft?.anchor ?? 'page'}
+			<form class="new" aria-label="New comment" onsubmit={send}>
+				{#if pins.draft}
+					<p class="quote">{pins.draft.quote}</p>
+				{:else}
+					<p class="quote whole">On the whole page</p>
+				{/if}
+				<CommentEditor
+					bind:this={box}
+					bind:empty
+					{ws}
+					target={{ kind: 'page', id: pageId }}
+					label={pins.draft ? 'Your comment on the selected words' : 'Your comment on the page'}
+					placeholder="Write a comment. @ mentions someone, / adds a list or refers to a task or page"
+					{people}
+					{references}
+					{titleOf}
+					{sectionOf}
+					autofocus
+					onsend={() => void send()}
+					onescape={clear}
+				/>
+				<div class="actions">
+					<Button
+						title="Post your comment"
+						type="submit"
+						size="sm"
+						variant="primary"
+						disabled={empty}>Comment</Button
+					>
+					<Button title="Drop this comment" size="sm" variant="ghost" onclick={clear}>Cancel</Button
+					>
+					<span class="hint">{label('Mod+Enter', keymap.apple)} to send</span>
+				</div>
+			</form>
+		{/key}
+	{:else}
+		<div class="start">
+			<Button
+				title="Start a thread about the whole page, with no words picked"
+				size="sm"
+				onclick={() => pins.beginWhole()}><MessageSquarePlus size={14} />Comment on the page</Button
+			>
+		</div>
 	{/if}
-	{#if !open.length && !pins.draft}
+	{#if !open.length && !drafting}
 		<p class="empty">
 			Nothing to discuss yet. Select some words in the page and choose Comment, or press <Kbd
 				command="doc.comment"
@@ -134,12 +155,12 @@
 			comments={byThread.get(t.id) ?? []}
 			{people}
 			active={pins.active === t.id}
-			gone={pins.ready && pins.gone.has(t.id)}
+			gone={!!t.quote && pins.ready && pins.gone.has(t.id)}
 			onpick={pick}
 		/>
 	{/each}
 	{#if resolved.length}
-		<h3>Resolved</h3>
+		<h2>Resolved</h2>
 		{#each resolved as t (t.id)}
 			<PageThread
 				{ws}
@@ -182,17 +203,29 @@
 		line-clamp: 3;
 		overflow: hidden;
 	}
+	.quote.whole {
+		font-style: italic;
+	}
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: var(--space-2);
+	}
+	.hint {
+		margin-left: auto;
+		font-size: var(--text-xs);
+		color: var(--text-secondary);
+	}
+	.start {
+		display: flex;
 	}
 	.empty {
 		padding: var(--space-2);
 		color: var(--text-secondary);
 		font-size: var(--text-sm);
 	}
-	h3 {
+	h2 {
 		margin-top: var(--space-2);
 		padding: 0 var(--space-1);
 		color: var(--text-secondary);

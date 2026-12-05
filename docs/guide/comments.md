@@ -55,11 +55,17 @@ An address starting with `http://`, `https://` or `www.` becomes a link when the
 
 An address of this Mila, such as a project, a wiki page or a task copied from the address bar, opens right here in the app. Any other address opens in a new tab.
 
+## Pictures
+
+Paste a picture, such as a screenshot, or drop image files in a comment. They are attached to the task, or to the page for a page's comment, and show in the comment. Paste an image's address and Mila keeps a copy of the image, as in [notes and pages](writing.md#images).
+
+A comment shows only pictures attached to its own task or page. Any other image written in it stays as the words written, so no other site learns who reads the comment.
+
 ## Comments on wiki pages
 
-In a wiki page, select some words and choose Comment in the formatting bar, or press `Ctrl+Alt+M`. The comment goes in the Comments tab beside the page, and the words are highlighted. Anyone who can read the page can comment, guests included.
+In a wiki page, select some words and choose Comment in the formatting bar, or press `Ctrl+Shift+M`. The comment goes in the Comments tab beside the page, and the words are highlighted. With no words selected, the same key, or Comment on the page, starts a thread on the page as a whole. Anyone who can read the page can comment, guests included.
 
-Page comments are plain text, without a task comment's formatting, but mentions, `/task`, `/wiki` and web addresses all do the same. Each thread can also take replies, and is resolved when it is settled. See [Comments on a page](wiki.md#comments-on-a-page).
+Page comments are written and shown just as a task's are: Markdown, mentions, `/task`, `/wiki`, checklists and web addresses all do the same. Each thread can also take replies, and is resolved when it is settled. See [Comments on a page](wiki.md#comments-on-a-page).
 
 ## Who hears about a comment
 

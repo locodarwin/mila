@@ -1,14 +1,8 @@
 <script lang="ts">
-	// One thread on a wiki page: the words it is on, its comments and, while it is
-	// the thread picked, the box to reply and the button to resolve or reopen it.
-	import {
-		referencesToDisplay,
-		referencesToStored,
-		toDisplay,
-		toStored,
-		type Person,
-		type Reference
-	} from '../../mentions';
+	// One thread on a wiki page: the words it is on (or the page as a whole), its
+	// comments and, while it is the thread picked, the box to reply and the button
+	// to resolve or reopen it. Comments are Markdown, as a task's are.
+	import type { Person } from '../../mentions';
 	import { canDeleteOthersComments } from '../../roles';
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
@@ -24,9 +18,14 @@
 	import { toasts } from '../../toasts.svelte';
 	import Button from '../Button.svelte';
 	import Avatar from '../task/Avatar.svelte';
-	import { referenceSource, referenceTitle } from '../task/commentSources';
-	import MentionInput from '../task/MentionInput.svelte';
-	import MentionText from '../task/MentionText.svelte';
+	import CommentEditor from '../task/CommentEditor.svelte';
+	import CommentText from '../task/CommentText.svelte';
+	import {
+		imageShows,
+		referenceSection,
+		referenceSource,
+		referenceTitle
+	} from '../task/commentSources';
 
 	interface Props {
 		ws: string;
@@ -45,36 +44,33 @@
 	const me = $derived(session.user?.id ?? '');
 	const references = $derived(referenceSource(ws));
 	const titleOf = $derived(referenceTitle(ws));
+	const sectionOf = $derived(referenceSection(ws));
 	const resolved = $derived(thread.resolvedAt !== null);
+	const target = $derived({ kind: 'page' as const, id: thread.pageId });
+	const images = $derived(imageShows(ws, target));
+	/** A thread on the page as a whole has no words of its own. */
+	const whole = $derived(!thread.quote);
+	const about = $derived(whole ? 'the whole page' : thread.quote);
 
-	let body = $state('');
-	let picked = $state<Person[]>([]);
-	let refs = $state<Reference[]>([]);
+	let box = $state<CommentEditor>();
+	let empty = $state(true);
 	let editing = $state<string | null>(null);
-	let draft = $state('');
-	let draftPicked = $state<Person[]>([]);
-	let draftRefs = $state<Reference[]>([]);
+	let draftBox = $state<CommentEditor>();
 
 	function reply(e?: Event) {
 		e?.preventDefault();
+		const body = box?.markdown() ?? '';
 		if (!body.trim() || !me) return;
-		const text = toStored(referencesToStored(body, refs), picked, people);
-		void replyToThread(ws, thread.pageId, thread.id, me, text);
-		body = '';
-		picked = [];
-		refs = [];
+		void replyToThread(ws, thread.pageId, thread.id, me, body);
+		box?.clear();
 	}
 
-	function edit(c: PageComment) {
-		const shown = referencesToDisplay(c.body);
-		({ text: draft, picked: draftPicked } = toDisplay(shown.text));
-		draftRefs = shown.refs;
-		editing = c.id;
-	}
-
+	// Saving what was not changed writes nothing, so the comment is not marked edited.
 	function save(c: PageComment) {
-		const next = toStored(referencesToStored(draft.trim(), draftRefs), draftPicked, people);
-		if (next && next !== c.body) void editPageComment(ws, c.id, next);
+		if (draftBox && !draftBox.unchanged(c.body)) {
+			const next = draftBox.markdown();
+			if (next.trim() && next !== c.body) void editPageComment(ws, c.id, next);
+		}
 		editing = null;
 	}
 
@@ -90,7 +86,7 @@
 <article
 	class="thread"
 	class:active
-	aria-label={`Comments on: ${thread.quote}`}
+	aria-label={whole ? 'Comments on the page' : `Comments on: ${thread.quote}`}
 	data-thread-card={thread.id}
 	onclick={() => {
 		if (!active) onpick(thread.id);
@@ -99,12 +95,13 @@
 	<button
 		class="quote"
 		class:gone
+		class:whole
 		type="button"
-		title={gone ? 'Pick this thread' : 'Show these words in the page'}
+		title={gone || whole ? 'Pick this thread' : 'Show these words in the page'}
 		onclick={(e) => {
 			e.stopPropagation();
 			onpick(thread.id);
-		}}>{thread.quote}</button
+		}}>{whole ? 'On the whole page' : thread.quote}</button
 	>
 	{#if gone && !resolved}
 		<p class="note">The text this was on was removed.</p>
@@ -123,15 +120,19 @@
 						<span>{relative(c.createdAt)}{c.editedAt ? ' · edited' : ''}</span>
 					</p>
 					{#if editing === c.id}
-						<MentionInput
+						<CommentEditor
+							bind:this={draftBox}
+							{ws}
+							{target}
+							initial={c.body}
 							label="Edit comment"
-							bind:value={draft}
-							bind:picked={draftPicked}
-							bind:refs={draftRefs}
 							{people}
 							{references}
-							rows={3}
+							{titleOf}
+							{sectionOf}
 							autofocus
+							onsend={() => save(c)}
+							onescape={() => (editing = null)}
 						/>
 						<div class="actions">
 							<Button
@@ -148,12 +149,22 @@
 							>
 						</div>
 					{:else}
-						<p class="body">
-							<MentionText body={c.body} nameOf={(id) => session.memberName(ws, id)} {titleOf} />
-						</p>
+						<div class="body">
+							<CommentText
+								body={c.body}
+								nameOf={(id) => session.memberName(ws, id)}
+								{titleOf}
+								{sectionOf}
+								{images}
+								ontick={c.authorId === me
+									? (next) => void editPageComment(ws, c.id, next)
+									: undefined}
+							/>
+						</div>
 						{#if c.authorId === me}
 							<div class="links">
-								<button title="Edit this comment" type="button" onclick={() => edit(c)}>Edit</button
+								<button title="Edit this comment" type="button" onclick={() => (editing = c.id)}
+									>Edit</button
 								>
 								<button
 									title="Delete this comment"
@@ -177,33 +188,34 @@
 		{#if resolved}
 			<div class="actions">
 				<Button
-					title="Bring this thread back, with its highlight"
+					title={whole ? 'Bring this thread back' : 'Bring this thread back, with its highlight'}
 					size="sm"
 					onclick={() => void reopenThread(ws, thread.id)}>Reopen</Button
 				>
 			</div>
 		{:else}
 			<form onsubmit={reply}>
-				<MentionInput
-					label={`Reply to the comments on: ${thread.quote}`}
-					placeholder="Reply. @ mentions someone"
-					bind:value={body}
-					bind:picked
-					bind:refs
+				<CommentEditor
+					bind:this={box}
+					bind:empty
+					{ws}
+					{target}
+					label={`Reply to the comments on: ${about}`}
+					placeholder="Reply. @ mentions someone, / adds a list or refers to a task or page"
 					{people}
 					{references}
-					onkeydown={(e) => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && reply(e)}
+					{titleOf}
+					{sectionOf}
+					onsend={() => reply()}
 				/>
 				<div class="actions">
-					<Button
-						title="Post your reply"
-						type="submit"
-						size="sm"
-						variant="primary"
-						disabled={!body.trim()}>Reply</Button
+					<Button title="Post your reply" type="submit" size="sm" variant="primary" disabled={empty}
+						>Reply</Button
 					>
 					<Button
-						title="Hide the highlight and move this thread to Resolved"
+						title={whole
+							? 'Move this thread to Resolved'
+							: 'Hide the highlight and move this thread to Resolved'}
 						size="sm"
 						onclick={() => void resolveThread(ws, thread.id)}>Resolve</Button
 					>
@@ -252,6 +264,9 @@
 	.quote.gone {
 		border-left-color: var(--danger);
 	}
+	.quote.whole {
+		font-style: italic;
+	}
 	.note {
 		font-size: var(--text-xs);
 		color: var(--text-secondary);
@@ -287,7 +302,6 @@
 	.body {
 		max-width: 70ch;
 		font-size: var(--text-sm);
-		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
 	.links {

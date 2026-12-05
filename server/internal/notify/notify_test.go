@@ -872,6 +872,9 @@ func TestExcerptOfMarkdown(t *testing.T) {
 		{"a \\* b, 1 &lt; 2 &amp;&amp; \\[x\\]", "a * b, 1 < 2 && [x]"},
 		{"Above\n\n---\n\nbelow", "Above below"},
 		{"- [ ] ask @[Ana](user:1) about [Beds](/?task=abc)", "☐ ask @Ana about Beds"},
+		// An image says it is one, with its words.
+		{"See ![the beds](/api/v1/workspaces/w/attachments/a/file) and ![](/api/v1/workspaces/w/attachments/b/file)", "See (image: the beds) and (image)"},
+		{"![x](https://example.com/a.png) [y](https://example.com)", "(image: x) y (https://example.com)"},
 	} {
 		if got := notify.Excerpt(c.body, 200); got != c.want {
 			t.Errorf("Excerpt(%q) = %q, want %q", c.body, got, c.want)

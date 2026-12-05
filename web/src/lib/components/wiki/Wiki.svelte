@@ -18,6 +18,7 @@
 	import Type from '@lucide/svelte/icons/type';
 	import LayoutTemplate from '@lucide/svelte/icons/layout-template';
 	import MessageSquare from '@lucide/svelte/icons/message-square';
+	import MessageSquarePlus from '@lucide/svelte/icons/message-square-plus';
 	import CopyIcon from '@lucide/svelte/icons/copy';
 	import Link from '@lucide/svelte/icons/link';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
@@ -220,7 +221,10 @@
 				commentsOver = false;
 				threadAsked = '';
 			}
-			pins.pins = list.map((t) => ({ id: t.id, anchor: t.anchor, quote: t.quote }));
+			// A thread on the page as a whole has no words to draw.
+			pins.pins = list
+				.filter((t) => t.quote)
+				.map((t) => ({ id: t.id, anchor: t.anchor, quote: t.quote }));
 		});
 	});
 	// A link from a notification names a thread: open it once its page is showing.
@@ -330,12 +334,26 @@
 		await tick();
 		(treeOpen ? hideButton : showButton)?.focus();
 	}
+	let root = $state<HTMLElement>();
 	function keys(e: KeyboardEvent) {
 		if (
 			keymap.match('anywhere', e, { field: typing(e), handled: e.defaultPrevented }) === 'wiki.tree'
 		) {
 			e.preventDefault();
 			void toggleTree();
+			return;
+		}
+		// A comment, from anywhere on the page but its comments and dialogs: on the
+		// words selected, or with none, on the page as a whole. The page's text
+		// hears it first (DocTools).
+		const at = e.target instanceof Element ? e.target : null;
+		if (
+			!e.defaultPrevented &&
+			(!at || at === document.body || (root?.contains(at) && !at.closest('.comments, dialog'))) &&
+			keymap.match('elsewhere', e, { field: true }) === 'doc.comment'
+		) {
+			e.preventDefault();
+			pins.comment();
 		}
 	}
 
@@ -464,6 +482,7 @@
 
 <div
 	class="wiki"
+	bind:this={root}
 	class:folded={!treeOpen || phone}
 	style:grid-template-columns={treeOpen && !phone
 		? `${layout.wikiTreeWidth}px minmax(0, 1fr)`
@@ -833,6 +852,15 @@
 			menu?.hidePopover();
 			void newPage();
 		}}><Plus size={15} />New page under this one</button
+	>
+	<button
+		type="button"
+		class="option"
+		title="Start a thread about the whole page, with no words picked"
+		onclick={() => {
+			menu?.hidePopover();
+			pins.beginWhole();
+		}}><MessageSquarePlus size={15} />Comment on the page</button
 	>
 	<button type="button" class="option" onclick={copyLink}><Link size={15} />Copy link</button>
 	<div class="option toggle">

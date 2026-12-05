@@ -121,9 +121,13 @@ From the keyboard, Tab goes from shape to shape, the arrow keys move the one pic
 
 ## Images
 
-Choose Image from the `/` menu to put a picture in the text. The images already attached to the task or page show to pick from, or upload a new one, which is attached for you.
+Choose Image from the `/` menu to put a picture in the text. The images already attached to the task or page show to pick from, or upload a new one, which is attached for you. Files, beside them, shows the images in the workspace's Files and, for a task or page in a project, that project's Files, with their folders and a search. The one you pick is copied onto the task or page as it is now, so a later version of the file leaves the picture as it was, and exports and copies carry it.
 
-Images can be PNG, JPEG, GIF, WebP or SVG, up to 25 MB. Uploading needs a connection.
+Paste a picture, such as a screenshot, or drop image files straight into the text, and they are attached and go in where the cursor is.
+
+Images can be PNG, JPEG, GIF, WebP or SVG, up to 25 MB. Adding one needs a connection; offline, Mila says so and leaves your text as it was.
+
+Mila never shows a picture straight from another site, since that would tell the site who reads the page and when. Put the address in From a link, paste an image's address, or write `![](https://...)` in the Markdown view, and Mila's server fetches the image once and keeps a copy on the task or page. It fetches only from the public internet, images only, up to 25 MB. If it can't, the address stays a link and Mila says why. A picture from another site that is already in the text, from an import say, shows as a link with its words.
 
 Click an image and the bar has three more choices:
 

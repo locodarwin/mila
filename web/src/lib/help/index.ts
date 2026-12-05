@@ -210,7 +210,19 @@ export const HELP: Topic[] = [
 			{
 				id: 'images',
 				title: 'Images',
-				keywords: ['picture', 'photo', 'upload', 'attachment', 'caption', 'size', 'float']
+				keywords: [
+					'picture',
+					'photo',
+					'upload',
+					'attachment',
+					'caption',
+					'size',
+					'float',
+					'paste',
+					'screenshot',
+					'link',
+					'files'
+				]
 			},
 			{
 				id: 'type',
@@ -632,7 +644,17 @@ export const HELP: Topic[] = [
 			{
 				id: 'comments',
 				title: 'Comments on a page',
-				keywords: ['comment', 'discuss', 'highlight', 'thread', 'resolve', 'reopen', 'review']
+				keywords: [
+					'comment',
+					'discuss',
+					'highlight',
+					'thread',
+					'resolve',
+					'reopen',
+					'review',
+					'markdown',
+					'whole page'
+				]
 			},
 			{ id: 'history', title: 'History', keywords: ['versions', 'restore', 'changes', 'undo'] },
 			{ id: 'deleting', title: 'Deleting pages', keywords: ['delete', 'trash', 'restore', 'undo'] },

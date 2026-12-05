@@ -191,6 +191,10 @@ var fingerprints = map[int]string{
 	// page_file, Files, which apps of 7 from before them never send and
 	// keep without reading.
 	7: "b92e7d12142a091f",
+	// 8: the same fields. A wiki page's thread may be on the page as a whole,
+	// with an empty quote, which an app of 7 would show as a thread whose
+	// words were removed.
+	8: "b92e7d12142a091f",
 }
 
 func TestSchemaFingerprint(t *testing.T) {

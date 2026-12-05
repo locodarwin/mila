@@ -38,6 +38,17 @@ var (
 	sixToFour  = netip.MustParsePrefix("2002::/16")
 )
 
+// IsPublic reports whether an address is one out on the internet: what
+// webhooks and images fetched by link (internal/linkimage) may reach.
+func IsPublic(ip netip.Addr) bool { return isPublic(ip) }
+
+// InsideName reports whether a host's name says it is inside a network
+// (localhost, .local, .internal), whatever it would be looked up as.
+func InsideName(host string) bool {
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	return host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal")
+}
+
 // isPublic reports whether an address is one out on the internet.
 func isPublic(ip netip.Addr) bool {
 	ip = ip.Unmap()
@@ -83,7 +94,7 @@ func checkURL(raw string, allowPrivate bool) (string, error) {
 	}
 	host := strings.ToLower(u.Hostname())
 	inside := "The address must not point inside this server's network. The server's MILA_WEBHOOK_ALLOW_PRIVATE setting allows it."
-	if host == "localhost" || strings.HasSuffix(host, ".localhost") || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") {
+	if InsideName(host) {
 		return bad(inside)
 	}
 	if ip, err := netip.ParseAddr(host); err == nil && !isPublic(ip) {

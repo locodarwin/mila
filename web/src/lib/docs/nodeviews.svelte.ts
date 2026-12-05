@@ -11,6 +11,7 @@ import ReportEmbedCard from '../components/doc/ReportEmbed.svelte';
 import ViewEmbedCard from '../components/doc/ViewEmbed.svelte';
 import { editDiagram, editingIn, isDiagram, leaveDiagram, safeLanguage } from './diagrams';
 import { OPEN_FOLD } from './folds';
+import { imageSource } from '../attachmentUrl';
 
 const CHEVRON =
 	'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
@@ -100,10 +101,35 @@ export const imageView: NodeViewRenderer = ({ node }) => {
 	const img = document.createElement('img');
 	const caption = document.createElement('span');
 	caption.className = 'doc-image-caption';
+	// Another site's image is never loaded (it would tell the site who reads the
+	// page): it shows as a link with its words, until Mila keeps a copy.
+	const link = document.createElement('a');
+	link.className = 'doc-image-link';
+	link.target = '_blank';
+	link.rel = 'noopener noreferrer nofollow';
+	const words = document.createElement('span');
+	words.className = 'doc-image-words';
 	dom.append(img, caption);
 	const draw = () => {
 		const a = current.attrs;
-		img.src = a.src ?? '';
+		const src = String(a.src ?? '');
+		const at = imageSource(src);
+		if (at.kind === 'own') {
+			if (link.parentNode === dom) link.replaceWith(img);
+			if (words.parentNode === dom) words.replaceWith(img);
+			img.src = at.href;
+		} else {
+			img.removeAttribute('src');
+			// Another site's is a link to it; anything else, its words alone.
+			const shown = at.kind === 'outside' ? link : words;
+			if (at.kind === 'outside') {
+				link.href = at.href;
+				link.title = `An image from another site, not shown: ${at.href}`;
+			}
+			shown.textContent = String(a.alt || '') || src;
+			for (const other of [img, link, words])
+				if (other !== shown && other.parentNode === dom) other.replaceWith(shown);
+		}
 		img.alt = a.alt ?? '';
 		if (a.title) img.title = a.title;
 		else img.removeAttribute('title');

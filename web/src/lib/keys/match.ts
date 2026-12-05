@@ -24,7 +24,9 @@ export interface Index {
 export function buildIndex(map: Map<CommandId, Binding[]>, singleKeys: boolean): Index {
 	const index: Index = { keys: new Map(), starts: new Set() };
 	for (const c of COMMANDS) {
-		if (c.scope === 'elsewhere') continue;
+		// Keys elsewhere are each heard by a widget of its own; only those a
+		// person may change (a wiki page's comment key) are matched here.
+		if (c.scope === 'elsewhere' && 'remappable' in c) continue;
 		const fixed: readonly Binding[] = 'fixed' in c ? c.fixed : [];
 		for (const b of [...(map.get(c.id) ?? []), ...fixed]) {
 			const sequence = steps(b).length > 1;

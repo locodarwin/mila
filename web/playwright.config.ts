@@ -7,6 +7,8 @@ import { defineConfig, devices } from '@playwright/test';
 // MILA_E2E_PORT runs a second server beside one already under test.
 const PORT = process.env.MILA_E2E_PORT || '4173';
 export const SERVER = `http://localhost:${PORT}`;
+/** Another site with pictures, inside the network, that the server may fetch from. */
+export const IMAGE_SITE = `http://127.0.0.1:${Number(PORT) + 100}`;
 export const DATA = '../tmp/e2e';
 
 export default defineConfig({
@@ -51,16 +53,24 @@ export default defineConfig({
 			use: { ...devices['Desktop Chrome'] }
 		}
 	],
-	webServer: {
-		command: [
-			'cd .. && make build && rm -rf tmp/e2e && mkdir -p tmp/e2e/inbound',
-			`&& ./bin/mila serve --update-check off --listen 127.0.0.1:${PORT} --base-url ` + SERVER,
-			'--data-dir tmp/e2e/data --smtp-url file://$PWD/tmp/e2e/mail --sign-in-rate 1000 --invite-rate 10000 --oauth on',
-			"--imap-url file://$PWD/tmp/e2e/inbound --inbound-address 'mila+{token}@example.test' --imap-poll 1",
-			'--log-format text 2>&1 | tee tmp/e2e/server.log'
-		].join(' '),
-		url: SERVER + '/healthz',
-		timeout: 180_000,
-		reuseExistingServer: false
-	}
+	webServer: [
+		{
+			command: [
+				'cd .. && make build && rm -rf tmp/e2e && mkdir -p tmp/e2e/inbound',
+				`&& ./bin/mila serve --update-check off --listen 127.0.0.1:${PORT} --base-url ` + SERVER,
+				'--data-dir tmp/e2e/data --smtp-url file://$PWD/tmp/e2e/mail --sign-in-rate 1000 --invite-rate 10000 --oauth on',
+				"--imap-url file://$PWD/tmp/e2e/inbound --inbound-address 'mila+{token}@example.test' --imap-poll 1",
+				`--image-link-allow 127.0.0.1:${Number(PORT) + 100}`,
+				'--log-format text 2>&1 | tee tmp/e2e/server.log'
+			].join(' '),
+			url: SERVER + '/healthz',
+			timeout: 180_000,
+			reuseExistingServer: false
+		},
+		{
+			command: `node e2e/fixtures/imagesite.mjs ${Number(PORT) + 100}`,
+			url: IMAGE_SITE + '/healthz',
+			reuseExistingServer: false
+		}
+	]
 });

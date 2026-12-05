@@ -28,6 +28,8 @@ export class CommentPins {
 	/** The thread picked, in the panel and the text alike. */
 	active = $state<string | null>(null);
 	draft = $state.raw<Draft | null>(null);
+	/** A thread being begun on the page as a whole, with no words picked. */
+	whole = $state(false);
 	/** The threads found in the text, in the order they come. */
 	order = $state.raw<string[]>([]);
 	/** The threads whose words are gone from the text. */
@@ -48,10 +50,27 @@ export class CommentPins {
 		this.onshow = onshow;
 	}
 
+	/** Begins a thread on the page as a whole. */
+	beginWhole() {
+		this.draft = null;
+		this.whole = true;
+		this.active = null;
+		this.onshow();
+	}
+
+	/**
+	 * Begins a thread: on the words selected in the page, or with none selected,
+	 * on the page as a whole.
+	 */
+	comment() {
+		if (!this.begin?.()) this.beginWhole();
+	}
+
 	/** Forgets what belongs to the page shown, for another. */
 	reset() {
 		this.active = null;
 		this.draft = null;
+		this.whole = false;
 		this.order = [];
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- replaced whole, never changed
 		this.gone = new Set();

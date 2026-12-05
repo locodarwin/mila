@@ -204,7 +204,24 @@
 	Choose Image from the <code>/</code> menu to put a picture in the text. The images already attached
 	to the task or page show to pick from, or upload a new one, which is attached for you. You can also
 	drop image files from your computer on that window, several at once if you like, and they go in in the
-	order you picked them. Images can be PNG, JPEG, GIF, WebP or SVG, and uploading needs a connection.
+	order you picked them. Images can be PNG, JPEG, GIF, WebP or SVG, up to 25 MB, and adding one needs
+	a connection.
+</p>
+<p>
+	Paste a picture, such as a screenshot, or drop image files straight into the text, and they are
+	attached and go in where the cursor is. Offline, Mila says so and leaves your text as it was.
+</p>
+<p>
+	Files, in the same window, shows the images in the workspace's Files and, for a task or page in a
+	project, the project's, with their folders and a search. The one you pick is copied onto the task
+	or page as it is now, so a later version of the file leaves the picture as it was.
+</p>
+<p>
+	Mila never shows a picture straight from another site, since that would tell the site who reads
+	the page and when. Put an address in From a link, paste an image's address, or write
+	<code>![](https://...)</code> in the Markdown view, and Mila fetches the image once and keeps a copy
+	on the task or page. If it can't, the address stays a link and Mila says why. A picture from another
+	site that is already in the text, from an import say, shows as a link with its words.
 </p>
 <p>
 	Click an image and the bar gives it a size (a quarter, half, three quarters or the full width), a

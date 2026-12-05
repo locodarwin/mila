@@ -1,13 +1,28 @@
 <script lang="ts">
 	// Choosing an image for a task's notes or a wiki page: one of the task's
 	// or page's own image files, or a new one uploaded to it, picked or
-	// dropped on the dialog (several dropped go in, in order). Loaded with
-	// the editor's tools (DocTools).
+	// dropped on the dialog (several dropped go in, in order); an image in
+	// Files, copied into the task's or page's files as it is now
+	// (ImageFiles, loaded when that source is opened); or one from another
+	// site's address, which Mila's server fetches once into its files. Loaded
+	// with the editor's tools (DocTools).
 	import ImagePlus from '@lucide/svelte/icons/image-plus';
+	import type { Component } from 'svelte';
+	import { versionUrl } from '../../files';
 	import { engine } from '../../sync/engine.svelte';
 	import type { DocTarget } from '../../sync/docs';
+	import type { StoredFile } from '../../sync/entities';
 	import { toasts } from '../../toasts.svelte';
-	import { fileUrl, IMAGE_TYPES, uploadFile } from '../../uploads';
+	import {
+		altOf,
+		fetchImage,
+		fileUrl,
+		IMAGE_TYPES,
+		MAX_UPLOAD,
+		offline,
+		uploadFile,
+		uploadImages
+	} from '../../uploads';
 	import Announcer from '../Announcer.svelte';
 
 	interface Props {
@@ -20,6 +35,7 @@
 	}
 
 	let { ws, target, open = $bindable(), onpick }: Props = $props();
+	const uid = $props.id();
 	let dialog = $state<HTMLDialogElement>();
 	let busy = $state(false);
 	const images = $derived.by(() => {
@@ -29,14 +45,23 @@
 		return (files ?? []).filter((f) => IMAGE_TYPES.includes(f.mime));
 	});
 	const where = $derived(target.kind === 'task' ? 'task' : 'page');
+	const projectId = $derived.by(() => {
+		const r = engine.replica(ws);
+		return (target.kind === 'task' ? r?.task(target.id) : r?.page(target.id))?.projectId ?? null;
+	});
+
+	/** Where the images come from: the task's or page's own, or Files. */
+	let source = $state<'own' | 'files'>('own');
+	let Files = $state.raw<Component<Record<string, unknown>>>();
+	function showFiles() {
+		source = 'files';
+		if (!Files) void import('./ImageFiles.svelte').then((m) => (Files = m.default as never));
+	}
 
 	$effect(() => {
 		if (open && dialog && !dialog.open) dialog.showModal();
 		else if (!open && dialog?.open) dialog.close();
 	});
-
-	/** An image's alt text to start with: its file name without the extension. */
-	const altOf = (filename: string) => filename.replace(/\.[a-z0-9]+$/i, '');
 
 	function pick(id: string, filename: string) {
 		open = false;
@@ -46,27 +71,65 @@
 	/** Uploads the images among `files`, in order, and puts in each one uploaded. */
 	async function put(files: File[]) {
 		if (busy || !files.length) return;
-		const wanted = files.filter((f) => IMAGE_TYPES.includes(f.type));
-		if (wanted.length < files.length)
-			toasts.error(
-				wanted.length
-					? 'Only the images went in: they can be PNG, JPEG, GIF, WebP or SVG.'
-					: 'Images can be PNG, JPEG, GIF, WebP or SVG.'
-			);
-		if (!wanted.length) return;
 		busy = true;
-		const done: { id: string; name: string }[] = [];
-		try {
-			for (const file of wanted)
-				done.push({ id: await uploadFile(ws, target, file), name: file.name });
-		} catch (err) {
-			toasts.error(err instanceof Error ? err.message : 'The upload failed.');
-		} finally {
-			busy = false;
-		}
+		const done = await uploadImages(ws, target, files).finally(() => (busy = false));
 		if (!done.length) return;
 		open = false;
 		for (const f of done) onpick(fileUrl(ws, f.id), altOf(f.name));
+	}
+
+	/** A file in Files: its version as it is now, copied into the task's or page's files. */
+	async function copy(f: StoredFile) {
+		const v = f.current;
+		if (busy || !v) return;
+		if (v.size > MAX_UPLOAD) {
+			toasts.error('Images can be at most 25 MB.');
+			return;
+		}
+		if (offline()) {
+			toasts.error('Adding an image needs a connection.');
+			return;
+		}
+		busy = true;
+		try {
+			const res = await fetch(versionUrl(ws, v.id));
+			if (!res.ok) throw new Error('That file could not be read.');
+			const file = new File([await res.blob()], f.name, { type: v.mime });
+			const id = await uploadFile(ws, target, file);
+			open = false;
+			onpick(fileUrl(ws, id), altOf(f.name));
+		} catch (err) {
+			toasts.error(
+				err instanceof TypeError
+					? 'Adding an image needs a connection.'
+					: err instanceof Error
+						? err.message
+						: 'The image could not be copied.'
+			);
+		} finally {
+			busy = false;
+		}
+	}
+
+	// An image by its address, fetched by Mila's server.
+	let address = $state('');
+	let problem = $state('');
+	async function fromLink(e: SubmitEvent) {
+		e.preventDefault();
+		const url = address.trim();
+		if (busy || !url) return;
+		busy = true;
+		problem = '';
+		try {
+			const img = await fetchImage(ws, target, url);
+			address = '';
+			open = false;
+			onpick(fileUrl(ws, img.id), altOf(img.name));
+		} catch (err) {
+			problem = err instanceof Error ? err.message : 'The image could not be fetched.';
+		} finally {
+			busy = false;
+		}
 	}
 
 	function upload(e: Event & { currentTarget: HTMLInputElement }) {
@@ -110,6 +173,7 @@
 	onclose={() => {
 		open = false;
 		over = 0;
+		problem = '';
 	}}
 	ondragenter={dragenter}
 	ondragover={dragover}
@@ -117,7 +181,25 @@
 	ondrop={drop}
 >
 	<h2 id="image-picker-title">Insert an image</h2>
-	{#if images.length}
+	<div class="sources" role="group" aria-label="Where the image comes from">
+		<button
+			type="button"
+			aria-pressed={source === 'own'}
+			title={`The images already on this ${where}`}
+			onclick={() => (source = 'own')}>This {where}</button
+		>
+		<button
+			type="button"
+			aria-pressed={source === 'files'}
+			title="Choose an image from Files: a copy of it goes on this {where}"
+			onclick={showFiles}>Files</button
+		>
+	</div>
+	{#if source === 'files'}
+		{#if Files}
+			<Files {ws} {projectId} {busy} onpick={(f: StoredFile) => void copy(f)} />
+		{/if}
+	{:else if images.length}
 		<ul class="grid" aria-label={`Images on this ${where}`}>
 			{#each images as img (img.id)}
 				<li>
@@ -131,6 +213,32 @@
 	{:else}
 		<p class="hint">This {where} has no images yet. Upload one or drop it here.</p>
 	{/if}
+	<form class="link" onsubmit={fromLink}>
+		<label for={`${uid}-link`}>From a link</label>
+		<div class="row">
+			<input
+				id={`${uid}-link`}
+				type="url"
+				placeholder="https://"
+				bind:value={address}
+				aria-describedby={problem ? `${uid}-problem` : `${uid}-about`}
+				aria-invalid={problem ? 'true' : undefined}
+				disabled={busy}
+			/>
+			<button
+				type="submit"
+				title={`Mila keeps a copy of the image on this ${where}`}
+				disabled={busy || !address.trim()}>Put in</button
+			>
+		</div>
+		{#if problem}
+			<p class="problem" id={`${uid}-problem`} role="alert">{problem}</p>
+		{:else}
+			<p class="about" id={`${uid}-about`}>
+				Mila keeps a copy of it, so the site never sees who reads this {where}.
+			</p>
+		{/if}
+	</form>
 	<div class="actions">
 		<label class="upload" class:busy>
 			<input
@@ -140,7 +248,7 @@
 				onchange={upload}
 				disabled={busy}
 			/>
-			<ImagePlus size={15} />{busy ? 'Uploading…' : 'Upload an image'}
+			<ImagePlus size={15} />{busy ? 'Working…' : 'Upload an image'}
 		</label>
 		<form method="dialog"><button>Cancel</button></form>
 	</div>
@@ -208,6 +316,70 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.sources {
+		display: flex;
+		gap: var(--space-1);
+		margin-top: var(--space-3);
+	}
+	.sources button {
+		min-height: max(var(--tap-min), 28px);
+		padding: 0 calc(var(--space-2) - 1px);
+		border: var(--border-width) solid var(--border-control);
+		border-radius: var(--radius-md);
+		background: none;
+		color: var(--text-secondary);
+		font-size: var(--text-sm);
+		cursor: pointer;
+	}
+	.sources button[aria-pressed='true'] {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+		color: var(--text-primary);
+	}
+	.link {
+		display: grid;
+		gap: var(--space-1);
+		margin-top: var(--space-4);
+		font-size: var(--text-sm);
+	}
+	.link label {
+		font-weight: 600;
+	}
+	.link .row {
+		display: flex;
+		gap: var(--space-2);
+	}
+	.link input {
+		flex: 1;
+		min-width: 0;
+		min-height: max(var(--tap-min), 32px);
+		padding: calc(var(--space-1) - 1px) calc(var(--space-2) - 1px);
+		border: var(--border-width) solid var(--border-control);
+		border-radius: var(--radius-sm);
+		background: var(--surface-0);
+		color: var(--text-primary);
+	}
+	.link .row button {
+		min-height: max(var(--tap-min), 32px);
+		padding: 0 calc(var(--space-3) - 1px);
+		border: var(--border-width) solid var(--border-control);
+		border-radius: var(--radius-md);
+		background: none;
+		color: var(--text-primary);
+		cursor: pointer;
+	}
+	.link .row button:disabled {
+		cursor: default;
+		opacity: 0.5;
+	}
+	.about {
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
+	}
+	.problem {
+		color: var(--danger);
+		font-size: var(--text-xs);
 	}
 	.actions {
 		display: flex;

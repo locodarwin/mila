@@ -97,13 +97,31 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 		if (quiet.length) found[`${path} as a board`] = quiet;
 	}
 
+	// A wiki page's comments, with a thread on the whole page begun, and Insert
+	// an image with its Files.
+	await page.goto(`/projects/${project}?tab=wiki`);
+	await page.getByRole('button', { name: /^Comments on this page/ }).click();
+	await page.getByRole('button', { name: 'Comment on the page' }).first().click();
+	await expect(page.getByLabel('Your comment on the page')).toBeVisible();
+	let quiet = await silent(page);
+	if (quiet.length) found['wiki comments'] = quiet;
+	await page.getByLabel('Page', { exact: true }).click();
+	await page.keyboard.type('/ima');
+	await page.keyboard.press('Enter');
+	const picker = page.getByRole('dialog', { name: 'Insert an image' });
+	await picker.getByRole('button', { name: 'Files', exact: true }).click();
+	await expect(picker.getByLabel('Find an image in Files')).toBeVisible();
+	quiet = await silent(page);
+	if (quiet.length) found['insert an image'] = quiet;
+	await page.keyboard.press('Escape');
+
 	// The Time page with Log time open, then by week with its chart.
 	await page.goto('/time');
 	await page.getByRole('button', { name: 'Log time', exact: true }).click();
 	const log = page.getByRole('form', { name: 'Log time to a project' });
 	await log.getByLabel('Project').selectOption({ label: 'Porch' });
 	await log.getByLabel('Time spent').fill('2h');
-	let quiet = await silent(page);
+	quiet = await silent(page);
 	if (quiet.length) found['/time, logging'] = quiet;
 	await log.getByRole('button', { name: 'Log it' }).click();
 	await expect(log).toHaveCount(0);

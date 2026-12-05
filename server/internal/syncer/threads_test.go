@@ -3,6 +3,7 @@ package syncer_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -185,6 +186,92 @@ func TestRestoreRepinsThreadsByTheirWords(t *testing.T) {
 		}
 		if comments[0].Fields["thread_id"] != threads[0].ID || !pages[comments[0].Fields["page_id"].(string)] {
 			t.Errorf("comment %v", comments[0].Fields)
+		}
+	})
+}
+
+// A thread on the page as a whole has no words and no pin. Anyone who can
+// comment makes one, a guest on a project they are given included, and an
+// import and a copy carry it as it is.
+func TestPageWideThreads(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		w := newWorld(t, d)
+		owner, member, guest := w.users["owner"], w.users["member"], w.users["guest"]
+		project, page, _, _ := threadWorld(t, w)
+		whole, comment := uuid.NewString(), uuid.NewString()
+		for _, r := range w.push("member", op("page_thread", whole, later(10), map[string]any{
+			"page_id": page, "created_by": member, "quote": "",
+		}), op("page_comment", comment, later(11), map[string]any{
+			"page_id": page, "thread_id": whole, "author_id": member, "body": "Is this **still** right?",
+		})) {
+			wantStatus(t, r, "applied")
+		}
+		// It stays on the whole page, and is resolved like any other.
+		wantStatus(t, w.push("owner", op("page_thread", whole, later(12), map[string]any{"quote": "some words"}))[0], "rejected")
+		wantStatus(t, w.push("owner", op("page_thread", whole, later(13), map[string]any{"resolved_at": "2026-11-03T00:00:00Z"}))[0], "applied")
+
+		w.share(project, true)
+		wantStatus(t, w.push("guest", op("page_thread", uuid.NewString(), later(14), map[string]any{
+			"page_id": page, "created_by": guest, "quote": "",
+		}))[0], "applied")
+		snap, err := w.svc.Bootstrap(ctx, guest, w.ws)
+		must(t, err)
+		if r := find(snap.Rows, "page_thread", whole); r == nil || r.Fields["quote"] != "" || r.Fields["anchor"] != "" {
+			t.Fatalf("the guest's copy of the thread: %+v", r)
+		}
+
+		// An import into a new workspace.
+		dump, err := w.svc.Dump(ctx, owner, w.ws)
+		must(t, err)
+		into := newHidden(t, w.st)
+		_, err = w.svc.Restore(ctx, into, dump.Rows, dump.Activity, syncer.RestoreOptions{
+			FreshIDs: true, Owner: member, Exporter: owner, From: w.ws,
+		})
+		must(t, err)
+		must(t, w.st.CreateMembership(ctx, sqlitedb.CreateMembershipParams{WorkspaceID: into, UserID: member, Role: "owner", Now: store.Now()}))
+		snap, err = w.svc.Bootstrap(ctx, member, into)
+		must(t, err)
+		wholes := 0
+		for _, r := range snap.Rows {
+			if r.Entity == "page_thread" && r.Fields["quote"] == "" {
+				wholes++
+				if r.Fields["anchor"] != "" {
+					t.Errorf("an imported thread on the whole page is pinned: %v", r.Fields)
+				}
+			}
+		}
+		if wholes != 2 {
+			t.Errorf("imported %d threads on the whole page, want 2", wholes)
+		}
+	})
+}
+
+func TestCopyCarriesPageWideThreads(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := fill(t, d)
+		p := newPersonal(t, f)
+		owner := f.users["owner"]
+		h := hlcAt(time.Now().Add(-time.Minute), "a")
+		main, page, thread := syncer.MainPageID(f.shared), uuid.NewString(), uuid.NewString()
+		for _, res := range f.push("owner",
+			op("page", main, h, newPage(f.shared, nil, "")),
+			op("page", page, h, newPage(f.shared, main, "Paint")),
+			op("page_thread", thread, h, map[string]any{"page_id": page, "created_by": owner, "quote": ""}),
+			op("page_comment", uuid.NewString(), h, map[string]any{"page_id": page, "thread_id": thread, "author_id": owner, "body": "All of it?"}),
+		) {
+			wantStatus(t, res, "applied")
+		}
+		_, err := f.svc.Copy(ctx, owner, syncer.CopyRequest{From: f.ws, To: p.ws, Pages: []string{page}, Into: syncer.IntoWiki}, "seed-whole", false)
+		must(t, err)
+		rows := rowsOf(t, f, owner, p.ws)
+		threads := titled(rows, "page_thread", "quote", "")
+		if len(threads) != 1 || threads[0].ID == thread || threads[0].Fields["anchor"] != "" {
+			t.Fatalf("copied threads on the whole page: %+v", threads)
+		}
+		if c := titled(rows, "page_comment", "thread_id", threads[0].ID); len(c) != 1 || c[0].Fields["body"] != "All of it?" {
+			t.Errorf("its comment: %+v", c)
 		}
 	})
 }

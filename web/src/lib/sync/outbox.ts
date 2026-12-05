@@ -46,7 +46,11 @@ export const UPGRADES: Record<number, (op: Op) => Op> = {
 	// 7 added drawings in pages (page_drawing and drawing_shape), and the block
 	// naming one, which an app of 6 would drop from a page it edited. What it
 	// kept is sent as it is.
-	6: (op) => op
+	6: (op) => op,
+	// 8 let a wiki page's thread be on the page as a whole (an empty quote),
+	// which an app of 7 would show as a thread whose words were removed. What
+	// it kept is sent as it is.
+	7: (op) => op
 };
 
 /**

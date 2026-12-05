@@ -466,7 +466,7 @@ func (s *Service) Applied(ctx context.Context, q store.Queries, a syncer.Applied
 			c.Kind = "comment"
 		case slices.Contains(a.Accepted, "body"):
 			c.Kind, c.Previous = "comment_edited", str(a.Before, "body")
-			if len(newMentions(c.Body, c.Previous, a.Entity == "comment")) == 0 {
+			if len(newMentions(c.Body, c.Previous)) == 0 {
 				return nil
 			}
 		default:
@@ -541,7 +541,7 @@ func (s *Service) handleChange(ctx context.Context, payload []byte) error {
 		n.Batch = c.Batch
 		out = append(out, n)
 	case "comment", "comment_edited":
-		mentioned := newMentions(c.Body, c.Previous, true)
+		mentioned := newMentions(c.Body, c.Previous)
 		excerpt := s.excerpts(ctx, c.WorkspaceID, c.Body)
 		for _, id := range mentioned {
 			n := base
@@ -575,7 +575,7 @@ func (s *Service) threadChanged(ctx context.Context, c change) error {
 	}
 	actor := s.nameOf(ctx, c.ActorID)
 	base := Notice{WorkspaceID: c.WorkspaceID, Thread: &thread, ActorID: c.ActorID}
-	mentioned := newMentions(c.Body, c.Previous, false)
+	mentioned := newMentions(c.Body, c.Previous)
 	excerpt := s.excerpts(ctx, c.WorkspaceID, c.Body)
 	var out []Notice
 	for _, id := range mentioned {
@@ -702,14 +702,14 @@ func (s *Service) InviteAccepted(ctx context.Context, workspaceID, inviterID, us
 var mentionPattern = regexp.MustCompile(`@\[([^\]\n]{1,100})\]\(user:([A-Za-z0-9-]{1,64})\)`)
 
 // referencePattern is how a comment stores a task or page it refers to: a
-// Markdown link to an address in the app (web/src/lib/mentions.ts), its words
-// in group 1 and the address in group 2. A task's comment stores only "task"
-// or "page" for words; one from before, and a page's, the title it was sent with.
+// Markdown link to an address in the app (web/src/lib/docs/comments.ts), its
+// words in group 1 and the address in group 2. A comment stores only "task" or
+// "page" for words; one from before, the title it was sent with.
 var referencePattern = regexp.MustCompile(`\[([^\]\n]{1,200})\]\((/[^)\s]*)\)`)
 
-// Mentions lists the users a comment mentions, each once, in order. In a
-// task's comment, which is Markdown, a mention written inside code is words
-// and tells nobody (MarkdownMentions).
+// Mentions lists the users a text mentions, each once, in order. A comment
+// is Markdown, where a mention written inside code is words and tells nobody
+// (MarkdownMentions).
 func Mentions(body string) []string {
 	var ids []string
 	for _, m := range mentionPattern.FindAllStringSubmatch(body, -1) {
@@ -720,23 +720,19 @@ func Mentions(body string) []string {
 	return ids
 }
 
-// MarkdownMentions lists the users a task's comment mentions, each once, in
-// order, leaving out its code blocks and code spans, which show what is
-// written in them as it is.
+// MarkdownMentions lists the users a comment mentions (a task's or a wiki
+// page's), each once, in order, leaving out its code blocks and code spans,
+// which show what is written in them as it is.
 func MarkdownMentions(body string) []string {
 	return Mentions(withoutCode(body))
 }
 
-// newMentions are the users body mentions that previous did not; markdown
-// says the comment is a task's.
-func newMentions(body, previous string, markdown bool) []string {
-	mentions := Mentions
-	if markdown {
-		mentions = MarkdownMentions
-	}
-	before := mentions(previous)
+// newMentions are the users a comment mentions (a task's or a wiki page's,
+// both Markdown) that previous did not.
+func newMentions(body, previous string) []string {
+	before := MarkdownMentions(previous)
 	var out []string
-	for _, id := range mentions(body) {
+	for _, id := range MarkdownMentions(body) {
 		if !slices.Contains(before, id) {
 			out = append(out, id)
 		}
@@ -849,6 +845,7 @@ var (
 	bulletPattern    = regexp.MustCompile(`^(\s*)[-*+]\s+`)
 	rulePattern      = regexp.MustCompile(`^\s*(?:[-*_]\s*){3,}$`)
 	linkPattern      = regexp.MustCompile(`\[([^\]\n]{1,500})\]\(((?:https?|mailto):[^)\s]+)\)`)
+	imagePattern     = regexp.MustCompile(`!\[([^\]\n]{0,500})\]\(([^)\s]+)\)`)
 	codeSpanPattern  = regexp.MustCompile("`([^`\n]+)`")
 	strongPattern    = regexp.MustCompile(`\*\*([^*\n]+?)\*\*|__([^_\n]+?)__|~~([^~\n]+?)~~`)
 	emPattern        = regexp.MustCompile(`(^|[^\w*])\*([^*\s](?:[^*\n]*?[^*\s])?)\*`)
@@ -859,9 +856,10 @@ var (
 
 // plainComment is a comment's Markdown as words to read in a notification:
 // what the comment box writes (headings, lists, checklists, quotes, code
-// blocks, bold, italic, struck and code words, links, escapes and entities)
-// without the marks that show it, a checklist's boxes as ☐ and ☑ and a
-// bullet as •. Line breaks stay; Excerpt collapses them.
+// blocks, bold, italic, struck and code words, links, images, escapes and
+// entities) without the marks that show it, a checklist's boxes as ☐ and ☑,
+// a bullet as • and an image as (image: its words). Line breaks stay;
+// Excerpt collapses them.
 func plainComment(body string, title func(href string) string) string {
 	lines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
 	out := make([]string, 0, len(lines))
@@ -898,6 +896,13 @@ func plainComment(body string, title func(href string) string) string {
 		}
 		line = hardBreakPattern.ReplaceAllString(line, "")
 		line = mentionPattern.ReplaceAllString(line, "@$1")
+		// An image is said to be one, with its words.
+		line = imagePattern.ReplaceAllStringFunc(line, func(s string) string {
+			if words := strings.TrimSpace(unescape(imagePattern.FindStringSubmatch(s)[1])); words != "" {
+				return "(image: " + words + ")"
+			}
+			return "(image)"
+		})
 		line = referencePattern.ReplaceAllStringFunc(line, func(s string) string {
 			m := referencePattern.FindStringSubmatch(s)
 			kind := referenceKind(m[2])
