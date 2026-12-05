@@ -110,6 +110,51 @@ test.describe('the keyboard', () => {
 		await expect(page.getByRole('list', { name: 'Tasks' })).toContainText('Plant the tulips');
 	});
 
+	test('Enter in quick add adds the task from the project list and Syntax too', async ({
+		page
+	}) => {
+		const project = unique('Pantry');
+		await newProject(page, project);
+		const dialog = page.getByRole('dialog', { name: 'Add a task' });
+		const input = dialog.getByLabel('Quick add', { exact: true });
+		const where = dialog.getByRole('combobox', { name: 'Project' });
+
+		// From the project list, closed.
+		await page.locator('body').press('q');
+		await input.fill('Label the jars');
+		await where.focus();
+		await page.keyboard.press('Enter');
+		await expect(dialog).toBeHidden();
+		await expect(page.getByText(`Added "Label the jars" to ${project}`)).toBeVisible();
+
+		// From Syntax, which Enter no longer opens or closes.
+		await page.locator('body').press('q');
+		await input.fill('Sort the spices');
+		const syntax = dialog.getByText('Syntax', { exact: true });
+		await syntax.focus();
+		await page.keyboard.press('Enter');
+		await expect(dialog).toBeHidden();
+		await expect(page.getByText(`Added "Sort the spices" to ${project}`)).toBeVisible();
+		const rows = page.getByRole('list', { name: 'Tasks' });
+		await expect(rows).toContainText('Label the jars');
+		await expect(rows).toContainText('Sort the spices');
+
+		// Space still opens Syntax, and its link keeps Enter for following it.
+		await page.locator('body').press('q');
+		await input.fill('Not this one');
+		await syntax.focus();
+		await page.keyboard.press(' ');
+		const more = dialog.getByRole('link', { name: 'More about quick add' });
+		await expect(more).toBeVisible();
+		await more.focus();
+		await page.keyboard.press('Enter');
+		await expect(page).toHaveURL(/\/help\/quick-add/);
+		await expect(dialog).toBeHidden();
+		await page.goBack();
+		await expect(rows).toContainText('Sort the spices');
+		await expect(rows).not.toContainText('Not this one');
+	});
+
 	test('the palette finds a project and goes there', async ({ page }) => {
 		const project = unique('Atlas');
 		await newProject(page, project);

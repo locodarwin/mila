@@ -19,7 +19,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { messageOf } from '#lib/api/client.js';
 	import NotificationBell from '#lib/components/NotificationBell.svelte';
-	import { notifications } from '#lib/notifications.svelte.js';
+	import { notifications, placeOf } from '#lib/notifications.svelte.js';
 	import SidebarLink from '#lib/components/SidebarLink.svelte';
 	import SyncDot from '#lib/components/SyncDot.svelte';
 	import WorkspaceSwitcher from '#lib/components/WorkspaceSwitcher.svelte';
@@ -233,6 +233,13 @@
 
 	$effect(() => {
 		if (session.workspace) session.loadMembers(session.workspace.id);
+	});
+
+	// Hiding read notifications: the one opened goes once the person leaves where it led.
+	const place = $derived(placeOf(page.url));
+	$effect(() => {
+		const here = place;
+		untrack(() => notifications.at(here));
 	});
 
 	// Links from notifications, emails and calendars carry the workspace
@@ -681,11 +688,17 @@
 	{#if NotificationPanel}
 		<NotificationPanel
 			id="notifications"
-			items={notifications.items}
+			items={notifications.visible(preferences.current.hideRead)}
 			unread={notifications.unread}
 			hasMore={notifications.next !== null}
+			hideRead={preferences.current.hideRead}
+			onhideread={(on) => preferences.set({ hideRead: on })}
 			onshow={() => void notifications.refresh()}
-			onopen={(n) => void notifications.read(n.id)}
+			onhide={() => notifications.panelClosed()}
+			onopen={(n) => {
+				notifications.opened(n, placeOf(page.url));
+				void notifications.read(n.id);
+			}}
 			onreadall={() => void notifications.readAll()}
 			onclear={(n) => void notifications.clear(n.id).catch((err) => toasts.error(messageOf(err)))}
 			onclearall={() => void notifications.clearAll().catch((err) => toasts.error(messageOf(err)))}

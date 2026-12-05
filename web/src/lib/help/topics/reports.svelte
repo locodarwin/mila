@@ -35,9 +35,17 @@
 	always count in reports, so the filter has no Show finished tasks.
 </p>
 <p>
-	The period sets the weeks the charts cover: the last 6 weeks, the last 3 months, this year, or
-	dates you pick, from 2000 on and five years at most. Weeks start on the first day of the week set
-	in your preferences. Workload is open work as it stands today, so it has no period.
+	The period sets the days the charts cover. Choose it from the Period menu, shortest first: this
+	work week (from Monday to today, or the Monday just past on a weekend), last week (the whole week
+	before this one), the last 7 days, the last 30 days, the last 6 weeks, the last 3 months, this
+	year, or dates you pick, from 2000 on and five years at most. Rest the pointer on a choice to see
+	what it counts and the days it covers today.
+</p>
+<p>
+	Weeks start on the first day of the week set in your preferences. A period of two weeks or less
+	counts by the day rather than by the week, so the burnup and Made and done show a point for each
+	day, and the tile gives tasks done a day on average. Workload is open work as it stands today, so
+	it has no period.
 </p>
 <p>
 	The tab, the project, the filter and the period are kept on this device for each workspace, and
@@ -94,7 +102,7 @@
 <h2 id="flow" tabindex="-1">Throughput and cycle time</h2>
 <p>
 	Made and done each week shows how many tasks were made and how many were finished in each week of
-	the period. When made stays above done, work is piling up.
+	the period, or each day of a short one. When made stays above done, work is piling up.
 </p>
 <p>
 	Cycle time is how long a task took from the first time it went to a status of kind in progress to

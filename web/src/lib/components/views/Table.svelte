@@ -66,7 +66,7 @@
 		type TableColumn,
 		type TableRow
 	} from '../../table';
-	import { openTask } from '../../taskLink';
+	import { clickTask, openTask } from '../../taskLink';
 	import { toasts } from '../../toasts.svelte';
 	import {
 		ACTS_ON_MANY,
@@ -610,15 +610,17 @@
 		}
 	}
 
-	function activate(row: TableRow, col: TableColumn, index: number) {
+	/** A cell chosen: by a click (`e`), which opens or closes the task, or by the keys. */
+	function activate(row: TableRow, col: TableColumn, index: number, e?: MouseEvent) {
 		const cell = `${row.key}|${index}`;
 		active = { row: row.key, col: index };
-		if (col.kind === 'title') return void openTask(row.task.id);
+		const show = () => void (e ? clickTask(row.task.id, e) : openTask(row.task.id));
+		if (col.kind === 'title') return show();
 		if (col.id === 'due') {
 			scheduler.open(ws, row.task.id, cellEl(row.key, index));
 			return;
 		}
-		if (!col.editable) return void openTask(row.task.id);
+		if (!col.editable) return show();
 		void openPicker({ kind: 'cell', row, col, cell });
 	}
 	function chooseSummary(col: TableColumn, fn: SummaryFn) {
@@ -948,14 +950,14 @@
 													type="button"
 													class="titletext"
 													tabindex="-1"
-													onclick={() => openTask(t.id)}>{t.title}</button
+													onclick={(e) => clickTask(t.id, e)}>{t.title}</button
 												>
 												{#if row.partOf}{@const p = row.partOf}<button
 														type="button"
 														class="partof"
 														tabindex="-1"
 														title={`Open ${p.title}`}
-														onclick={() => openTask(p.id)}>in {p.title}</button
+														onclick={(e) => clickTask(p.id, e)}>in {p.title}</button
 													>{/if}
 												{#if !t.completedAt && replica?.isBlocked(t.id)}<BlockedMark
 														names={replica.openBlockers(t.id)}
@@ -988,7 +990,7 @@
 										data-cell={`${row.key}|${i}`}
 										tabindex={isActive(row.key, i) ? 0 : -1}
 										onfocus={() => (active = { row: row.key, col: i })}
-										onclick={() => activate(row, c, i)}
+										onclick={(e) => activate(row, c, i, e)}
 									>
 										<TableCell
 											{ws}

@@ -129,6 +129,18 @@
 				{#each bands as b, i (b.name)}
 					<path class="band" d={area(i)} fill={`var(${b.color})`} />
 				{/each}
+			{:else if count === 1}
+				<!-- One day has no width to fill: a column stacked the same way. -->
+				{#each bands as b, i (b.name)}
+					<rect
+						class="band"
+						x={x(0) - Math.min(24, plotW / 6)}
+						width={Math.min(48, plotW / 3)}
+						y={y(tops[i][0] ?? 0)}
+						height={Math.max(0, y(i ? (tops[i - 1][0] ?? 0) : 0) - y(tops[i][0] ?? 0))}
+						fill={`var(${b.color})`}
+					/>
+				{/each}
 			{/if}
 			{#if at !== null}
 				<line class="cross" x1={x(at)} x2={x(at)} y1={T} y2={H - B} />

@@ -14,7 +14,7 @@ Call Dana tomorrow 3pm #work !high
 
 This makes a task called "Call Dana", due tomorrow at 3 PM, in the project Work, with high priority.
 
-`Enter` adds the task and closes quick add. `Escape` closes it without adding, as does Cancel on a touch screen. Syntax, under the field, is a short reminder of what follows.
+`Enter` adds the task and closes quick add, from the text, the Project list or Syntax alike. `Escape` closes it without adding, as does Cancel on a touch screen. Syntax, under the field, is a short reminder of what follows.
 
 ## Where the task goes
 

@@ -13,6 +13,8 @@
 	import Clock from '@lucide/svelte/icons/clock';
 	import Download from '@lucide/svelte/icons/download';
 	import Hourglass from '@lucide/svelte/icons/hourglass';
+	import Check from '@lucide/svelte/icons/check';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ListFilter from '@lucide/svelte/icons/list-filter';
 	import Timer from '@lucide/svelte/icons/timer';
 	import { tick } from 'svelte';
@@ -21,6 +23,7 @@
 	import { formatDuration } from '../../duration';
 	import { filterCount, matches } from '../../filter';
 	import { Growing } from '../../growing.svelte';
+	import { anchored } from '../../popover';
 	import {
 		EARLIEST_DAY,
 		deviceReport,
@@ -29,6 +32,7 @@
 	} from '../../reportSetup.svelte';
 	import {
 		bucketNames,
+		byDay,
 		chartOf,
 		dailyFlow,
 		daysBetween,
@@ -38,6 +42,8 @@
 		LATENESS,
 		openBy,
 		overdueAges,
+		PERIOD_KINDS,
+		PERIOD_LABELS,
 		periodOf,
 		priorityShares,
 		ranked,
@@ -61,7 +67,7 @@
 	import BookmarkPlus from '@lucide/svelte/icons/bookmark-plus';
 	import { engine } from '../../sync/engine.svelte';
 	import type { Task, ViewFilter } from '../../sync/entities';
-	import { openTask } from '../../taskLink';
+	import { clickTask } from '../../taskLink';
 	import { filterContextOf, statusesById } from '../../viewList';
 	import Button from '../Button.svelte';
 	import HelpLink from '../help/HelpLink.svelte';
@@ -114,12 +120,18 @@
 		{ id: 'workload', label: 'Workload' },
 		{ id: 'flow', label: 'Throughput and cycle time' }
 	];
-	const PERIODS: { kind: PeriodKind; label: string }[] = [
-		{ kind: 'weeks6', label: 'Last 6 weeks' },
-		{ kind: 'months3', label: 'Last 3 months' },
-		{ kind: 'year', label: 'This year' },
-		{ kind: 'range', label: 'Pick dates' }
-	];
+	const uid = $props.id();
+	/** What each period counts, for its hover text in the menu. */
+	const PERIOD_WORDS: Record<PeriodKind, string> = {
+		workweek: 'From Monday to today',
+		lastweek: 'The whole week before this one',
+		days7: 'Today and the 6 days before',
+		days30: 'Today and the 29 days before',
+		weeks6: 'This week and the 5 whole weeks before',
+		months3: 'About 3 months, in whole weeks',
+		year: 'From January 1 to today',
+		range: 'Choose the first and last day'
+	};
 
 	const replica = $derived(engine.replica(ws));
 	const me = $derived(session.user?.id ?? '');
@@ -279,7 +291,15 @@
 	const day = (d: string) => formatDate(d, { year: false });
 	const weekLabels = (weeks: Week[]) => weeks.map((w) => day(w.from));
 	const weekTitles = (weeks: Week[]) =>
-		weeks.map((w) => (w.from === w.to ? formatDate(w.from) : `Week of ${formatDate(w.from)}`));
+		weeks.map((w) =>
+			w.from === w.to
+				? formatDate(w.from, dayByDay ? { weekday: 'short' } : {})
+				: `Week of ${formatDate(w.from)}`
+		);
+	// A period of two weeks or less counts by the day (stepsOf): its words follow.
+	const dayByDay = $derived(byDay(period));
+	const each = $derived(dayByDay ? 'day' : 'week');
+	const stepHead = $derived(dayByDay ? 'Day' : 'Week of');
 	const range = $derived(
 		period.from === period.to
 			? formatDate(period.from)
@@ -305,7 +325,7 @@
 
 	// The tables: each chart's, as Show as table and the CSV have them.
 	const burnupTable = $derived({
-		head: ['Week of', 'All tasks', 'Done'],
+		head: [stepHead, 'All tasks', 'Done'],
 		rows: (status?.weeks ?? []).map((w, i) => [day(w.from), status!.scope[i], status!.doneBy[i]])
 	});
 	const statusTable = $derived({
@@ -327,7 +347,7 @@
 		rows: (workload?.due ?? []).map((b) => [dueName(b).long, b.count])
 	});
 	const flowTable = $derived({
-		head: ['Week of', 'Made', 'Done'],
+		head: [stepHead, 'Made', 'Done'],
 		rows: (flow?.weeks ?? []).map((w, i) => [day(w.from), flow!.made[i], flow!.done[i]])
 	});
 	const cycleTable = $derived({
@@ -373,7 +393,7 @@
 				},
 				{
 					title: 'Burnup',
-					head: ['Week of', 'All tasks', 'Done'],
+					head: [stepHead, 'All tasks', 'Done'],
 					rows: status.weeks.map((w, i) => [w.from, status.scope[i], status.doneBy[i]])
 				},
 				{ title: 'Open work by status', ...statusTable },
@@ -424,7 +444,7 @@
 					title: 'Summary',
 					head: [
 						'Done in the period',
-						'Done a week, on average',
+						dayByDay ? 'Done a day, on average' : 'Done a week, on average',
 						'Median days from start to done',
 						'8 in 10 done within, days',
 						'Done without starting'
@@ -432,7 +452,7 @@
 					rows: [
 						[
 							flow.doneTotal,
-							Math.round(flow.perWeek * 10) / 10,
+							Math.round((dayByDay ? flow.perDay : flow.perWeek) * 10) / 10,
 							flow.median === null ? '' : Math.round(flow.median * 10) / 10,
 							flow.p80 === null ? '' : Math.round(flow.p80 * 10) / 10,
 							flow.unstarted
@@ -440,8 +460,8 @@
 					]
 				},
 				{
-					title: 'Made and done each week',
-					head: ['Week of', 'Made', 'Done'],
+					title: `Made and done each ${each}`,
+					head: [stepHead, 'Made', 'Done'],
 					rows: flow.weeks.map((w, i) => [w.from, flow.made[i], flow.done[i]])
 				},
 				{ title: 'How long tasks took', ...cycleTable },
@@ -534,10 +554,57 @@
 		);
 	}
 	function setPeriod(kind: PeriodKind) {
+		document.getElementById(periodMenuId)?.hidePopover();
 		if (kind === 'range' && !setup.from) {
 			const now = periodOf(setup.period, today, first, setup);
 			src.change({ period: kind, from: now.from, to: now.to });
 		} else src.change({ period: kind });
+		periodButton?.focus();
+	}
+	/** A period's hover text: what it counts, and the days it counts today. */
+	function periodTitle(kind: PeriodKind): string {
+		if (kind === 'range') return PERIOD_WORDS.range;
+		const p = periodOf(kind, today, first);
+		const at = (d: string) => (d === today ? 'today' : formatDate(d, { weekday: 'short' }));
+		const days = p.from === p.to ? at(p.from) : `${at(p.from)} to ${at(p.to)}`;
+		return `${PERIOD_WORDS[kind]}: ${days}`;
+	}
+	// The Period menu: a menu rather than a list, so each choice can say what it counts when hovered.
+	const periodMenuId = $derived(`${uid}-period`);
+	let periodButton = $state<HTMLButtonElement>();
+	let periodOpen = $state(false);
+	function periodToggled(e: ToggleEvent) {
+		periodOpen = e.newState === 'open';
+		if (!periodOpen) return;
+		const menu = e.currentTarget as HTMLElement;
+		void tick().then(() =>
+			(
+				menu.querySelector<HTMLButtonElement>('[aria-checked="true"]') ??
+				menu.querySelector<HTMLButtonElement>('button')
+			)?.focus()
+		);
+	}
+	function periodKeys(e: KeyboardEvent) {
+		const items = [
+			...(e.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('button')
+		];
+		const at = items.indexOf(document.activeElement as HTMLButtonElement);
+		const next =
+			e.key === 'Home'
+				? 0
+				: e.key === 'End'
+					? items.length - 1
+					: e.key === 'ArrowDown'
+						? (at + 1) % items.length
+						: e.key === 'ArrowUp'
+							? (at + items.length - 1) % items.length
+							: null;
+		if (next === null) {
+			if (e.key === 'Tab') (e.currentTarget as HTMLElement).hidePopover();
+			return;
+		}
+		e.preventDefault();
+		items[next]?.focus();
 	}
 	let filtering = $state(false);
 	let filterButton = $state<HTMLButtonElement>();
@@ -570,7 +637,6 @@
 	}
 
 	const attention = new Growing(() => status?.attention.length ?? 0);
-	const uid = $props.id();
 </script>
 
 <div class="reports" class:only>
@@ -602,14 +668,49 @@
 				>
 			{/if}
 			{#if tab !== 'workload'}
-				<label class="pick"
-					>Period <select
-						value={setup.period}
-						onchange={(e) => setPeriod(e.currentTarget.value as PeriodKind)}
-					>
-						{#each PERIODS as p (p.kind)}<option value={p.kind}>{p.label}</option>{/each}
-					</select></label
+				<span class="pick"
+					><span id={`${uid}-period-label`}>Period</span>
+					<button
+						class="choice"
+						type="button"
+						bind:this={periodButton}
+						popovertarget={periodMenuId}
+						aria-haspopup="menu"
+						aria-expanded={periodOpen}
+						aria-labelledby={`${uid}-period-label ${uid}-period-now`}
+						title={periodTitle(setup.period)}
+						><span id={`${uid}-period-now`}>{PERIOD_LABELS[setup.period]}</span><ChevronDown
+							size={14}
+							aria-hidden="true"
+						/></button
+					></span
 				>
+				<div
+					class="menu"
+					popover
+					id={periodMenuId}
+					role="menu"
+					aria-label="Period"
+					tabindex="-1"
+					use:anchored
+					ontoggle={periodToggled}
+					onkeydown={periodKeys}
+				>
+					{#each PERIOD_KINDS as kind (kind)}
+						<button
+							type="button"
+							class="option"
+							role="menuitemradio"
+							aria-checked={setup.period === kind}
+							title={periodTitle(kind)}
+							onclick={() => setPeriod(kind)}
+							><span class="name">{PERIOD_LABELS[kind]}</span>{#if setup.period === kind}<Check
+									size={15}
+									aria-hidden="true"
+								/>{/if}</button
+						>
+					{/each}
+				</div>
 				{#if setup.period === 'range'}
 					<label class="pick"
 						>From <input
@@ -740,7 +841,7 @@
 						<ChartCard
 							id={`${uid}-burnup`}
 							title="Burnup"
-							sub={`all tasks and those done, by week, ${range}`}
+							sub={`all tasks and those done, by ${each}, ${range}`}
 							legend={[
 								{ name: 'All tasks', color: SERIES[0] },
 								{ name: 'Done', color: SERIES[1] }
@@ -748,7 +849,7 @@
 							table={burnupTable}
 						>
 							<LineChart
-								label="Burnup: all tasks and those done, by week"
+								label={`Burnup: all tasks and those done, by ${each}`}
 								labels={weekLabels(status.weeks)}
 								titles={weekTitles(status.weeks)}
 								series={[
@@ -795,7 +896,7 @@
 														type="button"
 														class="item"
 														title={`Open ${a.task.title}`}
-														onclick={() => openTask(a.task.id)}
+														onclick={(e) => clickTask(a.task.id, e)}
 													>
 														<span class="t">{a.task.title}</span>
 														<span class="pills">
@@ -1022,9 +1123,9 @@
 			{#if shows('flow-numbers')}
 				<div class="tiles">
 					<div class="tile">
-						<span class="n tabular">{Math.round(flow.perWeek * 10) / 10}</span><span class="l"
-							>Done a week, on average</span
-						>
+						<span class="n tabular"
+							>{Math.round((dayByDay ? flow.perDay : flow.perWeek) * 10) / 10}</span
+						><span class="l">Done a {each}, on average</span>
 					</div>
 					<div class="tile">
 						<span class="n">{flow.median === null ? 'None yet' : sayDays(flow.median)}</span><span
@@ -1043,7 +1144,7 @@
 					{#if shows('made-done')}
 						<ChartCard
 							id={`${uid}-flow`}
-							title="Made and done each week"
+							title={`Made and done each ${each}`}
 							sub={range}
 							legend={[
 								{ name: 'Made', color: SERIES[0] },
@@ -1052,7 +1153,7 @@
 							table={flowTable}
 						>
 							<LineChart
-								label="Tasks made and done each week"
+								label={`Tasks made and done each ${each}`}
 								labels={weekLabels(flow.weeks)}
 								titles={weekTitles(flow.weeks)}
 								series={[
@@ -1144,8 +1245,9 @@
 									dots={flow.dots.map((d) => ({
 										key: d.task.id,
 										x:
-											daysBetween(period.from, d.day) /
-											Math.max(1, daysBetween(period.from, period.to)),
+											period.from === period.to
+												? 0.5
+												: daysBetween(period.from, d.day) / daysBetween(period.from, period.to),
 										y: d.days,
 										title: d.task.title,
 										rows: [
@@ -1246,7 +1348,8 @@
 		color: var(--text-secondary);
 	}
 	.pick select,
-	.pick input {
+	.pick input,
+	.pick .choice {
 		min-height: max(var(--tap-min), 30px);
 		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-control);
@@ -1254,6 +1357,41 @@
 		background: var(--input-bg);
 		color: var(--input-text);
 		font-size: var(--text-sm);
+	}
+	.pick .choice {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		cursor: pointer;
+	}
+	.pick .choice :global(svg) {
+		color: var(--text-secondary);
+	}
+	/* base.css lays out .menu .option; these are buttons. */
+	.menu {
+		min-width: 180px;
+	}
+	.menu .option {
+		width: 100%;
+		min-height: max(var(--tap-min), 30px);
+		border: none;
+		background: none;
+		color: inherit;
+		font: inherit;
+		font-size: var(--text-sm);
+		text-align: left;
+	}
+	.menu .option .name {
+		flex: 1;
+	}
+	.menu .option[aria-checked='true'] {
+		color: var(--accent-text);
+	}
+	.menu .option :global(svg) {
+		flex: none;
+	}
+	.menu .option:focus-visible {
+		background: var(--surface-2);
 	}
 	.now {
 		color: var(--text-secondary);

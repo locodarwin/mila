@@ -9,6 +9,22 @@ export type Notification = Schemas['Notification'];
 const CACHE_KEY = 'mila.notifications';
 const PAGE = 30;
 
+/**
+ * Where an app address is, for hiding read notifications: the task open in
+ * it, else the wiki page, else its path. A notification's place is where
+ * its link goes.
+ */
+export function placeOf(url: {
+	pathname: string;
+	searchParams: { get(name: string): string | null };
+}): string {
+	const task = url.searchParams.get('task');
+	if (task) return `task:${task}`;
+	const page = url.searchParams.get('page');
+	if (page) return `page:${page}`;
+	return url.pathname;
+}
+
 interface Cached {
 	userId: string;
 	items: Notification[];
@@ -23,6 +39,41 @@ class Notifications {
 	#userId = '';
 	#loading: Promise<void> | null = null;
 	#again = false;
+
+	// While read ones are hidden, some stay listed a while: the one just
+	// opened, while the person is still where it led (`arrived` once they
+	// got there), and those Mark all read took, until the panel closes.
+	#opened = $state<{ id: string; place: string; arrived: boolean } | null>(null);
+	#readTogether = $state<string[]>([]);
+
+	/** The list as the panel shows it: with `hideRead`, the unread and those still kept. */
+	visible(hideRead: boolean): Notification[] {
+		if (!hideRead) return this.items;
+		const opened = this.#opened?.id;
+		const together = new Set(this.#readTogether);
+		return this.items.filter((n) => !n.readAt || n.id === opened || together.has(n.id));
+	}
+
+	/** One was opened from the panel: it stays listed while the person is where it leads. */
+	opened(n: Notification, here: string) {
+		const place = placeOf(new URL(n.url, 'http://mila.invalid'));
+		this.#opened = { id: n.id, place, arrived: place === here };
+	}
+
+	/** The person is somewhere new: the one opened goes once they have left where it led. */
+	at(place: string) {
+		const o = this.#opened;
+		if (!o) return;
+		if (place === o.place) {
+			if (!o.arrived) this.#opened = { ...o, arrived: true };
+		} else if (o.arrived) this.#opened = null;
+	}
+
+	/** The panel closed, other than by opening one: those kept go. */
+	panelClosed() {
+		this.#opened = null;
+		this.#readTogether = [];
+	}
 
 	/** Starts with what this device last saw for the user. */
 	restore(userId: string) {
@@ -148,6 +199,8 @@ class Notifications {
 		const newest = this.items[0];
 		if (!newest) return;
 		const now = new Date().toISOString();
+		// Still listed until the panel closes, should read ones be hidden.
+		this.#readTogether = this.items.filter((n) => !n.readAt).map((n) => n.id);
 		for (const n of this.items) n.readAt ??= now;
 		this.unread = 0;
 		this.#save();
@@ -208,6 +261,8 @@ class Notifications {
 	/** Forgets the list on this device (signing out). */
 	forget() {
 		this.#userId = '';
+		this.#opened = null;
+		this.#readTogether = [];
 		this.items = [];
 		this.unread = 0;
 		this.next = null;

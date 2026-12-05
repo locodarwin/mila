@@ -10,7 +10,7 @@ Reports count every task, subtasks too, in the inbox and the projects in use. Ta
 
 Project, at the top, shows every tab for one project or for all of them. With one project, Tasks by status uses that project's own statuses, in its order. A project's [menu](menus.md) has Open its reports.
 
-Filter narrows every tab to the tasks you choose, the same way a [saved view's filter](filters.md) does. The period sets the weeks the charts cover: the last 6 weeks, the last 3 months, this year, or dates you pick. Weeks start on the day set in your [preferences](preferences.md).
+Filter narrows every tab to the tasks you choose, the same way a [saved view's filter](filters.md) does. The period sets the days the charts cover: this work week (Monday to today), last week, the last 7 days, the last 30 days, the last 6 weeks, the last 3 months, this year, or dates you pick. Hover over a choice in the Period menu to see the days it covers. Weeks start on the day set in your [preferences](preferences.md), and a period of two weeks or less is counted by the day.
 
 The tab, project, filter and period are kept on this device for each workspace.
 

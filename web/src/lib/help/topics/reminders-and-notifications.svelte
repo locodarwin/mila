@@ -45,6 +45,22 @@
 	about your own changes.
 </p>
 
+<h2 id="hide-read" tabindex="-1">Hiding read notifications</h2>
+<p>
+	Hide read, at the top of the list, leaves out the notifications you have read, so the list holds
+	only what is new. The same switch is in Settings, Notifications. It is off until you turn it on,
+	and it follows you to your other devices.
+</p>
+<p>
+	A notification you open stays in the list while you are on its task or page. It leaves as soon as
+	you go somewhere else: another task or page, closing the task, or closing the list. Mark all read
+	keeps the list as it is until you close it, and then it is empty.
+</p>
+<p>
+	Nothing is deleted. Unread notifications always show, and turning Hide read off shows the read
+	ones again.
+</p>
+
 <h2 id="by-workspace" tabindex="-1">Notifications by workspace</h2>
 <p>
 	Under By workspace, at the end of Settings, Notifications, each workspace you are in has its own

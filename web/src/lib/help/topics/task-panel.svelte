@@ -3,6 +3,18 @@
 	import Shot from '../../components/help/Shot.svelte';
 </script>
 
+<h2 id="opening" tabindex="-1">Opening and closing a task</h2>
+<p>
+	Click a task in any view (a list, board, table, timeline or calendar, Inbox, My Day, Upcoming, or
+	a view in a page) to open it in the panel on the right. Click the same task again to close the
+	panel<Keys id="panel.close" lead=", as " trail=" does" otherwise="" />; click another task to open
+	that one instead.
+</p>
+<p>
+	A double click leaves the task open. Holding Ctrl, Command or Shift as you click selects tasks
+	instead of opening them.
+</p>
+
 <h2 id="layouts" tabindex="-1">Labeled boxes or summary lines</h2>
 <p>
 	The task panel can show its sections two ways. Choose between them in Settings, Preferences, under

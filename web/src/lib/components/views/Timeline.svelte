@@ -31,7 +31,7 @@
 	import { engine } from '../../sync/engine.svelte';
 	import type { Task } from '../../sync/entities';
 	import type { Section } from '../../viewDisplay';
-	import { openTask } from '../../taskLink';
+	import { clickTask, openTask } from '../../taskLink';
 	import {
 		DAY_PX,
 		ZOOMS,
@@ -397,7 +397,7 @@
 		const next = draft;
 		draft = null;
 		if (!d.moved) {
-			openTask(d.task.id);
+			void clickTask(d.task.id);
 			return;
 		}
 		if (next) await save(d.task, next);
@@ -663,14 +663,14 @@
 												aria-label={rowLabel(t)}
 												onfocus={() => (active = t.id)}
 												onkeydown={(e) => keys(e, row)}
-												onclick={() => openTask(t.id)}>{t.title}</button
+												onclick={(e) => clickTask(t.id, e)}>{t.title}</button
 											>
 											{#if row.partOf}{@const p = row.partOf}<button
 													type="button"
 													class="partof"
 													tabindex="-1"
 													title={`Open ${p.title}`}
-													onclick={() => openTask(p.id)}>in {p.title}</button
+													onclick={(e) => clickTask(p.id, e)}>in {p.title}</button
 												>{/if}
 											{#if row.folded}<span class="subcount tabular"
 													>{row.kids}<span class="visually-hidden">
@@ -707,7 +707,7 @@
 														style:left={`${x(dayOf(span.from))}px`}
 														onfocus={() => (active = t.id)}
 														onkeydown={(e) => keys(e, row)}
-														onclick={() => openTask(t.id)}>{t.title}</button
+														onclick={(e) => clickTask(t.id, e)}>{t.title}</button
 													>
 												{/if}
 											{/if}

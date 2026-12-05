@@ -43,7 +43,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
 	customTheme: null,
 	themeAnswers: [],
 	taskPanel: 'boxes',
-	wikiToolbar: true
+	wikiToolbar: true,
+	hideRead: false
 };
 
 // The choices of each preference that has a list of them, as the server
@@ -83,6 +84,7 @@ function valid(key: Key, v: unknown): boolean {
 		case 'showCompleted':
 		case 'singleKeyShortcuts':
 		case 'wikiToolbar':
+		case 'hideRead':
 			return typeof v === 'boolean';
 		case 'sidebarOrder':
 		case 'sidebarHidden':

@@ -89,6 +89,21 @@ func TestPreferences(t *testing.T) {
 			t.Fatalf("wiki toolbar off = %+v, %v", p, err)
 		}
 
+		// Read notifications show until the person hides them, and come back
+		// when they turn it off again.
+		if accounts.DefaultPreferences().HideRead {
+			t.Fatal("read notifications are hidden by default")
+		}
+		if p, _, err = f.svc.SavePreferences(ctx, id, patch(t, `{"hideRead":true}`)); err != nil || !p.HideRead {
+			t.Fatalf("hide read on = %+v, %v", p, err)
+		}
+		if u, err := f.st.GetUser(ctx, id); err != nil || !accounts.PreferencesOf(u).HideRead {
+			t.Fatalf("hide read not kept: %v", err)
+		}
+		if p, _, err = f.svc.SavePreferences(ctx, id, patch(t, `{"hideRead":false}`)); err != nil || p.HideRead {
+			t.Fatalf("hide read off = %+v, %v", p, err)
+		}
+
 		// Null resets the accent to the theme's.
 		if p, _, _ = f.svc.SavePreferences(ctx, id, patch(t, `{"accentHue":null}`)); p.AccentHue != nil {
 			t.Fatalf("accent after reset = %v", *p.AccentHue)
@@ -105,6 +120,7 @@ func TestPreferences(t *testing.T) {
 			`{"startPage":"trash"}`,
 			`{"taskPanel":"tabs"}`,
 			`{"wikiToolbar":"no"}`,
+			`{"hideRead":"yes"}`,
 			`{"fontSize":"xxxl"}`,
 			`{"density":"dense","colour":"blue"}`,
 			`{"shortcuts":{"Quick-Add":["q"]}}`,
@@ -172,7 +188,7 @@ func TestPreferences(t *testing.T) {
 
 		// The user's other devices hear of each saved change.
 		events.mu.Lock()
-		if len(events.changed) != 14 || events.changed[0] != id {
+		if len(events.changed) != 16 || events.changed[0] != id {
 			t.Fatalf("settings events = %v", events.changed)
 		}
 		events.mu.Unlock()

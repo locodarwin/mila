@@ -56,7 +56,7 @@ func TestJSONShapes(t *testing.T) {
 				Fields: map[string]json.RawMessage{"display": json.RawMessage(raw)}})
 			wantKind(t, err, apperr.Invalid)
 		}
-		for _, raw := range []string{`null`, `{}`, `{"sort":[{"by":"title","dir":"asc"}]}`, `{"report":{"from":"2026-01-05","to":null,"tab":"flow"}}`} {
+		for _, raw := range []string{`null`, `{}`, `{"sort":[{"by":"title","dir":"asc"}]}`, `{"report":{"from":"2026-01-05","to":null,"tab":"flow"}}`, `{"report":{"period":"workweek"}}`, `{"report":{"period":"days30","tab":"status"}}`, `{"report":{"period":"a period from a newer app"}}`} {
 			w.mustWrite("owner", syncer.Write{Entity: "saved_view", ID: view.ID, Mode: syncer.Update,
 				Fields: map[string]json.RawMessage{"display": json.RawMessage(raw)}})
 		}
