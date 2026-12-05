@@ -3431,6 +3431,221 @@ paths:
         "204": { description: Stopped. }
         default: { $ref: "#/components/responses/Error" }
 
+  /admin/email-servers:
+    get:
+      tags: [admin]
+      operationId: listEmailServers
+      description: >-
+        Settings, Admin, Email: the profiles of the servers Mila sends email
+        through and the mailboxes email to task reads, the server's own
+        settings first as a read-only profile when they name a server, and
+        which of each kind is in use. Passwords and sign-ins are never given.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmailServerList" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [admin]
+      operationId: createEmailServer
+      description: >-
+        Adds a profile. Needs a sign-in from the last ten minutes (403
+        sign_in_again), and goes in the admin's security log.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailServerInput" }
+      responses:
+        "201":
+          description: Added.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmailServer" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/email-servers/in-use:
+    put:
+      tags: [admin]
+      operationId: useEmailServer
+      description: >-
+        Puts a profile of a kind in use at once, without a restart: a
+        profile's ID, the server's own (server-sending or server-receiving),
+        or none (absent), which writes email to the log or turns email to
+        task off. A profile without its password or Microsoft sign-in is
+        refused. Needs a sign-in from the last ten minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: { $ref: "#/components/schemas/EmailServerKind" }
+                id: { type: string, description: The profile to use; absent for none. }
+      responses:
+        "200":
+          description: In use.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmailServerList" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/email-servers/export:
+    get:
+      tags: [admin]
+      operationId: exportEmailServers
+      description: >-
+        One profile (id) or every one, the server's settings among them, as
+        a file to import into another Mila. It holds no password or sign-in.
+      parameters:
+        - { name: id, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: The export.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmailServerExport" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/email-servers/import:
+    post:
+      tags: [admin]
+      operationId: importEmailServers
+      description: >-
+        Adds the profiles of an export as new ones, names made unique, all or
+        none. Each needs its password, or a Microsoft sign-in, before it can
+        be put in use. Needs a sign-in from the last ten minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, description: The export file as it is. }
+      responses:
+        "201":
+          description: Added.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/EmailServer" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/email-servers/{serverId}:
+    patch:
+      tags: [admin]
+      operationId: updateEmailServer
+      description: >-
+        Changes a profile; one in use takes effect at once. An empty
+        password keeps the one kept, but only for the host and user name it
+        was saved with. Needs a sign-in from the last ten minutes.
+      parameters:
+        - { $ref: "#/components/parameters/ServerId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EmailServerInput" }
+      responses:
+        "200":
+          description: Changed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmailServer" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [admin]
+      operationId: deleteEmailServer
+      description: Deletes a profile, unless it is in use. Needs a sign-in from the last ten minutes.
+      parameters:
+        - { $ref: "#/components/parameters/ServerId" }
+      responses:
+        "204": { description: Deleted. }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/email-servers/{serverId}/check:
+    post:
+      tags: [admin]
+      operationId: checkEmailServer
+      description: Connects to a profile's server and signs in, sending and reading nothing.
+      parameters:
+        - { $ref: "#/components/parameters/ServerId" }
+      responses:
+        "200":
+          description: It worked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [what]
+                properties:
+                  what: { type: string, description: What was found. }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/email-servers/{serverId}/test:
+    post:
+      tags: [admin]
+      operationId: testEmailServer
+      description: Sends the admin a test email through a sending profile, now.
+      parameters:
+        - { $ref: "#/components/parameters/ServerId" }
+      responses:
+        "200":
+          description: Sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [to]
+                properties:
+                  to: { type: string, description: The address it went to. }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/email-servers/{serverId}/microsoft:
+    post:
+      tags: [admin]
+      operationId: connectEmailServerMicrosoft
+      description: >-
+        Starts signing a receiving profile's Microsoft mailbox in: answers
+        with a code for an admin to enter at Microsoft, and waits in the
+        background. Needs a sign-in from the last ten minutes.
+      parameters:
+        - { $ref: "#/components/parameters/ServerId" }
+      responses:
+        "200":
+          description: Waiting for someone to sign in at Microsoft.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MicrosoftMailbox" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [admin]
+      operationId: disconnectEmailServerMicrosoft
+      description: Forgets a profile's Microsoft sign-in. Needs a sign-in from the last ten minutes.
+      parameters:
+        - { $ref: "#/components/parameters/ServerId" }
+      responses:
+        "204": { description: Forgotten. }
+        default: { $ref: "#/components/responses/Error" }
+
+  /admin/email-servers/{serverId}/microsoft/cancel:
+    post:
+      tags: [admin]
+      operationId: cancelEmailServerMicrosoft
+      description: Stops waiting for a code to be entered.
+      parameters:
+        - { $ref: "#/components/parameters/ServerId" }
+      responses:
+        "204": { description: Stopped. }
+        default: { $ref: "#/components/responses/Error" }
+
   /admin/users:
     get:
       tags: [admin]
@@ -7146,6 +7361,7 @@ components:
     WorkspaceId: { name: workspaceId, in: path, required: true, schema: { type: string } }
     MilaBatch: { name: Mila-Batch, in: header, schema: { type: string, pattern: "^[A-Za-z0-9-]{1,64}$" }, description: "Groups the writes under a name of yours, which undo-batch undoes. Without it, an action makes its own batch and names it in its answer." }
     UserId: { name: userId, in: path, required: true, schema: { type: string } }
+    ServerId: { name: serverId, in: path, required: true, schema: { type: string }, description: "An email server profile's ID, or server-sending or server-receiving for the server's own settings." }
     BotId: { name: botId, in: path, required: true, schema: { type: string } }
     InviteId: { name: inviteId, in: path, required: true, schema: { type: string } }
     SessionId: { name: sessionId, in: path, required: true, schema: { type: string } }
@@ -7602,6 +7818,105 @@ components:
         role: { $ref: "#/components/schemas/Role" }
         createdAt: { type: string, format: date-time }
         expiresAt: { type: string, format: date-time }
+
+    EmailServerKind:
+      type: string
+      enum: [sending, receiving]
+
+    EmailServerSettings:
+      type: object
+      description: >-
+        A profile's settings, never its password. Sending profiles use from;
+        receiving ones auth and what follows it.
+      required: [transport]
+      properties:
+        transport:
+          type: string
+          enum: [smtp, imap, files]
+          description: "files writes or reads .eml files in the folder the server's own settings name: only where the server itself does (tests)."
+        host: { type: string }
+        port: { type: integer }
+        security: { type: string, enum: [starttls, tls, none] }
+        username: { type: string }
+        from: { type: string, description: The From address of email sent. }
+        auth: { type: string, enum: [password, microsoft] }
+        mailbox: { type: string, description: The folder read; INBOX unless said. }
+        address: { type: string, description: "What a person's address for email to task looks like, with {token} in it." }
+        poll: { type: integer, description: How often the mailbox is checked, in seconds. }
+        after: { type: string, enum: [keep, delete] }
+        clientId: { type: string, description: "The app registered in Microsoft Entra; empty takes the server's." }
+        tenant: { type: string }
+
+    EmailServer:
+      type: object
+      required: [id, kind, name, server, settings, passwordSet]
+      properties:
+        id: { type: string }
+        kind: { $ref: "#/components/schemas/EmailServerKind" }
+        name: { type: string }
+        server: { type: boolean, description: "The server's own settings, read-only." }
+        settings: { $ref: "#/components/schemas/EmailServerSettings" }
+        passwordSet: { type: boolean }
+        needs:
+          type: string
+          enum: [password, microsoft]
+          description: What it lacks before it can be put in use.
+        microsoft: { $ref: "#/components/schemas/MicrosoftMailbox" }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    EmailServerInput:
+      type: object
+      required: [kind, name, settings]
+      properties:
+        kind: { $ref: "#/components/schemas/EmailServerKind" }
+        name: { type: string }
+        settings: { $ref: "#/components/schemas/EmailServerSettings" }
+        password: { type: string, description: A new password; empty or absent keeps the one kept. }
+
+    EmailServerList:
+      type: object
+      required: [sending, receiving, inUse, problems, files, microsoftApp]
+      properties:
+        sending: { type: array, items: { $ref: "#/components/schemas/EmailServer" } }
+        receiving: { type: array, items: { $ref: "#/components/schemas/EmailServer" } }
+        inUse:
+          type: object
+          description: The ID in use of each kind; absent for none (email to the log, or email to task off).
+          properties:
+            sending: { type: string }
+            receiving: { type: string }
+        problems:
+          type: object
+          description: Why the profile chosen of a kind can't be used, so the server's settings are.
+          properties:
+            sending: { type: string }
+            receiving: { type: string }
+        files:
+          type: object
+          required: [sending, receiving]
+          description: Whether profiles may write or read files, as the server's own settings do (tests).
+          properties:
+            sending: { type: boolean }
+            receiving: { type: boolean }
+        microsoftApp: { type: boolean, description: "The server's settings name an app in Microsoft Entra, which profiles may leave out." }
+
+    EmailServerExport:
+      type: object
+      required: [kind, version, exportedAt, servers]
+      properties:
+        kind: { type: string, enum: [mila-email-servers] }
+        version: { type: integer }
+        exportedAt: { type: string, format: date-time }
+        servers:
+          type: array
+          items:
+            type: object
+            required: [kind, name, settings]
+            properties:
+              kind: { $ref: "#/components/schemas/EmailServerKind" }
+              name: { type: string }
+              settings: { $ref: "#/components/schemas/EmailServerSettings" }
 
     MicrosoftMailbox:
       type: object
@@ -8664,7 +8979,7 @@ components:
         second_step_reset, reset_second_step_of, second_step_rule, org_sign_in_changed, app_code_paused, app_code_wrong_before,
         org_linked, org_sign_in_refused, org_unlinked, unlinked_org_of, token_reach_changed, bot_made, bot_deleted,
         bot_token_made, bot_token_revoked, bot_token_reach_changed, bot_received, bot_given_away, bot_converted,
-        made_bot_of, bot_tokens_ended]
+        made_bot_of, bot_tokens_ended, email_server_changed]
 
     SecurityEvent:
       type: object
@@ -8687,7 +9002,9 @@ components:
             (mila oauth delete). For email_changed, self. For
             authenticator_removed, security_key_removed and
             second_step_reset, admin or command when a reset took them.
-            Otherwise empty.
+            For email_server_changed, what was done: added, changed, removed,
+            chosen (put in use), imported, connected (a Microsoft sign-in begun)
+            or disconnected. Otherwise empty.
         newDevice:
           type: boolean
           description: A sign-in from a browser this account had not signed in from before.
@@ -8716,6 +9033,8 @@ components:
             app_code_wrong_before, how many wrong app codes were tried for the
             address since the last that worked, before a sign-in.
             For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off).
+            For email_server_changed, the profile's kind (sending or receiving) and name, a line each
+            (none for no profile put in use), or for imported, how many came in.
             For org_linked (the account linked to its account at the organization's provider,
             at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the
             provider signed in another account there than the one linked), the button's words;

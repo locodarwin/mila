@@ -509,7 +509,56 @@ export const HELP: Topic[] = [
 				keywords: ['refused', 'missing', 'spam', 'recent', 'limit', 'reply']
 			}
 		],
-		related: ['api', 'reminders-and-notifications']
+		related: ['api', 'reminders-and-notifications', 'email-servers']
+	},
+	{
+		slug: 'email-servers',
+		title: 'Email servers',
+		summary: 'For admins: the servers Mila sends email through and the mailboxes it reads.',
+		keywords: [
+			'email',
+			'smtp',
+			'imap',
+			'mail server',
+			'profile',
+			'admin',
+			'sending',
+			'receiving',
+			'mailbox'
+		],
+		sections: [
+			{
+				id: 'profiles',
+				title: 'Sending and receiving profiles',
+				keywords: ['smtp', 'imap', 'host', 'port', 'starttls', 'tls', 'from', 'folder', 'token']
+			},
+			{
+				id: 'in-use',
+				title: 'Choosing the one in use',
+				keywords: ['use', 'switch', 'restart', 'off', 'delete']
+			},
+			{
+				id: 'server-settings',
+				title: "The server's own settings",
+				keywords: ['server settings', 'environment', 'startup', 'log']
+			},
+			{
+				id: 'passwords',
+				title: 'Passwords and sign-ins',
+				keywords: ['password', 'sealed', 'microsoft', 'connect', 'secret']
+			},
+			{
+				id: 'checking',
+				title: 'Check and Send a test',
+				keywords: ['check', 'test', 'try', 'sign in']
+			},
+			{
+				id: 'sharing',
+				title: 'Export and import',
+				keywords: ['export', 'import', 'file', 'copy', 'security log']
+			}
+		],
+		related: ['email-to-task', 'signing-in']
 	},
 	{
 		slug: 'desktop-app',
@@ -1171,7 +1220,11 @@ export const HELP_GROUPS: HelpGroup[] = [
 		title: 'Making it yours',
 		topics: ['themes', 'touch-gestures', 'right-click-menus']
 	},
-	{ id: 'beyond', title: 'Beyond the browser', topics: ['desktop-app', 'api', 'bots'] },
+	{
+		id: 'beyond',
+		title: 'Beyond the browser',
+		topics: ['desktop-app', 'api', 'bots', 'email-servers']
+	},
 	{ id: 'account', title: 'Your account', topics: ['signing-in', 'organization-sign-in'] }
 ];
 

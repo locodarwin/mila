@@ -192,8 +192,39 @@
 					? `The account ${bot} was turned into a bot of yours, from the server`
 					: `The account ${bot} was turned into a bot of yours by ${admin}, an admin`;
 			}
+			case 'email_server_changed':
+				return emailServerChange(e);
 		}
 		return e.kind;
+	}
+
+	/** An email server profile changed, in words: its detail is its kind, then its name. */
+	function emailServerChange(e: Event): string {
+		if (e.method === 'imported')
+			return e.detail === '1'
+				? 'Imported an email server profile'
+				: `Imported ${e.detail} email server profiles`;
+		const [kind, name] = e.detail.split('\n');
+		const profile = `the ${kind} email server profile ${name}`;
+		switch (e.method) {
+			case 'added':
+				return `Added ${profile}`;
+			case 'changed':
+				return `Changed ${profile}`;
+			case 'removed':
+				return `Deleted ${profile}`;
+			case 'chosen':
+				if (name === 'none')
+					return kind === 'sending'
+						? 'Set email to be written to the server log'
+						: 'Turned off email to task';
+				return `Put ${profile} in use`;
+			case 'connected':
+				return `Began signing Mila in to the Microsoft mailbox of ${profile}`;
+			case 'disconnected':
+				return `Signed Mila out of the Microsoft mailbox of ${profile}`;
+		}
+		return `Changed ${profile}`;
 	}
 
 	const icons = {
@@ -238,7 +269,8 @@
 		bot_given_away: BotIcon,
 		bot_converted: BotIcon,
 		made_bot_of: BotIcon,
-		bot_tokens_ended: KeyRound
+		bot_tokens_ended: KeyRound,
+		email_server_changed: Mail
 	};
 
 	function when(at: string): string {

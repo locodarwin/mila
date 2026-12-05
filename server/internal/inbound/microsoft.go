@@ -103,6 +103,14 @@ type Microsoft struct {
 	baseURL string
 	now     func() time.Time
 
+	// kept is where the sign-in is kept, and purpose what it is sealed
+	// for: the server's own mailbox's in instance_setting, a profile's in
+	// its row (KeptIn).
+	kept    SignInStore
+	purpose string
+	// page is where an admin connects it again, for the email telling them.
+	page string
+
 	mu      sync.Mutex
 	access  string
 	expires time.Time
@@ -130,7 +138,50 @@ type pendingSignIn struct {
 // app, sealed with secrets, the data directory's key. sendMail tells the
 // instance admins when it stops working; nil tells nobody.
 func NewMicrosoft(cfg msauth.Config, mailbox string, st *store.Store, secrets *keyfile.Key, log *slog.Logger, sendMail func(context.Context, mail.Message) error, baseURL string) *Microsoft {
-	return &Microsoft{cfg: cfg, mailbox: mailbox, st: st, secrets: secrets, log: log, mail: sendMail, baseURL: baseURL, now: store.Now}
+	return &Microsoft{
+		cfg: cfg, mailbox: mailbox, st: st, secrets: secrets, log: log, mail: sendMail, baseURL: baseURL, now: store.Now,
+		kept: settingStore{st, microsoftKey}, purpose: microsoftKey, page: "/settings/admin",
+	}
+}
+
+// SignInStore is where a Microsoft sign-in is kept, as text: Get answers
+// sql.ErrNoRows for none, and Replace changes it only if it still holds was,
+// saying how many it changed.
+type SignInStore interface {
+	Get(ctx context.Context) (string, error)
+	Put(ctx context.Context, raw string) error
+	Replace(ctx context.Context, was, raw string) (int64, error)
+	Delete(ctx context.Context) error
+}
+
+// KeptIn is m with its sign-in kept in kept and sealed for purpose, for a
+// mailbox an admin set up in Settings, Admin, Email (page), rather than the
+// server's own.
+func (m *Microsoft) KeptIn(kept SignInStore, purpose, page string) *Microsoft {
+	m.kept, m.purpose, m.page = kept, purpose, page
+	return m
+}
+
+// settingStore keeps a sign-in in instance_setting under key.
+type settingStore struct {
+	st  *store.Store
+	key string
+}
+
+func (s settingStore) Get(ctx context.Context) (string, error) {
+	return s.st.GetInstanceSetting(ctx, s.key)
+}
+
+func (s settingStore) Put(ctx context.Context, raw string) error {
+	return s.st.UpsertInstanceSetting(ctx, sqlitedb.UpsertInstanceSettingParams{Key: s.key, Value: raw, UpdatedAt: store.Now()})
+}
+
+func (s settingStore) Replace(ctx context.Context, was, raw string) (int64, error) {
+	return s.st.ReplaceInstanceSetting(ctx, sqlitedb.ReplaceInstanceSettingParams{Key: s.key, Value: raw, UpdatedAt: store.Now(), Was: was})
+}
+
+func (s settingStore) Delete(ctx context.Context) error {
+	return s.st.DeleteInstanceSetting(ctx, s.key)
 }
 
 // Mailbox is the address of the mailbox Mila signs in to.
@@ -138,7 +189,8 @@ func (m *Microsoft) Mailbox() string { return m.mailbox }
 
 // checking is m for CheckMailbox: it writes nothing and tells nobody.
 func (m *Microsoft) checking() *Microsoft {
-	return &Microsoft{cfg: m.cfg, mailbox: m.mailbox, st: m.st, secrets: m.secrets, log: m.log, now: m.now, readOnly: true}
+	return &Microsoft{cfg: m.cfg, mailbox: m.mailbox, st: m.st, secrets: m.secrets, log: m.log, now: m.now, readOnly: true,
+		kept: m.kept, purpose: m.purpose, page: m.page}
 }
 
 // CheckKey says whether a new sign-in could be sealed here, before anyone
@@ -152,7 +204,7 @@ func (m *Microsoft) load(ctx context.Context) (msSignIn, bool, error) {
 
 // loadRaw is load with the row as stored, for replace.
 func (m *Microsoft) loadRaw(ctx context.Context) (msSignIn, string, bool, error) {
-	raw, err := m.st.GetInstanceSetting(ctx, microsoftKey)
+	raw, err := m.kept.Get(ctx)
 	if errors.Is(err, sql.ErrNoRows) {
 		return msSignIn{}, "", false, nil
 	}
@@ -169,7 +221,7 @@ func (m *Microsoft) loadRaw(ctx context.Context) (msSignIn, string, bool, error)
 	// read), is unreadable here, and kept as it is.
 	s.stored = s.Refresh
 	if keyfile.IsSealed(s.Refresh) {
-		plain, err := m.secrets.Open(s.Refresh, microsoftKey)
+		plain, err := m.secrets.Open(s.Refresh, m.purpose)
 		if err != nil {
 			s.Refresh, s.unreadable, s.keyProblem = "", true, keyProblem(err)
 		} else {
@@ -184,7 +236,7 @@ func (m *Microsoft) encode(s msSignIn) (string, error) {
 	if s.unreadable {
 		s.Refresh = s.stored
 	} else {
-		sealed, err := m.secrets.Seal(s.Refresh, microsoftKey)
+		sealed, err := m.secrets.Seal(s.Refresh, m.purpose)
 		if err != nil {
 			return "", fmt.Errorf("sealing the Microsoft sign-in: %w", err)
 		}
@@ -200,9 +252,7 @@ func (m *Microsoft) save(ctx context.Context, s msSignIn) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return raw, m.st.UpsertInstanceSetting(context.WithoutCancel(ctx), sqlitedb.UpsertInstanceSettingParams{
-		Key: microsoftKey, Value: raw, UpdatedAt: m.now(),
-	})
+	return raw, m.kept.Put(context.WithoutCancel(ctx), raw)
 }
 
 // errChanged means the stored sign-in changed while a refresh was out (a
@@ -217,9 +267,7 @@ func (m *Microsoft) replace(ctx context.Context, was string, s msSignIn) (string
 	if err != nil {
 		return "", err
 	}
-	n, err := m.st.ReplaceInstanceSetting(context.WithoutCancel(ctx), sqlitedb.ReplaceInstanceSettingParams{
-		Key: microsoftKey, Value: raw, UpdatedAt: m.now(), Was: was,
-	})
+	n, err := m.kept.Replace(context.WithoutCancel(ctx), was, raw)
 	if err != nil {
 		return "", err
 	}
@@ -345,7 +393,7 @@ func (m *Microsoft) Disconnect(ctx context.Context) error {
 	m.mu.Lock()
 	m.access, m.expires, m.cachedFor, m.problem = "", time.Time{}, "", ""
 	m.mu.Unlock()
-	return m.st.DeleteInstanceSetting(ctx, microsoftKey)
+	return m.kept.Delete(ctx)
 }
 
 // Token is an access token for IMAP, from the one kept while it lasts and
@@ -446,19 +494,27 @@ func (m *Microsoft) tellAdmins(ctx context.Context, s msSignIn, keyMissing bool)
 		if keyMissing {
 			fmt.Fprintf(&b, "On %s, Mila found it can't open its sign-in to the mailbox for email to task (%s), so email to task is paused.\n\n", when, s.Account)
 			b.WriteString("The key the sign-in was sealed with (" + keyfile.Name + " in the data directory) is missing, another, or can't be read by Mila. This happens when the database is restored on another server, the key file is lost or its owner changes, or Mila runs with another data directory.\n\n")
-			b.WriteString("To start it again, put the key back where Mila can read it, and email to task goes on at its next check. Or open Settings, Admin, choose Connect again, and sign in to the mailbox at Microsoft. Mail that arrives meanwhile waits in the mailbox and is read then.\n")
+			b.WriteString("To start it again, put the key back where Mila can read it, and email to task goes on at its next check. Or open " + m.where() + ", choose Connect again, and sign in to the mailbox at Microsoft. Mail that arrives meanwhile waits in the mailbox and is read then.\n")
 		} else {
 			fmt.Fprintf(&b, "On %s, Microsoft stopped accepting Mila's sign-in to the mailbox for email to task (%s), so email to task is paused.\n\n", when, s.Account)
 			b.WriteString("This happens when the account's password changes, an admin revokes the sign-in, or it goes unused for a long time.\n\n")
-			b.WriteString("To start it again, open Settings, Admin, choose Connect again, and sign in to the mailbox at Microsoft. Mail that arrives meanwhile waits in the mailbox and is read then.\n")
+			b.WriteString("To start it again, open " + m.where() + ", choose Connect again, and sign in to the mailbox at Microsoft. Mail that arrives meanwhile waits in the mailbox and is read then.\n")
 		}
 		if m.baseURL != "" {
-			b.WriteString("\n" + strings.TrimSuffix(m.baseURL, "/") + "/settings/admin\n")
+			b.WriteString("\n" + strings.TrimSuffix(m.baseURL, "/") + m.page + "\n")
 		}
 		if err := m.mail(ctx, mail.Message{To: u.Email, Subject: "Mila: email to task needs signing in again", Text: b.String()}); err != nil {
 			m.log.Warn("email to task: telling an admin the sign-in stopped", "err", err)
 		}
 	}
+}
+
+// where names the page an admin connects the mailbox from, in words.
+func (m *Microsoft) where() string {
+	if m.page == "/settings/admin" {
+		return "Settings, Admin"
+	}
+	return "Settings, Admin, Email"
 }
 
 // xoauth2 is the SASL mechanism Microsoft's IMAP takes a token by.

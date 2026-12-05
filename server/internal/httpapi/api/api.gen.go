@@ -87,16 +87,16 @@ func (e AdminStatusDialect) Valid() bool {
 
 // Defines values for AdminStatusEmailInAuth.
 const (
-	Microsoft AdminStatusEmailInAuth = "microsoft"
-	Password  AdminStatusEmailInAuth = "password"
+	AdminStatusEmailInAuthMicrosoft AdminStatusEmailInAuth = "microsoft"
+	AdminStatusEmailInAuthPassword  AdminStatusEmailInAuth = "password"
 )
 
 // Valid indicates whether the value is a known member of the AdminStatusEmailInAuth enum.
 func (e AdminStatusEmailInAuth) Valid() bool {
 	switch e {
-	case Microsoft:
+	case AdminStatusEmailInAuthMicrosoft:
 		return true
-	case Password:
+	case AdminStatusEmailInAuthPassword:
 		return true
 	default:
 		return false
@@ -1063,6 +1063,135 @@ func (e EmailReceivedOutcome) Valid() bool {
 	case EmailReceivedOutcomeRefusedSpam:
 		return true
 	case EmailReceivedOutcomeRefusedTooLarge:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EmailServerNeeds.
+const (
+	EmailServerNeedsMicrosoft EmailServerNeeds = "microsoft"
+	EmailServerNeedsPassword  EmailServerNeeds = "password"
+)
+
+// Valid indicates whether the value is a known member of the EmailServerNeeds enum.
+func (e EmailServerNeeds) Valid() bool {
+	switch e {
+	case EmailServerNeedsMicrosoft:
+		return true
+	case EmailServerNeedsPassword:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EmailServerExportKind.
+const (
+	MilaEmailServers EmailServerExportKind = "mila-email-servers"
+)
+
+// Valid indicates whether the value is a known member of the EmailServerExportKind enum.
+func (e EmailServerExportKind) Valid() bool {
+	switch e {
+	case MilaEmailServers:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EmailServerKind.
+const (
+	Receiving EmailServerKind = "receiving"
+	Sending   EmailServerKind = "sending"
+)
+
+// Valid indicates whether the value is a known member of the EmailServerKind enum.
+func (e EmailServerKind) Valid() bool {
+	switch e {
+	case Receiving:
+		return true
+	case Sending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EmailServerSettingsAfter.
+const (
+	EmailServerSettingsAfterDelete EmailServerSettingsAfter = "delete"
+	EmailServerSettingsAfterKeep   EmailServerSettingsAfter = "keep"
+)
+
+// Valid indicates whether the value is a known member of the EmailServerSettingsAfter enum.
+func (e EmailServerSettingsAfter) Valid() bool {
+	switch e {
+	case EmailServerSettingsAfterDelete:
+		return true
+	case EmailServerSettingsAfterKeep:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EmailServerSettingsAuth.
+const (
+	EmailServerSettingsAuthMicrosoft EmailServerSettingsAuth = "microsoft"
+	EmailServerSettingsAuthPassword  EmailServerSettingsAuth = "password"
+)
+
+// Valid indicates whether the value is a known member of the EmailServerSettingsAuth enum.
+func (e EmailServerSettingsAuth) Valid() bool {
+	switch e {
+	case EmailServerSettingsAuthMicrosoft:
+		return true
+	case EmailServerSettingsAuthPassword:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EmailServerSettingsSecurity.
+const (
+	EmailServerSettingsSecurityNone     EmailServerSettingsSecurity = "none"
+	EmailServerSettingsSecurityStarttls EmailServerSettingsSecurity = "starttls"
+	EmailServerSettingsSecurityTls      EmailServerSettingsSecurity = "tls"
+)
+
+// Valid indicates whether the value is a known member of the EmailServerSettingsSecurity enum.
+func (e EmailServerSettingsSecurity) Valid() bool {
+	switch e {
+	case EmailServerSettingsSecurityNone:
+		return true
+	case EmailServerSettingsSecurityStarttls:
+		return true
+	case EmailServerSettingsSecurityTls:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EmailServerSettingsTransport.
+const (
+	EmailServerSettingsTransportFiles EmailServerSettingsTransport = "files"
+	EmailServerSettingsTransportImap  EmailServerSettingsTransport = "imap"
+	EmailServerSettingsTransportSmtp  EmailServerSettingsTransport = "smtp"
+)
+
+// Valid indicates whether the value is a known member of the EmailServerSettingsTransport enum.
+func (e EmailServerSettingsTransport) Valid() bool {
+	switch e {
+	case EmailServerSettingsTransportFiles:
+		return true
+	case EmailServerSettingsTransportImap:
+		return true
+	case EmailServerSettingsTransportSmtp:
 		return true
 	default:
 		return false
@@ -2153,6 +2282,7 @@ const (
 	SecurityEventKindEmailAddressRemoved  SecurityEventKind = "email_address_removed"
 	SecurityEventKindEmailChanged         SecurityEventKind = "email_changed"
 	SecurityEventKindEmailSenderAdded     SecurityEventKind = "email_sender_added"
+	SecurityEventKindEmailServerChanged   SecurityEventKind = "email_server_changed"
 	SecurityEventKindInviteAccepted       SecurityEventKind = "invite_accepted"
 	SecurityEventKindMadeBotOf            SecurityEventKind = "made_bot_of"
 	SecurityEventKindOrgLinked            SecurityEventKind = "org_linked"
@@ -2219,6 +2349,8 @@ func (e SecurityEventKind) Valid() bool {
 	case SecurityEventKindEmailChanged:
 		return true
 	case SecurityEventKindEmailSenderAdded:
+		return true
+	case SecurityEventKindEmailServerChanged:
 		return true
 	case SecurityEventKindInviteAccepted:
 		return true
@@ -3096,16 +3228,16 @@ func (e AddBotToWorkspaceJSONBodyRole) Valid() bool {
 
 // Defines values for StartImportMultipartBodyIds.
 const (
-	Fresh StartImportMultipartBodyIds = "fresh"
-	Keep  StartImportMultipartBodyIds = "keep"
+	StartImportMultipartBodyIdsFresh StartImportMultipartBodyIds = "fresh"
+	StartImportMultipartBodyIdsKeep  StartImportMultipartBodyIds = "keep"
 )
 
 // Valid indicates whether the value is a known member of the StartImportMultipartBodyIds enum.
 func (e StartImportMultipartBodyIds) Valid() bool {
 	switch e {
-	case Fresh:
+	case StartImportMultipartBodyIdsFresh:
 		return true
-	case Keep:
+	case StartImportMultipartBodyIdsKeep:
 		return true
 	default:
 		return false
@@ -4477,6 +4609,129 @@ type EmailReceived struct {
 
 // EmailReceivedOutcome defines model for EmailReceived.Outcome.
 type EmailReceivedOutcome string
+
+// EmailServer defines model for EmailServer.
+type EmailServer struct {
+	CreatedAt *time.Time      `json:"createdAt,omitempty"`
+	Id        string          `json:"id"`
+	Kind      EmailServerKind `json:"kind"`
+
+	// Microsoft How Mila's sign-in to a Microsoft mailbox stands.
+	Microsoft *MicrosoftMailbox `json:"microsoft,omitempty"`
+	Name      string            `json:"name"`
+
+	// Needs What it lacks before it can be put in use.
+	Needs       *EmailServerNeeds `json:"needs,omitempty"`
+	PasswordSet bool              `json:"passwordSet"`
+
+	// Server The server's own settings, read-only.
+	Server bool `json:"server"`
+
+	// Settings A profile's settings, never its password. Sending profiles use from; receiving ones auth and what follows it.
+	Settings  EmailServerSettings `json:"settings"`
+	UpdatedAt *time.Time          `json:"updatedAt,omitempty"`
+}
+
+// EmailServerNeeds What it lacks before it can be put in use.
+type EmailServerNeeds string
+
+// EmailServerExport defines model for EmailServerExport.
+type EmailServerExport struct {
+	ExportedAt time.Time             `json:"exportedAt"`
+	Kind       EmailServerExportKind `json:"kind"`
+	Servers    []struct {
+		Kind EmailServerKind `json:"kind"`
+		Name string          `json:"name"`
+
+		// Settings A profile's settings, never its password. Sending profiles use from; receiving ones auth and what follows it.
+		Settings EmailServerSettings `json:"settings"`
+	} `json:"servers"`
+	Version int `json:"version"`
+}
+
+// EmailServerExportKind defines model for EmailServerExport.Kind.
+type EmailServerExportKind string
+
+// EmailServerInput defines model for EmailServerInput.
+type EmailServerInput struct {
+	Kind EmailServerKind `json:"kind"`
+	Name string          `json:"name"`
+
+	// Password A new password; empty or absent keeps the one kept.
+	Password *string `json:"password,omitempty"`
+
+	// Settings A profile's settings, never its password. Sending profiles use from; receiving ones auth and what follows it.
+	Settings EmailServerSettings `json:"settings"`
+}
+
+// EmailServerKind defines model for EmailServerKind.
+type EmailServerKind string
+
+// EmailServerList defines model for EmailServerList.
+type EmailServerList struct {
+	// Files Whether profiles may write or read files, as the server's own settings do (tests).
+	Files struct {
+		Receiving bool `json:"receiving"`
+		Sending   bool `json:"sending"`
+	} `json:"files"`
+
+	// InUse The ID in use of each kind; absent for none (email to the log, or email to task off).
+	InUse struct {
+		Receiving *string `json:"receiving,omitempty"`
+		Sending   *string `json:"sending,omitempty"`
+	} `json:"inUse"`
+
+	// MicrosoftApp The server's settings name an app in Microsoft Entra, which profiles may leave out.
+	MicrosoftApp bool `json:"microsoftApp"`
+
+	// Problems Why the profile chosen of a kind can't be used, so the server's settings are.
+	Problems struct {
+		Receiving *string `json:"receiving,omitempty"`
+		Sending   *string `json:"sending,omitempty"`
+	} `json:"problems"`
+	Receiving []EmailServer `json:"receiving"`
+	Sending   []EmailServer `json:"sending"`
+}
+
+// EmailServerSettings A profile's settings, never its password. Sending profiles use from; receiving ones auth and what follows it.
+type EmailServerSettings struct {
+	// Address What a person's address for email to task looks like, with {token} in it.
+	Address *string                   `json:"address,omitempty"`
+	After   *EmailServerSettingsAfter `json:"after,omitempty"`
+	Auth    *EmailServerSettingsAuth  `json:"auth,omitempty"`
+
+	// ClientId The app registered in Microsoft Entra; empty takes the server's.
+	ClientId *string `json:"clientId,omitempty"`
+
+	// From The From address of email sent.
+	From *string `json:"from,omitempty"`
+	Host *string `json:"host,omitempty"`
+
+	// Mailbox The folder read; INBOX unless said.
+	Mailbox *string `json:"mailbox,omitempty"`
+
+	// Poll How often the mailbox is checked
+	Poll     *int                         `json:"poll,omitempty"`
+	Port     *int                         `json:"port,omitempty"`
+	Security *EmailServerSettingsSecurity `json:"security,omitempty"`
+	Tenant   *string                      `json:"tenant,omitempty"`
+
+	// Transport files writes or reads .eml files in the folder the server's own settings name: only where the server itself does (tests).
+	Transport EmailServerSettingsTransport `json:"transport"`
+	Username  *string                      `json:"username,omitempty"`
+}
+
+// EmailServerSettingsAfter defines model for EmailServerSettings.After.
+type EmailServerSettingsAfter string
+
+// EmailServerSettingsAuth defines model for EmailServerSettings.Auth.
+type EmailServerSettingsAuth string
+
+// EmailServerSettingsSecurity defines model for EmailServerSettings.Security.
+type EmailServerSettingsSecurity string
+
+// EmailServerSettingsTransport files writes or reads .eml files in the folder the server's own settings name: only where the server itself does (tests).
+type EmailServerSettingsTransport string
 
 // EmailToTask defines model for EmailToTask.
 type EmailToTask struct {
@@ -6182,7 +6437,7 @@ type SecondStepStatus struct {
 type SecurityEvent struct {
 	CreatedAt time.Time `json:"createdAt"`
 
-	// Detail The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made, token_revoked and token_reach_changed, the token's name; for app_connected, the app's; for webhook_changed, its address. About one of the person's bots: for bot_made, the bot's name; for bot_deleted and bot_converted, its name, and with method admin the admin's on a line of its own; for bot_token_made, bot_token_revoked and bot_token_reach_changed, the bot's name and the token's, a line each; for bot_received and bot_given_away, the bot's name, the other owner's and the admin's, a line each. For made_bot_of (in the converting admin's log), the account's name, the address it had and its new owner's name, a line each; for bot_tokens_ended (signed out everywhere by an admin), how many of the person's bots' tokens ended. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address.
+	// Detail The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made, token_revoked and token_reach_changed, the token's name; for app_connected, the app's; for webhook_changed, its address. About one of the person's bots: for bot_made, the bot's name; for bot_deleted and bot_converted, its name, and with method admin the admin's on a line of its own; for bot_token_made, bot_token_revoked and bot_token_reach_changed, the bot's name and the token's, a line each; for bot_received and bot_given_away, the bot's name, the other owner's and the admin's, a line each. For made_bot_of (in the converting admin's log), the account's name, the address it had and its new owner's name, a line each; for bot_tokens_ended (signed out everywhere by an admin), how many of the person's bots' tokens ended. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For email_server_changed, the profile's kind (sending or receiving) and name, a line each (none for no profile put in use), or for imported, how many came in. For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address.
 	Detail string `json:"detail"`
 	Id     string `json:"id"`
 
@@ -6190,7 +6445,7 @@ type SecurityEvent struct {
 	Ip   string            `json:"ip"`
 	Kind SecurityEventKind `json:"kind"`
 
-	// Method For sign_in, how: passkey, magic_link, setup, invite, desktop, second_step (an email link, then a second step), totp (an address and an authenticator app's code, the app named in detail) or organization (the organization's provider). For org_sign_in_changed, admin. For org_linked and org_sign_in_refused, organization. For org_unlinked, admin or command. For unlinked_org_of, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. Otherwise empty.
+	// Method For sign_in, how: passkey, magic_link, setup, invite, desktop, second_step (an email link, then a second step), totp (an address and an authenticator app's code, the app named in detail) or organization (the organization's provider). For org_sign_in_changed, admin. For org_linked and org_sign_in_refused, organization. For org_unlinked, admin or command. For unlinked_org_of, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. For email_server_changed, what was done: added, changed, removed, chosen (put in use), imported, connected (a Microsoft sign-in begun) or disconnected. Otherwise empty.
 	Method string `json:"method"`
 
 	// NewDevice A sign-in from a browser this account had not signed in from before.
@@ -7418,6 +7673,9 @@ type ReminderId = string
 // SavedViewId defines model for SavedViewId.
 type SavedViewId = string
 
+// ServerId defines model for ServerId.
+type ServerId = string
+
 // SessionId defines model for SessionId.
 type SessionId = string
 
@@ -7474,6 +7732,24 @@ type SetBotsAllowedJSONBody struct {
 // GiveBotJSONBody defines parameters for GiveBot.
 type GiveBotJSONBody struct {
 	OwnerId string `json:"ownerId"`
+}
+
+// ExportEmailServersParams defines parameters for ExportEmailServers.
+type ExportEmailServersParams struct {
+	Id *string `form:"id,omitempty" json:"id,omitempty"`
+}
+
+// ImportEmailServersJSONBody defines parameters for ImportEmailServers.
+type ImportEmailServersJSONBody struct {
+	// Text The export file as it is.
+	Text string `json:"text"`
+}
+
+// UseEmailServerJSONBody defines parameters for UseEmailServer.
+type UseEmailServerJSONBody struct {
+	// Id The profile to use; absent for none.
+	Id   *string         `json:"id,omitempty"`
+	Kind EmailServerKind `json:"kind"`
 }
 
 // UpdateAdminUserJSONBody defines parameters for UpdateAdminUser.
@@ -9338,6 +9614,18 @@ type SetBotsAllowedJSONRequestBody SetBotsAllowedJSONBody
 // GiveBotJSONRequestBody defines body for GiveBot for application/json ContentType.
 type GiveBotJSONRequestBody GiveBotJSONBody
 
+// CreateEmailServerJSONRequestBody defines body for CreateEmailServer for application/json ContentType.
+type CreateEmailServerJSONRequestBody = EmailServerInput
+
+// ImportEmailServersJSONRequestBody defines body for ImportEmailServers for application/json ContentType.
+type ImportEmailServersJSONRequestBody ImportEmailServersJSONBody
+
+// UseEmailServerJSONRequestBody defines body for UseEmailServer for application/json ContentType.
+type UseEmailServerJSONRequestBody UseEmailServerJSONBody
+
+// UpdateEmailServerJSONRequestBody defines body for UpdateEmailServer for application/json ContentType.
+type UpdateEmailServerJSONRequestBody = EmailServerInput
+
 // SetFileLimitsJSONRequestBody defines body for SetFileLimits for application/json ContentType.
 type SetFileLimitsJSONRequestBody = FileLimits
 
@@ -10369,6 +10657,42 @@ type ServerInterface interface {
 
 	// (PATCH /admin/bots/{botId})
 	GiveBot(w http.ResponseWriter, r *http.Request, botId BotId)
+
+	// (GET /admin/email-servers)
+	ListEmailServers(w http.ResponseWriter, r *http.Request)
+
+	// (POST /admin/email-servers)
+	CreateEmailServer(w http.ResponseWriter, r *http.Request)
+
+	// (GET /admin/email-servers/export)
+	ExportEmailServers(w http.ResponseWriter, r *http.Request, params ExportEmailServersParams)
+
+	// (POST /admin/email-servers/import)
+	ImportEmailServers(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /admin/email-servers/in-use)
+	UseEmailServer(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /admin/email-servers/{serverId})
+	DeleteEmailServer(w http.ResponseWriter, r *http.Request, serverId ServerId)
+
+	// (PATCH /admin/email-servers/{serverId})
+	UpdateEmailServer(w http.ResponseWriter, r *http.Request, serverId ServerId)
+
+	// (POST /admin/email-servers/{serverId}/check)
+	CheckEmailServer(w http.ResponseWriter, r *http.Request, serverId ServerId)
+
+	// (DELETE /admin/email-servers/{serverId}/microsoft)
+	DisconnectEmailServerMicrosoft(w http.ResponseWriter, r *http.Request, serverId ServerId)
+
+	// (POST /admin/email-servers/{serverId}/microsoft)
+	ConnectEmailServerMicrosoft(w http.ResponseWriter, r *http.Request, serverId ServerId)
+
+	// (POST /admin/email-servers/{serverId}/microsoft/cancel)
+	CancelEmailServerMicrosoft(w http.ResponseWriter, r *http.Request, serverId ServerId)
+
+	// (POST /admin/email-servers/{serverId}/test)
+	TestEmailServer(w http.ResponseWriter, r *http.Request, serverId ServerId)
 
 	// (GET /admin/files)
 	GetFileLimits(w http.ResponseWriter, r *http.Request)
@@ -11437,6 +11761,277 @@ func (siw *ServerInterfaceWrapper) GiveBot(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GiveBot(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListEmailServers operation middleware
+func (siw *ServerInterfaceWrapper) ListEmailServers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListEmailServers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateEmailServer operation middleware
+func (siw *ServerInterfaceWrapper) CreateEmailServer(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateEmailServer(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportEmailServers operation middleware
+func (siw *ServerInterfaceWrapper) ExportEmailServers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportEmailServersParams
+
+	// ------------- Optional query parameter "id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "id", r.URL.Query(), &params.Id, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportEmailServers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportEmailServers operation middleware
+func (siw *ServerInterfaceWrapper) ImportEmailServers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportEmailServers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UseEmailServer operation middleware
+func (siw *ServerInterfaceWrapper) UseEmailServer(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UseEmailServer(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteEmailServer operation middleware
+func (siw *ServerInterfaceWrapper) DeleteEmailServer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "serverId" -------------
+	var serverId ServerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "serverId", r.PathValue("serverId"), &serverId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serverId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteEmailServer(w, r, serverId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateEmailServer operation middleware
+func (siw *ServerInterfaceWrapper) UpdateEmailServer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "serverId" -------------
+	var serverId ServerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "serverId", r.PathValue("serverId"), &serverId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serverId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateEmailServer(w, r, serverId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckEmailServer operation middleware
+func (siw *ServerInterfaceWrapper) CheckEmailServer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "serverId" -------------
+	var serverId ServerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "serverId", r.PathValue("serverId"), &serverId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serverId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckEmailServer(w, r, serverId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisconnectEmailServerMicrosoft operation middleware
+func (siw *ServerInterfaceWrapper) DisconnectEmailServerMicrosoft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "serverId" -------------
+	var serverId ServerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "serverId", r.PathValue("serverId"), &serverId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serverId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisconnectEmailServerMicrosoft(w, r, serverId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConnectEmailServerMicrosoft operation middleware
+func (siw *ServerInterfaceWrapper) ConnectEmailServerMicrosoft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "serverId" -------------
+	var serverId ServerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "serverId", r.PathValue("serverId"), &serverId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serverId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConnectEmailServerMicrosoft(w, r, serverId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelEmailServerMicrosoft operation middleware
+func (siw *ServerInterfaceWrapper) CancelEmailServerMicrosoft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "serverId" -------------
+	var serverId ServerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "serverId", r.PathValue("serverId"), &serverId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serverId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelEmailServerMicrosoft(w, r, serverId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestEmailServer operation middleware
+func (siw *ServerInterfaceWrapper) TestEmailServer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "serverId" -------------
+	var serverId ServerId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "serverId", r.PathValue("serverId"), &serverId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serverId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestEmailServer(w, r, serverId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -26335,6 +26930,18 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/mailbox/microsoft", wrapper.DisconnectMicrosoftMailbox)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/mailbox/microsoft", wrapper.ConnectMicrosoftMailbox)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/mailbox/microsoft/cancel", wrapper.CancelMicrosoftSignIn)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/email-servers", wrapper.ListEmailServers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/email-servers", wrapper.CreateEmailServer)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/email-servers/in-use", wrapper.UseEmailServer)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/email-servers/export", wrapper.ExportEmailServers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/email-servers/import", wrapper.ImportEmailServers)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/email-servers/{serverId}", wrapper.DeleteEmailServer)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/admin/email-servers/{serverId}", wrapper.UpdateEmailServer)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/email-servers/{serverId}/check", wrapper.CheckEmailServer)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/email-servers/{serverId}/test", wrapper.TestEmailServer)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/email-servers/{serverId}/microsoft", wrapper.DisconnectEmailServerMicrosoft)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/email-servers/{serverId}/microsoft", wrapper.ConnectEmailServerMicrosoft)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/email-servers/{serverId}/microsoft/cancel", wrapper.CancelEmailServerMicrosoft)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/users", wrapper.ListAdminUsers)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/admin/users/{userId}", wrapper.UpdateAdminUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/users/{userId}/sign-out", wrapper.SignOutUser)

@@ -24,6 +24,8 @@ Mila sends sign-in links, invitations, reminders and the daily digest through an
 
 Given a mailbox it can read over IMAP, Mila can also turn email into tasks. Without one, Settings, Email to task says the server has no mailbox. See [Email to task](email-to-task.md).
 
+An instance admin can set both up in Settings, Admin, Email, as profiles: sending ones for the SMTP server, receiving ones for the mailbox. One of each is in use, and choosing another takes effect at once, with no restart. Check signs in to a profile's server without sending or reading anything, and Send a test emails you through a sending profile. Passwords are kept sealed and never shown again; leave the field empty to keep the one saved, which goes only to the host and user name it was saved with. Export saves profiles as a file without their passwords, and Import adds a file's profiles beside the ones there, each needing its password before it can be used. Settings the server was started with show as Server settings, read-only, in use until you choose another. Every change needs a sign-in from the last 10 minutes and goes in your security log.
+
 ## More
 
 [`docs/self-hosting.md`](../self-hosting.md) has the steps: installing, email, email to task, backups, upgrades and settings.

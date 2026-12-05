@@ -2,23 +2,34 @@
 	// Settings, Admin: Mila's sign-in to a Microsoft mailbox for email to task,
 	// which takes no password. Connect asks the server for a code, which an
 	// admin enters at Microsoft; the page reads the status again until the
-	// sign-in is made, refused or runs out.
+	// sign-in is made, refused or runs out. Settings, Admin, Email gives a
+	// profile's mailbox its own heading and calls.
 	import { untrack } from 'svelte';
 	import { announce } from '../../announce.svelte';
-	import { api, call, messageOf, type Schemas } from '../../api/client';
+	import { api, call, type Schemas } from '../../api/client';
 	import { copyText } from '../../clipboard';
 	import { formatClock, formatDate } from '../../dates';
+	import { showFailure } from '../../signInAgain';
 	import { relative } from '../../time';
 	import { toasts } from '../../toasts.svelte';
+	import { uuid } from '../../uuid';
 	import Button from '../Button.svelte';
 
 	interface Props {
 		mailbox: Schemas['MicrosoftMailbox'];
 		/** Reads the admin status again. */
 		refresh: () => Promise<void>;
+		heading?: string;
+		/** A profile's own calls; the server's mailbox's by default. */
+		calls?: {
+			connect: () => Promise<unknown>;
+			cancel: () => Promise<unknown>;
+			disconnect: () => Promise<unknown>;
+		};
 	}
 
-	let { mailbox, refresh }: Props = $props();
+	let { mailbox, refresh, heading = 'Mailbox for email to task', calls }: Props = $props();
+	const headingId = `mailbox-heading-${uuid()}`;
 
 	let busy = $state(false);
 	let confirming = $state(false);
@@ -64,7 +75,8 @@
 			await fn();
 			await refresh();
 		} catch (err) {
-			toasts.error(messageOf(err));
+			// A profile's sign-in wants a recent sign-in, which this offers.
+			showFailure(err);
 		} finally {
 			busy = false;
 		}
@@ -72,13 +84,14 @@
 
 	const connect = () =>
 		act(async () => {
-			await call(api.POST('/admin/mailbox/microsoft'));
+			await (calls ? calls.connect() : call(api.POST('/admin/mailbox/microsoft')));
 			announce('A code to enter at Microsoft is showing');
 		});
-	const cancel = () => act(() => call(api.POST('/admin/mailbox/microsoft/cancel')));
+	const cancel = () =>
+		act(() => (calls ? calls.cancel() : call(api.POST('/admin/mailbox/microsoft/cancel'))));
 	const disconnect = () =>
 		act(async () => {
-			await call(api.DELETE('/admin/mailbox/microsoft'));
+			await (calls ? calls.disconnect() : call(api.DELETE('/admin/mailbox/microsoft')));
 			confirming = false;
 			toasts.show(`Disconnected from ${mailbox.mailbox}. Email to task is paused.`);
 		});
@@ -87,9 +100,9 @@
 	}
 </script>
 
-<section class="mailbox" aria-labelledby="mailbox-heading">
+<section class="mailbox" aria-labelledby={headingId}>
 	<div class="head">
-		<h3 id="mailbox-heading">Mailbox for email to task</h3>
+		<h3 id={headingId}>{heading}</h3>
 		<span class={`pill ${badge.tone}`}>{badge.label}</span>
 	</div>
 
@@ -151,9 +164,9 @@
 			</p>
 		{:else}
 			<p>
-				This server's mailbox, {mailbox.mailbox}, is with Microsoft, which needs you to sign Mila in
-				to it. Sign in as the mailbox's own account, or as someone with full access to a shared
-				mailbox.
+				{calls ? 'This' : "This server's"} mailbox, {mailbox.mailbox}, is with Microsoft, which
+				needs you to sign Mila in to it. Sign in as the mailbox's own account, or as someone with
+				full access to a shared mailbox.
 			</p>
 			<p class="sub">{reach}</p>
 		{/if}

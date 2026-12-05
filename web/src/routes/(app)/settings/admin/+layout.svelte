@@ -15,7 +15,9 @@
 				? 'sign-in'
 				: page.url.pathname === resolve('/(app)/settings/admin/bots')
 					? 'bots'
-					: undefined
+					: page.url.pathname === resolve('/(app)/settings/admin/email')
+						? 'email'
+						: undefined
 	);
 </script>
 

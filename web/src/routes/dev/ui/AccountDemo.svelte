@@ -15,6 +15,8 @@
 	import RecentList from '#lib/components/data/RecentList.svelte';
 	import AdminStatus from '#lib/components/admin/AdminStatus.svelte';
 	import MicrosoftMailbox from '#lib/components/admin/MicrosoftMailbox.svelte';
+	import EmailServerForm from '#lib/components/admin/EmailServerForm.svelte';
+	import EmailServers from '#lib/components/admin/EmailServers.svelte';
 	import AdminTabs from '#lib/components/admin/AdminTabs.svelte';
 	import InviteList from '#lib/components/admin/InviteList.svelte';
 	import UserList from '#lib/components/admin/UserList.svelte';
@@ -64,6 +66,82 @@
 			lastOkAt: hoursAgo(5),
 			recent: demoBackups
 		}
+	};
+	const demoServers: Schemas['EmailServerList'] = {
+		sending: [
+			{
+				id: 'server-sending',
+				kind: 'sending',
+				name: 'Server settings',
+				server: true,
+				passwordSet: true,
+				settings: {
+					transport: 'smtp',
+					host: 'smtp.postmarkapp.com',
+					port: 587,
+					security: 'starttls',
+					from: 'Mila <mila@example.com>'
+				}
+			},
+			{
+				id: 's1',
+				kind: 'sending',
+				name: 'Office relay',
+				server: false,
+				passwordSet: true,
+				settings: {
+					transport: 'smtp',
+					host: 'smtp.example.com',
+					port: 465,
+					security: 'tls',
+					username: 'mila@example.com',
+					from: 'Mila <mila@example.com>'
+				}
+			},
+			{
+				id: 's2',
+				kind: 'sending',
+				name: 'Imported relay',
+				server: false,
+				passwordSet: false,
+				needs: 'password',
+				settings: {
+					transport: 'smtp',
+					host: 'mail.example.org',
+					port: 587,
+					security: 'starttls',
+					username: 'notices',
+					from: 'Mila <notices@example.org>'
+				}
+			}
+		],
+		receiving: [
+			{
+				id: 'r1',
+				kind: 'receiving',
+				name: 'Tasks mailbox',
+				server: false,
+				passwordSet: false,
+				needs: 'microsoft',
+				settings: {
+					transport: 'imap',
+					host: 'outlook.office365.com',
+					port: 993,
+					security: 'tls',
+					username: 'tasks@contoso.com',
+					auth: 'microsoft',
+					mailbox: 'INBOX',
+					address: 'tasks+{token}@contoso.com',
+					poll: 60,
+					after: 'keep'
+				},
+				microsoft: { state: 'not-connected', mailbox: 'tasks@contoso.com' }
+			}
+		],
+		inUse: { sending: 's1' },
+		problems: {},
+		files: { sending: false, receiving: false },
+		microsoftApp: false
 	};
 	const demoMailboxes: Schemas['MicrosoftMailbox'][] = [
 		{ state: 'not-connected', mailbox: 'tasks@contoso.com' },
@@ -603,9 +681,9 @@
 		every open invitation. Signing out and canceling ask twice; the last admin's switch is off.
 	</p>
 	<p class="note">
-		Its tabs, each a page: General, and Sign-in, which holds Require a second step and People's
-		second steps (in the second step's section below) and then signing in with the organization
-		(that part asks the server, so it isn't shown here).
+		Its tabs, each a page: General; Sign-in, which holds Require a second step and People's second
+		steps (in the second step's section below) and then signing in with the organization (that part
+		asks the server, so it isn't shown here); Email; and Bots.
 	</p>
 	<AdminTabs current="general" />
 	<AdminStatus
@@ -625,6 +703,20 @@
 	{#each demoMailboxes as mailbox (`${mailbox.state}${mailbox.keyMissing ? '-key' : ''}`)}
 		<MicrosoftMailbox {mailbox} refresh={async () => {}} />
 	{/each}
+	<p class="note">
+		Settings, Admin, Email: sending and receiving profiles, one of each in use (here a relay, with
+		email to task off), the server's own settings read-only, an imported profile that needs its
+		password, and a Microsoft mailbox not signed in yet; then the form for a new one. Its buttons
+		ask this page's server, which has none.
+	</p>
+	<EmailServers sample={demoServers} />
+	<EmailServerForm
+		kind="receiving"
+		files={false}
+		microsoftApp={false}
+		onsaved={() => {}}
+		oncancel={() => {}}
+	/>
 	<UserList
 		users={demoUsers}
 		me="u1"

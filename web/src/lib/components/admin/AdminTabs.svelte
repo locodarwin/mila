@@ -1,13 +1,16 @@
 <script lang="ts">
 	// Settings, Admin's tabs, each a page of its own (so a tab's address can
 	// be shared and its parts load only when it is opened): General (this
-	// Mila, Files, accounts and invitations), Sign-in (how people sign in)
-	// and Bots (every bot, and turning an account into one). The admin
-	// layout shows them above every Admin page.
+	// Mila, Files, accounts and invitations), Sign-in (how people sign in),
+	// Email (the servers Mila sends through and the mailboxes email to task
+	// reads; never in the desktop app's mode, where nothing leaves the
+	// computer) and Bots (every bot, and turning an account into one). The
+	// admin layout shows them above every Admin page.
 	import { resolve } from '$app/paths';
+	import { session } from '../../session.svelte';
 
 	interface Props {
-		current: 'general' | 'sign-in' | 'bots' | undefined;
+		current: 'general' | 'sign-in' | 'email' | 'bots' | undefined;
 	}
 
 	let { current }: Props = $props();
@@ -22,6 +25,12 @@
 		href={resolve('/(app)/settings/admin/sign-in')}
 		aria-current={current === 'sign-in' ? 'page' : undefined}>Sign-in</a
 	>
+	{#if !session.local}
+		<a
+			href={resolve('/(app)/settings/admin/email')}
+			aria-current={current === 'email' ? 'page' : undefined}>Email</a
+		>
+	{/if}
 	<a
 		href={resolve('/(app)/settings/admin/bots')}
 		aria-current={current === 'bots' ? 'page' : undefined}>Bots</a

@@ -125,6 +125,9 @@ func TestLocalModeClosesWhatNeedsOtherPeople(t *testing.T) {
 		{"GET", ws + "/email-to-task"},
 		{"DELETE", ws + "/members/x"},
 		{"GET", "/admin/status"},
+		{"GET", "/admin/email-servers"},
+		{"POST", "/admin/email-servers"},
+		{"PUT", "/admin/email-servers/in-use"},
 	} {
 		if resp, _ := window.do(c[0], c[1], map[string]string{}); resp.StatusCode != 403 {
 			t.Errorf("%s %s = %d", c[0], c[1], resp.StatusCode)

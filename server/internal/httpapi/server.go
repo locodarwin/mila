@@ -25,6 +25,7 @@ import (
 	"github.com/locodarwin/mila/server/internal/httpapi/api"
 	"github.com/locodarwin/mila/server/internal/ical"
 	"github.com/locodarwin/mila/server/internal/linkimage"
+	"github.com/locodarwin/mila/server/internal/mailservers"
 	"github.com/locodarwin/mila/server/internal/notify"
 	"github.com/locodarwin/mila/server/internal/ownership"
 	"github.com/locodarwin/mila/server/internal/push"
@@ -99,6 +100,10 @@ type Deps struct {
 	// Microsoft keeps the sign-in to a Microsoft mailbox, or is nil when the
 	// mailbox takes a password.
 	Microsoft MicrosoftMailbox
+	// EmailServers is Settings, Admin, Email: profiles of email servers and
+	// which is in use. When set, how email goes out and email to task's
+	// mailbox and addresses come from it rather than the three above.
+	EmailServers *mailservers.Service
 	// BaseURL is the public URL, shown on the admin page.
 	BaseURL string
 	// Origin is the public scheme and host; requests that change data must
@@ -207,6 +212,7 @@ func New(d Deps) (http.Handler, error) {
 		inboundAddress: d.InboundAddress,
 		emailIn:        d.EmailIn,
 		microsoft:      d.Microsoft,
+		emailServers:   d.EmailServers,
 		updates:        d.Updates,
 		baseURL:        d.BaseURL,
 		local:          d.LocalKey != "",

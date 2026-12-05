@@ -2,7 +2,7 @@
 
 Email to task gives you private addresses that turn email into tasks. Forward a message to one, or write to it yourself, and it becomes a task within a minute or so.
 
-It is in Settings, Email to task, for the workspace picked under Workspace in Settings. If the page says the server has no mailbox set up to receive email, whoever runs your Mila has not turned it on. See [Running Mila](running-mila.md#email).
+It is in Settings, Email to task, for the workspace picked under Workspace in Settings. If the page says the server has no mailbox set up to receive email, no mailbox is in use: an instance admin sets one up in Settings, Admin, Email. See [Running Mila](running-mila.md#email).
 
 ## Your addresses
 

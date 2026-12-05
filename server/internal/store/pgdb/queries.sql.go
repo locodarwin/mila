@@ -1167,6 +1167,18 @@ func (q *Queries) DeleteDeadPushSubscriptions(ctx context.Context, now time.Time
 	return result.RowsAffected()
 }
 
+const deleteEmailServer = `-- name: DeleteEmailServer :execrows
+DELETE FROM email_servers WHERE id = $1
+`
+
+func (q *Queries) DeleteEmailServer(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteEmailServer, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteEndedSessions = `-- name: DeleteEndedSessions :execrows
 
 DELETE FROM sessions WHERE expires_at < $1 OR revoked_at < $1
@@ -2348,6 +2360,25 @@ func (q *Queries) GetDigest(ctx context.Context, userID string) (Digest, error) 
 	return i, err
 }
 
+const getEmailServer = `-- name: GetEmailServer :one
+SELECT id, kind, name, settings, secret, created_at, updated_at FROM email_servers WHERE id = $1
+`
+
+func (q *Queries) GetEmailServer(ctx context.Context, id string) (EmailServer, error) {
+	row := q.db.QueryRowContext(ctx, getEmailServer, id)
+	var i EmailServer
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Name,
+		&i.Settings,
+		&i.Secret,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getExport = `-- name: GetExport :one
 SELECT id, user_id, workspace_id, format, status, file_name, size, error, created_at, finished_at, expires_at FROM exports WHERE id = $1
 `
@@ -3318,6 +3349,32 @@ func (q *Queries) InsertDesktopCode(ctx context.Context, arg InsertDesktopCodePa
 		arg.Now,
 		arg.ExpiresAt,
 		arg.EndsAt,
+	)
+	return err
+}
+
+const insertEmailServer = `-- name: InsertEmailServer :exec
+INSERT INTO email_servers (id, kind, name, settings, secret, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $6)
+`
+
+type InsertEmailServerParams struct {
+	ID       string
+	Kind     string
+	Name     string
+	Settings string
+	Secret   string
+	Now      time.Time
+}
+
+func (q *Queries) InsertEmailServer(ctx context.Context, arg InsertEmailServerParams) error {
+	_, err := q.db.ExecContext(ctx, insertEmailServer,
+		arg.ID,
+		arg.Kind,
+		arg.Name,
+		arg.Settings,
+		arg.Secret,
+		arg.Now,
 	)
 	return err
 }
@@ -4956,6 +5013,43 @@ func (q *Queries) ListDueJobsOfLane(ctx context.Context, arg ListDueJobsOfLanePa
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEmailServers = `-- name: ListEmailServers :many
+
+SELECT id, kind, name, settings, secret, created_at, updated_at FROM email_servers ORDER BY kind, name, id
+`
+
+// Email server profiles (Settings, Admin, Email)
+func (q *Queries) ListEmailServers(ctx context.Context) ([]EmailServer, error) {
+	rows, err := q.db.QueryContext(ctx, listEmailServers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EmailServer
+	for rows.Next() {
+		var i EmailServer
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Name,
+			&i.Settings,
+			&i.Secret,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -7379,6 +7473,34 @@ func (q *Queries) ReopenAppCode(ctx context.Context, email string) error {
 	return err
 }
 
+const replaceEmailServerSecret = `-- name: ReplaceEmailServerSecret :execrows
+UPDATE email_servers SET secret = $1, updated_at = $2
+WHERE id = $3 AND secret = $4
+`
+
+type ReplaceEmailServerSecretParams struct {
+	Secret string
+	Now    time.Time
+	ID     string
+	Was    string
+}
+
+// ReplaceEmailServerSecret changes a profile's secret only if it still
+// holds what was read, and says whether it did: a Microsoft sign-in
+// refreshed while someone disconnected it stays disconnected.
+func (q *Queries) ReplaceEmailServerSecret(ctx context.Context, arg ReplaceEmailServerSecretParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, replaceEmailServerSecret,
+		arg.Secret,
+		arg.Now,
+		arg.ID,
+		arg.Was,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const replaceInstanceSetting = `-- name: ReplaceInstanceSetting :execrows
 UPDATE instance_setting SET value = $1, updated_at = $2
 WHERE key = $3 AND value = $4
@@ -7827,6 +7949,24 @@ type SetBotOwnerParams struct {
 func (q *Queries) SetBotOwner(ctx context.Context, arg SetBotOwnerParams) error {
 	_, err := q.db.ExecContext(ctx, setBotOwner, arg.OwnerID, arg.Now, arg.ID)
 	return err
+}
+
+const setEmailServerSecret = `-- name: SetEmailServerSecret :execrows
+UPDATE email_servers SET secret = $1, updated_at = $2 WHERE id = $3
+`
+
+type SetEmailServerSecretParams struct {
+	Secret string
+	Now    time.Time
+	ID     string
+}
+
+func (q *Queries) SetEmailServerSecret(ctx context.Context, arg SetEmailServerSecretParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setEmailServerSecret, arg.Secret, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setInboundAddressToken = `-- name: SetInboundAddressToken :exec
@@ -8455,6 +8595,33 @@ type UpdateActivityDataParams struct {
 func (q *Queries) UpdateActivityData(ctx context.Context, arg UpdateActivityDataParams) error {
 	_, err := q.db.ExecContext(ctx, updateActivityData, arg.Data, arg.Now, arg.ID)
 	return err
+}
+
+const updateEmailServer = `-- name: UpdateEmailServer :execrows
+UPDATE email_servers SET name = $1, settings = $2, secret = $3, updated_at = $4
+WHERE id = $5
+`
+
+type UpdateEmailServerParams struct {
+	Name     string
+	Settings string
+	Secret   string
+	Now      time.Time
+	ID       string
+}
+
+func (q *Queries) UpdateEmailServer(ctx context.Context, arg UpdateEmailServerParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateEmailServer,
+		arg.Name,
+		arg.Settings,
+		arg.Secret,
+		arg.Now,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const updateInboundAddress = `-- name: UpdateInboundAddress :exec

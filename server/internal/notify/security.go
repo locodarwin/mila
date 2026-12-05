@@ -16,7 +16,7 @@ import (
 // notification settings, as security mail does, through the mail lane so
 // it is retried; with no email set up there is no one to tell.
 func (s *Service) NewDeviceSignIn(ctx context.Context, user store.User, ev accounts.SecurityEvent) {
-	if !s.email {
+	if !s.email() {
 		return
 	}
 	local := ev.CreatedAt.In(accounts.Location(user))
@@ -46,7 +46,7 @@ func (s *Service) NewDeviceSignIn(ctx context.Context, user store.User, ev accou
 // whatever their notification settings, through the mail lane: anyone
 // who adds one can sign in with it for good.
 func (s *Service) PasskeyAdded(ctx context.Context, user store.User, ev accounts.SecurityEvent) {
-	if !s.email {
+	if !s.email() {
 		return
 	}
 	local := ev.CreatedAt.In(accounts.Location(user))
@@ -75,7 +75,7 @@ func (s *Service) PasskeyAdded(ctx context.Context, user store.User, ev accounts
 // lane. Whoever changed it had to open a link sent to the new address, so
 // the old one is the place to hear of a change the owner did not make.
 func (s *Service) EmailChanged(ctx context.Context, user store.User, oldEmail string, ev accounts.SecurityEvent) {
-	if !s.email {
+	if !s.email() {
 		return
 	}
 	local := ev.CreatedAt.In(accounts.Location(user))

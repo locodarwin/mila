@@ -119,6 +119,7 @@ type Querier interface {
 	DeleteClosedInvites(ctx context.Context, before time.Time) (int64, error)
 	// Subscriptions whose session has ended.
 	DeleteDeadPushSubscriptions(ctx context.Context, now time.Time) (int64, error)
+	DeleteEmailServer(ctx context.Context, id string) (int64, error)
 	// Upkeep: sign-in tokens and records past their use, removed hourly.
 	DeleteEndedSessions(ctx context.Context, before time.Time) (int64, error)
 	DeleteExpiredChallenges(ctx context.Context, before time.Time) (int64, error)
@@ -234,6 +235,7 @@ type Querier interface {
 	GetChangeSeq(ctx context.Context, id string) (int64, error)
 	GetCopy(ctx context.Context, id string) (Copy, error)
 	GetDigest(ctx context.Context, userID string) (Digest, error)
+	GetEmailServer(ctx context.Context, id string) (EmailServer, error)
 	GetExport(ctx context.Context, id string) (Export, error)
 	GetIcalTokenByHash(ctx context.Context, tokenHash string) (IcalToken, error)
 	GetImport(ctx context.Context, id string) (Import, error)
@@ -287,6 +289,7 @@ type Querier interface {
 	InsertCopy(ctx context.Context, arg InsertCopyParams) error
 	// Signing in to the desktop app
 	InsertDesktopCode(ctx context.Context, arg InsertDesktopCodeParams) error
+	InsertEmailServer(ctx context.Context, arg InsertEmailServerParams) error
 	// Exports
 	InsertExport(ctx context.Context, arg InsertExportParams) error
 	// Calendar feeds
@@ -373,6 +376,8 @@ type Querier interface {
 	// Jobs in the slow lane (exports, imports, backups), whose kinds share a
 	// prefix.
 	ListDueJobsOfLane(ctx context.Context, arg ListDueJobsOfLaneParams) ([]string, error)
+	// Email server profiles (Settings, Admin, Email)
+	ListEmailServers(ctx context.Context) ([]EmailServer, error)
 	ListExportIDs(ctx context.Context) ([]string, error)
 	// A user's exports, newest first.
 	ListExports(ctx context.Context, userID string) ([]ListExportsRow, error)
@@ -508,6 +513,10 @@ type Querier interface {
 	// ReopenAppCode starts the count in a row again for an address whose
 	// person signed in another way.
 	ReopenAppCode(ctx context.Context, email string) error
+	// ReplaceEmailServerSecret changes a profile's secret only if it still
+	// holds what was read, and says whether it did: a Microsoft sign-in
+	// refreshed while someone disconnected it stays disconnected.
+	ReplaceEmailServerSecret(ctx context.Context, arg ReplaceEmailServerSecretParams) (int64, error)
 	// ReplaceInstanceSetting changes a setting only if it still holds what was
 	// read, and says whether it did: a write made from a stale read loses.
 	ReplaceInstanceSetting(ctx context.Context, arg ReplaceInstanceSettingParams) (int64, error)
@@ -550,6 +559,7 @@ type Querier interface {
 	RevokeUserSessionsByOthers(ctx context.Context, arg RevokeUserSessionsByOthersParams) ([]string, error)
 	SetApiTokenAllWorkspaces(ctx context.Context, arg SetApiTokenAllWorkspacesParams) error
 	SetBotOwner(ctx context.Context, arg SetBotOwnerParams) error
+	SetEmailServerSecret(ctx context.Context, arg SetEmailServerSecretParams) (int64, error)
 	SetInboundAddressToken(ctx context.Context, arg SetInboundAddressTokenParams) error
 	SetInstanceAdmin(ctx context.Context, arg SetInstanceAdminParams) error
 	SetMemberResetSeq(ctx context.Context, arg SetMemberResetSeqParams) error
@@ -608,6 +618,7 @@ type Querier interface {
 	// the second step, while it lasts and has tries left.
 	TrySignInStep(ctx context.Context, arg TrySignInStepParams) (SignInStep, error)
 	UpdateActivityData(ctx context.Context, arg UpdateActivityDataParams) error
+	UpdateEmailServer(ctx context.Context, arg UpdateEmailServerParams) (int64, error)
 	UpdateInboundAddress(ctx context.Context, arg UpdateInboundAddressParams) error
 	UpdateKeyAfterUse(ctx context.Context, arg UpdateKeyAfterUseParams) error
 	UpdateMemberRole(ctx context.Context, arg UpdateMemberRoleParams) error

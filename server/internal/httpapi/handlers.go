@@ -23,6 +23,7 @@ import (
 	"github.com/locodarwin/mila/server/internal/httpapi/api"
 	"github.com/locodarwin/mila/server/internal/ical"
 	"github.com/locodarwin/mila/server/internal/linkimage"
+	"github.com/locodarwin/mila/server/internal/mailservers"
 	"github.com/locodarwin/mila/server/internal/notify"
 	"github.com/locodarwin/mila/server/internal/ownership"
 	"github.com/locodarwin/mila/server/internal/push"
@@ -131,6 +132,7 @@ type handlers struct {
 	inboundAddress string
 	emailIn        func() (time.Time, string)
 	microsoft      MicrosoftMailbox
+	emailServers   *mailservers.Service
 	updates        func() *updates.Release
 	baseURL        string
 }

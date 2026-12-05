@@ -36,6 +36,7 @@ import (
 	"github.com/locodarwin/mila/server/internal/jobs"
 	"github.com/locodarwin/mila/server/internal/keyfile"
 	"github.com/locodarwin/mila/server/internal/mail"
+	"github.com/locodarwin/mila/server/internal/mailservers"
 	"github.com/locodarwin/mila/server/internal/notify"
 	"github.com/locodarwin/mila/server/internal/ownership"
 	"github.com/locodarwin/mila/server/internal/push"
@@ -225,10 +226,13 @@ func serve(args []string) error {
 	if err != nil {
 		return fmt.Errorf("instance id: %w", err)
 	}
-	sender, err := mail.New(cfg.SMTPURL, cfg.MailFrom, log)
+	serverSender, err := mail.New(cfg.SMTPURL, cfg.MailFrom, log)
 	if err != nil {
 		return err
 	}
+	// Every email goes out through the server in use, which an admin can
+	// change from Settings, Admin, Email while Mila runs.
+	sender := mail.NewSwitch(serverSender)
 	acc, err := newAccounts(cfg, st, sender, log)
 	if err != nil {
 		return err
@@ -253,7 +257,7 @@ func serve(args []string) error {
 		return fmt.Errorf("attachments: %w", err)
 	}
 	runner := jobs.New(st, log, nil)
-	notifier := notify.New(st, log, runner, sender, syncSvc, hub, notify.Config{BaseURL: cfg.BaseURL, Email: cfg.SMTPURL != ""})
+	notifier := notify.New(st, log, runner, sender, syncSvc, hub, notify.Config{BaseURL: cfg.BaseURL, EmailOn: sender.Sends})
 	hooks := webhooks.New(st, log, runner, notifier, webhooks.Options{BaseURL: cfg.BaseURL, AllowPrivate: cfg.WebhookAllowPrivate == "on"})
 	rules := automations.New(st, log, syncSvc, runner, notifier)
 	syncSvc.SetWatcher(syncer.Watchers{notifier, hooks, rules})
@@ -286,15 +290,24 @@ func serve(args []string) error {
 		}
 	}()
 	// Email to task: the mailbox is read beside the jobs, since a large message
-	// must not hold them up, and stops with them.
-	var emailReader *inbound.Reader
+	// must not hold them up, and stops with them. Which mailbox, and which
+	// server email goes out through, an admin can change while Mila runs.
 	microsoft := microsoftMailbox(cfg, st, log, runner)
-	if cfg.IMAPURL != "" {
-		emailReader, err = inbound.NewReader(inbound.New(st, log, syncSvc, attachments, notifier, cfg.InboundAddress), cfg.IMAPURL, cfg.IMAPPollEvery(), cfg.IMAPAfter == "delete", microsoft)
-		if err != nil {
-			return err
-		}
+	mailboxes := inbound.NewSwitch(nil)
+	emailServers, err := mailservers.New(mailservers.Deps{
+		Store: st, Log: log, Accounts: acc, Sender: sender, Mailboxes: mailboxes, Tell: queueMail(st, runner),
+		Inbound: func(template string) *inbound.Service {
+			return inbound.New(st, log, syncSvc, attachments, notifier, template)
+		},
+	}, mailservers.Config{
+		SMTPURL: cfg.SMTPURL, MailFrom: cfg.MailFrom,
+		IMAPURL: cfg.IMAPURL, InboundAddress: cfg.InboundAddress, Poll: cfg.IMAPPollEvery(), Delete: cfg.IMAPAfter == "delete",
+		Microsoft: microsoft, MicrosoftApp: microsoftApp(cfg), BaseURL: cfg.BaseURL, Secrets: keyfile.At(cfg.DataDir),
+	})
+	if err != nil {
+		return err
 	}
+	emailServers.Start(ctx)
 	// Whether a newer Mila is out, asked of GitHub once a day.
 	var newerRelease func() *updates.Release
 	if cfg.ChecksForUpdates() {
@@ -305,9 +318,7 @@ func serve(args []string) error {
 	emailDone := make(chan struct{})
 	go func() {
 		defer close(emailDone)
-		if emailReader != nil {
-			emailReader.Run(ctx)
-		}
+		mailboxes.Run(ctx)
 	}()
 	runner.Every("maintenance", time.Hour, func(ctx context.Context) error {
 		maintain(ctx, log, syncSvc, acc, attachments, runner.Now())
@@ -344,6 +355,7 @@ func serve(args []string) error {
 		Schema:          d,
 		Dialect:         string(d.Dialect),
 		MailMode:        mailMode(cfg.SMTPURL),
+		EmailServers:    emailServers,
 		LocalKey:        localKeyOf(cfg),
 		LocalWatchKey:   localWatchKeyOf(cfg),
 		InboundAddress:  cfg.InboundAddress,
@@ -351,7 +363,6 @@ func serve(args []string) error {
 		Updates:         newerRelease,
 		Automations:     rules,
 		Actions:         actions.New(st, syncSvc, acc),
-		EmailIn:         emailInStatus(emailReader),
 		Microsoft:       microsoftDeps(microsoft),
 		BaseURL:         cfg.BaseURL,
 		Origin:          cfg.Origin(),
@@ -591,18 +602,6 @@ func localWatchKeyOf(cfg config.Config) string {
 		return cfg.LocalWatchKey
 	}
 	return ""
-}
-
-// emailInStatus says how reading the mailbox last went, for the admin page; nil
-// without a mailbox.
-func emailInStatus(r *inbound.Reader) func() (time.Time, string) {
-	if r == nil {
-		return nil
-	}
-	return func() (time.Time, string) {
-		s := r.Status()
-		return s.LastCheck, s.LastError
-	}
 }
 
 // microsoftDeps is the Microsoft mailbox for the API, or none: a nil

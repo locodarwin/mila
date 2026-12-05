@@ -162,11 +162,16 @@ const (
 	// bot, giving one to another owner or deleting it, and turning an
 	// account into a bot.
 	ManageBots InstanceAction = "instance.bots"
+	// ManageEmailServers is setting up the email servers Mila sends
+	// through and the mailboxes email to task reads (Settings, Admin,
+	// Email): their profiles, which is in use, checking and trying them,
+	// exporting and importing them, and signing in to a Microsoft mailbox.
+	ManageEmailServers InstanceAction = "instance.email_servers"
 )
 
 var instanceActions = map[InstanceAction]bool{
 	ViewInstance: true, ManageUsers: true, ManageInvites: true, BackUpInstance: true, ConnectMailbox: true, LimitFiles: true,
-	ManageSecondSteps: true, SetUpOrgSignIn: true, ManageBots: true,
+	ManageSecondSteps: true, SetUpOrgSignIn: true, ManageBots: true, ManageEmailServers: true,
 }
 
 // CanInstance reports whether someone may perform an instance action:

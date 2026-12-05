@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HelpLink from '../../components/help/HelpLink.svelte';
 	import Tip from '../../components/help/Tip.svelte';
 </script>
 
@@ -6,7 +7,8 @@
 <p>
 	In Settings, Email to task, you can make addresses that turn email into tasks. Forward a message
 	to one, or write to it yourself, and it becomes a task within a minute or so. The page tells you
-	if the server you use has no mailbox set up for this.
+	if the server you use has no mailbox set up for this: an admin sets one up in Settings, Admin,
+	<HelpLink topic="email-servers" section="in-use">Email</HelpLink>.
 </p>
 <p>
 	You can have up to 10 addresses in each workspace, each going to the Inbox or a project. Tasks are
