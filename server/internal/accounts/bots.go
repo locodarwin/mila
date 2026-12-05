@@ -863,13 +863,18 @@ func (s *Service) MakeBotCommand(ctx context.Context, rawEmail, rawOwner string)
 	return s.st.GetUser(ctx, target.ID)
 }
 
+// trashDays is how long the trash keeps what was deleted: syncer.TrashDays,
+// whose package imports this one.
+const trashDays = 30
+
 // convert turns a person's account into a bot owned by ownerID. It keeps
 // the name, picture, history, workspaces and tokens. It drops the email
 // address, passkeys, second step and every other way of signing in, and
 // signs it out everywhere; an admin or owner role becomes member, and its
-// own Personal workspace goes to the new owner, shared from now on. It is
-// refused while the account is the instance's last admin or the only owner
-// of a shared workspace.
+// own Personal workspace, which must be empty, goes to the new owner,
+// shared from now on. It is refused while the account is the instance's
+// last admin, the only owner of a shared workspace, or has anything in its
+// Personal workspace, the trash included.
 func (s *Service) convert(ctx context.Context, target store.User, ownerID, method, adminID, by string, c Client) error {
 	if target.ID == ownerID {
 		return fail(Invalid, "An account can't own itself as a bot. Choose another owner.")
@@ -925,6 +930,15 @@ func (s *Service) convert(ctx context.Context, target store.User, ownerID, metho
 			role := authz.Role(m.Role)
 			switch {
 			case m.IsPersonal:
+				// Only an empty one: what the person put there was theirs
+				// alone, and turning the account into a bot is no way to it.
+				n, err := q.CountWorkspaceWork(ctx, m.ID)
+				if err != nil {
+					return err
+				}
+				if n > 0 {
+					return fail(Conflict, "%s's Personal workspace isn't empty, and only they can see what's in it. Ask them to move what they want to keep to a shared workspace and delete the rest first. Deleted things count until they leave the trash, %d days after.", target.Name, trashDays)
+				}
 				personal = append(personal, m.ID)
 			case role == authz.Owner && !m.DeletedAt.Valid:
 				if err := q.LockOwners(ctx, m.ID); err != nil {
@@ -976,8 +990,8 @@ func (s *Service) convert(ctx context.Context, target store.User, ownerID, metho
 			return err
 		}
 		now := store.Now()
-		// Its Personal workspace goes to the owner, shared from now on, with
-		// the bot still in it as a member.
+		// Its Personal workspace, empty, goes to the owner, shared from now
+		// on, with the bot still in it as a member.
 		for _, ws := range personal {
 			if err := q.MakeWorkspaceShared(ctx, sqlitedb.MakeWorkspaceSharedParams{ID: ws, Name: clip(target.Name+"'s workspace", 200), Now: now}); err != nil {
 				return err

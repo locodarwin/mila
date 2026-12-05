@@ -203,6 +203,10 @@ func (p pgQueries) CountWebhooks(ctx context.Context, workspaceID string) (int64
 	return p.q.CountWebhooks(ctx, workspaceID)
 }
 
+func (p pgQueries) CountWorkspaceWork(ctx context.Context, workspaceID string) (int64, error) {
+	return p.q.CountWorkspaceWork(ctx, workspaceID)
+}
+
 func (p pgQueries) CreateBot(ctx context.Context, arg sqlitedb.CreateBotParams) error {
 	return p.q.CreateBot(ctx, pgdb.CreateBotParams(arg))
 }

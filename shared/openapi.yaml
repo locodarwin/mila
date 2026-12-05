@@ -3687,7 +3687,8 @@ paths:
         given by OAuth end; its own API tokens stay. The owner must be able to add it,
         with the role it ends with, to every shared workspace it is in. Refused for the
         instance's last admin, the only owner of a shared workspace, an account that
-        owns bots, or yourself. The person is emailed at the address they had, each
+        owns bots, an account whose Personal workspace holds anything (its trash
+        included), or yourself. The person is emailed at the address they had, each
         shared workspace's owners and admins are told in the app, and it goes in the
         owner's and the admin's security logs. Needs a sign-in from the last ten
         minutes (403 sign_in_again).

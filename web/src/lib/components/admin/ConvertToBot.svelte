@@ -75,7 +75,10 @@
 				Goes: its email address, passkeys, second step and the tokens apps were given. It's signed
 				out everywhere and can never sign in.
 			</li>
-			<li>An admin or owner role becomes member. Its own Personal workspace goes to the owner.</li>
+			<li>
+				An admin or owner role becomes member. Its own Personal workspace goes to the owner, and
+				must be empty first, trash included.
+			</li>
 			<li>It shows with a Bot badge from now on, and is listed in {ownerName}'s Bots.</li>
 			<li>
 				The person is emailed at the address they had, and each workspace's owners and admins are

@@ -40,6 +40,21 @@ VALUES (sqlc.arg(id), sqlc.arg(email), sqlc.arg(name), FALSE, '{}', sqlc.arg(now
 -- name: CountBotsOf :one
 SELECT COUNT(*) FROM users WHERE owner_id = sqlc.arg(owner_id) AND kind = 'bot' AND deleted_at IS NULL;
 
+-- name: CountWorkspaceWork :one
+-- What was ever put in a workspace, the trash included: tasks, projects,
+-- pages, files, folders, templates, webhooks and automations. A Personal
+-- workspace without any is empty.
+SELECT COUNT(*) FROM (
+    SELECT 1 AS one FROM tasks x0 WHERE x0.workspace_id = sqlc.arg(workspace_id)
+    UNION ALL SELECT 1 AS one FROM projects x1 WHERE x1.workspace_id = sqlc.arg(workspace_id)
+    UNION ALL SELECT 1 AS one FROM pages x2 WHERE x2.workspace_id = sqlc.arg(workspace_id)
+    UNION ALL SELECT 1 AS one FROM files x3 WHERE x3.workspace_id = sqlc.arg(workspace_id)
+    UNION ALL SELECT 1 AS one FROM folders x4 WHERE x4.workspace_id = sqlc.arg(workspace_id)
+    UNION ALL SELECT 1 AS one FROM templates x5 WHERE x5.workspace_id = sqlc.arg(workspace_id)
+    UNION ALL SELECT 1 AS one FROM webhooks x6 WHERE x6.workspace_id = sqlc.arg(workspace_id)
+    UNION ALL SELECT 1 AS one FROM automations x7 WHERE x7.workspace_id = sqlc.arg(workspace_id)
+) AS held;
+
 -- name: ListBotsOf :many
 -- Someone's bots, by name.
 SELECT * FROM users WHERE owner_id = sqlc.arg(owner_id) AND kind = 'bot' AND deleted_at IS NULL ORDER BY name, id;

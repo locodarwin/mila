@@ -84,7 +84,8 @@
 	bot, or at the server with <code>mila user make-bot</code>. It keeps its name, picture, history,
 	workspaces and its own tokens. Its email address, passkeys, second step and apps' tokens go, it is
 	signed out everywhere, an admin or owner role becomes member, and its own Personal workspace goes
-	to its new owner. Its new owner must be an owner or admin wherever it is, and it must own no bots
-	itself. The person is emailed at the address they had, and each workspace's owners and admins are
-	told.
+	to its new owner. Its new owner must be an owner or admin wherever it is, it must own no bots
+	itself, and its Personal workspace must be empty, with nothing in its trash either: what's there
+	is the person's alone. The person is emailed at the address they had, and each workspace's owners
+	and admins are told.
 </p>

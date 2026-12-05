@@ -196,6 +196,40 @@ func TestConvertGuards(t *testing.T) {
 			t.Fatal(err)
 		}
 
+		// Not while its Personal workspace holds anything, the trash included:
+		// what is there was Larry's alone.
+		var personal string
+		spaces, _ := f.svc.Workspaces(ctx, larry.ID)
+		for _, w := range spaces {
+			if w.IsPersonal {
+				personal = w.ID
+			}
+		}
+		folder := uuid.NewString()
+		if _, err := d.ExecContext(ctx, rebind(d, "INSERT INTO folders (id, workspace_id, name, made_by, clocks, created_at, updated_at) VALUES (?, ?, 'Private', ?, '{}', ?, ?)"),
+			folder, personal, larry.ID, now, now); err != nil {
+			t.Fatal(err)
+		}
+		for _, step := range []string{"", "UPDATE folders SET deleted_at = ? WHERE id = ?"} {
+			if step != "" {
+				if _, err := d.ExecContext(ctx, rebind(d, step), now, folder); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, err = f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", accounts.Client{})
+			wantKind(t, err, accounts.Conflict)
+			if !strings.Contains(err.Error(), "Larry's Personal workspace isn't empty") {
+				t.Fatalf("refusal = %v", err)
+			}
+		}
+		if who, _ := f.st.GetUser(ctx, larry.ID); who.Email != "larry@example.com" {
+			t.Fatalf("refused, yet changed: %+v", who)
+		}
+		// Gone from the trash for good.
+		if _, err := d.ExecContext(ctx, rebind(d, "DELETE FROM folders WHERE id = ?"), folder); err != nil {
+			t.Fatal(err)
+		}
+
 		if _, err := f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}

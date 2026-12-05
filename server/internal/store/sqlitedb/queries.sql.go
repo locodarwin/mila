@@ -735,6 +735,29 @@ func (q *Queries) CountWebhooks(ctx context.Context, workspaceID string) (int64,
 	return count, err
 }
 
+const countWorkspaceWork = `-- name: CountWorkspaceWork :one
+SELECT COUNT(*) FROM (
+    SELECT 1 AS one FROM tasks x0 WHERE x0.workspace_id = ?1
+    UNION ALL SELECT 1 AS one FROM projects x1 WHERE x1.workspace_id = ?1
+    UNION ALL SELECT 1 AS one FROM pages x2 WHERE x2.workspace_id = ?1
+    UNION ALL SELECT 1 AS one FROM files x3 WHERE x3.workspace_id = ?1
+    UNION ALL SELECT 1 AS one FROM folders x4 WHERE x4.workspace_id = ?1
+    UNION ALL SELECT 1 AS one FROM templates x5 WHERE x5.workspace_id = ?1
+    UNION ALL SELECT 1 AS one FROM webhooks x6 WHERE x6.workspace_id = ?1
+    UNION ALL SELECT 1 AS one FROM automations x7 WHERE x7.workspace_id = ?1
+) AS held
+`
+
+// What was ever put in a workspace, the trash included: tasks, projects,
+// pages, files, folders, templates, webhooks and automations. A Personal
+// workspace without any is empty.
+func (q *Queries) CountWorkspaceWork(ctx context.Context, workspaceID string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countWorkspaceWork, workspaceID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createBot = `-- name: CreateBot :exec
 
 INSERT INTO users (id, email, name, is_instance_admin, settings, created_at, updated_at, kind, owner_id, bot_since)

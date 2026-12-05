@@ -83,6 +83,10 @@ type Querier interface {
 	CountUserThemes(ctx context.Context, userID string) (int64, error)
 	CountUsers(ctx context.Context) (int64, error)
 	CountWebhooks(ctx context.Context, workspaceID string) (int64, error)
+	// What was ever put in a workspace, the trash included: tasks, projects,
+	// pages, files, folders, templates, webhooks and automations. A Personal
+	// workspace without any is empty.
+	CountWorkspaceWork(ctx context.Context, workspaceID string) (int64, error)
 	// Bots
 	CreateBot(ctx context.Context, arg CreateBotParams) error
 	// WebAuthn ceremonies
