@@ -110,11 +110,10 @@ test('a key another command has can be swapped', async ({ browser }) => {
 	// Resetting Complete takes X back from My Day, which is reset too.
 	await own.goto('/settings/keyboard');
 	await own.getByRole('button', { name: 'Reset Complete or reopen' }).click();
-	await expect(
-		own.getByText("Complete or reopen's default keys belong to “Add to My Day, or take out” now.", {
-			exact: false
-		})
-	).toBeVisible();
+	// The live region repeats these words too, so name the element.
+	await expect(own.locator('#reset-problem')).toContainText(
+		"Complete or reopen's default keys belong to “Add to My Day, or take out” now."
+	);
 	await expect(own.getByRole('button', { name: 'Reset both' })).toBeFocused();
 	await own.keyboard.press('Enter');
 	await saved(own, 'shortcuts', {});
