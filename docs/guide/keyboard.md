@@ -111,6 +111,15 @@ The keys for a task in a list also work on any cell of a row.
 |---|---|
 | `Ctrl+Shift+M`, `Ctrl+Alt+M` | Comment on the selected words, or with none selected, on the page as a whole. This works while you type, and can be changed. Where `Ctrl+Alt` types characters (AltGr, on many Windows keyboards), use `Ctrl+Shift+M` |
 
+## On a selected image
+
+In task notes, wiki pages and the comment box. These work while you type, and can be changed.
+
+| Key | Does |
+|---|---|
+| `Ctrl+>` | Make the image 5 points bigger, as a share of the width it sits in, up to all of it |
+| `Ctrl+<` | Make the image 5 points smaller, down to a tenth of the width |
+
 ## Anywhere on this computer
 
 In the [desktop app](desktop-app.md) only, this works while another program is in front. It can be changed, but it must be two modifier keys and a letter, a digit or `Space`.

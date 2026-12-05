@@ -224,9 +224,24 @@
 	site that is already in the text, from an import say, shows as a link with its words.
 </p>
 <p>
-	Click an image and the bar gives it a size (a quarter, half, three quarters or the full width), a
-	place (the left or right, with the text beside it, or the middle) and a caption under it. On a
-	phone an image takes the full width.
+	Click an image and the bar gives it a size, a place (the left or right, with the text beside it,
+	or the middle) and a caption under it. Image size has a quarter, half, three quarters and the full
+	width, and a Size field for any whole percent from 10 to 100.
+</p>
+<p>
+	A selected image also has handles on its corners and its outer edge. Drag one to make the image
+	any size, with a finger or a pen as well as a mouse: its height follows, and the size shows as you
+	drag. It settles on a quarter, half, three quarters or the full width when you come within 2
+	points of one. Undo puts back the size from before the drag<Keys
+		id="doc.image-grow"
+		lead=". From the keyboard, "
+		trail=" makes the selected image 5 points bigger"
+		otherwise=""
+	/><Keys id="doc.image-shrink" lead=" and " trail=" 5 points smaller" otherwise="" />.
+</p>
+<p>
+	A size is a share of the width the image sits in, a column or the page, so an image fits a phone
+	too. On a narrow screen an image on the left or right goes in the middle, with the text under it.
 </p>
 
 <h2 id="type" tabindex="-1">A page's font and size</h2>

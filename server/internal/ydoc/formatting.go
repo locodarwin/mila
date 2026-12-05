@@ -15,6 +15,8 @@ import (
 // reads the same, and shared/doc-vectors.json holds the two together.
 
 // The names each kind of formatting may take. The app's lists match.
+// ImageSizes are a drawing's sizes; an image may be any whole percent from
+// ImageMin to 100 (ImageSize).
 var (
 	HighlightColors = []string{"yellow", "green", "blue", "pink", "gray"}
 	PageFonts       = []string{"inter", "nunito", "source-serif", "jetbrains-mono", "system-sans", "system-serif", "system-mono"}
@@ -26,6 +28,15 @@ var (
 	ViewLayouts     = []string{"list", "board", "table"}
 )
 
+// ImageMin is the narrowest an image may be, as a percent of its column.
+const ImageMin = 10
+
+// ImageSize says whether a size is one an image may have: a whole percent
+// from ImageMin to 100 of the column it sits in.
+func ImageSize(size int64) bool {
+	return size >= ImageMin && size <= 100
+}
+
 var (
 	markOpen     = regexp.MustCompile(`^<mark data-color="(yellow|green|blue|pink|gray)">$`)
 	spanOpen     = regexp.MustCompile(`^<span(?: data-font="(inter|nunito|source-serif|jetbrains-mono|system-sans|system-serif|system-mono)")?(?: data-size="(small|large|huge)")?>$`)
@@ -35,7 +46,7 @@ var (
 	// A chart's key is kept as written, known to this server or not.
 	reportMarker = regexp.MustCompile(`^<!-- mila:report ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}) ([a-z][a-z0-9-]{0,39}) -->$`)
 	pageMarker   = regexp.MustCompile(`^<!-- mila:page(?: font=(inter|nunito|source-serif|jetbrains-mono|system-sans|system-serif|system-mono))?(?: size=(small|large))? -->$`)
-	imageMarker  = regexp.MustCompile(`^<!-- mila:image (25|50|75|100) (left|center|right) -->`)
+	imageMarker  = regexp.MustCompile(`^<!-- mila:image (100|[1-9][0-9]) (left|center|right) -->`)
 	// A drawing in a page, at a share of the page's width (all of it when none).
 	drawingMarker = regexp.MustCompile(`^<!-- mila:drawing ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?: (25|50|75|100))? -->$`)
 )
@@ -493,12 +504,14 @@ var htmlText = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
 // imageExtras is the marker after an image with a size or side.
 func imageExtras(n *Node) string {
-	size, hasSize := n.Attr("size").(int64)
-	side, hasSide := n.Attr("side").(string)
-	if !hasSize && !hasSide {
+	// Any value at all counts as given, as the editor has it; one an image
+	// can't have is written as the whole width.
+	if n.Attr("size") == nil && n.Attr("side") == nil {
 		return ""
 	}
-	if !slices.Contains(ImageSizes, size) {
+	size, _ := n.Attr("size").(int64)
+	side, _ := n.Attr("side").(string)
+	if !ImageSize(size) {
 		size = 100
 	}
 	if !slices.Contains(ImageSides, side) {

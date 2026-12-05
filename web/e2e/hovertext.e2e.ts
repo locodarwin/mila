@@ -1,5 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { apiCall, DATA_PAGES, newPerson, OWNER, SIGNED_OUT, WORKSPACE_SETTINGS } from './helpers';
+import {
+	apiCall,
+	DATA_PAGES,
+	newPerson,
+	OWNER,
+	pngBuffer,
+	SIGNED_OUT,
+	WORKSPACE_SETTINGS
+} from './helpers';
 
 test.use({ storageState: OWNER });
 test.skip(({ isMobile }) => isMobile, 'a phone has nothing to hover with');
@@ -130,6 +138,25 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 	await expect(picker.getByLabel('Find an image in Files')).toBeVisible();
 	quiet = await silent(page);
 	if (quiet.length) found['insert an image'] = quiet;
+	await page.keyboard.press('Escape');
+	// An image put in and selected, with its handles, and its sizes with the Size field.
+	await page.getByLabel('Page', { exact: true }).click();
+	await page.keyboard.type('/ima');
+	await page.keyboard.press('Enter');
+	await picker
+		.getByLabel('Upload an image')
+		.setInputFiles({ name: 'porch.png', mimeType: 'image/png', buffer: pngBuffer(60, 40) });
+	const image = page.getByLabel('Page', { exact: true }).getByRole('img', { name: 'porch' });
+	await image.click();
+	const formatting = page.getByRole('toolbar', { name: 'Formatting' });
+	await formatting.getByRole('button', { name: 'Image size' }).click();
+	await expect(formatting.getByLabel('Size in percent')).toBeVisible();
+	quiet = await silent(page);
+	if (quiet.length) found['image sizes'] = quiet;
+	const handles = await page
+		.locator('.doc-image-handle')
+		.evaluateAll((all) => all.filter((h) => !(h as HTMLElement).title).length);
+	if (handles) found['image handles'] = [`${handles} without a title`];
 	await page.keyboard.press('Escape');
 
 	// A locked page, with its comments and its tree's lock.

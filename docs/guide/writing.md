@@ -133,11 +133,13 @@ Mila never shows a picture straight from another site, since that would tell the
 
 Click an image and the bar has three more choices:
 
-- Image size: a quarter, half, three quarters or the full width, or As it is.
+- Image size: a quarter, half, three quarters or the full width, or As it is, and a Size field for any whole percent from 10 to 100.
 - Where it sits: on the left or the right, with the text beside it, or in the middle.
 - Caption: a line under the picture.
 
-On a phone an image takes the full width.
+A selected image also has handles on its corners and its outer edge. Drag one to make the image any size, with a mouse, a pen or a finger. The height follows the width, and the size shows beside the picture as you drag. Within 2 points of a quarter, half, three quarters or the full width, it settles on that size. One drag is one step to undo. From the keyboard, `Ctrl+>` makes the selected image 5 points bigger and `Ctrl+<` 5 points smaller; Settings, Keyboard can change them.
+
+A size is a share of the width the image sits in, a column or the page, so an image fits a phone too. On a narrow screen an image on the left or right goes in the middle, with the text under it. The size is kept in the Markdown, as a note after the image that other Markdown apps leave hidden, so exports carry it.
 
 ## A page's font and size
 

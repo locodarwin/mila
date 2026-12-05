@@ -26,7 +26,9 @@ import (
 // which an app of 7 would show as a thread whose words were removed.
 // 9 added a page's lock (locked_by, locked_at), which an app of 8 would
 // not know to keep its edits off.
-const Schema = 9
+// 10 let an image be any whole percent from 10 to 100 of its column,
+// which an app of 9 would write as the whole width.
+const Schema = 10
 
 type kind int
 

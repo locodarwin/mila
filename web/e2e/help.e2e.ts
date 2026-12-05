@@ -128,6 +128,14 @@ test('a topic reads well with the keys as they are', async ({ page }) => {
 	await page.goto('/help/shortcuts');
 	// The longer sentence about a command is a row of its own, not part of its name.
 	await expect(page.getByRole('rowheader', { name: 'Add a task', exact: true })).toBeVisible();
+	await expect(
+		page.getByRole('rowheader', { name: 'Make the selected image bigger', exact: true })
+	).toBeVisible();
+	// An image's keys, in the sentence about resizing one.
+	await page.goto('/help/writing#images');
+	await expect(page.locator('article')).toContainText(
+		/From the keyboard,\s+\S.*\s+makes the selected image 5 points bigger\s+and\s+\S.*\s+5 points smaller\./
+	);
 });
 
 test('a help link in the task sheet closes the task on a phone', async ({ page, isMobile }) => {

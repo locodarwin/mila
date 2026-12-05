@@ -20,7 +20,8 @@ const READ_BACK_DIFFERENTLY: Record<string, string> = {
 	'table cell with two paragraphs': 'a table cell is one line, so its paragraphs run together',
 	'table without a header row': "a Markdown table's first row is always its header",
 	'image between bold text': 'Markdown has no spaces just inside bold',
-	'read from image in bold': 'Markdown has no spaces just inside bold'
+	'read from image in bold': 'Markdown has no spaces just inside bold',
+	'images of sizes they cannot have': 'a size an image cannot have is written as the whole width'
 };
 
 describe('the live-document vectors', () => {

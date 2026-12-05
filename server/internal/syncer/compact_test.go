@@ -198,6 +198,9 @@ var fingerprints = map[int]string{
 	// 9: a page's lock, locked_by and locked_at, which an app of 8 would not
 	// know to keep its edits off: they would be refused and taken back.
 	9: "738f6c904fc675dc",
+	// 10: the same fields as 9. An image may be any whole percent from 10 to 100
+	// of its column, which an app of 9 would write as the whole width.
+	10: "b92e7d12142a091f",
 }
 
 func TestSchemaFingerprint(t *testing.T) {

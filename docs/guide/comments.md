@@ -61,6 +61,8 @@ Paste a picture, such as a screenshot, or drop image files in a comment. They ar
 
 A comment shows only pictures attached to its own task or page. Any other image written in it stays as the words written, so no other site learns who reads the comment.
 
+Click a picture in the comment box to size it as in [notes and pages](writing.md#images): drag its handles, or choose Image size in the bar for a quarter, half, three quarters, the full width or any whole percent from 10 to 100. The height follows the width.
+
 ## Comments on wiki pages
 
 In a wiki page, select some words and choose Comment in the formatting bar, or press `Ctrl+Shift+M`. The comment goes in the Comments tab beside the page, and the words are highlighted. With no words selected, the same key, or Comment on the page, starts a thread on the page as a whole. Anyone who can read the page can comment, guests included.

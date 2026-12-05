@@ -91,6 +91,21 @@
 	vertical-align: bottom;
 	border-radius: var(--radius-sm);
 }
-.comment-text img.ProseMirror-selectednode {
+.comment-text img.ProseMirror-selectednode,
+.comment-text .doc-image.ProseMirror-selectednode img {
 	outline: 2px solid var(--accent);
+}
+/* Given a size, a share of the comment's width, its height following
+   (docs/comments.ts); in the box, the image and its handles (docs/imageView.ts). */
+.comment-text img[data-size] {
+	max-height: none;
+}
+.comment-text .doc-image {
+	display: inline-block;
+	max-width: 100%;
+	vertical-align: bottom;
+}
+.comment-text .doc-image[data-size] img {
+	width: 100%;
+	max-height: none;
 }

@@ -275,7 +275,15 @@ const HAND: [string, string][] = [
 	],
 	['image caption without a marker stays text', '![Beds](/b.png)\n*Not a caption*'],
 	['image marker in text', 'Before ![a](/a.png)<!-- mila:image 25 left --> after'],
-	['image marker away from an image stays text', 'Text <!-- mila:image 25 left --> here']
+	['image marker away from an image stays text', 'Text <!-- mila:image 25 left --> here'],
+	['image of any size', '![Beds](/files/b.png)<!-- mila:image 37 left -->'],
+	['image at the narrowest', '![Beds](/b.png)<!-- mila:image 10 center -->'],
+	['an image narrower than that stays text', '![Beds](/b.png)<!-- mila:image 9 center -->'],
+	['an image wider than its column stays text', '![Beds](/b.png)<!-- mila:image 101 center -->'],
+	['an image size with a fraction stays text', '![Beds](/b.png)<!-- mila:image 50.5 center -->'],
+	['an image size of 0 stays text', '![Beds](/b.png)<!-- mila:image 0 center -->'],
+	['an image size in words stays text', '![Beds](/b.png)<!-- mila:image half center -->'],
+	['an image size with a leading zero stays text', '![Beds](/b.png)<!-- mila:image 050 center -->']
 ];
 
 // Documents as the notes editor makes them, written out by Tiptap: the
@@ -615,6 +623,30 @@ const EDITOR: [string, JSONContent[]][] = [
 				t(' here')
 			)
 		]
+	],
+	[
+		'images of any size',
+		[
+			p({
+				type: 'image',
+				attrs: { src: '/b.png', alt: 'B', title: null, size: 37, side: 'right', caption: 'Beds' }
+			}),
+			p({ type: 'image', attrs: { src: '/c.png', alt: 'C', title: null, size: 10, side: 'left' } }),
+			p(
+				t('see '),
+				{
+					type: 'image',
+					attrs: { src: '/d.png', alt: 'D', title: null, size: 99, side: 'center' }
+				},
+				t(' here')
+			)
+		]
+	],
+	[
+		'images of sizes they cannot have',
+		[0, 9, 101, 50.5, '50'].map((size) =>
+			p({ type: 'image', attrs: { src: '/e.png', alt: 'E', title: null, size, side: 'center' } })
+		)
 	],
 	[
 		'groceries',

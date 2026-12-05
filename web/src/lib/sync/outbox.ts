@@ -54,7 +54,11 @@ export const UPGRADES: Record<number, (op: Op) => Op> = {
 	// 9 added a page's lock (locked_by and locked_at), which an app of 8 would
 	// not know to keep its edits off. What it kept is sent as it is; an edit
 	// to a page locked meanwhile is refused and taken back.
-	8: (op) => op
+	8: (op) => op,
+	// 10 let an image be any whole percent from 10 to 100 of its column, which
+	// an app of 9 would write as the whole width when it edited the document.
+	// What it kept is sent as it is.
+	9: (op) => op
 };
 
 /**

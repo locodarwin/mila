@@ -7,8 +7,11 @@ import {
 	FONT_STACKS,
 	HIGHLIGHT_COLORS,
 	IMAGE_SIDES,
+	IMAGE_MIN,
 	IMAGE_SIZES,
+	imageExtras,
 	imageMarkers,
+	imageSize,
 	PAGE_FONTS,
 	PAGE_SIZES,
 	WORD_SIZES
@@ -35,6 +38,7 @@ describe('the formatting beyond Markdown', () => {
 		expect(list('PageSizes')).toEqual([...PAGE_SIZES]);
 		expect(list('ImageSizes')).toEqual([...IMAGE_SIZES]);
 		expect(list('ImageSides')).toEqual([...IMAGE_SIDES]);
+		expect(go).toContain(`const ImageMin = ${IMAGE_MIN}`);
 		expect(go).toContain(
 			`2: {"${COLUMN_LAYOUTS[2].join('", "')}"}, 3: {"${COLUMN_LAYOUTS[3].join('", "')}"}`
 		);
@@ -61,5 +65,30 @@ describe('the formatting beyond Markdown', () => {
 			{ type: 'text', text: 'Beds', marks: [{ type: 'italic' }] }
 		];
 		expect(imageMarkers(noMarker)).toEqual(noMarker);
+	});
+
+	it('gives an image any whole percent from 10 to 100, and the whole width for anything else', () => {
+		for (const n of [10, 11, 37, 50, 99, 100]) {
+			expect(imageSize(n)).toBe(n);
+			const md = imageExtras({ size: n, side: 'left' });
+			expect(md).toBe(`<!-- mila:image ${n} left -->`);
+			const img = { type: 'image', attrs: { src: '/a.png' } };
+			expect(imageMarkers([img, { type: 'text', text: md }])).toEqual([
+				{ ...img, attrs: { src: '/a.png', size: n, side: 'left' } }
+			]);
+		}
+		for (const odd of [0, 9, 101, 50.5, -20, '50', 'half', NaN, null, undefined]) {
+			expect(imageSize(odd)).toBeNull();
+			if (odd != null)
+				expect(imageExtras({ size: odd, side: 'center' })).toBe('<!-- mila:image 100 center -->');
+		}
+		for (const odd of ['0', '9', '101', '50.5', 'half', '050', '']) {
+			const text = `<!-- mila:image ${odd} center -->`;
+			const content = [
+				{ type: 'image', attrs: { src: '/a.png' } },
+				{ type: 'text', text }
+			];
+			expect(imageMarkers(content)).toEqual(content);
+		}
 	});
 });

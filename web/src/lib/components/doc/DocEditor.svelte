@@ -720,7 +720,7 @@
 		background: var(--accent-soft);
 	}
 	/* Images: inline, never wider than the text; given a size, a share of its width,
-	   and given a side, with text beside it. Full width where there's no room. */
+	   and given a side, with text beside it, or in the middle where there's no room. */
 	.doc :global(img) {
 		max-width: 100%;
 		height: auto;
@@ -739,17 +739,9 @@
 	.doc :global(.doc-image[data-size]) {
 		display: block;
 	}
+	/* Its width is its own, a share of the column, set where it's drawn (docs/imageView.ts). */
 	.doc :global(.doc-image[data-size] img) {
 		width: 100%;
-	}
-	.doc :global(.doc-image[data-size='25']) {
-		width: 25%;
-	}
-	.doc :global(.doc-image[data-size='50']) {
-		width: 50%;
-	}
-	.doc :global(.doc-image[data-size='75']) {
-		width: 75%;
 	}
 	.doc :global(.doc-image[data-side='center']) {
 		margin-inline: auto;
@@ -829,10 +821,10 @@
 		.doc :global(.columns[data-layout]) {
 			grid-template-columns: minmax(0, 1fr);
 		}
+		/* Too narrow for text beside it: in the middle, at its own share of the width. */
 		.doc :global(.doc-image[data-size]) {
-			width: 100%;
 			float: none;
-			margin: 0;
+			margin: 0 auto;
 		}
 	}
 	/* Foldable sections: a button, the title, and what's under it while open. */

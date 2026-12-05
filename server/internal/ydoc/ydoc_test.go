@@ -126,6 +126,7 @@ var lossy = map[string]string{
 	"table without a header row":                            "a Markdown table's first row is always its header",
 	"image between bold text":                               "Markdown has no spaces just inside bold; they move outside",
 	"read from image in bold":                               "Markdown has no spaces just inside bold; they move outside",
+	"images of sizes they cannot have":                      "a size an image cannot have is written as the whole width",
 }
 
 func TestRenderVectors(t *testing.T) {

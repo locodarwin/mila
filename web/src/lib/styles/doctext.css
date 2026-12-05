@@ -127,3 +127,87 @@
 .doc-text tr:nth-child(odd):not(:first-child) {
 	background: var(--page-table-stripe);
 }
+
+/* An image's handles, while it is selected where it can be changed
+   (docs/imageView.ts): its corners and its outer edge, dragged to any size.
+   A finger gets the whole touch target around each. */
+.doc-text .doc-image-frame {
+	position: relative;
+	display: block;
+}
+.doc-text .doc-image-handles {
+	display: none;
+}
+.doc-text .doc-image.ProseMirror-selectednode .doc-image-handles,
+.doc-text .doc-image.resizing .doc-image-handles {
+	display: block;
+}
+.doc-text .doc-image-handle {
+	position: absolute;
+	z-index: 1;
+	width: max(var(--tap-min), 18px);
+	height: max(var(--tap-min), 18px);
+	transform: translate(-50%, -50%);
+	touch-action: none;
+	cursor: nwse-resize;
+}
+.doc-text .doc-image-handle::after {
+	content: '';
+	position: absolute;
+	inset: calc(50% - 5px);
+	border: var(--border-width) solid var(--surface-0);
+	border-radius: var(--radius-sm);
+	background: var(--accent);
+}
+.doc-text .doc-image-handle[data-at='nw'] {
+	top: 0;
+	left: 0;
+}
+.doc-text .doc-image-handle[data-at='ne'] {
+	top: 0;
+	left: 100%;
+	cursor: nesw-resize;
+}
+.doc-text .doc-image-handle[data-at='sw'] {
+	top: 100%;
+	left: 0;
+	cursor: nesw-resize;
+}
+.doc-text .doc-image-handle[data-at='se'] {
+	top: 100%;
+	left: 100%;
+}
+.doc-text .doc-image-handle[data-at='edge'] {
+	top: 50%;
+	left: 100%;
+	cursor: ew-resize;
+}
+.doc-text .doc-image-handle[data-at='edge'].left {
+	left: 0;
+}
+.doc-text .doc-image-handle[data-at='edge']::after {
+	inset: calc(50% - 12px) calc(50% - 3px);
+}
+/* The size while it is dragged, in the picture's top corner. */
+.doc-text .doc-image-percent {
+	display: none;
+	position: absolute;
+	top: var(--space-2);
+	right: var(--space-2);
+	padding: 0 var(--space-2);
+	border-radius: var(--radius-sm);
+	background: var(--toast-bg);
+	color: var(--toast-text);
+	font-family: var(--font-ui);
+	font-size: var(--text-xs);
+	line-height: 1.6;
+	pointer-events: none;
+}
+.doc-text .doc-image.resizing .doc-image-percent {
+	display: block;
+}
+@media (forced-colors: active) {
+	.doc-text .doc-image-handle::after {
+		background: Highlight;
+	}
+}

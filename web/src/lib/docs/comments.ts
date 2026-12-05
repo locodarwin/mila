@@ -15,7 +15,8 @@ import {
 	mergeAttributes,
 	Node,
 	type AnyExtension,
-	type JSONContent
+	type JSONContent,
+	type NodeViewRenderer
 } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
@@ -27,6 +28,7 @@ import { linkTarget } from '../links';
 import { SECTION_MARK, type Person } from '../mentions';
 import { attachmentOf } from '../attachmentUrl';
 import { Paragraph, SafeCodeBlock, SafeLink } from './extensions';
+import { IMAGE_MARKER, imageExtras, imageSize } from './formatting';
 
 /** A user ID as a mention may hold one (mentions.ts, notify.go). */
 const USER_ID = /^[A-Za-z0-9-]{1,64}$/;
@@ -114,14 +116,28 @@ export const Mention = Node.create({
 });
 
 /**
- * An image in a comment: one of its task's or page's own files, nothing more
- * (no size, side or caption). Any other image shows as the words written.
+ * An image in a comment: one of its task's or page's own files, at a size if
+ * given one (the notes' marker after it, its width alone: no side or caption).
+ * Any other image shows as the words written.
  */
 const CommentImage = Image.extend({
 	addAttributes() {
-		return { src: { default: null }, alt: { default: null } };
+		return {
+			src: { default: null },
+			alt: { default: null },
+			size: {
+				default: null,
+				parseHTML: (el) => imageSize(Number(el.getAttribute('data-size'))),
+				renderHTML: (a) =>
+					imageSize(a.size) ? { 'data-size': a.size, style: `width: ${a.size}%` } : {}
+			}
+		};
+	},
+	renderMarkdown(node, helpers, context) {
+		const size = imageSize(node.attrs?.size);
+		return this.parent!(node, helpers, context) + (size ? imageExtras({ size }) : '');
 	}
-}).configure({ inline: true });
+});
 
 /**
  * What a comment may hold: text with bold, italic, strikethrough, code and links;
@@ -129,11 +145,11 @@ const CommentImage = Image.extend({
  * images of its task's or page's files. The notes' own nodes, so a comment looks
  * like notes do.
  */
-export function commentExtensions(): AnyExtension[] {
+export function commentExtensions(views: { image?: NodeViewRenderer } = {}): AnyExtension[] {
 	return [
 		StarterKit.configure({ codeBlock: false, paragraph: false, link: false, underline: false }),
 		SafeLink.configure({ openOnClick: false, autolink: true }),
-		Paragraph,
+		Paragraph.configure({ captions: false }),
 		SafeCodeBlock,
 		TaskList,
 		TaskItem.configure({
@@ -141,7 +157,11 @@ export function commentExtensions(): AnyExtension[] {
 			a11y: { checkboxLabel: (node) => node.textContent.trim() || 'Checklist item' }
 		}),
 		Mention,
-		CommentImage
+		// In the box, an image is drawn with its handles to resize it (imageView.ts).
+		(views.image
+			? CommentImage.extend({ addNodeView: () => views.image! })
+			: CommentImage
+		).configure({ inline: true })
 	];
 }
 
@@ -174,6 +194,18 @@ export function commentMarked(): typeof marked {
 			code: () => undefined
 		},
 		extensions: [
+			{
+				// The notes' marker giving an image its size, read whole so that the
+				// paragraph can take it up right after an image (imageMarkers); anywhere
+				// else it stays the words written. No other HTML is read.
+				name: 'imageMarker',
+				level: 'inline',
+				start: (src: string) => src.indexOf('<!-- mila:image '),
+				tokenizer(src: string) {
+					const m = IMAGE_MARKER.exec(src);
+					return m ? { type: 'text', raw: m[0], text: m[0] } : undefined;
+				}
+			},
 			{
 				name: 'imageWords',
 				level: 'inline',
@@ -284,7 +316,11 @@ export function imagesShown(doc: JSONContent, shows: (src: string) => boolean): 
 				const src = String(c.attrs?.src ?? '');
 				if (attachmentOf(src) && shows(src)) return c;
 				changed = true;
-				return { type: 'text', text: `![${c.attrs?.alt ?? ''}](${src})` };
+				const size = imageSize(c.attrs?.size);
+				return {
+					type: 'text',
+					text: `![${c.attrs?.alt ?? ''}](${src})${size ? imageExtras({ size }) : ''}`
+				};
 			}
 			const next = walk(c);
 			if (next !== c) changed = true;

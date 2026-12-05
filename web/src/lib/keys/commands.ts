@@ -398,6 +398,23 @@ export const COMMANDS = [
 		help: 'On a wiki page: on the words selected, or with none selected, on the page as a whole.'
 	},
 	{
+		id: 'doc.image-grow',
+		name: 'Make the selected image bigger',
+		scope: 'elsewhere',
+		keys: ['Mod+>'],
+		inFields: true,
+		repeat: true,
+		help: 'In notes, pages and comments: 5 points of the width it sits in at a time.'
+	},
+	{
+		id: 'doc.image-shrink',
+		name: 'Make the selected image smaller',
+		scope: 'elsewhere',
+		keys: ['Mod+<'],
+		inFields: true,
+		repeat: true
+	},
+	{
 		id: 'doc.bold',
 		name: 'Bold',
 		scope: 'elsewhere',
