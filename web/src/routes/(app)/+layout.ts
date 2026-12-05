@@ -9,7 +9,6 @@ import { preferences } from '#lib/preferences.svelte.js';
 import { isWorkspaceTheme } from '#lib/theme/follow.svelte.js';
 import { isPreset } from '#lib/theme/presetId.js';
 import { themes } from '#lib/theme/themes.svelte.js';
-import { forgetPush, refreshPush } from '#lib/push.js';
 import { session } from '#lib/session.svelte.js';
 import { OWNER_KEY, claimDevice, forgetEnded, releaseHeld, sessionEnded } from '#lib/signout.js';
 import { engine } from '#lib/sync/engine.svelte.js';
@@ -48,7 +47,7 @@ export const load: LayoutLoad = async ({ url }) => {
 		if (!session.user) {
 			// Signed out while away, maybe from another device: push here
 			// stops before someone else signs in.
-			await forgetPush();
+			await import('#lib/push.js').then((m) => m.forgetPush()).catch(() => {});
 			redirect(307, '/login?next=' + encodeURIComponent(url.pathname + url.search));
 		}
 		// Someone else's copy left on this device goes before this person's
@@ -114,7 +113,10 @@ export const load: LayoutLoad = async ({ url }) => {
 		await releaseHeld(session.user.id, workspaces);
 		await engine.start(workspaces);
 		session.syncTimezone();
-		void refreshPush(session.user.id);
+		// Push on this device is kept current once the app is going: its code
+		// is not part of a first load.
+		const me = session.user.id;
+		void import('#lib/push.js').then((m) => m.refreshPush(me)).catch(() => {});
 		started = true;
 		// The start page, on a bare launch only: never for a link to a task
 		// or a workspace, and never once the app is open, where "/" is the

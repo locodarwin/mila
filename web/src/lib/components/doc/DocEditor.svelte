@@ -238,6 +238,9 @@
 		const startedAt = resets;
 		const el = element;
 		const t: DocTarget = { kind, id: docId };
+		// Read again when the editor goes, by this key, never through the
+		// target: a task's panel may be closing, its task gone already.
+		const resetKey = `${t.kind}:${t.id}`;
 		let d: LiveDoc | undefined;
 		let presence: DocPresence | undefined;
 		let made: Editor | undefined;
@@ -383,7 +386,7 @@
 			here = [];
 			if (doc === d) doc = undefined;
 			// Taken back by the server: what is left unsent goes too.
-			if (untrack(() => resets) !== startedAt) d?.discard();
+			if (untrack(() => resetsOf(resetKey)) !== startedAt) d?.discard();
 			else void d?.close();
 		};
 	});

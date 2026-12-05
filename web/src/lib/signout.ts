@@ -9,7 +9,6 @@ import { dropHeld, heldFor, hold, release } from './sync/held';
 import { unfinished } from './sync/journal';
 import { toasts } from './toasts.svelte';
 import { notifications } from './notifications.svelte';
-import { forgetPush } from './push';
 import { session, WORKSPACE_KEY } from './session.svelte';
 import { deviceOwner, outlived, setOwner } from './owner';
 import { forgetRegistered } from './forgetting';
@@ -18,7 +17,10 @@ export { OWNER_KEY } from './owner';
 
 export async function forgetDevice() {
 	engine.stop();
-	await forgetPush();
+	// Push's code loads only when used, never with the first page. Should it
+	// fail to load, the copy here is still wiped; push left on is turned off
+	// by the next start's refreshPush, which sees another owner.
+	await import('./push').then((m) => m.forgetPush()).catch(() => {});
 	await wipeLocal();
 	dropHeld();
 	await clearCaches();

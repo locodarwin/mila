@@ -130,14 +130,6 @@
 			</div>
 		{:else}
 			<div class="actions">
-				<span class="hide-read">
-					<Checkbox
-						label="Hide read"
-						title="Leave out notifications you have read. Nothing is deleted."
-						checked={hideRead}
-						onchange={(on) => onhideread?.(on)}
-					/>
-				</span>
 				{#if items.length && unread}
 					<button
 						title="Mark every notification as read"
@@ -156,6 +148,15 @@
 					>
 				{/if}
 			</div>
+			<!-- A row of its own: beside the title and both buttons it would not fit. -->
+			<span class="hide-read">
+				<Checkbox
+					label="Hide read"
+					title="Leave out notifications you have read. Nothing is deleted."
+					checked={hideRead}
+					onchange={(on) => onhideread?.(on)}
+				/>
+			</span>
 		{/if}
 	</header>
 	{#if items.length === 0}
@@ -252,8 +253,9 @@
 		z-index: 1;
 		display: flex;
 		align-items: center;
+		flex-wrap: wrap;
 		justify-content: space-between;
-		gap: var(--space-3);
+		gap: var(--space-1) var(--space-3);
 		padding: var(--space-3) var(--space-4) calc(var(--space-3) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 		background: var(--surface-0);
@@ -280,6 +282,9 @@
 	.ask {
 		color: var(--text-secondary);
 		font-size: var(--text-sm);
+	}
+	.hide-read {
+		flex-basis: 100%;
 	}
 	.hide-read :global(.checkbox) {
 		font-size: var(--text-sm);
