@@ -70,6 +70,12 @@ func (s *Service) AvatarVisible(ctx context.Context, viewer store.User, key stri
 	if owner == viewer.ID {
 		return true, nil
 	}
+	// A bot's owner sees its picture, wherever the bot is.
+	if u, err := s.st.GetUser(ctx, owner); err != nil {
+		return false, err
+	} else if isBot(u) && u.OwnerID.String == viewer.ID {
+		return true, nil
+	}
 	if authz.CanInstance(viewer.IsInstanceAdmin && !viewer.DeletedAt.Valid, authz.ViewInstance) {
 		return true, nil
 	}

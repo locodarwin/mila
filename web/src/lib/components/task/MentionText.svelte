@@ -3,16 +3,24 @@
 	import { appAddress } from '../../links';
 	import { commentParts, SECTION_MARK } from '../../mentions';
 	import { openTask } from '../../taskLink';
+	import { botTitle } from '../../bots';
 
 	interface Props {
 		body: string;
 		/** A mentioned person's name now; the name stored with the mention otherwise. */
 		nameOf?: (userId: string) => string | undefined;
+		/** A mentioned bot, with its owner's name; undefined for a person. */
+		botOf?: (userId: string) => { owner?: string } | undefined;
 		/** A task or page's title now, if this person can open it. */
 		titleOf?: (target: { kind: 'page' | 'task'; id: string }) => string | undefined;
 	}
 
-	let { body, nameOf = () => undefined, titleOf = () => undefined }: Props = $props();
+	let {
+		body,
+		nameOf = () => undefined,
+		botOf = () => undefined,
+		titleOf = () => undefined
+	}: Props = $props();
 	const parts = $derived(commentParts(body));
 
 	/** A reference's words: the title now, with the section it was made with. */
@@ -37,8 +45,12 @@
 
 <!-- One line of markup: the text keeps its own white space. -->
 <!-- eslint-disable svelte/no-navigation-without-resolve -- a reference's address is the app's own, made by pageHref or taskHref; a web address is this Mila's own or someone else's -->
-{#each parts as part, i (i)}{#if 'userId' in part}<span class="mention"
-			>@{nameOf(part.userId) ?? part.name}</span
+{#each parts as part, i (i)}{#if 'userId' in part}{@const bot = botOf(part.userId)}<span
+			class="mention"
+			>@{nameOf(part.userId) ?? part.name}{#if bot}&nbsp;<span
+					class="bot"
+					title={botTitle(bot.owner)}>Bot</span
+				>{/if}</span
 		>{:else if 'url' in part}{@const own = appAddress(part.url)}{#if own}<a
 				href={part.url}
 				onclick={(e) => follow(e, own)}>{part.url}</a
@@ -57,6 +69,13 @@
 			>{/if}{:else}{part.text}{/if}{/each}
 
 <style>
+	.bot {
+		font-size: 0.75em;
+		font-weight: 600;
+		color: var(--text-secondary);
+		text-transform: uppercase;
+		letter-spacing: 0.03em;
+	}
 	.mention {
 		padding: 0 var(--space-1);
 		border-radius: var(--radius-sm);

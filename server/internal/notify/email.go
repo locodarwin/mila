@@ -259,7 +259,8 @@ func (s *Service) SendDigests(ctx context.Context) error {
 	queued := false
 	for _, u := range users {
 		prefs := PrefsOf(u)
-		if !prefs.Digest.Enabled {
+		// A bot gets no email: nobody reads its address.
+		if !prefs.Digest.Enabled || accounts.IsBot(u) {
 			continue
 		}
 		local := now.In(accounts.Location(u))

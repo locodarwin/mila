@@ -18,6 +18,8 @@
 	import ProjectIcon from '../ProjectIcon.svelte';
 	import StatusIcon from '../StatusIcon.svelte';
 	import Avatar from '../task/Avatar.svelte';
+	import BotBadge from '../BotBadge.svelte';
+	import { sayName } from '../../bots';
 
 	interface Props {
 		ws: string;
@@ -74,9 +76,9 @@
 		{@const on = people(replica?.assignees(task.id) ?? [])}
 		{#if on.length}
 			<span class="avatars" aria-hidden="true">
-				{#each on as p (p.id)}<Avatar name={p.name} src={p.avatar} />{/each}
+				{#each on as p (p.id)}<Avatar name={p.name} src={p.avatar} bot={p.bot} />{/each}
 			</span>
-			<span class="visually-hidden">{on.map((p) => p.name).join(', ')}</span>
+			<span class="visually-hidden">{on.map((p) => sayName(p)).join(', ')}</span>
 		{:else}<span class="empty">Nobody</span>{/if}
 	{:else if col.id === 'due'}
 		{#if task.dueDate}
@@ -146,7 +148,9 @@
 			{:else}<span class="empty">Not checked</span>{/if}
 		{:else if type === 'user' && typeof value === 'string'}
 			{@const p = session.personOf(ws, value)}
-			<Avatar name={p.name} src={p.avatar} /><span class="text">{p.name}</span>
+			<Avatar name={p.name} src={p.avatar} /><span class="text">{p.name}</span>{#if p.bot}<BotBadge
+					owner={p.owner}
+				/>{/if}
 		{:else if type === 'date' && typeof value === 'string'}
 			<span class="text tabular">{formatDate(value)}</span>
 		{:else if type === 'url' && typeof value === 'string'}

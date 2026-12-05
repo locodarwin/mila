@@ -767,7 +767,7 @@
 													<span class="people">
 														{#each people(t) as id (id)}
 															{@const p = session.personOf(ws, id)}
-															<Avatar name={p.name} src={p.avatar} size={18} />
+															<Avatar name={p.name} src={p.avatar} bot={p.bot} size={18} />
 														{/each}
 													</span>
 												{/if}

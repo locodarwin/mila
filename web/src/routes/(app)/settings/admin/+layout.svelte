@@ -13,7 +13,9 @@
 			? 'general'
 			: page.url.pathname === resolve('/(app)/settings/admin/sign-in')
 				? 'sign-in'
-				: undefined
+				: page.url.pathname === resolve('/(app)/settings/admin/bots')
+					? 'bots'
+					: undefined
 	);
 </script>
 

@@ -6,6 +6,7 @@
 	import { session } from '../../session.svelte';
 	import type { CustomField, FieldValue } from '../../sync/entities';
 	import Avatar from '../task/Avatar.svelte';
+	import { sayName } from '../../bots';
 
 	let { ws, field, value }: { ws: string; field: CustomField; value: FieldValue | undefined } =
 		$props();
@@ -26,9 +27,10 @@
 			return value;
 		}
 	});
-	const person = $derived(
-		field.type === 'user' && typeof value === 'string' ? session.nameOf(ws, value) : ''
+	const who = $derived(
+		field.type === 'user' && typeof value === 'string' ? session.personOf(ws, value) : null
 	);
+	const person = $derived(who ? sayName(who) : '');
 	/** The value in words. */
 	const said = $derived.by(() => {
 		switch (field.type) {
@@ -61,7 +63,7 @@
 			{:else if field.type === 'checkbox'}
 				<Check size={12} />{field.name}
 			{:else if field.type === 'user'}
-				<Avatar name={person} size={18} />
+				<Avatar name={who?.name ?? ''} src={who?.avatar} bot={who?.bot} size={18} />
 			{:else if field.type === 'number'}
 				<span class="tabular">{said}</span>
 			{:else}

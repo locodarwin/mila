@@ -611,7 +611,11 @@ export const HELP: Topic[] = [
 			'agent'
 		],
 		sections: [
-			{ id: 'tokens', title: 'API tokens', keywords: ['bearer', 'revoke', 'expire', 'read only'] },
+			{
+				id: 'tokens',
+				title: 'API tokens',
+				keywords: ['bearer', 'revoke', 'expire', 'read only', 'workspaces', 'reach', 'change']
+			},
 			{
 				id: 'actions',
 				title: 'Actions for scripts and agents',
@@ -629,7 +633,33 @@ export const HELP: Topic[] = [
 				keywords: ['retry', 'resend', 'log', 'stopped', 'network']
 			}
 		],
-		related: ['offline-and-sync']
+		related: ['bots', 'offline-and-sync']
+	},
+	{
+		slug: 'bots',
+		title: 'Bots',
+		summary:
+			'Members that work through API tokens, for agents and scripts: assign them tasks and mention them.',
+		keywords: ['bot', 'bots', 'agent', 'robot', 'automation', 'token', 'larry', 'service account'],
+		sections: [
+			{ id: 'making', title: 'Making a bot', keywords: ['new bot', 'workspace', 'role', 'guest'] },
+			{
+				id: 'tokens',
+				title: "A bot's tokens",
+				keywords: ['token', 'secret', 'reach', 'revoke', 'workspaces']
+			},
+			{
+				id: 'working',
+				title: 'Working with a bot',
+				keywords: ['assign', 'mention', 'badge', 'history', 'queue', 'notifications']
+			},
+			{
+				id: 'admins',
+				title: 'For admins',
+				keywords: ['turn off', 'switch', 'give', 'owner', 'convert', 'make-bot']
+			}
+		],
+		related: ['api', 'reminders-and-notifications']
 	},
 	{
 		slug: 'wiki',
@@ -828,6 +858,7 @@ export const HELP: Topic[] = [
 				keywords: ['email', 'summary', 'week', 'report']
 			},
 			{ id: 'mentions', title: 'Mentions', keywords: ['@', 'comment', 'mention'] },
+			{ id: 'bots', title: "Your bots' notifications", keywords: ['bot', 'agent', 'owner'] },
 			{ id: 'calendar', title: 'Calendar feeds', keywords: ['google', 'outlook', 'ical'] }
 		],
 		related: ['recurrence', 'quick-add']
@@ -1140,7 +1171,7 @@ export const HELP_GROUPS: HelpGroup[] = [
 		title: 'Making it yours',
 		topics: ['themes', 'touch-gestures', 'right-click-menus']
 	},
-	{ id: 'beyond', title: 'Beyond the browser', topics: ['desktop-app', 'api'] },
+	{ id: 'beyond', title: 'Beyond the browser', topics: ['desktop-app', 'api', 'bots'] },
 	{ id: 'account', title: 'Your account', topics: ['signing-in', 'organization-sign-in'] }
 ];
 

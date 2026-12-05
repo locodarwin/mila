@@ -2,6 +2,7 @@
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Checkbox from '../Checkbox.svelte';
 	import { session } from '../../session.svelte';
+	import { ownersWord, peopleThenBots } from '../../bots';
 	import { setFieldValue } from '../../sync/data';
 	import type { CustomField, FieldValue } from '../../sync/entities';
 
@@ -13,6 +14,8 @@
 	}: { ws: string; taskId: string; field: CustomField; value: FieldValue | undefined } = $props();
 
 	const set = (v: FieldValue) => void setFieldValue(ws, taskId, field.id, v);
+	// People, then bots under a heading of their own.
+	const pickable = $derived(peopleThenBots(session.members(ws)));
 	const chosen = $derived(Array.isArray(value) ? value : []);
 	const safeUrl = $derived(
 		typeof value === 'string' && /^https?:\/\//i.test(value) ? value : undefined
@@ -53,7 +56,18 @@
 		onchange={(e) => set(e.currentTarget.value || null)}
 	>
 		<option value="">Nobody</option>
-		{#each session.members(ws) as m (m.userId)}<option value={m.userId}>{m.name}</option>{/each}
+		{#if pickable.bots.length}
+			<optgroup label="People">
+				{#each pickable.people as m (m.userId)}<option value={m.userId}>{m.name}</option>{/each}
+			</optgroup>
+			<optgroup label="Bots">
+				{#each pickable.bots as m (m.userId)}<option value={m.userId}
+						>{m.name}{ownersWord(m.owner) ? ` · ${ownersWord(m.owner)}` : ''}</option
+					>{/each}
+			</optgroup>
+		{:else}
+			{#each pickable.people as m (m.userId)}<option value={m.userId}>{m.name}</option>{/each}
+		{/if}
 		<!-- Someone who is not a member now stays named, until it is changed. -->
 		{#if typeof value === 'string' && value && !session.memberName(ws, value)}
 			<option {value}>{session.nameOf(ws, value)}</option>

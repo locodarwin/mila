@@ -7,7 +7,6 @@ import (
 
 	"github.com/locodarwin/mila/server/internal/accounts"
 	"github.com/locodarwin/mila/server/internal/httpapi/api"
-	"github.com/locodarwin/mila/server/internal/store/sqlitedb"
 	"github.com/locodarwin/mila/server/internal/syncer"
 )
 
@@ -32,7 +31,8 @@ var restCollections = sync.OnceValue(func() map[string]bool {
 // It is a list of what is open, so a new endpoint stays closed until someone adds it
 // here: a token is for the work itself, and never for signing in, sessions, passkeys,
 // other tokens, webhooks, deleting an account or instance admin.
-func tokenRefuses(method, path string, t *sqlitedb.ApiToken) string {
+func tokenRefuses(method, path string, a *accounts.Authenticated) string {
+	t := a.Token
 	read := method == http.MethodGet || method == http.MethodHead
 	const closed = "An API token cannot do this. It needs you, signed in."
 	const readOnly = "This API token is read only."
@@ -81,7 +81,7 @@ func tokenRefuses(method, path string, t *sqlitedb.ApiToken) string {
 	default:
 		return closed
 	}
-	if t.WorkspaceID.Valid && t.WorkspaceID.String != parts[1] {
+	if !a.Reaches(parts[1]) {
 		return "This API token does not reach that workspace."
 	}
 	if len(parts) == 2 {
@@ -143,20 +143,32 @@ var tokenSubpaths = map[string]bool{
 	"pages/attachments": true, "attachments/file": true, "files/versions": true, "file-versions/file": true,
 }
 
-func tokenJSON(t sqlitedb.ApiToken) api.ApiToken {
+func tokenJSON(t accounts.Token) api.ApiToken {
 	out := api.ApiToken{Id: t.ID, Name: t.Name, CanWrite: t.CanWrite, CreatedAt: t.CreatedAt}
 	if t.OauthClientID.Valid {
 		app := true
 		out.App = &app
 	}
-	if t.WorkspaceID.Valid {
-		out.WorkspaceId = &t.WorkspaceID.String
+	if !t.AllWorkspaces {
+		ids := append([]string{}, t.Workspaces...)
+		out.WorkspaceIds = &ids
+		if len(ids) == 1 {
+			out.WorkspaceId = &ids[0]
+		}
 	}
 	if t.ExpiresAt.Valid {
 		out.ExpiresAt = &t.ExpiresAt.Time
 	}
 	if t.LastUsedAt.Valid {
 		out.LastUsedAt = &t.LastUsedAt.Time
+	}
+	return out
+}
+
+func tokensJSON(list []accounts.Token) []api.ApiToken {
+	out := make([]api.ApiToken, len(list))
+	for i, t := range list {
+		out[i] = tokenJSON(t)
 	}
 	return out
 }
@@ -171,11 +183,20 @@ func (h *handlers) ListApiTokens(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	out := make([]api.ApiToken, len(list))
-	for i, t := range list {
-		out[i] = tokenJSON(t)
+	writeJSON(w, http.StatusOK, tokensJSON(list))
+}
+
+// reachOf is the workspaces a new token is to reach, from the old field
+// and the new; nil for all.
+func reachOf(one *string, many *[]string) []string {
+	var out []string
+	if many != nil {
+		out = append(out, *many...)
 	}
-	writeJSON(w, http.StatusOK, out)
+	if one != nil && *one != "" {
+		out = append(out, *one)
+	}
+	return out
 }
 
 func (h *handlers) CreateApiToken(w http.ResponseWriter, r *http.Request) {
@@ -184,10 +205,7 @@ func (h *handlers) CreateApiToken(w http.ResponseWriter, r *http.Request) {
 	if a == nil || !h.requireRecentSignIn(w, r, a) || !h.decode(w, r, &body) {
 		return
 	}
-	in := accounts.TokenInput{Name: body.Name, CanWrite: body.CanWrite}
-	if body.WorkspaceId != nil {
-		in.WorkspaceID = *body.WorkspaceId
-	}
+	in := accounts.TokenInput{Name: body.Name, CanWrite: body.CanWrite, Workspaces: reachOf(body.WorkspaceId, body.WorkspaceIds)}
 	if body.ExpiresInDays != nil {
 		in.ExpiresInDays = *body.ExpiresInDays
 		if in.ExpiresInDays < 1 {
@@ -201,6 +219,20 @@ func (h *handlers) CreateApiToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, api.NewApiToken{Token: tokenJSON(t), Secret: secret})
+}
+
+func (h *handlers) SetApiTokenReach(w http.ResponseWriter, r *http.Request, tokenID string) {
+	a := h.requireUser(w, r)
+	var body api.TokenReach
+	if a == nil || !h.decode(w, r, &body) {
+		return
+	}
+	t, err := h.acc.SetTokenReach(r.Context(), a.User.ID, tokenID, body.WorkspaceIds, clientOf(r))
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, tokenJSON(t))
 }
 
 func (h *handlers) RevokeApiToken(w http.ResponseWriter, r *http.Request, tokenID string) {

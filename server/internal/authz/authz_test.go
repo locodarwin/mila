@@ -1,6 +1,9 @@
 package authz
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestCan(t *testing.T) {
 	// Each row: the action, then whether owner, admin, member, guest may.
@@ -119,5 +122,35 @@ func TestCanInstance(t *testing.T) {
 		if got := CanInstance(false, row.action); got != row.other {
 			t.Errorf("CanInstance(non-admin, %s) = %v, want %v", row.action, got, row.other)
 		}
+	}
+}
+
+func TestBotRules(t *testing.T) {
+	for _, c := range []struct {
+		isBot  bool
+		best   Role
+		on     bool
+		expect bool
+	}{
+		{false, Member, true, true}, {false, Owner, true, true}, {false, Guest, true, false},
+		{true, Member, true, false}, {false, Member, false, false}, {false, "", true, false},
+	} {
+		if got := CanMakeBot(c.isBot, c.best, c.on); got != c.expect {
+			t.Errorf("CanMakeBot(%v, %q, %v) = %v", c.isBot, c.best, c.on, got)
+		}
+	}
+	if !CanManageBot("a", false, "a") || CanManageBot("b", false, "a") || CanManageBot("a", true, "a") || CanManageBot("", false, "") {
+		t.Error("CanManageBot: only the owner, never through a bot")
+	}
+	for actor, roles := range map[Role][]Role{Owner: {Member, Guest}, Admin: {Member, Guest}, Member: nil, Guest: nil} {
+		for _, role := range Roles {
+			want := slices.Contains(roles, role)
+			if got := CanAddBotAs(actor, role); got != want {
+				t.Errorf("CanAddBotAs(%s, %s) = %v", actor, role, got)
+			}
+		}
+	}
+	if !CanInstance(true, ManageBots) || CanInstance(false, ManageBots) {
+		t.Error("ManageBots is the instance admins'")
 	}
 }

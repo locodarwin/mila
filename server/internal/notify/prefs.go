@@ -82,7 +82,14 @@ type Prefs struct {
 	// by ID. Given to SavePrefs as nil, they stay as they were (an app
 	// from before them sends none).
 	Workspaces map[string]string `json:"workspaces"`
+	// Bots is whether the person hears of their bots' assignments and
+	// mentions. Given to SavePrefs as nil, it stays as it was.
+	Bots *bool `json:"bots,omitempty"`
 }
+
+// HearsOfBots reports whether the person hears of their bots' assignments
+// and mentions.
+func (p Prefs) HearsOfBots() bool { return p.Bots != nil && *p.Bots }
 
 // Level is how much a workspace may tell the person: WorkspaceEverything,
 // WorkspaceApp or WorkspaceOff.
@@ -149,6 +156,7 @@ func Defaults() Prefs {
 		},
 		Digest:     Digest{Enabled: false, Hour: 7},
 		Workspaces: map[string]string{},
+		Bots:       new(bool),
 	}
 }
 
@@ -173,6 +181,9 @@ func PrefsOf(u store.User) Prefs {
 		p.Digest = stored.Digest
 	}
 	p.Weekly = stored.Weekly
+	if stored.Bots != nil {
+		p.Bots = stored.Bots
+	}
 	for id, level := range stored.Workspaces {
 		if quieter(level) {
 			p.Workspaces[id] = level
@@ -243,6 +254,10 @@ func (s *Service) SavePrefs(ctx context.Context, userID string, p Prefs, weekly 
 		}
 		if workspaces != nil {
 			current.Workspaces = workspaces
+		}
+		if p.Bots != nil {
+			on := *p.Bots
+			current.Bots = &on
 		}
 		saved = current.normalized()
 		raw, err := json.Marshal(saved)

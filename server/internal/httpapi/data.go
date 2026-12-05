@@ -10,6 +10,7 @@ import (
 
 	"slices"
 
+	"github.com/locodarwin/mila/server/internal/accounts"
 	"github.com/locodarwin/mila/server/internal/httpapi/api"
 	"github.com/locodarwin/mila/server/internal/ownership"
 	"github.com/locodarwin/mila/server/internal/syncer"
@@ -82,10 +83,8 @@ func (h *handlers) ListExports(w http.ResponseWriter, r *http.Request) {
 	for i, e := range list {
 		out[i] = exportJSON(e)
 	}
-	// A token for one workspace sees that one's.
-	if a.Token != nil && a.Token.WorkspaceID.Valid {
-		out = slices.DeleteFunc(out, func(e api.Export) bool { return e.WorkspaceId != a.Token.WorkspaceID.String })
-	}
+	// A token for chosen workspaces sees those ones'.
+	out = slices.DeleteFunc(out, func(e api.Export) bool { return !a.Reaches(e.WorkspaceId) })
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -100,7 +99,7 @@ func (h *handlers) DownloadExport(w http.ResponseWriter, r *http.Request, export
 		return
 	}
 	defer func() { _ = f.Close() }()
-	if a.Token != nil && a.Token.WorkspaceID.Valid && a.Token.WorkspaceID.String != e.WorkspaceID {
+	if !a.Reaches(e.WorkspaceID) {
 		writeError(w, http.StatusNotFound, "not_found", "No such export.")
 		return
 	}
@@ -227,6 +226,10 @@ func (h *handlers) ListWorkspacePeople(w http.ResponseWriter, r *http.Request, w
 			UserId: p.ID, Name: p.Name, Avatar: avatarPath(p.Avatar), Guest: p.Guest,
 			Projects: append([]string{}, p.Projects...),
 		}
+		if p.Bot {
+			bot, owner := true, p.Owner
+			out[i].Bot, out[i].Owner = &bot, &owner
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -244,6 +247,10 @@ func (h *handlers) ListFormerMembers(w http.ResponseWriter, r *http.Request, wor
 	out := make([]api.FormerMember, len(list))
 	for i, m := range list {
 		out[i] = api.FormerMember{UserId: m.ID, Name: m.Name, Deleted: m.DeletedAt.Valid}
+		if m.Kind == accounts.KindBot {
+			bot := true
+			out[i].Bot = &bot
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

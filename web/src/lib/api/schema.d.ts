@@ -2016,7 +2016,116 @@ export interface paths {
 		delete: operations['revokeApiToken'];
 		options?: never;
 		head?: never;
+		/** @description Changes the workspaces a token reaches. The secret stays the same, and so does whether it may write. Goes in the security log. Not open to a token. */
+		patch: operations['setApiTokenReach'];
+		trace?: never;
+	};
+	'/bots': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description Your bots, by name, and whether you may make another. */
+		get: operations['listBots'];
+		put?: never;
+		/** @description Makes a bot owned by you, at most 25 each, while the instance lets people make bots. It joins the workspaces given, by each one's rules for adding people (you must be able to invite someone with that role there), as a member or guest. With token, it is made with its first token, reaching all its workspaces, whose secret is in the answer this once; that needs a sign-in from the last ten minutes (403 sign_in_again). Goes in your security log. */
+		post: operations['makeBot'];
+		delete?: never;
+		options?: never;
+		head?: never;
 		patch?: never;
+		trace?: never;
+	};
+	'/bots/{botId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get: operations['getBot'];
+		put?: never;
+		post?: never;
+		/** @description Deletes a bot: its tokens stop at once and it leaves every workspace, while its tasks, comments and history keep its name. Goes in your security log. */
+		delete: operations['deleteBot'];
+		options?: never;
+		head?: never;
+		/** @description Changes a bot's name. It counts toward your 30 name changes an hour. */
+		patch: operations['renameBot'];
+		trace?: never;
+	};
+	'/bots/{botId}/avatar': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Sets a bot's picture, as /me/avatar sets yours. It counts toward your 30 picture changes an hour. */
+		put: operations['setBotAvatar'];
+		post?: never;
+		/** @description Removes a bot's picture; its initials show instead. */
+		delete: operations['removeBotAvatar'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/bots/{botId}/workspaces/{workspaceId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Adds a bot to a workspace as a member or guest, by the workspace's rules for adding people: you must be able to invite someone with that role there. Never a Personal workspace. A guest bot sees only the projects shared with it. */
+		put: operations['addBotToWorkspace'];
+		post?: never;
+		/** @description Takes a bot out of a workspace, whatever your role there. Its tokens stop reaching the workspace. A workspace's owners and admins can remove it too, as they remove anyone. */
+		delete: operations['removeBotFromWorkspace'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/bots/{botId}/tokens': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description A bot's tokens that are not revoked, newest first. */
+		get: operations['listBotTokens'];
+		put?: never;
+		/** @description Makes a token that acts as the bot, at most 20 to a bot, while the instance lets people make bots. It needs a sign-in from the last ten minutes (403 sign_in_again), goes in your security log and emails you. The answer holds the token, shown only this once. */
+		post: operations['makeBotToken'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/bots/{botId}/tokens/{tokenId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		post?: never;
+		/** @description Stops one of a bot's tokens working, at once. Goes in your security log. */
+		delete: operations['revokeBotToken'];
+		options?: never;
+		head?: never;
+		/** @description Changes the workspaces one of a bot's tokens reaches. The secret stays the same, and so does whether it may write. Goes in your security log. */
+		patch: operations['setBotTokenReach'];
 		trace?: never;
 	};
 	'/workspaces/{workspaceId}/email-to-task': {
@@ -2577,6 +2686,59 @@ export interface paths {
 		post?: never;
 		/** @description Removes someone's picture, for one that is unsuitable. Their initials show instead. */
 		delete: operations['adminRemoveAvatar'];
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/bots': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description Whether people may make bots, and every bot on the instance with its owner. */
+		get: operations['listAdminBots'];
+		/** @description Lets people make bots, or stops them. Off, nobody can make a bot and every bot's tokens stop working until it is on again. */
+		put: operations['setBotsAllowed'];
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/bots/{botId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		post?: never;
+		/** @description Deletes any bot, as its owner can. Its owner's security log says so. */
+		delete: operations['adminDeleteBot'];
+		options?: never;
+		head?: never;
+		/** @description Gives a bot to another owner, who may own 25 at most. Both owners' security logs say so. */
+		patch: operations['giveBot'];
+		trace?: never;
+	};
+	'/admin/users/{userId}/make-bot': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Turns an account into a bot owned by someone, once the account's name is typed to confirm. It keeps its name, picture, history, workspaces and tokens. Its email address, passkeys and second step go, it is signed out everywhere and can never sign in; an admin or owner role becomes member, and its own Personal workspace goes to the owner, shared from now on. Refused for the instance's last admin, the only owner of a shared workspace, or yourself. Needs a sign-in from the last ten minutes (403 sign_in_again). */
+		post: operations['makeUserBot'];
+		delete?: never;
 		options?: never;
 		head?: never;
 		patch?: never;
@@ -4218,7 +4380,12 @@ export interface components {
 		};
 		User: {
 			id: string;
+			/** @description Empty for a bot */
 			email: string;
+			/** @description True for a bot: an account that acts only through tokens its owner makes. */
+			bot?: boolean;
+			/** @description A bot's owner's name. */
+			owner?: string;
 			name: string;
 			/** @description The picture's path, /api/v1/avatars/<key>, or null to show initials. */
 			avatar: string | null;
@@ -4233,6 +4400,10 @@ export interface components {
 			/** @description The address of their picture. */
 			avatar: string | null;
 			guest: boolean;
+			/** @description True for a bot, shown with a Bot badge. */
+			bot?: boolean;
+			/** @description A bot's owner's name. */
+			owner?: string;
 			/** @description The projects a guest is given, as far as the asker may know. Empty for a member, who reaches them all. */
 			projects: string[];
 		};
@@ -4512,7 +4683,12 @@ export interface components {
 		};
 		Member: {
 			userId: string;
+			/** @description Empty for a bot */
 			email: string;
+			/** @description True for a bot, shown with a Bot badge. */
+			bot?: boolean;
+			/** @description A bot's owner's name. */
+			owner?: string;
 			name: string;
 			/** @description The picture's path, /api/v1/avatars/<key>, or null to show initials. */
 			avatar: string | null;
@@ -5082,8 +5258,10 @@ export interface components {
 			name: string;
 			/** @description False for read only. */
 			canWrite: boolean;
-			/** @description The one workspace it reaches. Left out, all the person's. */
+			/** @description The workspace it reaches, when it reaches exactly one; see workspaceIds. */
 			workspaceId?: string;
+			/** @description The workspaces it reaches. Left out, all its person's, now and later. */
+			workspaceIds?: string[];
 			/** Format: date-time */
 			createdAt: string;
 			/**
@@ -5106,6 +5284,69 @@ export interface components {
 			returnsTo: string;
 			/** @description The workspace the app's address named (?workspace=), by name or ID, as given. */
 			workspace?: string;
+		};
+		TokenReach: {
+			/** @description The workspaces it is to reach, each one its person is in. Empty for all of them, now and later. */
+			workspaceIds: string[];
+		};
+		BotWorkspace: {
+			workspaceId: string;
+			name: string;
+			role: components['schemas']['Role'];
+		};
+		Bot: {
+			id: string;
+			name: string;
+			/** @description The picture's path, /api/v1/avatars/<key>, or null to show initials. */
+			avatar: string | null;
+			ownerId: string;
+			ownerName: string;
+			/**
+			 * Format: date-time
+			 * @description When the account was made.
+			 */
+			createdAt: string;
+			/**
+			 * Format: date-time
+			 * @description When it became a bot
+			 */
+			botSince?: string;
+			workspaces: components['schemas']['BotWorkspace'][];
+			/** @description Its tokens that are not revoked. */
+			tokens: number;
+			/**
+			 * Format: date-time
+			 * @description When one of those was last used.
+			 */
+			lastUsedAt?: string;
+		};
+		BotList: {
+			bots: components['schemas']['Bot'][];
+			/** @description Whether you may make another bot now. */
+			canMake: boolean;
+			/** @description Why not, when canMake is false. */
+			why?: string;
+			/** @description How many bots one person may own. */
+			max: number;
+		};
+		NewBot: {
+			name: string;
+			workspaces: {
+				workspaceId: string;
+				/** @enum {string} */
+				role: 'member' | 'guest';
+			}[];
+			/** @description Its first token, reaching all its workspaces and never expiring. Left out, it has none yet. */
+			token?: {
+				/** @description Left out, First token. */
+				name?: string;
+				/** @description False for read only. */
+				canWrite: boolean;
+			};
+		};
+		MadeBot: {
+			bot: components['schemas']['Bot'];
+			token?: components['schemas']['NewApiToken'];
 		};
 		NewApiToken: {
 			token: components['schemas']['ApiToken'];
@@ -5260,6 +5501,8 @@ export interface components {
 			digest: components['schemas']['NotificationDigest'];
 			weekly?: components['schemas']['NotificationWeekly'];
 			workspaces?: components['schemas']['NotificationWorkspaces'];
+			/** @description Whether you hear of your bots' assignments and mentions, as you would of your own. Off by default; always in answers, and a body without it leaves it as it was. */
+			bots?: boolean;
 		};
 		/** @description The caller's choice for each workspace that is not Everything, by workspace ID. app: notifications stay in the app's list, never by push or email, and the workspace is left out of the digest and has no weekly report. off: nothing from the workspace, but for the caller's own reminders and the answers to what they asked for (an export or import done). Always in answers; a body without it leaves them as they were, and one with it keeps only the workspaces the caller is in. Security emails never change. */
 		NotificationWorkspaces: {
@@ -5301,6 +5544,8 @@ export interface components {
 			name: string;
 			/** @description True for a deleted account. */
 			deleted: boolean;
+			/** @description True for a bot. */
+			bot?: boolean;
 		};
 		/**
 		 * @description json (complete, with attachments, and importable), csv (a file per project) or markdown (a folder per project, a file per task).
@@ -5477,7 +5722,16 @@ export interface components {
 			| 'org_linked'
 			| 'org_sign_in_refused'
 			| 'org_unlinked'
-			| 'unlinked_org_of';
+			| 'unlinked_org_of'
+			| 'token_reach_changed'
+			| 'bot_made'
+			| 'bot_deleted'
+			| 'bot_token_made'
+			| 'bot_token_revoked'
+			| 'bot_token_reach_changed'
+			| 'bot_received'
+			| 'bot_given_away'
+			| 'bot_converted';
 		SecurityEvent: {
 			id: string;
 			kind: components['schemas']['SecurityEventKind'];
@@ -5485,7 +5739,7 @@ export interface components {
 			method: string;
 			/** @description A sign-in from a browser this account had not signed in from before. */
 			newDevice: boolean;
-			/** @description The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address. */
+			/** @description The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made, token_revoked and token_reach_changed, the token's name; for app_connected, the app's; for webhook_changed, its address. About one of the person's bots: for bot_made, the bot's name; for bot_deleted and bot_converted, its name, and with method admin the admin's on a line of its own; for bot_token_made, bot_token_revoked and bot_token_reach_changed, the bot's name and the token's, a line each; for bot_received and bot_given_away, the bot's name, the other owner's and the admin's, a line each. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address. */
 			detail: string;
 			/** @description The address the request came from. */
 			ip: string;
@@ -5658,6 +5912,28 @@ export interface components {
 			 * @description When they last used Mila, as far back as 30 days after their last session ended.
 			 */
 			lastActiveAt?: string;
+		};
+		AdminBot: {
+			id: string;
+			name: string;
+			/** @description The picture's path, /api/v1/avatars/<key>, or null to show initials. */
+			avatar: string | null;
+			ownerId: string;
+			ownerName: string;
+			/** @description How many workspaces it is in. */
+			workspaces: number;
+			/** Format: date-time */
+			createdAt: string;
+			/**
+			 * Format: date-time
+			 * @description When one of its tokens was last used.
+			 */
+			lastUsedAt?: string;
+		};
+		AdminBots: {
+			/** @description Whether people may make bots */
+			allowed: boolean;
+			bots: components['schemas']['AdminBot'][];
 		};
 		AdminInvite: {
 			id: string;
@@ -7902,6 +8178,7 @@ export interface components {
 		/** @description Groups the writes under a name of yours, which undo-batch undoes. Without it, an action makes its own batch and names it in its answer. */
 		MilaBatch: string;
 		UserId: string;
+		BotId: string;
 		InviteId: string;
 		SessionId: string;
 		PasskeyId: string;
@@ -10961,8 +11238,10 @@ export interface operations {
 					name: string;
 					/** @description False for read only. */
 					canWrite: boolean;
-					/** @description The one workspace it reaches. Left out */
+					/** @description One workspace it reaches, as workspaceIds with one. Kept for scripts from before workspaceIds. */
 					workspaceId?: string;
+					/** @description The workspaces it reaches. Left out (with workspaceId), every workspace the person is in, now and later. They can be changed later without a new secret. */
+					workspaceIds?: string[];
 					/** @description Left out, it never expires. */
 					expiresInDays?: number;
 				};
@@ -11066,6 +11345,366 @@ export interface operations {
 					[name: string]: unknown;
 				};
 				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	setApiTokenReach: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				tokenId: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['TokenReach'];
+			};
+		};
+		responses: {
+			/** @description The token as it is now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ApiToken'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listBots: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['BotList'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	makeBot: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['NewBot'];
+			};
+		};
+		responses: {
+			/** @description Made. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['MadeBot'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getBot: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: components['parameters']['BotId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Bot'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	deleteBot: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: components['parameters']['BotId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Deleted. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	renameBot: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: components['parameters']['BotId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['NameRequest'];
+			};
+		};
+		responses: {
+			/** @description The bot as it is now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Bot'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	setBotAvatar: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: components['parameters']['BotId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'multipart/form-data': {
+					/** Format: binary */
+					file: string;
+				};
+			};
+		};
+		responses: {
+			/** @description The bot, with the new picture. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Bot'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	removeBotAvatar: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: components['parameters']['BotId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The bot, without a picture. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Bot'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	addBotToWorkspace: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: components['parameters']['BotId'];
+				workspaceId: components['parameters']['WorkspaceId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					/** @enum {string} */
+					role: 'member' | 'guest';
+				};
+			};
+		};
+		responses: {
+			/** @description The bot as it is now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Bot'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	removeBotFromWorkspace: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: components['parameters']['BotId'];
+				workspaceId: components['parameters']['WorkspaceId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description The bot as it is now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['Bot'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listBotTokens: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: components['parameters']['BotId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ApiToken'][];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	makeBotToken: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: components['parameters']['BotId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					name: string;
+					/** @description False for read only. */
+					canWrite: boolean;
+					/** @description The bot's workspaces it reaches. Left out, all of them, now and later. */
+					workspaceIds?: string[];
+					/** @description Left out, it never expires. */
+					expiresInDays?: number;
+				};
+			};
+		};
+		responses: {
+			/** @description Made. */
+			201: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['NewApiToken'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	revokeBotToken: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: components['parameters']['BotId'];
+				tokenId: string;
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Revoked. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	setBotTokenReach: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: components['parameters']['BotId'];
+				tokenId: string;
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['TokenReach'];
+			};
+		};
+		responses: {
+			/** @description The token as it is now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ApiToken'];
+				};
 			};
 			default: components['responses']['Error'];
 		};
@@ -11993,6 +12632,135 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['AdminUser'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	listAdminBots: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AdminBots'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	setBotsAllowed: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					allowed: boolean;
+				};
+			};
+		};
+		responses: {
+			/** @description The setting and the bots, as they are now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AdminBots'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	adminDeleteBot: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: components['parameters']['BotId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Deleted. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	giveBot: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				botId: components['parameters']['BotId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					ownerId: string;
+				};
+			};
+		};
+		responses: {
+			/** @description The bot as it is now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AdminBot'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	makeUserBot: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				userId: components['parameters']['UserId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': {
+					ownerId: string;
+					/** @description The account's name */
+					confirmName: string;
+				};
+			};
+		};
+		responses: {
+			/** @description The bot it is now. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['AdminBot'];
 				};
 			};
 			default: components['responses']['Error'];

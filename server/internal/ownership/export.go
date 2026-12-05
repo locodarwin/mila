@@ -20,6 +20,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/locodarwin/mila/server/internal/accounts"
 	"github.com/locodarwin/mila/server/internal/apperr"
 	"github.com/locodarwin/mila/server/internal/authz"
 	"github.com/locodarwin/mila/server/internal/files"
@@ -64,6 +65,8 @@ type Person struct {
 	Email   string `json:"email,omitempty"`
 	Role    string `json:"role,omitempty"`
 	Deleted bool   `json:"deleted,omitempty"`
+	// Bot marks a bot, which has no email.
+	Bot bool `json:"bot,omitempty"`
 }
 
 // Content is workspace.json in a JSON export: every row with its clocks,
@@ -194,7 +197,11 @@ func (s *Service) people(ctx context.Context, userID, workspaceID string, dump *
 			return nil, err
 		}
 		for _, m := range members {
-			add(Person{ID: m.ID, Name: m.Name, Email: m.Email, Role: m.Role})
+			p := Person{ID: m.ID, Name: m.Name, Email: m.Email, Role: m.Role}
+			if m.Kind == accounts.KindBot {
+				p.Email, p.Bot = "", true
+			}
+			add(p)
 		}
 	}
 	for _, id := range dump.People {
@@ -209,13 +216,21 @@ func (s *Service) people(ctx context.Context, userID, workspaceID string, dump *
 		if dump.Hidden[u.ID] {
 			name = syncer.Someone
 		}
-		add(Person{ID: u.ID, Name: name, Deleted: u.DeletedAt.Valid})
+		add(Person{ID: u.ID, Name: name, Deleted: u.DeletedAt.Valid, Bot: accounts.IsBot(u) && !dump.Hidden[u.ID]})
 	}
 	out := make([]Person, len(order))
 	for i, id := range order {
 		out[i] = *byID[id]
 	}
 	return out, nil
+}
+
+// exporter names who made an export: a bot by name alone.
+func exporter(u store.User) Person {
+	if accounts.IsBot(u) {
+		return Person{ID: u.ID, Name: u.Name, Bot: true}
+	}
+	return Person{ID: u.ID, Name: u.Name, Email: u.Email}
 }
 
 func (s *Service) writeJSON(ctx context.Context, z *zip.Writer, e sqlitedb.Export, ws store.Workspace, dump *syncer.Dump, people []Person) error {
@@ -233,7 +248,7 @@ func (s *Service) writeJSON(ctx context.Context, z *zip.Writer, e sqlitedb.Expor
 	}
 	m := Manifest{
 		Format: FormatName, Version: FormatVersion, Schema: schema, App: version.Version, ExportedAt: s.now(),
-		ExportedBy: Person{ID: me.ID, Name: me.Name, Email: me.Email},
+		ExportedBy: exporter(me),
 		Workspace:  WorkspaceInfo{ID: ws.ID, Name: ws.Name}, Counts: counts,
 	}
 	if err := writeJSONFile(z, "manifest.json", m); err != nil {

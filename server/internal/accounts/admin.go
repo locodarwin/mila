@@ -121,6 +121,9 @@ func setAdmin(ctx context.Context, q store.Queries, targetID string, on bool, me
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && target.DeletedAt.Valid) {
 		return fail(NotFound, "No such user.")
 	}
+	if err == nil && isBot(target) && on {
+		return fail(Invalid, "A bot can't be an admin of this Mila.")
+	}
 	if err != nil {
 		return err
 	}

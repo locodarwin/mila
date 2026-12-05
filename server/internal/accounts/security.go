@@ -77,6 +77,29 @@ const (
 	// person's name and address.
 	EventOrgUnlinked   = "org_unlinked"
 	EventUnlinkedOrgOf = "unlinked_org_of"
+	// EventTokenReachChanged is the workspaces one of the person's tokens
+	// reaches changed; detail names the token.
+	EventTokenReachChanged = "token_reach_changed"
+	// Bots' events go in their owner's log. EventBotMade and EventBotDeleted
+	// name the bot in detail; deleted by an admin (method admin), the
+	// admin's name follows on a line of its own.
+	EventBotMade    = "bot_made"
+	EventBotDeleted = "bot_deleted"
+	// EventBotTokenMade, EventBotTokenRevoked and EventBotTokenReachChanged
+	// are about one of the owner's bot's tokens: detail is the bot's name and
+	// the token's, a line each.
+	EventBotTokenMade         = "bot_token_made"
+	EventBotTokenRevoked      = "bot_token_revoked"
+	EventBotTokenReachChanged = "bot_token_reach_changed"
+	// EventBotReceived is a bot an admin gave the person, EventBotGivenAway
+	// one of theirs an admin gave someone else: detail is the bot's name,
+	// the other owner's and the admin's, a line each.
+	EventBotReceived  = "bot_received"
+	EventBotGivenAway = "bot_given_away"
+	// EventBotConverted is an account turned into a bot of the person's:
+	// detail is its name, then the admin's (method admin) on a line of its
+	// own; method command is `mila user make-bot`.
+	EventBotConverted = "bot_converted"
 )
 
 // How someone signed in, and who changed something for them.
@@ -176,6 +199,13 @@ func (s *Service) startSessionEnding(ctx context.Context, user store.User, c Cli
 	var ev SecurityEvent
 	var wrongBefore int64
 	err := s.st.InTx(ctx, func(q store.Queries) error {
+		// Every way of signing in ends here, and a bot never signs in: read
+		// afresh, so an account turned into one a moment ago is refused.
+		if now, err := q.GetUser(ctx, user.ID); err != nil {
+			return err
+		} else if isBot(now) {
+			return errBotSignIn
+		}
 		err := q.CreateSession(ctx, sqlitedb.CreateSessionParams{
 			ID: newID(), TokenHash: hash, UserID: user.ID, UserAgent: clip(c.UserAgent, 300), Ip: clip(c.IP, 64),
 			Now: now, ExpiresAt: sessionLimit(now, method, ends, now.Add(SessionLifetime)), Method: method, EndsAt: ends,

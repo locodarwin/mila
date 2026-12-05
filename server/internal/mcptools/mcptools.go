@@ -74,7 +74,7 @@ func newServer(c *milaclient.Client, perCall bool) *mcp.Server {
 		"Lists tasks that match every part given, soonest due first, each with its status, project, labels and assignees named, and gives today's date in the person's time zone. With nothing given, every open task. At most limit (100 unless given, 500 at most). more is true when there may be more: more matched, or the search stopped looking, as one that few tasks match does after 20,000 tasks or two seconds; pass next as after, with the same query, to go on."), t.findTasks)
 	mcp.AddTool(s, read("get_task", "Read a task", "A task with its notes, its status, project, labels and assignees named, its checklist in order (with each line's ID, for check_item), its comments oldest first, and its subtasks. A task in the trash is read too, with in_trash true."), t.getTask)
 	mcp.AddTool(s, read("list_labels", "List labels", "The workspace's labels."), t.listLabels)
-	mcp.AddTool(s, read("list_people", "List people", "The people you can see in the workspace, and whether each is a guest. Not who owns it or is an admin: ask the person whom to assign."), t.listPeople)
+	mcp.AddTool(s, read("list_people", "List people", "The people you can see in the workspace, and whether each is a guest or a bot (with its owner). Not who owns it or is an admin: ask the person whom to assign."), t.listPeople)
 	mcp.AddTool(s, read("list_trash", "List the trash", "Projects, tasks, wiki pages and templates deleted in the last 30 days, newest first. restore_task brings a task back."), t.listTrash)
 	mcp.AddTool(s, read("list_projects", "List projects", "The projects you can see, each with its statuses in order."), t.listProjects)
 	mcp.AddTool(s, read("list_pages", "List wiki pages", "The wiki pages you can see: the workspace's wiki and each project's. Titles only; read one with read_page."), t.listPages)
@@ -247,6 +247,9 @@ func (t tools) listPeople(ctx context.Context, _ *mcp.CallToolRequest, _ none) (
 	out := make([]map[string]any, len(people))
 	for i, p := range people {
 		out[i] = map[string]any{"user_id": p["userId"], "name": p["name"], "guest": p["guest"]}
+		if p["bot"] == true {
+			out[i]["bot"], out[i]["owner"] = true, p["owner"]
+		}
 	}
 	return answer(map[string]any{"people": out})
 }

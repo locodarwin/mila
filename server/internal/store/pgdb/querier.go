@@ -52,6 +52,7 @@ type Querier interface {
 	// and a change to many tasks (one batch) once.
 	CountAutomationChangesSince(ctx context.Context, arg CountAutomationChangesSinceParams) (int64, error)
 	CountAutomationRunsSince(ctx context.Context, arg CountAutomationRunsSinceParams) (int64, error)
+	CountBotsOf(ctx context.Context, ownerID sql.NullString) (int64, error)
 	CountIcalTokens(ctx context.Context, userID string) (int64, error)
 	CountInboundAddresses(ctx context.Context, arg CountInboundAddressesParams) (int64, error)
 	// The tasks an address made lately, for its daily limit.
@@ -82,6 +83,8 @@ type Querier interface {
 	CountUserThemes(ctx context.Context, userID string) (int64, error)
 	CountUsers(ctx context.Context) (int64, error)
 	CountWebhooks(ctx context.Context, workspaceID string) (int64, error)
+	// Bots
+	CreateBot(ctx context.Context, arg CreateBotParams) error
 	// WebAuthn ceremonies
 	CreateChallenge(ctx context.Context, arg CreateChallengeParams) error
 	// Email changes
@@ -104,6 +107,7 @@ type Querier interface {
 	// Workspaces
 	CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams) error
 	DeleteAllSecondStepDue(ctx context.Context) error
+	DeleteApiTokenWorkspaces(ctx context.Context, tokenID string) error
 	DeleteAppCodeTries(ctx context.Context, email string) error
 	DeleteChangesThrough(ctx context.Context, arg DeleteChangesThroughParams) (int64, error)
 	DeleteClosedInvites(ctx context.Context, before time.Time) (int64, error)
@@ -121,6 +125,9 @@ type Querier interface {
 	DeleteInboundAddress(ctx context.Context, id string) error
 	DeleteInstanceSetting(ctx context.Context, key string) error
 	DeleteMagicLinks(ctx context.Context, email string) error
+	// Takes a workspace someone leaves out of what their tokens reach, so a
+	// token does not come back to life there if they join it again.
+	DeleteMemberApiTokenWorkspaces(ctx context.Context, arg DeleteMemberApiTokenWorkspacesParams) error
 	// A person's exports of one workspace, as they leave it or become a guest.
 	DeleteMemberExports(ctx context.Context, arg DeleteMemberExportsParams) error
 	// A person's addresses in a workspace they left or became a guest of.
@@ -193,6 +200,8 @@ type Querier interface {
 	DeleteUserWeeklyReports(ctx context.Context, userID string) error
 	DeleteWebhook(ctx context.Context, id string) error
 	DeleteWorkspace(ctx context.Context, arg DeleteWorkspaceParams) error
+	// A bot is a member or guest, never an admin or owner.
+	DemoteMemberships(ctx context.Context, userID string) error
 	DueNoticeSent(ctx context.Context, arg DueNoticeSentParams) (int64, error)
 	// Ends a user's open changes, when a newer one replaces them.
 	EndEmailChanges(ctx context.Context, arg EndEmailChangesParams) error
@@ -212,6 +221,8 @@ type Querier interface {
 	GetActiveSession(ctx context.Context, arg GetActiveSessionParams) (Session, error)
 	// A workspace whether or not it is deleted or still being imported.
 	GetAnyWorkspace(ctx context.Context, id string) (Workspace, error)
+	// One of someone's tokens that is not revoked.
+	GetApiToken(ctx context.Context, arg GetApiTokenParams) (ApiToken, error)
 	GetApiTokenByHash(ctx context.Context, tokenHash string) (ApiToken, error)
 	GetAvatarOwner(ctx context.Context, avatar sql.NullString) (string, error)
 	GetChangeSeq(ctx context.Context, id string) (int64, error)
@@ -262,6 +273,7 @@ type Querier interface {
 	InsertActivity(ctx context.Context, arg InsertActivityParams) error
 	// API tokens
 	InsertApiToken(ctx context.Context, arg InsertApiTokenParams) error
+	InsertApiTokenWorkspace(ctx context.Context, arg InsertApiTokenWorkspaceParams) error
 	InsertAutomationRun(ctx context.Context, arg InsertAutomationRunParams) error
 	InsertBatchChange(ctx context.Context, arg InsertBatchChangeParams) error
 	InsertChange(ctx context.Context, arg InsertChangeParams) error
@@ -318,6 +330,9 @@ type Querier interface {
 	// The notifications someone's actions sent to others, whose text names
 	// them.
 	ListActorNotifications(ctx context.Context, actorID sql.NullString) ([]ListActorNotificationsRow, error)
+	// Every bot on the instance, by name, with its owner and how many
+	// workspaces it is in.
+	ListAllBots(ctx context.Context) ([]ListAllBotsRow, error)
 	// Every rule that could start, for the check of due dates.
 	ListAllLiveAutomations(ctx context.Context) ([]ListAllLiveAutomationsRow, error)
 	// Every open invitation on the instance, for its admins.
@@ -326,6 +341,8 @@ type Querier interface {
 	ListAllWebhookIDs(ctx context.Context) ([]string, error)
 	// Every workspace, deleted ones too: compaction covers them all.
 	ListAllWorkspaceIDs(ctx context.Context) ([]string, error)
+	// The workspaces a token reaches, when it does not reach them all.
+	ListApiTokenWorkspaces(ctx context.Context, tokenID string) ([]string, error)
 	// Someone's tokens not revoked, newest first; those expired stay until revoked.
 	ListApiTokens(ctx context.Context, userID string) ([]ApiToken, error)
 	ListAutomationRuns(ctx context.Context, arg ListAutomationRunsParams) ([]ListAutomationRunsRow, error)
@@ -333,6 +350,10 @@ type Querier interface {
 	ListBatchChanges(ctx context.Context, arg ListBatchChangesParams) ([]ListBatchChangesRow, error)
 	// A person's notifications of one kind from one change to many tasks, not pushed yet.
 	ListBatchToPush(ctx context.Context, arg ListBatchToPushParams) ([]Notification, error)
+	// When each bot's tokens were last used, revoked ones too.
+	ListBotTokenUses(ctx context.Context) ([]ListBotTokenUsesRow, error)
+	// Someone's bots, by name.
+	ListBotsOf(ctx context.Context, ownerID sql.NullString) ([]User, error)
 	ListChanges(ctx context.Context, arg ListChangesParams) ([]ChangeLog, error)
 	// Everyone who shares a workspace with a user, the user included.
 	ListCoMemberIDs(ctx context.Context, userID string) ([]string, error)
@@ -371,7 +392,7 @@ type Querier interface {
 	// The rules a workspace's changes can start.
 	ListLiveAutomations(ctx context.Context, workspaceID string) ([]ListLiveAutomationsRow, error)
 	ListLivePushSubscriptions(ctx context.Context, arg ListLivePushSubscriptionsParams) ([]PushSubscription, error)
-	// Everyone with an account, deleted accounts left out, by name.
+	// Everyone with an account, deleted accounts and bots left out, by name.
 	ListLiveUsers(ctx context.Context) ([]User, error)
 	// What hears about a change: read on every change to something a webhook can
 	// hear about, inside its transaction.
@@ -379,6 +400,8 @@ type Querier interface {
 	ListMemberIDs(ctx context.Context, workspaceID string) ([]string, error)
 	// Each member's settings, to count who uses each theme the workspace offers.
 	ListMemberSettings(ctx context.Context, workspaceID string) ([]ListMemberSettingsRow, error)
+	// A bot's email is its reserved address, which callers leave out; owner_name
+	// is the person who owns it.
 	ListMembers(ctx context.Context, workspaceID string) ([]ListMembersRow, error)
 	ListNotifications(ctx context.Context, arg ListNotificationsParams) ([]ListNotificationsRow, error)
 	// An app's tokens that still work.
@@ -409,6 +432,8 @@ type Querier interface {
 	ListUnfinishedImportWorkspaces(ctx context.Context, userID string) ([]sql.NullString, error)
 	ListUnreadNotificationsSince(ctx context.Context, arg ListUnreadNotificationsSinceParams) ([]Notification, error)
 	ListUnusedRecoveryCodes(ctx context.Context, userID string) ([]string, error)
+	// The workspaces each of someone's tokens reaches, for the list of them.
+	ListUserApiTokenWorkspaces(ctx context.Context, userID string) ([]ApiTokenWorkspace, error)
 	// Account deletion
 	// Every workspace a user belongs to, deleted ones too, with how many
 	// members and owners each has.
@@ -435,6 +460,11 @@ type Querier interface {
 	// of their settings cannot interleave with another on Postgres. SQLite
 	// transactions are serialized already.
 	LockUser(ctx context.Context, id string) error
+	// Turns an account into a bot: its address goes, replaced by a reserved
+	// one, and it is no admin of the instance.
+	MakeBot(ctx context.Context, arg MakeBotParams) error
+	// A bot's Personal workspace, given to its owner: shared from now on.
+	MakeWorkspaceShared(ctx context.Context, arg MakeWorkspaceSharedParams) error
 	// Marks those up to and including a cursor (the newest the user has seen),
 	// so one that arrived meanwhile stays unread.
 	MarkAllNotificationsRead(ctx context.Context, arg MarkAllNotificationsReadParams) error
@@ -479,17 +509,18 @@ type Querier interface {
 	// An import the server stopped under, queued again for its retry.
 	RequeueImport(ctx context.Context, id string) error
 	RestartSecondStepDue(ctx context.Context, arg RestartSecondStepDueParams) error
+	// A deleted bot keeps its name, which its past work shows.
+	RetireBot(ctx context.Context, arg RetireBotParams) error
 	RetryJob(ctx context.Context, arg RetryJobParams) error
 	RevokeAnyInvite(ctx context.Context, arg RevokeAnyInviteParams) (int64, error)
 	RevokeApiToken(ctx context.Context, arg RevokeApiTokenParams) (string, error)
 	RevokeApiTokenByID(ctx context.Context, arg RevokeApiTokenByIDParams) error
 	// Ends the tokens an app was given before, when the person connects it again.
 	RevokeAppApiTokens(ctx context.Context, arg RevokeAppApiTokensParams) error
+	// Ends someone's tokens that reach chosen workspaces and now none of them.
+	RevokeEmptyApiTokens(ctx context.Context, arg RevokeEmptyApiTokensParams) error
 	RevokeIcalToken(ctx context.Context, arg RevokeIcalTokenParams) (int64, error)
 	RevokeInvite(ctx context.Context, arg RevokeInviteParams) (int64, error)
-	// Ends the tokens someone made for one workspace they leave, so they do not
-	// come back to life if they join it again.
-	RevokeMemberApiTokens(ctx context.Context, arg RevokeMemberApiTokensParams) error
 	// Ends every feed someone made in a workspace they leave, so the links do
 	// not come back to life if they join it again.
 	RevokeMemberIcalTokens(ctx context.Context, arg RevokeMemberIcalTokensParams) error
@@ -507,6 +538,8 @@ type Querier interface {
 	// Ends a user's sessions made any way but method, except the one keep
 	// names, returning the sessions that ended.
 	RevokeUserSessionsByOthers(ctx context.Context, arg RevokeUserSessionsByOthersParams) ([]string, error)
+	SetApiTokenAllWorkspaces(ctx context.Context, arg SetApiTokenAllWorkspacesParams) error
+	SetBotOwner(ctx context.Context, arg SetBotOwnerParams) error
 	SetInboundAddressToken(ctx context.Context, arg SetInboundAddressTokenParams) error
 	SetInstanceAdmin(ctx context.Context, arg SetInstanceAdminParams) error
 	SetMemberResetSeq(ctx context.Context, arg SetMemberResetSeqParams) error

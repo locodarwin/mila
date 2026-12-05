@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/locodarwin/mila/server/internal/store"
@@ -16,6 +17,15 @@ type Authenticated struct {
 	Session store.Session
 	// Token is the API token the request came with; nil with a session.
 	Token *sqlitedb.ApiToken
+	// Reach is the workspaces Token reaches, when it does not reach all of
+	// the person's (Token.AllWorkspaces).
+	Reach []string
+}
+
+// Reaches says whether the request may reach a workspace as far as its
+// token goes: a session, or a token for every workspace, reaches any.
+func (a *Authenticated) Reaches(workspaceID string) bool {
+	return a.Token == nil || a.Token.AllWorkspaces || slices.Contains(a.Reach, workspaceID)
 }
 
 // Authenticate looks up the session for a cookie token, renewing its
@@ -51,6 +61,11 @@ func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Authenti
 	user, err := s.st.GetUser(ctx, sess.UserID)
 	if err != nil {
 		return nil, err
+	}
+	// A bot never has a session; one from before an account became a bot
+	// ended then, and this is the second lock on that door.
+	if isBot(user) {
+		return nil, fail(Unauthenticated, "Not signed in.")
 	}
 	return &Authenticated{User: user, Session: sess}, nil
 }

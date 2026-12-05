@@ -32,8 +32,9 @@
 	<p>
 		Deleting your account removes your personal workspace and every shared workspace where you are
 		the only member, with everything in them. In workspaces you share, what you wrote stays,
-		credited to "Deleted user", and you are taken off the tasks assigned to you. It cannot be
-		undone; backups the server keeps may hold your data until they expire.
+		credited to "Deleted user", and you are taken off the tasks assigned to you. Your bots are
+		deleted too, unless an admin gives them to someone else first. It cannot be undone; backups the
+		server keeps may hold your data until they expire.
 	</p>
 	{#if !open}
 		<div><Button variant="danger" onclick={start}>Delete my account…</Button></div>

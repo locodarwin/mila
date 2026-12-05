@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HelpLink from '../../components/help/HelpLink.svelte';
 	import Tip from '../../components/help/Tip.svelte';
 	import { ALL_DAY_AT, formatTime } from '../../dates';
 
@@ -108,6 +109,15 @@
 <p>
 	In a comment, type @ and choose a person from the list. They get a notification that links to the
 	task.
+</p>
+
+<h2 id="bots" tabindex="-1">Your bots' notifications</h2>
+<p>
+	A bot gets no notifications, email or push. To hear when someone assigns one of your bots a task
+	or mentions it, turn on "Tell me about my bots' assignments and mentions" in Settings,
+	Notifications. They then reach you where your assignments and mentions do. See <HelpLink
+		topic="bots">Bots</HelpLink
+	>.
 </p>
 
 <h2 id="calendar" tabindex="-1">Calendar feeds</h2>

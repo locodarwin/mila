@@ -46,46 +46,8 @@ func (h *handlers) SetAvatar(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many picture changes. Try again later.")
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, avatar.MaxBytes+1<<20)
-	reader, err := r.MultipartReader()
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid", "Send the picture as multipart/form-data in a field named file.")
-		return
-	}
-	var data []byte
-	for {
-		part, err := reader.NextPart()
-		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
-			writeError(w, http.StatusRequestEntityTooLarge, "too_large", "Pictures can be at most 4 MB.")
-			return
-		}
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "invalid", "No picture was sent.")
-			return
-		}
-		if part.FormName() != "file" {
-			continue
-		}
-		data, err = io.ReadAll(io.LimitReader(part, avatar.MaxBytes+1))
-		if errors.As(err, &tooBig) || len(data) > avatar.MaxBytes {
-			writeError(w, http.StatusRequestEntityTooLarge, "too_large", "Pictures can be at most 4 MB.")
-			return
-		}
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "invalid", "The picture did not arrive whole.")
-			return
-		}
-		break
-	}
-	out, _, err := avatar.Process(r.Context(), data)
-	if err != nil {
-		h.fail(w, r, err)
-		return
-	}
-	key, _, _, err := h.files.Save(bytes.NewReader(out), int64(len(out)))
-	if err != nil {
-		h.fail(w, r, err)
+	key, ok := h.uploadAvatar(w, r)
+	if !ok {
 		return
 	}
 	u, err := h.acc.SetAvatar(r.Context(), a.User.ID, key)
@@ -94,6 +56,55 @@ func (h *handlers) SetAvatar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, userJSON(u))
+}
+
+// uploadAvatar reads a picture sent as multipart/form-data, makes it a
+// picture Mila keeps, and saves it, returning its file key; or answers
+// with what was wrong and returns false.
+func (h *handlers) uploadAvatar(w http.ResponseWriter, r *http.Request) (string, bool) {
+	r.Body = http.MaxBytesReader(w, r.Body, avatar.MaxBytes+1<<20)
+	reader, err := r.MultipartReader()
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid", "Send the picture as multipart/form-data in a field named file.")
+		return "", false
+	}
+	var data []byte
+	for {
+		part, err := reader.NextPart()
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			writeError(w, http.StatusRequestEntityTooLarge, "too_large", "Pictures can be at most 4 MB.")
+			return "", false
+		}
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid", "No picture was sent.")
+			return "", false
+		}
+		if part.FormName() != "file" {
+			continue
+		}
+		data, err = io.ReadAll(io.LimitReader(part, avatar.MaxBytes+1))
+		if errors.As(err, &tooBig) || len(data) > avatar.MaxBytes {
+			writeError(w, http.StatusRequestEntityTooLarge, "too_large", "Pictures can be at most 4 MB.")
+			return "", false
+		}
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid", "The picture did not arrive whole.")
+			return "", false
+		}
+		break
+	}
+	out, _, err := avatar.Process(r.Context(), data)
+	if err != nil {
+		h.fail(w, r, err)
+		return "", false
+	}
+	key, _, _, err := h.files.Save(bytes.NewReader(out), int64(len(out)))
+	if err != nil {
+		h.fail(w, r, err)
+		return "", false
+	}
+	return key, true
 }
 
 func (h *handlers) RemoveAvatar(w http.ResponseWriter, r *http.Request) {

@@ -67,7 +67,10 @@ export function settingsNav({ workspace: w, local, instanceAdmin }: NavFor): Nav
 				]),
 		...(local
 			? []
-			: [{ label: 'API tokens', icon: 'tokens' as const, href: resolve('/(app)/settings/tokens') }])
+			: [
+					{ label: 'API tokens', icon: 'tokens' as const, href: resolve('/(app)/settings/tokens') },
+					{ label: 'Bots', icon: 'bots' as const, href: resolve('/(app)/settings/bots') }
+				])
 	];
 	const groups: NavGroup[] = [{ id: 'you', label: 'You', items: you }];
 	if (w) {

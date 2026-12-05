@@ -4,6 +4,8 @@
 	import { engine } from '../../sync/engine.svelte';
 	import { relative } from '../../time';
 	import { formatDuration } from '../../duration';
+	import { session } from '../../session.svelte';
+	import BotBadge from '../BotBadge.svelte';
 
 	let { ws, taskId }: { ws: string; taskId: string } = $props();
 	let events = $state<Schemas['ActivityEvent'][] | null>(null);
@@ -112,8 +114,11 @@
 {:else}
 	<ol aria-label="History">
 		{#each events as e (e.id)}
+			{@const actor = e.actorId ? session.personOf(ws, e.actorId) : null}
 			<li>
-				<strong>{e.actorName || 'Someone'}</strong>
+				<strong>{e.actorName || 'Someone'}</strong>{#if actor?.bot}&nbsp;<BotBadge
+						owner={actor.owner}
+					/>{/if}
 				{describe(e)}{#if e.via}&nbsp;through {e.via}{/if} <span>{relative(e.at)}</span>
 			</li>
 		{/each}

@@ -1,10 +1,12 @@
 package accounts
 
 import (
+	"context"
 	"strings"
 	"time"
 
 	"github.com/locodarwin/mila/server/internal/ratelimit"
+	"github.com/locodarwin/mila/server/internal/store"
 )
 
 // AppCodeAt is the code an authenticator app shows at t, for a key as
@@ -34,3 +36,9 @@ func (s *Service) AppCodeCounting(f func()) { s.appCodeCounting = f }
 
 // StepTries lifts the limit on codes per person, for tests that try many.
 func (s *Service) StepTries(perHour, burst int) { s.stepTries = ratelimit.NewPerHour(perHour, burst) }
+
+// StartSession is startSession: every way of signing in (email link,
+// passkey, app code, organization, invitation, desktop) ends there.
+func (s *Service) StartSession(ctx context.Context, u store.User, method string) (*SignedIn, error) {
+	return s.startSession(ctx, u, Client{}, method)
+}

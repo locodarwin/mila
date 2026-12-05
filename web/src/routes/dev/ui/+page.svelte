@@ -806,7 +806,8 @@
 		<p class="note">
 			A person's picture where Mila has one, else their initials on a color of their own. Lee's
 			picture is not there, so Lee keeps the initials. Settings, Profile takes a picture from a
-			file, a drop or a paste, and crops it to a circle; here nothing is sent.
+			file, a drop or a paste, and crops it to a circle; here nothing is sent. A bot has the Bot
+			badge beside its name, and a robot at its picture's corner where the picture stands alone.
 		</p>
 		{#await import('./PeopleDemo.svelte') then { default: PeopleDemo }}
 			<PeopleDemo />

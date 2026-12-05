@@ -6,16 +6,18 @@ The API reference is at `/api/docs` on any Mila server, and the spec at `/api/v1
 
 ## Setting one up
 
-Give each agent an account of its own rather than a person's token:
+Give each agent a bot of its own rather than a person's token:
 
-1. Invite an email address you can read (a plus address or an alias) to the workspace, as a **guest**, and accept the invitation in a private window. Name the account after what the agent does.
+1. In Settings, Bots, press New bot. Name it after what the agent does, and tick the workspace it works in as a **guest** (you must be an owner or admin there). Leave Make a token now ticked, **read only** if the agent only reads, and press Make bot.
 2. Share with it only the projects it works in, from each project's Share button. A guest sees nothing else in the workspace.
-3. Signed in as that account, go to Settings, API tokens, and make a token for that workspace alone: **read only** if the agent only reads, **a year** so it doesn't stop working after 90 days.
+3. Copy the token Mila shows once. On the bot's page you can make more tokens, choose which of its workspaces each reaches, and revoke them; the bot and its history stay the same when its tokens change.
 4. Keep the token in a file only you can read (`chmod 600`) or in the agent's secret store. Never put it in a command line, a repository or a chat.
 
-An agent with an account of its own has its own name in task history ("Agent, through phase 1 trial"), its own rate limits, and its own notifications, so it can be assigned work. Under a person's own token it would be that person in history, share their limits, and see everything they see.
+A bot has its own name in task history, with a Bot badge ("Larry, through wintermute"), its own rate limits, and can be assigned work and mentioned like anyone. It never signs in, gets no email or push, and can't make tokens or bots of its own; you manage it, and its tokens go in your security log. Under a person's own token the agent would be that person in history, share their limits, and see everything they see. To hear when your bot is assigned or mentioned, turn on Tell me about my bots' assignments and mentions in Settings, Notifications.
 
-A guest may add, change and complete tasks in the projects shared with it, with their subtasks, checklists, comments, the workspace's existing labels and assignees, and read those projects' wiki pages. It may not add tasks to the Inbox, make projects, labels or saved views, or see the members' email addresses and roles. Use a member's account instead only when the agent needs those. Tokens can never invite people, change members, manage webhooks, or create or delete workspaces.
+An account made for an agent before bots (a guest invited at a spare address) can become a bot without losing its name, history, workspaces or tokens: an instance admin turns it into one in Settings, Admin, Bots, or at the server with `mila user make-bot <email> --owner <email>`. Its email address, passkeys and second step go, it is signed out everywhere, an admin or owner role becomes member, and its own Personal workspace goes to the owner.
+
+A guest bot may add, change and complete tasks in the projects shared with it, with their subtasks, checklists, comments, the workspace's existing labels and assignees, and read those projects' wiki pages. It may not add tasks to the Inbox, make projects, labels or saved views, or see the members' email addresses and roles. Make it a member instead only when the agent needs those. A bot is never an admin or owner. Tokens can never invite people, change members, manage webhooks, or create or delete workspaces.
 
 ## Connecting an agent: `mila mcp`
 
@@ -94,7 +96,7 @@ Here `do-task.sh` starts your agent with a prompt along the lines of "Do the Mil
 - `mila mcp` and `mila api` read `MILA_BATCH`, so whatever the agent writes through them goes in the job's batch with the queue's own changes, and `mila api undo <batch>` puts a whole job back. The batch is in `mila queue`'s output.
 - Whoever writes to a task the agent is given instructs the agent, and reads its answer on the task. So the queue takes only tasks that the workspace's members alone have written to: the task, its notes, checklist and comments, and each of its subtasks, as their histories show them, with nobody else assigned to any of them. A task a guest or an email wrote to is handed back as a failed one is, with a comment naming who, and so is one whose history is longer than Mila lists, since its oldest entries can't be checked. `--from Dana,Lee` takes only tasks those people (names or user IDs) alone wrote to; `--anyone` takes every task assigned, whoever wrote it.
 - The queue checks the task and its subtasks again when the job ends. If someone it doesn't take work from wrote to them while the agent worked, it posts nothing and hands the task back. That keeps the answer from them, but not what the agent did meanwhile through its tools, so tell the agent to work from the task it is given rather than read it again.
-- An agent working a queue still acts on text other people wrote. Give it an account of its own, as a guest on the projects it works in, and only the tools the work needs.
+- An agent working a queue still acts on text other people wrote. Give it a bot of its own, as a guest on the projects it works in, and only the tools the work needs.
 
 ## From a shell: `mila api`
 

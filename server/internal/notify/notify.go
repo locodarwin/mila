@@ -21,6 +21,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/locodarwin/mila/server/internal/accounts"
 	"github.com/locodarwin/mila/server/internal/apperr"
 	"github.com/locodarwin/mila/server/internal/authz"
 	"github.com/locodarwin/mila/server/internal/jobs"
@@ -254,12 +255,18 @@ func (s *Service) plan(ctx context.Context, n Notice) (*planned, error) {
 	} else if sees, err := s.sees(ctx, n.UserID, n.WorkspaceID, n.Task); err != nil || !sees {
 		return nil, err
 	}
-	prefs, _, err := s.Prefs(ctx, n.UserID)
+	prefs, u, err := s.Prefs(ctx, n.UserID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
+	}
+	// A bot is told nothing: it has no email or devices, and its token reads
+	// its work, not a list of notifications. Its owner may hear instead
+	// (forOwners).
+	if accounts.IsBot(u) {
+		return nil, nil
 	}
 	c := prefs.Channels(n.WorkspaceID, n.Kind)
 	pushes := c.Push && s.pusher != nil
@@ -540,6 +547,7 @@ func (s *Service) handleChange(ctx context.Context, payload []byte) error {
 		n.Body = where(task)
 		n.Batch = c.Batch
 		out = append(out, n)
+		out = s.forOwners(ctx, out, func(bot string) string { return actor + " assigned " + bot + " to " + task.Title })
 	case "comment", "comment_edited":
 		mentioned := newMentions(c.Body, c.Previous)
 		excerpt := s.excerpts(ctx, c.WorkspaceID, c.Body)
@@ -548,6 +556,7 @@ func (s *Service) handleChange(ctx context.Context, payload []byte) error {
 			n.UserID, n.Kind, n.Title, n.Body = id, Mention, actor+" mentioned you in "+task.Title, excerpt(id)
 			out = append(out, n)
 		}
+		out = s.forOwners(ctx, out, func(bot string) string { return actor + " mentioned " + bot + " in " + task.Title })
 		if c.Kind == "comment" {
 			concerned := append([]string{task.CreatedBy}, task.Assignees...)
 			seen := map[string]bool{}
@@ -563,6 +572,30 @@ func (s *Service) handleChange(ctx context.Context, payload []byte) error {
 		}
 	}
 	return s.Send(ctx, out...)
+}
+
+// forOwners turns what would tell a bot into what tells its owner, for
+// those who asked to hear of their bots' assignments and mentions (Prefs.Bots),
+// with title saying what happened to the bot by name. A bot's own is left
+// for plan to drop; one the owner did themselves, or about something they
+// can't see, tells them nothing (plan).
+func (s *Service) forOwners(ctx context.Context, list []Notice, title func(bot string) string) []Notice {
+	out := list[:0:0]
+	for _, n := range list {
+		out = append(out, n)
+		u, err := s.st.GetUser(ctx, n.UserID)
+		if err != nil || !accounts.IsBot(u) || !u.OwnerID.Valid {
+			continue
+		}
+		owner, err := s.st.GetUser(ctx, u.OwnerID.String)
+		if err != nil || owner.DeletedAt.Valid || !PrefsOf(owner).HearsOfBots() {
+			continue
+		}
+		told := n
+		told.UserID, told.Title, told.Batch = owner.ID, title(u.Name), ""
+		out = append(out, told)
+	}
+	return out
 }
 
 // threadChanged tells those mentioned in a comment on a wiki page and, for a
@@ -583,6 +616,7 @@ func (s *Service) threadChanged(ctx context.Context, c change) error {
 		n.UserID, n.Kind, n.Title, n.Body = id, Mention, actor+" mentioned you in "+thread.PageTitle, excerpt(id)
 		out = append(out, n)
 	}
+	out = s.forOwners(ctx, out, func(bot string) string { return actor + " mentioned " + bot + " in " + thread.PageTitle })
 	if c.Kind == "comment" {
 		people, err := s.tasks.ThreadPeople(ctx, thread.ID)
 		if err != nil {

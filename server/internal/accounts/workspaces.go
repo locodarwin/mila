@@ -123,6 +123,9 @@ type Person struct {
 	Avatar   sql.NullString
 	Guest    bool
 	Projects []string
+	// Bot marks a bot, and Owner names the person who owns it.
+	Bot   bool
+	Owner string
 }
 
 // People lists who the asker can see in a workspace. Members see everyone.
@@ -149,7 +152,10 @@ func (s *Service) People(ctx context.Context, userID, workspaceID string) ([]Per
 	}
 	out := make([]Person, 0, len(members))
 	for _, m := range members {
-		p := Person{ID: m.ID, Name: m.Name, Avatar: m.Avatar, Guest: m.Role == string(authz.Guest)}
+		p := Person{ID: m.ID, Name: m.Name, Avatar: m.Avatar, Guest: m.Role == string(authz.Guest), Bot: m.Kind == KindBot}
+		if p.Bot {
+			p.Owner = m.OwnerName
+		}
 		if p.Guest {
 			p.Projects = projects[m.ID]
 			if actor == authz.Guest && m.ID != userID {
@@ -196,6 +202,11 @@ func (s *Service) ChangeRole(ctx context.Context, userID, workspaceID, memberID 
 		}
 		if !authz.CanChangeRole(actor, from, to) {
 			return fail(Forbidden, "Your role does not allow that change.")
+		}
+		if member, err := q.GetUser(ctx, memberID); err != nil {
+			return err
+		} else if isBot(member) && !authz.BotRole(to) {
+			return fail(Invalid, "A bot is a member or a guest, never an admin or owner.")
 		}
 		if err := keepAnOwner(ctx, q, workspaceID, from, to); err != nil {
 			return err
@@ -288,42 +299,50 @@ func (s *Service) RemoveMember(ctx context.Context, userID, workspaceID, memberI
 		if err := keepAnOwner(ctx, q, workspaceID, from, ""); err != nil {
 			return err
 		}
-		if err := q.DeleteMembership(ctx, sqlitedb.DeleteMembershipParams{WorkspaceID: workspaceID, UserID: memberID}); err != nil {
-			return err
-		}
-		if err := q.DeleteMemberProjectAccess(ctx, sqlitedb.DeleteMemberProjectAccessParams{UserID: memberID, WorkspaceID: workspaceID}); err != nil {
-			return err
-		}
-		if err := q.DeleteMemberNotifications(ctx, sqlitedb.DeleteMemberNotificationsParams{UserID: memberID, WorkspaceID: workspaceID}); err != nil {
-			return err
-		}
-		// Their calendar feeds end with the membership, rather than waiting
-		// to serve again should they rejoin.
-		if err := s.pauseWebhooksOf(ctx, q, workspaceID, memberID, &paused); err != nil {
-			return err
-		}
-		if err := q.RevokeMemberApiTokens(ctx, sqlitedb.RevokeMemberApiTokensParams{
-			UserID: memberID, WorkspaceID: sql.NullString{String: workspaceID, Valid: true}, Now: store.NullNow(),
-		}); err != nil {
-			return err
-		}
-		if err := q.DeleteMemberInboundAddresses(ctx, sqlitedb.DeleteMemberInboundAddressesParams{UserID: memberID, WorkspaceID: workspaceID}); err != nil {
-			return err
-		}
-		if err := q.DeleteMemberInboundMail(ctx, sqlitedb.DeleteMemberInboundMailParams{UserID: memberID, WorkspaceID: workspaceID}); err != nil {
-			return err
-		}
-		// An export made while they were a member is not theirs to keep.
-		if err := q.DeleteMemberExports(ctx, sqlitedb.DeleteMemberExportsParams{UserID: memberID, WorkspaceID: workspaceID}); err != nil {
-			return err
-		}
-		return q.RevokeMemberIcalTokens(ctx, sqlitedb.RevokeMemberIcalTokensParams{UserID: memberID, WorkspaceID: workspaceID, Now: store.NullNow()})
+		return s.removeMembership(ctx, q, workspaceID, memberID, &paused)
 	})
 	if err == nil {
 		// Their open sockets leave the workspace's documents now.
 		s.events.AccessChanged(workspaceID, memberID)
 	}
 	return err
+}
+
+// removeMembership takes someone out of a workspace and everything they had
+// there as a member, inside the caller's transaction, once the caller has
+// checked they may go.
+func (s *Service) removeMembership(ctx context.Context, q store.Queries, workspaceID, memberID string, paused *bool) error {
+	if err := q.DeleteMembership(ctx, sqlitedb.DeleteMembershipParams{WorkspaceID: workspaceID, UserID: memberID}); err != nil {
+		return err
+	}
+	if err := q.DeleteMemberProjectAccess(ctx, sqlitedb.DeleteMemberProjectAccessParams{UserID: memberID, WorkspaceID: workspaceID}); err != nil {
+		return err
+	}
+	if err := q.DeleteMemberNotifications(ctx, sqlitedb.DeleteMemberNotificationsParams{UserID: memberID, WorkspaceID: workspaceID}); err != nil {
+		return err
+	}
+	// Their calendar feeds end with the membership, rather than waiting
+	// to serve again should they rejoin.
+	if err := s.pauseWebhooksOf(ctx, q, workspaceID, memberID, paused); err != nil {
+		return err
+	}
+	if err := q.DeleteMemberApiTokenWorkspaces(ctx, sqlitedb.DeleteMemberApiTokenWorkspacesParams{UserID: memberID, WorkspaceID: workspaceID}); err != nil {
+		return err
+	}
+	if err := q.RevokeEmptyApiTokens(ctx, sqlitedb.RevokeEmptyApiTokensParams{UserID: memberID, Now: store.NullNow()}); err != nil {
+		return err
+	}
+	if err := q.DeleteMemberInboundAddresses(ctx, sqlitedb.DeleteMemberInboundAddressesParams{UserID: memberID, WorkspaceID: workspaceID}); err != nil {
+		return err
+	}
+	if err := q.DeleteMemberInboundMail(ctx, sqlitedb.DeleteMemberInboundMailParams{UserID: memberID, WorkspaceID: workspaceID}); err != nil {
+		return err
+	}
+	// An export made while they were a member is not theirs to keep.
+	if err := q.DeleteMemberExports(ctx, sqlitedb.DeleteMemberExportsParams{UserID: memberID, WorkspaceID: workspaceID}); err != nil {
+		return err
+	}
+	return q.RevokeMemberIcalTokens(ctx, sqlitedb.RevokeMemberIcalTokensParams{UserID: memberID, WorkspaceID: workspaceID, Now: store.NullNow()})
 }
 
 // membershipChanged notifies a user; a no-op change costs one harmless
@@ -494,6 +513,9 @@ func (s *Service) AcceptInvite(ctx context.Context, token string, current *store
 			if err != nil {
 				return err
 			}
+		}
+		if isBot(user) {
+			return errBotSignIn
 		}
 		if _, err := q.GetMembership(ctx, sqlitedb.GetMembershipParams{WorkspaceID: inv.WorkspaceID, UserID: user.ID}); err == nil {
 			return fail(Conflict, "You are already a member of %s.", inv.WorkspaceName)

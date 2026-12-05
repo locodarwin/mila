@@ -4,7 +4,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { settle } from './axe';
-import { OWNER, pngBuffer, settingsWorkspace } from './helpers';
+import { apiCall, OWNER, pngBuffer, settingsWorkspace } from './helpers';
 
 test.use({ storageState: OWNER });
 test.skip(({ isMobile }) => !isMobile, 'phone only');
@@ -526,6 +526,25 @@ test('controls are big enough to tap', async ({ page }) => {
 		['security', () => page.goto('/settings/security')],
 		['admin', () => page.goto('/settings/admin')],
 		['admin sign-in', () => page.goto('/settings/admin/sign-in')],
+		['admin bots', () => page.goto('/settings/admin/bots')],
+		['bots', () => page.goto('/settings/bots')],
+		[
+			"a bot's page",
+			async () => {
+				await page.goto('/settings/bots');
+				// The admin's switch may be off for a moment in another test.
+				let id = '';
+				await expect
+					.poll(async () => {
+						const made = await apiCall(page, 'POST', '/bots', { name: 'Tap bot', workspaces: [] });
+						id = made.body?.bot?.id ?? '';
+						return made.status;
+					})
+					.toBe(201);
+				await page.goto(`/settings/bots/${id}`);
+				await expect(page.getByRole('button', { name: 'Delete bot' })).toBeVisible();
+			}
+		],
 		[
 			'csv import',
 			async () => {

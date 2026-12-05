@@ -18,6 +18,7 @@
 	import { toasts } from '../../toasts.svelte';
 	import Button from '../Button.svelte';
 	import Avatar from '../task/Avatar.svelte';
+	import BotBadge from '../BotBadge.svelte';
 	import CommentEditor from '../task/CommentEditor.svelte';
 	import CommentText from '../task/CommentText.svelte';
 	import {
@@ -108,15 +109,12 @@
 	{/if}
 	<ul>
 		{#each comments as c (c.id)}
+			{@const author = session.personOf(ws, c.authorId)}
 			<li>
-				<Avatar
-					name={session.nameOf(ws, c.authorId)}
-					src={session.personOf(ws, c.authorId).avatar}
-					size={22}
-				/>
+				<Avatar name={author.name} src={author.avatar} size={22} />
 				<div class="bubble">
 					<p class="meta">
-						<strong>{session.nameOf(ws, c.authorId)}</strong>
+						<strong>{author.name}</strong>{#if author.bot}<BotBadge owner={author.owner} />{/if}
 						<span>{relative(c.createdAt)}{c.editedAt ? ' · edited' : ''}</span>
 					</p>
 					{#if editing === c.id}
@@ -153,6 +151,7 @@
 							<CommentText
 								body={c.body}
 								nameOf={(id) => session.memberName(ws, id)}
+								botOf={(id) => session.botOf(ws, id)}
 								{titleOf}
 								{sectionOf}
 								{images}

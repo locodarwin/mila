@@ -31,6 +31,57 @@ WHERE key = sqlc.arg(key) AND value = sqlc.arg(was);
 INSERT INTO users (id, email, name, is_instance_admin, settings, created_at, updated_at)
 VALUES (sqlc.arg(id), sqlc.arg(email), sqlc.arg(name), sqlc.arg(is_instance_admin), '{}', sqlc.arg(now), sqlc.arg(now));
 
+-- Bots
+
+-- name: CreateBot :exec
+INSERT INTO users (id, email, name, is_instance_admin, settings, created_at, updated_at, kind, owner_id, bot_since)
+VALUES (sqlc.arg(id), sqlc.arg(email), sqlc.arg(name), FALSE, '{}', sqlc.arg(now), sqlc.arg(now), 'bot', sqlc.arg(owner_id), sqlc.arg(now));
+
+-- name: CountBotsOf :one
+SELECT COUNT(*) FROM users WHERE owner_id = sqlc.arg(owner_id) AND kind = 'bot' AND deleted_at IS NULL;
+
+-- name: ListBotsOf :many
+-- Someone's bots, by name.
+SELECT * FROM users WHERE owner_id = sqlc.arg(owner_id) AND kind = 'bot' AND deleted_at IS NULL ORDER BY name, id;
+
+-- name: ListAllBots :many
+-- Every bot on the instance, by name, with its owner and how many
+-- workspaces it is in.
+SELECT u.id, u.name, u.avatar, u.owner_id, COALESCE(o.name, '') AS owner_name, u.created_at,
+       (SELECT COUNT(*) FROM memberships m JOIN workspaces w ON w.id = m.workspace_id AND w.deleted_at IS NULL
+        WHERE m.user_id = u.id) AS workspaces
+FROM users u LEFT JOIN users o ON o.id = u.owner_id
+WHERE u.kind = 'bot' AND u.deleted_at IS NULL
+ORDER BY u.name, u.id;
+
+-- name: ListBotTokenUses :many
+-- When each bot's tokens were last used, revoked ones too.
+SELECT t.user_id, t.last_used_at FROM api_tokens t JOIN users u ON u.id = t.user_id
+WHERE u.kind = 'bot' AND u.deleted_at IS NULL AND t.last_used_at IS NOT NULL;
+
+-- name: SetBotOwner :exec
+UPDATE users SET owner_id = sqlc.arg(owner_id), updated_at = sqlc.arg(now) WHERE id = sqlc.arg(id) AND kind = 'bot';
+
+-- name: MakeBot :exec
+-- Turns an account into a bot: its address goes, replaced by a reserved
+-- one, and it is no admin of the instance.
+UPDATE users SET kind = 'bot', owner_id = sqlc.arg(owner_id), bot_since = sqlc.arg(now), email = sqlc.arg(email),
+    is_instance_admin = FALSE, updated_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id);
+
+-- name: DemoteMemberships :exec
+-- A bot is a member or guest, never an admin or owner.
+UPDATE memberships SET role = 'member' WHERE user_id = sqlc.arg(user_id) AND role IN ('owner', 'admin');
+
+-- name: MakeWorkspaceShared :exec
+-- A bot's Personal workspace, given to its owner: shared from now on.
+UPDATE workspaces SET is_personal = FALSE, name = sqlc.arg(name), updated_at = sqlc.arg(now) WHERE id = sqlc.arg(id);
+
+-- name: RetireBot :exec
+-- A deleted bot keeps its name, which its past work shows.
+UPDATE users SET settings = '{}', avatar = NULL, deleted_at = sqlc.arg(now), updated_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id) AND kind = 'bot';
+
 -- name: GetUser :one
 SELECT * FROM users WHERE id = sqlc.arg(id);
 
@@ -63,8 +114,8 @@ UPDATE users SET settings = sqlc.arg(settings), updated_at = sqlc.arg(now) WHERE
 SELECT * FROM users ORDER BY id;
 
 -- name: ListLiveUsers :many
--- Everyone with an account, deleted accounts left out, by name.
-SELECT * FROM users WHERE deleted_at IS NULL ORDER BY name, id;
+-- Everyone with an account, deleted accounts and bots left out, by name.
+SELECT * FROM users WHERE deleted_at IS NULL AND kind = 'person' ORDER BY name, id;
 
 -- name: LockInstanceAdmins :exec
 -- Holds every admin's row until the transaction ends, so two admins
@@ -428,8 +479,11 @@ VALUES (sqlc.arg(workspace_id), sqlc.arg(user_id), sqlc.arg(role), sqlc.arg(now)
 SELECT * FROM memberships WHERE workspace_id = sqlc.arg(workspace_id) AND user_id = sqlc.arg(user_id);
 
 -- name: ListMembers :many
-SELECT u.id, u.email, u.name, m.role, m.created_at, u.avatar
+-- A bot's email is its reserved address, which callers leave out; owner_name
+-- is the person who owns it.
+SELECT u.id, u.email, u.name, m.role, m.created_at, u.avatar, u.kind, COALESCE(o.name, '') AS owner_name
 FROM memberships m JOIN users u ON u.id = m.user_id
+LEFT JOIN users o ON o.id = u.owner_id
 WHERE m.workspace_id = sqlc.arg(workspace_id)
 ORDER BY m.created_at;
 
@@ -576,7 +630,7 @@ SELECT workspace_id FROM projects WHERE id = sqlc.arg(id) AND deleted_at IS NULL
 
 -- name: ListProjectGuests :many
 -- A workspace's guests, and whether each is given the project.
-SELECT u.id, u.name, u.email, pa.created_at AS shared_at, u.avatar
+SELECT u.id, u.name, u.email, pa.created_at AS shared_at, u.avatar, u.kind
 FROM memberships m
 JOIN users u ON u.id = m.user_id
 LEFT JOIN project_access pa ON pa.user_id = m.user_id AND pa.project_id = sqlc.arg(project_id)
@@ -1206,7 +1260,7 @@ DELETE FROM user_themes WHERE user_id = sqlc.arg(user_id);
 -- name: ListFormerMembers :many
 -- People whose work is in a workspace (comments, files, tasks they made)
 -- but who are no longer members: those who left, and deleted accounts.
-SELECT u.id, u.name, u.deleted_at FROM users u
+SELECT u.id, u.name, u.deleted_at, u.kind FROM users u
 WHERE u.id IN (
     SELECT c.author_id FROM comments c WHERE c.workspace_id = sqlc.arg(workspace_id)
     UNION SELECT pc.author_id FROM page_comments pc WHERE pc.workspace_id = sqlc.arg(workspace_id)
@@ -1303,9 +1357,33 @@ LIMIT CAST(sqlc.arg(max_rows) AS BIGINT);
 -- API tokens
 
 -- name: InsertApiToken :exec
-INSERT INTO api_tokens (id, user_id, name, token_hash, can_write, workspace_id, created_at, expires_at, oauth_client_id)
+INSERT INTO api_tokens (id, user_id, name, token_hash, can_write, all_workspaces, created_at, expires_at, oauth_client_id)
 VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(name), sqlc.arg(token_hash), sqlc.arg(can_write),
-        sqlc.narg(workspace_id), sqlc.arg(now), sqlc.narg(expires_at), sqlc.narg(oauth_client_id));
+        sqlc.arg(all_workspaces), sqlc.arg(now), sqlc.narg(expires_at), sqlc.narg(oauth_client_id));
+
+-- name: GetApiToken :one
+-- One of someone's tokens that is not revoked.
+SELECT * FROM api_tokens WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id) AND revoked_at IS NULL;
+
+-- name: SetApiTokenAllWorkspaces :exec
+UPDATE api_tokens SET all_workspaces = sqlc.arg(all_workspaces) WHERE id = sqlc.arg(id);
+
+-- name: InsertApiTokenWorkspace :exec
+INSERT INTO api_token_workspaces (token_id, workspace_id) VALUES (sqlc.arg(token_id), sqlc.arg(workspace_id));
+
+-- name: DeleteApiTokenWorkspaces :exec
+DELETE FROM api_token_workspaces WHERE token_id = sqlc.arg(token_id);
+
+-- name: ListApiTokenWorkspaces :many
+-- The workspaces a token reaches, when it does not reach them all.
+SELECT workspace_id FROM api_token_workspaces WHERE token_id = sqlc.arg(token_id) ORDER BY workspace_id;
+
+-- name: ListUserApiTokenWorkspaces :many
+-- The workspaces each of someone's tokens reaches, for the list of them.
+SELECT w.token_id, w.workspace_id FROM api_token_workspaces w
+JOIN api_tokens t ON t.id = w.token_id
+WHERE t.user_id = sqlc.arg(user_id) AND t.revoked_at IS NULL
+ORDER BY w.token_id, w.workspace_id;
 
 -- name: ListApiTokens :many
 -- Someone's tokens not revoked, newest first; those expired stay until revoked.
@@ -1328,11 +1406,18 @@ RETURNING name;
 -- token outlives sessions, so a stolen one would.
 UPDATE api_tokens SET revoked_at = sqlc.arg(now) WHERE user_id = sqlc.arg(user_id) AND revoked_at IS NULL;
 
--- name: RevokeMemberApiTokens :exec
--- Ends the tokens someone made for one workspace they leave, so they do not
--- come back to life if they join it again.
+-- name: DeleteMemberApiTokenWorkspaces :exec
+-- Takes a workspace someone leaves out of what their tokens reach, so a
+-- token does not come back to life there if they join it again.
+DELETE FROM api_token_workspaces
+WHERE workspace_id = sqlc.arg(workspace_id)
+    AND token_id IN (SELECT id FROM api_tokens WHERE user_id = sqlc.arg(user_id));
+
+-- name: RevokeEmptyApiTokens :exec
+-- Ends someone's tokens that reach chosen workspaces and now none of them.
 UPDATE api_tokens SET revoked_at = sqlc.arg(now)
-WHERE user_id = sqlc.arg(user_id) AND workspace_id = sqlc.arg(workspace_id) AND revoked_at IS NULL;
+WHERE user_id = sqlc.arg(user_id) AND NOT all_workspaces AND revoked_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM api_token_workspaces w WHERE w.token_id = api_tokens.id);
 
 -- name: TouchApiToken :exec
 -- Records a use, at most once per interval, so a busy script does not write

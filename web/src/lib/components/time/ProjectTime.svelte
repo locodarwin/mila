@@ -13,6 +13,7 @@
 	import Button from '../Button.svelte';
 	import Stopwatch from '../Stopwatch.svelte';
 	import Avatar from '../task/Avatar.svelte';
+	import BotBadge from '../BotBadge.svelte';
 	import { announce } from '../../announce.svelte';
 	import { formatDate } from '../../dates';
 	import { MAX_ENTRY, formatDuration, parseDuration, sayDuration } from '../../duration';
@@ -307,7 +308,9 @@
 								{@render form(`Change ${who.name}'s time`)}
 							{:else}
 								<Avatar name={who.name} src={who.avatar} size={22} />
-								<span class="who">{who.name}</span>
+								<span class="who"
+									>{who.name}{#if who.bot}&nbsp;<BotBadge owner={who.owner} />{/if}</span
+								>
 								<span class="on">
 									{#if task}
 										<button

@@ -211,7 +211,7 @@ func (h *handlers) authenticate(next http.Handler) http.Handler {
 				h.fail(w, r, err)
 				return
 			}
-			if why := tokenRefuses(r.Method, r.URL.Path, auth.Token); why != "" {
+			if why := tokenRefuses(r.Method, r.URL.Path, auth); why != "" {
 				writeError(w, http.StatusForbidden, "token_not_allowed", why)
 				return
 			}
@@ -348,8 +348,13 @@ func (h *handlers) fail(w http.ResponseWriter, r *http.Request, err error) {
 func noContent(w http.ResponseWriter) { w.WriteHeader(http.StatusNoContent) }
 
 func userJSON(u store.User) api.User {
-	return api.User{Id: u.ID, Email: u.Email, Name: u.Name, Avatar: avatarPath(u.Avatar), IsInstanceAdmin: u.IsInstanceAdmin,
+	out := api.User{Id: u.ID, Email: u.Email, Name: u.Name, Avatar: avatarPath(u.Avatar), IsInstanceAdmin: u.IsInstanceAdmin,
 		Timezone: accounts.Timezone(u), Preferences: preferencesJSON(accounts.PreferencesOf(u))}
+	if accounts.IsBot(u) {
+		bot := true
+		out.Email, out.Bot = "", &bot
+	}
+	return out
 }
 
 func preferencesJSON(p accounts.Preferences) api.Preferences {
@@ -816,10 +821,8 @@ func (h *handlers) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	// A token for one workspace knows of that one.
-	if a.Token != nil && a.Token.WorkspaceID.Valid {
-		list = slices.DeleteFunc(list, func(ws accounts.WorkspaceSummary) bool { return ws.ID != a.Token.WorkspaceID.String })
-	}
+	// A token for chosen workspaces knows of those.
+	list = slices.DeleteFunc(list, func(ws accounts.WorkspaceSummary) bool { return !a.Reaches(ws.ID) })
 	// Each says how much it may tell the caller, for the workspace switcher.
 	prefs := notify.PrefsOf(a.User)
 	out := make([]api.Workspace, len(list))
@@ -885,6 +888,11 @@ func (h *handlers) ListMembers(w http.ResponseWriter, r *http.Request, workspace
 	out := make([]api.Member, len(members))
 	for i, m := range members {
 		out[i] = api.Member{UserId: m.ID, Email: m.Email, Name: m.Name, Avatar: avatarPath(m.Avatar), Role: api.Role(m.Role), JoinedAt: m.CreatedAt}
+		if m.Kind == accounts.KindBot {
+			// A bot's address is a reserved one nobody uses.
+			bot, owner := true, m.OwnerName
+			out[i].Email, out[i].Bot, out[i].Owner = "", &bot, &owner
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }

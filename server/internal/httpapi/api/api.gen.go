@@ -1282,6 +1282,24 @@ func (e MicrosoftMailboxState) Valid() bool {
 	}
 }
 
+// Defines values for NewBotWorkspacesRole.
+const (
+	NewBotWorkspacesRoleGuest  NewBotWorkspacesRole = "guest"
+	NewBotWorkspacesRoleMember NewBotWorkspacesRole = "member"
+)
+
+// Valid indicates whether the value is a known member of the NewBotWorkspacesRole enum.
+func (e NewBotWorkspacesRole) Valid() bool {
+	switch e {
+	case NewBotWorkspacesRoleGuest:
+		return true
+	case NewBotWorkspacesRoleMember:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NotificationKind.
 const (
 	NotificationKindAssigned       NotificationKind = "assigned"
@@ -2119,6 +2137,14 @@ const (
 	SecurityEventKindAppConnected         SecurityEventKind = "app_connected"
 	SecurityEventKindAuthenticatorAdded   SecurityEventKind = "authenticator_added"
 	SecurityEventKindAuthenticatorRemoved SecurityEventKind = "authenticator_removed"
+	SecurityEventKindBotConverted         SecurityEventKind = "bot_converted"
+	SecurityEventKindBotDeleted           SecurityEventKind = "bot_deleted"
+	SecurityEventKindBotGivenAway         SecurityEventKind = "bot_given_away"
+	SecurityEventKindBotMade              SecurityEventKind = "bot_made"
+	SecurityEventKindBotReceived          SecurityEventKind = "bot_received"
+	SecurityEventKindBotTokenMade         SecurityEventKind = "bot_token_made"
+	SecurityEventKindBotTokenReachChanged SecurityEventKind = "bot_token_reach_changed"
+	SecurityEventKindBotTokenRevoked      SecurityEventKind = "bot_token_revoked"
 	SecurityEventKindEmailAddressMade     SecurityEventKind = "email_address_made"
 	SecurityEventKindEmailAddressRemoved  SecurityEventKind = "email_address_removed"
 	SecurityEventKindEmailChanged         SecurityEventKind = "email_changed"
@@ -2140,6 +2166,7 @@ const (
 	SecurityEventKindSessionRevoked       SecurityEventKind = "session_revoked"
 	SecurityEventKindSignIn               SecurityEventKind = "sign_in"
 	SecurityEventKindTokenMade            SecurityEventKind = "token_made"
+	SecurityEventKindTokenReachChanged    SecurityEventKind = "token_reach_changed"
 	SecurityEventKindTokenRevoked         SecurityEventKind = "token_revoked"
 	SecurityEventKindUnlinkedOrgOf        SecurityEventKind = "unlinked_org_of"
 	SecurityEventKindWebhookChanged       SecurityEventKind = "webhook_changed"
@@ -2161,6 +2188,22 @@ func (e SecurityEventKind) Valid() bool {
 	case SecurityEventKindAuthenticatorAdded:
 		return true
 	case SecurityEventKindAuthenticatorRemoved:
+		return true
+	case SecurityEventKindBotConverted:
+		return true
+	case SecurityEventKindBotDeleted:
+		return true
+	case SecurityEventKindBotGivenAway:
+		return true
+	case SecurityEventKindBotMade:
+		return true
+	case SecurityEventKindBotReceived:
+		return true
+	case SecurityEventKindBotTokenMade:
+		return true
+	case SecurityEventKindBotTokenReachChanged:
+		return true
+	case SecurityEventKindBotTokenRevoked:
 		return true
 	case SecurityEventKindEmailAddressMade:
 		return true
@@ -2203,6 +2246,8 @@ func (e SecurityEventKind) Valid() bool {
 	case SecurityEventKindSignIn:
 		return true
 	case SecurityEventKindTokenMade:
+		return true
+	case SecurityEventKindTokenReachChanged:
 		return true
 	case SecurityEventKindTokenRevoked:
 		return true
@@ -3022,6 +3067,24 @@ func (e BeginSecondStepKeyParamsKind) Valid() bool {
 	}
 }
 
+// Defines values for AddBotToWorkspaceJSONBodyRole.
+const (
+	AddBotToWorkspaceJSONBodyRoleGuest  AddBotToWorkspaceJSONBodyRole = "guest"
+	AddBotToWorkspaceJSONBodyRoleMember AddBotToWorkspaceJSONBodyRole = "member"
+)
+
+// Valid indicates whether the value is a known member of the AddBotToWorkspaceJSONBodyRole enum.
+func (e AddBotToWorkspaceJSONBodyRole) Valid() bool {
+	switch e {
+	case AddBotToWorkspaceJSONBodyRoleGuest:
+		return true
+	case AddBotToWorkspaceJSONBodyRoleMember:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StartImportMultipartBodyIds.
 const (
 	Fresh StartImportMultipartBodyIds = "fresh"
@@ -3239,6 +3302,30 @@ type AddTaskAction struct {
 // AddTaskActionPriority defines model for AddTaskAction.Priority.
 type AddTaskActionPriority string
 
+// AdminBot defines model for AdminBot.
+type AdminBot struct {
+	// Avatar The picture's path, /api/v1/avatars/<key>, or null to show initials.
+	Avatar    *string   `json:"avatar"`
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+
+	// LastUsedAt When one of its tokens was last used.
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+	Name       string     `json:"name"`
+	OwnerId    string     `json:"ownerId"`
+	OwnerName  string     `json:"ownerName"`
+
+	// Workspaces How many workspaces it is in.
+	Workspaces int `json:"workspaces"`
+}
+
+// AdminBots defines model for AdminBots.
+type AdminBots struct {
+	// Allowed Whether people may make bots
+	Allowed bool       `json:"allowed"`
+	Bots    []AdminBot `json:"bots"`
+}
+
 // AdminInvite defines model for AdminInvite.
 type AdminInvite struct {
 	CreatedAt     time.Time `json:"createdAt"`
@@ -3364,8 +3451,11 @@ type ApiToken struct {
 	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
 	Name       string     `json:"name"`
 
-	// WorkspaceId The one workspace it reaches. Left out, all the person's.
+	// WorkspaceId The workspace it reaches, when it reaches exactly one; see workspaceIds.
 	WorkspaceId *string `json:"workspaceId,omitempty"`
+
+	// WorkspaceIds The workspaces it reaches. Left out, all its person's, now and later.
+	WorkspaceIds *[]string `json:"workspaceIds,omitempty"`
 }
 
 // AssignTaskAction defines model for AssignTaskAction.
@@ -3573,6 +3663,50 @@ type BackupStatus struct {
 
 	// Recent Every backup kept, newest first.
 	Recent []Backup `json:"recent"`
+}
+
+// Bot defines model for Bot.
+type Bot struct {
+	// Avatar The picture's path, /api/v1/avatars/<key>, or null to show initials.
+	Avatar *string `json:"avatar"`
+
+	// BotSince When it became a bot
+	BotSince *time.Time `json:"botSince,omitempty"`
+
+	// CreatedAt When the account was made.
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+
+	// LastUsedAt When one of those was last used.
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+	Name       string     `json:"name"`
+	OwnerId    string     `json:"ownerId"`
+	OwnerName  string     `json:"ownerName"`
+
+	// Tokens Its tokens that are not revoked.
+	Tokens     int            `json:"tokens"`
+	Workspaces []BotWorkspace `json:"workspaces"`
+}
+
+// BotList defines model for BotList.
+type BotList struct {
+	Bots []Bot `json:"bots"`
+
+	// CanMake Whether you may make another bot now.
+	CanMake bool `json:"canMake"`
+
+	// Max How many bots one person may own.
+	Max int `json:"max"`
+
+	// Why Why not, when canMake is false.
+	Why *string `json:"why,omitempty"`
+}
+
+// BotWorkspace defines model for BotWorkspace.
+type BotWorkspace struct {
+	Name        string `json:"name"`
+	Role        Role   `json:"role"`
+	WorkspaceId string `json:"workspaceId"`
 }
 
 // CalendarFeed defines model for CalendarFeed.
@@ -4541,6 +4675,9 @@ type FolderPatch struct {
 
 // FormerMember defines model for FormerMember.
 type FormerMember struct {
+	// Bot True for a bot.
+	Bot *bool `json:"bot,omitempty"`
+
 	// Deleted True for a deleted account.
 	Deleted bool   `json:"deleted"`
 	Name    string `json:"name"`
@@ -4717,15 +4854,29 @@ type LocalWatch struct {
 	Workspaces int `json:"workspaces"`
 }
 
+// MadeBot defines model for MadeBot.
+type MadeBot struct {
+	Bot   Bot          `json:"bot"`
+	Token *NewApiToken `json:"token,omitempty"`
+}
+
 // Member defines model for Member.
 type Member struct {
 	// Avatar The picture's path, /api/v1/avatars/<key>, or null to show initials.
-	Avatar   *string   `json:"avatar"`
+	Avatar *string `json:"avatar"`
+
+	// Bot True for a bot, shown with a Bot badge.
+	Bot *bool `json:"bot,omitempty"`
+
+	// Email Empty for a bot
 	Email    string    `json:"email"`
 	JoinedAt time.Time `json:"joinedAt"`
 	Name     string    `json:"name"`
-	Role     Role      `json:"role"`
-	UserId   string    `json:"userId"`
+
+	// Owner A bot's owner's name.
+	Owner  *string `json:"owner,omitempty"`
+	Role   Role    `json:"role"`
+	UserId string  `json:"userId"`
 }
 
 // MicrosoftMailbox How Mila's sign-in to a Microsoft mailbox stands.
@@ -4838,6 +4989,27 @@ type NewApiToken struct {
 	Token  ApiToken `json:"token"`
 }
 
+// NewBot defines model for NewBot.
+type NewBot struct {
+	Name string `json:"name"`
+
+	// Token Its first token, reaching all its workspaces and never expiring. Left out, it has none yet.
+	Token *struct {
+		// CanWrite False for read only.
+		CanWrite bool `json:"canWrite"`
+
+		// Name Left out, First token.
+		Name *string `json:"name,omitempty"`
+	} `json:"token,omitempty"`
+	Workspaces []struct {
+		Role        NewBotWorkspacesRole `json:"role"`
+		WorkspaceId string               `json:"workspaceId"`
+	} `json:"workspaces"`
+}
+
+// NewBotWorkspacesRole defines model for NewBot.Workspaces.Role.
+type NewBotWorkspacesRole string
+
 // NewCalendarFeed defines model for NewCalendarFeed.
 type NewCalendarFeed struct {
 	Feed CalendarFeed `json:"feed"`
@@ -4901,6 +5073,8 @@ type NotificationPage struct {
 
 // NotificationPreferences defines model for NotificationPreferences.
 type NotificationPreferences struct {
+	// Bots Whether you hear of your bots' assignments and mentions, as you would of your own. Off by default; always in answers, and a body without it leaves it as it was.
+	Bots   *bool              `json:"bots,omitempty"`
 	Digest NotificationDigest `json:"digest"`
 	Kinds  struct {
 		Assigned       NotificationChannels `json:"assigned"`
@@ -4924,6 +5098,8 @@ type NotificationPreferences struct {
 
 // NotificationSettings defines model for NotificationSettings.
 type NotificationSettings struct {
+	// Bots Whether you hear of your bots' assignments and mentions, as you would of your own. Off by default; always in answers, and a body without it leaves it as it was.
+	Bots   *bool              `json:"bots,omitempty"`
 	Digest NotificationDigest `json:"digest"`
 
 	// Email Whether this instance has email set up; without it, messages go to the server log.
@@ -5997,7 +6173,7 @@ type SecondStepStatus struct {
 type SecurityEvent struct {
 	CreatedAt time.Time `json:"createdAt"`
 
-	// Detail The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made and token_revoked, the token's name; for app_connected, the app's; for webhook_changed, its address. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address.
+	// Detail The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made, token_revoked and token_reach_changed, the token's name; for app_connected, the app's; for webhook_changed, its address. About one of the person's bots: for bot_made, the bot's name; for bot_deleted and bot_converted, its name, and with method admin the admin's on a line of its own; for bot_token_made, bot_token_revoked and bot_token_reach_changed, the bot's name and the token's, a line each; for bot_received and bot_given_away, the bot's name, the other owner's and the admin's, a line each. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address.
 	Detail string `json:"detail"`
 	Id     string `json:"id"`
 
@@ -6859,6 +7035,12 @@ type TimeEntryPatch struct {
 	StartedAt *time.Time `json:"started_at,omitempty"`
 }
 
+// TokenReach defines model for TokenReach.
+type TokenReach struct {
+	// WorkspaceIds The workspaces it is to reach, each one its person is in. Empty for all of them, now and later.
+	WorkspaceIds []string `json:"workspaceIds"`
+}
+
 // TokenRequest defines model for TokenRequest.
 type TokenRequest struct {
 	Token string `json:"token"`
@@ -6902,11 +7084,19 @@ type UpdateNotice struct {
 // User defines model for User.
 type User struct {
 	// Avatar The picture's path, /api/v1/avatars/<key>, or null to show initials.
-	Avatar          *string `json:"avatar"`
-	Email           string  `json:"email"`
-	Id              string  `json:"id"`
-	IsInstanceAdmin bool    `json:"isInstanceAdmin"`
-	Name            string  `json:"name"`
+	Avatar *string `json:"avatar"`
+
+	// Bot True for a bot: an account that acts only through tokens its owner makes.
+	Bot *bool `json:"bot,omitempty"`
+
+	// Email Empty for a bot
+	Email           string `json:"email"`
+	Id              string `json:"id"`
+	IsInstanceAdmin bool   `json:"isInstanceAdmin"`
+	Name            string `json:"name"`
+
+	// Owner A bot's owner's name.
+	Owner *string `json:"owner,omitempty"`
 
 	// Preferences How the user likes Mila to look and behave, on every device they use.
 	Preferences Preferences `json:"preferences"`
@@ -7008,8 +7198,14 @@ type WorkspaceNotifications string
 type WorkspacePerson struct {
 	// Avatar The address of their picture.
 	Avatar *string `json:"avatar"`
-	Guest  bool    `json:"guest"`
-	Name   string  `json:"name"`
+
+	// Bot True for a bot, shown with a Bot badge.
+	Bot   *bool  `json:"bot,omitempty"`
+	Guest bool   `json:"guest"`
+	Name  string `json:"name"`
+
+	// Owner A bot's owner's name.
+	Owner *string `json:"owner,omitempty"`
 
 	// Projects The projects a guest is given, as far as the asker may know. Empty for a member, who reaches them all.
 	Projects []string `json:"projects"`
@@ -7113,6 +7309,9 @@ type AutomationId = string
 
 // AvatarKey defines model for AvatarKey.
 type AvatarKey = string
+
+// BotId defines model for BotId.
+type BotId = string
 
 // ChecklistItemId defines model for ChecklistItemId.
 type ChecklistItemId = string
@@ -7258,9 +7457,26 @@ type WorkspaceThemeId = string
 // SignedIn defines model for SignedIn.
 type SignedIn = User
 
+// SetBotsAllowedJSONBody defines parameters for SetBotsAllowed.
+type SetBotsAllowedJSONBody struct {
+	Allowed bool `json:"allowed"`
+}
+
+// GiveBotJSONBody defines parameters for GiveBot.
+type GiveBotJSONBody struct {
+	OwnerId string `json:"ownerId"`
+}
+
 // UpdateAdminUserJSONBody defines parameters for UpdateAdminUser.
 type UpdateAdminUserJSONBody struct {
 	IsInstanceAdmin bool `json:"isInstanceAdmin"`
+}
+
+// MakeUserBotJSONBody defines parameters for MakeUserBot.
+type MakeUserBotJSONBody struct {
+	// ConfirmName The account's name
+	ConfirmName string `json:"confirmName"`
+	OwnerId     string `json:"ownerId"`
 }
 
 // ResetSecondStepJSONBody defines parameters for ResetSecondStep.
@@ -7317,6 +7533,32 @@ type BeginSecondStepKeyParams struct {
 
 // BeginSecondStepKeyParamsKind defines parameters for BeginSecondStepKey.
 type BeginSecondStepKeyParamsKind string
+
+// SetBotAvatarMultipartBody defines parameters for SetBotAvatar.
+type SetBotAvatarMultipartBody struct {
+	File openapi_types.File `json:"file"`
+}
+
+// MakeBotTokenJSONBody defines parameters for MakeBotToken.
+type MakeBotTokenJSONBody struct {
+	// CanWrite False for read only.
+	CanWrite bool `json:"canWrite"`
+
+	// ExpiresInDays Left out, it never expires.
+	ExpiresInDays *int   `json:"expiresInDays,omitempty"`
+	Name          string `json:"name"`
+
+	// WorkspaceIds The bot's workspaces it reaches. Left out, all of them, now and later.
+	WorkspaceIds *[]string `json:"workspaceIds,omitempty"`
+}
+
+// AddBotToWorkspaceJSONBody defines parameters for AddBotToWorkspace.
+type AddBotToWorkspaceJSONBody struct {
+	Role AddBotToWorkspaceJSONBodyRole `json:"role"`
+}
+
+// AddBotToWorkspaceJSONBodyRole defines parameters for AddBotToWorkspace.
+type AddBotToWorkspaceJSONBodyRole string
 
 // StartImportMultipartBody defines parameters for StartImport.
 type StartImportMultipartBody struct {
@@ -7449,8 +7691,11 @@ type CreateApiTokenJSONBody struct {
 	ExpiresInDays *int   `json:"expiresInDays,omitempty"`
 	Name          string `json:"name"`
 
-	// WorkspaceId The one workspace it reaches. Left out
+	// WorkspaceId One workspace it reaches, as workspaceIds with one. Kept for scripts from before workspaceIds.
 	WorkspaceId *string `json:"workspaceId,omitempty"`
+
+	// WorkspaceIds The workspaces it reaches. Left out (with workspaceId), every workspace the person is in, now and later. They can be changed later without a new secret.
+	WorkspaceIds *[]string `json:"workspaceIds,omitempty"`
 }
 
 // OauthConsentRequestParams defines parameters for OauthConsentRequest.
@@ -9078,6 +9323,12 @@ type UpdateWorkspaceThemeParams struct {
 	IfMatch *IfMatch `json:"If-Match,omitempty"`
 }
 
+// SetBotsAllowedJSONRequestBody defines body for SetBotsAllowed for application/json ContentType.
+type SetBotsAllowedJSONRequestBody SetBotsAllowedJSONBody
+
+// GiveBotJSONRequestBody defines body for GiveBot for application/json ContentType.
+type GiveBotJSONRequestBody GiveBotJSONBody
+
 // SetFileLimitsJSONRequestBody defines body for SetFileLimits for application/json ContentType.
 type SetFileLimitsJSONRequestBody = FileLimits
 
@@ -9092,6 +9343,9 @@ type TryOrgSignInJSONRequestBody = OrgSignInSettings
 
 // UpdateAdminUserJSONRequestBody defines body for UpdateAdminUser for application/json ContentType.
 type UpdateAdminUserJSONRequestBody UpdateAdminUserJSONBody
+
+// MakeUserBotJSONRequestBody defines body for MakeUserBot for application/json ContentType.
+type MakeUserBotJSONRequestBody MakeUserBotJSONBody
 
 // ResetSecondStepJSONRequestBody defines body for ResetSecondStep for application/json ContentType.
 type ResetSecondStepJSONRequestBody ResetSecondStepJSONBody
@@ -9137,6 +9391,24 @@ type FinishSecondStepWithRecoveryCodeJSONRequestBody = CodeRequest
 
 // CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
 type CompleteSetupJSONRequestBody = SetupRequest
+
+// MakeBotJSONRequestBody defines body for MakeBot for application/json ContentType.
+type MakeBotJSONRequestBody = NewBot
+
+// RenameBotJSONRequestBody defines body for RenameBot for application/json ContentType.
+type RenameBotJSONRequestBody = NameRequest
+
+// SetBotAvatarMultipartRequestBody defines body for SetBotAvatar for multipart/form-data ContentType.
+type SetBotAvatarMultipartRequestBody SetBotAvatarMultipartBody
+
+// MakeBotTokenJSONRequestBody defines body for MakeBotToken for application/json ContentType.
+type MakeBotTokenJSONRequestBody MakeBotTokenJSONBody
+
+// SetBotTokenReachJSONRequestBody defines body for SetBotTokenReach for application/json ContentType.
+type SetBotTokenReachJSONRequestBody = TokenReach
+
+// AddBotToWorkspaceJSONRequestBody defines body for AddBotToWorkspace for application/json ContentType.
+type AddBotToWorkspaceJSONRequestBody AddBotToWorkspaceJSONBody
 
 // StartCopyJSONRequestBody defines body for StartCopy for application/json ContentType.
 type StartCopyJSONRequestBody = CopyRequest
@@ -9203,6 +9475,9 @@ type SetTimezoneJSONRequestBody SetTimezoneJSONBody
 
 // CreateApiTokenJSONRequestBody defines body for CreateApiToken for application/json ContentType.
 type CreateApiTokenJSONRequestBody CreateApiTokenJSONBody
+
+// SetApiTokenReachJSONRequestBody defines body for SetApiTokenReach for application/json ContentType.
+type SetApiTokenReachJSONRequestBody = TokenReach
 
 // OauthConsentJSONRequestBody defines body for OauthConsent for application/json ContentType.
 type OauthConsentJSONRequestBody OauthConsentJSONBody
@@ -10074,6 +10349,18 @@ type ServerInterface interface {
 	// (POST /admin/backups)
 	RequestBackup(w http.ResponseWriter, r *http.Request)
 
+	// (GET /admin/bots)
+	ListAdminBots(w http.ResponseWriter, r *http.Request)
+
+	// (PUT /admin/bots)
+	SetBotsAllowed(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /admin/bots/{botId})
+	AdminDeleteBot(w http.ResponseWriter, r *http.Request, botId BotId)
+
+	// (PATCH /admin/bots/{botId})
+	GiveBot(w http.ResponseWriter, r *http.Request, botId BotId)
+
 	// (GET /admin/files)
 	GetFileLimits(w http.ResponseWriter, r *http.Request)
 
@@ -10124,6 +10411,9 @@ type ServerInterface interface {
 
 	// (DELETE /admin/users/{userId}/avatar)
 	AdminRemoveAvatar(w http.ResponseWriter, r *http.Request, userId UserId)
+
+	// (POST /admin/users/{userId}/make-bot)
+	MakeUserBot(w http.ResponseWriter, r *http.Request, userId UserId)
 
 	// (POST /admin/users/{userId}/organization/unlink)
 	UnlinkOrgAccount(w http.ResponseWriter, r *http.Request, userId UserId)
@@ -10199,6 +10489,45 @@ type ServerInterface interface {
 
 	// (GET /avatars/{avatarKey})
 	GetAvatar(w http.ResponseWriter, r *http.Request, avatarKey AvatarKey)
+
+	// (GET /bots)
+	ListBots(w http.ResponseWriter, r *http.Request)
+
+	// (POST /bots)
+	MakeBot(w http.ResponseWriter, r *http.Request)
+
+	// (DELETE /bots/{botId})
+	DeleteBot(w http.ResponseWriter, r *http.Request, botId BotId)
+
+	// (GET /bots/{botId})
+	GetBot(w http.ResponseWriter, r *http.Request, botId BotId)
+
+	// (PATCH /bots/{botId})
+	RenameBot(w http.ResponseWriter, r *http.Request, botId BotId)
+
+	// (DELETE /bots/{botId}/avatar)
+	RemoveBotAvatar(w http.ResponseWriter, r *http.Request, botId BotId)
+
+	// (PUT /bots/{botId}/avatar)
+	SetBotAvatar(w http.ResponseWriter, r *http.Request, botId BotId)
+
+	// (GET /bots/{botId}/tokens)
+	ListBotTokens(w http.ResponseWriter, r *http.Request, botId BotId)
+
+	// (POST /bots/{botId}/tokens)
+	MakeBotToken(w http.ResponseWriter, r *http.Request, botId BotId)
+
+	// (DELETE /bots/{botId}/tokens/{tokenId})
+	RevokeBotToken(w http.ResponseWriter, r *http.Request, botId BotId, tokenId string)
+
+	// (PATCH /bots/{botId}/tokens/{tokenId})
+	SetBotTokenReach(w http.ResponseWriter, r *http.Request, botId BotId, tokenId string)
+
+	// (DELETE /bots/{botId}/workspaces/{workspaceId})
+	RemoveBotFromWorkspace(w http.ResponseWriter, r *http.Request, botId BotId, workspaceId WorkspaceId)
+
+	// (PUT /bots/{botId}/workspaces/{workspaceId})
+	AddBotToWorkspace(w http.ResponseWriter, r *http.Request, botId BotId, workspaceId WorkspaceId)
 
 	// (POST /copies)
 	StartCopy(w http.ResponseWriter, r *http.Request)
@@ -10361,6 +10690,9 @@ type ServerInterface interface {
 
 	// (DELETE /me/tokens/{tokenId})
 	RevokeApiToken(w http.ResponseWriter, r *http.Request, tokenId string)
+
+	// (PATCH /me/tokens/{tokenId})
+	SetApiTokenReach(w http.ResponseWriter, r *http.Request, tokenId string)
 
 	// (GET /oauth/consent)
 	OauthConsentRequest(w http.ResponseWriter, r *http.Request, params OauthConsentRequestParams)
@@ -11025,6 +11357,86 @@ func (siw *ServerInterfaceWrapper) RequestBackup(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListAdminBots operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminBots(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminBots(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetBotsAllowed operation middleware
+func (siw *ServerInterfaceWrapper) SetBotsAllowed(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetBotsAllowed(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminDeleteBot operation middleware
+func (siw *ServerInterfaceWrapper) AdminDeleteBot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId BotId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminDeleteBot(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GiveBot operation middleware
+func (siw *ServerInterfaceWrapper) GiveBot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId BotId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GiveBot(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetFileLimits operation middleware
 func (siw *ServerInterfaceWrapper) GetFileLimits(w http.ResponseWriter, r *http.Request) {
 
@@ -11290,6 +11702,32 @@ func (siw *ServerInterfaceWrapper) AdminRemoveAvatar(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminRemoveAvatar(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MakeUserBot operation middleware
+func (siw *ServerInterfaceWrapper) MakeUserBot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MakeUserBot(w, r, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11738,6 +12176,356 @@ func (siw *ServerInterfaceWrapper) GetAvatar(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAvatar(w, r, avatarKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBots operation middleware
+func (siw *ServerInterfaceWrapper) ListBots(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBots(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MakeBot operation middleware
+func (siw *ServerInterfaceWrapper) MakeBot(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MakeBot(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteBot operation middleware
+func (siw *ServerInterfaceWrapper) DeleteBot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId BotId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteBot(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBot operation middleware
+func (siw *ServerInterfaceWrapper) GetBot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId BotId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBot(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RenameBot operation middleware
+func (siw *ServerInterfaceWrapper) RenameBot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId BotId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RenameBot(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveBotAvatar operation middleware
+func (siw *ServerInterfaceWrapper) RemoveBotAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId BotId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveBotAvatar(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetBotAvatar operation middleware
+func (siw *ServerInterfaceWrapper) SetBotAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId BotId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetBotAvatar(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBotTokens operation middleware
+func (siw *ServerInterfaceWrapper) ListBotTokens(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId BotId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBotTokens(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MakeBotToken operation middleware
+func (siw *ServerInterfaceWrapper) MakeBotToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId BotId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MakeBotToken(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeBotToken operation middleware
+func (siw *ServerInterfaceWrapper) RevokeBotToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId BotId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "tokenId" -------------
+	var tokenId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tokenId", r.PathValue("tokenId"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tokenId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeBotToken(w, r, botId, tokenId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetBotTokenReach operation middleware
+func (siw *ServerInterfaceWrapper) SetBotTokenReach(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId BotId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "tokenId" -------------
+	var tokenId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tokenId", r.PathValue("tokenId"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tokenId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetBotTokenReach(w, r, botId, tokenId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveBotFromWorkspace operation middleware
+func (siw *ServerInterfaceWrapper) RemoveBotFromWorkspace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId BotId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveBotFromWorkspace(w, r, botId, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddBotToWorkspace operation middleware
+func (siw *ServerInterfaceWrapper) AddBotToWorkspace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "botId" -------------
+	var botId BotId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "botId", r.PathValue("botId"), &botId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "botId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddBotToWorkspace(w, r, botId, workspaceId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12770,6 +13558,32 @@ func (siw *ServerInterfaceWrapper) RevokeApiToken(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RevokeApiToken(w, r, tokenId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetApiTokenReach operation middleware
+func (siw *ServerInterfaceWrapper) SetApiTokenReach(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tokenId" -------------
+	var tokenId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tokenId", r.PathValue("tokenId"), &tokenId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tokenId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetApiTokenReach(w, r, tokenId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -25469,6 +26283,20 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/oauth/consent", wrapper.OauthConsentRequest)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/oauth/consent", wrapper.OauthConsent)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/tokens/{tokenId}", wrapper.RevokeApiToken)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/me/tokens/{tokenId}", wrapper.SetApiTokenReach)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/bots", wrapper.ListBots)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/bots", wrapper.MakeBot)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/bots/{botId}", wrapper.DeleteBot)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/bots/{botId}", wrapper.GetBot)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/bots/{botId}", wrapper.RenameBot)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/bots/{botId}/avatar", wrapper.RemoveBotAvatar)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/bots/{botId}/avatar", wrapper.SetBotAvatar)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/bots/{botId}/workspaces/{workspaceId}", wrapper.RemoveBotFromWorkspace)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/bots/{botId}/workspaces/{workspaceId}", wrapper.AddBotToWorkspace)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/bots/{botId}/tokens", wrapper.ListBotTokens)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/bots/{botId}/tokens", wrapper.MakeBotToken)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/bots/{botId}/tokens/{tokenId}", wrapper.RevokeBotToken)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/bots/{botId}/tokens/{tokenId}", wrapper.SetBotTokenReach)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/email-to-task", wrapper.GetEmailToTask)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/email-to-task/addresses", wrapper.CreateEmailAddress)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/email-to-task/addresses/{addressId}", wrapper.DeleteEmailAddress)
@@ -25507,6 +26335,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/users/{userId}/organization/unlink", wrapper.UnlinkOrgAccount)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/users/{userId}/second-step/remind", wrapper.RemindSecondStep)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/users/{userId}/avatar", wrapper.AdminRemoveAvatar)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/bots", wrapper.ListAdminBots)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/bots", wrapper.SetBotsAllowed)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/bots/{botId}", wrapper.AdminDeleteBot)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/admin/bots/{botId}", wrapper.GiveBot)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/users/{userId}/make-bot", wrapper.MakeUserBot)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/invites", wrapper.ListAdminInvites)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/admin/invites/{inviteId}", wrapper.CancelAdminInvite)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/projects", wrapper.ListProjects)

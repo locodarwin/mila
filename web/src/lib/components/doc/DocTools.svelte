@@ -60,6 +60,8 @@
 		type Person
 	} from '../../mentions';
 	import Avatar from '../task/Avatar.svelte';
+	import BotBadge from '../BotBadge.svelte';
+	import { ownersWord, peopleThenBots } from '../../bots';
 	import type { ReferenceChoice, ReferenceSource } from '../task/commentSources';
 	import { createPage } from '../../sync/data';
 	import { engine } from '../../sync/engine.svelte';
@@ -114,6 +116,8 @@
 		label: string;
 		detail?: string;
 		person?: Person;
+		/** The first bot, under the Bots heading after people. */
+		firstBot?: boolean;
 		choose: () => void;
 	};
 	type Typed = {
@@ -269,13 +273,18 @@
 			];
 		}
 		switch (t.kind) {
-			case 'people':
-				return matching(c.people, t.query).map((p) => ({
+			case 'people': {
+				// Bots after people, as the assignee list has them.
+				const found = peopleThenBots(matching(c.people, t.query));
+				return [...found.people, ...found.bots].map((p) => ({
 					id: `person-${p.userId}`,
 					label: p.name,
 					person: p,
+					firstBot: p === found.bots[0],
+					...(p.bot && ownersWord(p.owner) ? { detail: `· ${ownersWord(p.owner)}` } : {}),
 					choose: () => insertMention(p)
 				}));
+			}
 			case 'commands':
 				return [
 					...SLASH_COMMANDS.filter((s) => s.word.startsWith(t.query)).map((s): Item => ({
@@ -1352,11 +1361,14 @@
 				role="option"
 				aria-selected={i === active}
 				class:active={i === active}
+				class:first-bot={item.firstBot}
 				onmousedown={(e) => e.preventDefault()}
 				onclick={() => item.choose()}
 			>
+				{#if item.firstBot}<span class="group" aria-hidden="true">Bots</span>{/if}
 				{#if item.person}<Avatar name={item.person.name} src={item.person.avatar} />{/if}
 				<span class="label">{item.label}</span>
+				{#if item.person?.bot}<BotBadge owner={item.person.owner} />{/if}
 				{#if item.detail}<span class="detail">{item.detail}</span>{/if}
 			</li>
 		{/each}
@@ -1487,6 +1499,21 @@
 	.blocks li:has(:global(.avatar)) {
 		justify-content: flex-start;
 		gap: var(--space-2);
+	}
+	/* Bots come after people, under a heading drawn above the first one and
+	   left out of what a screen reader hears (each says Bot). */
+	.blocks li.first-bot {
+		position: relative;
+		margin-top: calc(var(--text-xs) * 1.8);
+	}
+	.group {
+		position: absolute;
+		bottom: 100%;
+		left: var(--space-2);
+		font-size: var(--text-xs);
+		font-weight: 600;
+		color: var(--text-secondary);
+		pointer-events: none;
 	}
 	/* A comment's bar has more tools than its box is wide. */
 	.bar.wrap {
