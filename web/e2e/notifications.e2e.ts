@@ -471,3 +471,115 @@ test('a workspace set to Nothing tells nothing, and In the app only keeps to the
 	await owner.dispose();
 	await context.close();
 });
+
+test('read notifications can be hidden, each leaving once its task is left', async ({
+	browser,
+	isMobile
+}) => {
+	test.skip(isMobile, "a phone's task sheet covers the bell while a task is open");
+	const { page: dana, workspace } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana');
+	const baseURL = test.info().project.use.baseURL!;
+	// The workspace's owner comments on Dana's tasks, only ever through the API.
+	const owner = await request.newContext({
+		baseURL,
+		storageState: INVITER,
+		extraHTTPHeaders: { Origin: baseURL }
+	});
+	const stamp = Date.now();
+	const names = ['Alder', 'Birch', 'Cedar', 'Damson', 'Elm'];
+	const ids: Record<string, string> = {};
+	for (const name of names) {
+		const created = await apiCall(dana, 'POST', `/workspaces/${workspace.id}/tasks`, {
+			title: `${name} ${stamp}`
+		});
+		expect(created.status).toBe(201);
+		ids[name] = created.body.id;
+		const said = await owner.post(`/api/v1/workspaces/${workspace.id}/comments`, {
+			data: { task_id: created.body.id, body: `About the ${name.toLowerCase()}` }
+		});
+		expect(said.status()).toBe(201);
+	}
+	await owner.dispose();
+
+	const bell = dana.getByRole('button', { name: /^Notifications/ }).first();
+	const panel = dana.getByRole('dialog', { name: 'Notifications' });
+	const link = (name: string) =>
+		panel.getByRole('link', { name: new RegExp(`About the ${name.toLowerCase()}`) });
+	const open = async () => {
+		await bell.click();
+		await expect(panel).toBeVisible();
+	};
+	const close = async () => {
+		await dana.keyboard.press('Escape');
+		await expect(panel).toBeHidden();
+	};
+	const choose = async (name: string) => {
+		await link(name).click();
+		await expect(panel).toBeHidden();
+		await expect(dana).toHaveURL(new RegExp(`task=${ids[name]}`));
+	};
+
+	// Off by default: read ones show.
+	await open();
+	await expect(panel.getByRole('link')).toHaveCount(5);
+	const toggle = panel.getByRole('checkbox', { name: 'Hide read' });
+	await expect(toggle).not.toBeChecked();
+	await choose('Alder');
+	await open();
+	await expect(panel.getByRole('link')).toHaveCount(5);
+	await panel.getByText('Hide read', { exact: true }).click();
+	await expect(toggle).toBeChecked();
+	// Alder is read, but its task is open, so it stays until the list closes.
+	await expect(panel.getByRole('link')).toHaveCount(5);
+	await axe(dana);
+	await close();
+	await open();
+	await expect(panel.getByRole('link')).toHaveCount(4);
+	await expect(link('Alder')).toHaveCount(0);
+
+	// Opened: listed while its task is open, gone once another task opens.
+	await choose('Birch');
+	await open();
+	await expect(link('Birch')).toBeVisible();
+	await choose('Cedar');
+	await open();
+	await expect(link('Birch')).toHaveCount(0);
+	await expect(link('Cedar')).toBeVisible();
+
+	// Gone once its task closes.
+	await choose('Damson');
+	const detail = dana.getByRole('complementary', { name: 'Task details' });
+	await detail.getByRole('button', { name: 'Close' }).click();
+	await expect(dana).not.toHaveURL(/task=/);
+	await open();
+	await expect(link('Damson')).toHaveCount(0);
+	await expect(link('Cedar')).toHaveCount(0);
+	await expect(panel.getByRole('link')).toHaveCount(1);
+
+	// Mark all read keeps the list until it closes.
+	await panel.getByRole('button', { name: 'Mark all read' }).click();
+	await expect(link('Elm')).toBeVisible();
+	await close();
+	await open();
+	await expect(panel.getByRole('link')).toHaveCount(0);
+	await expect(panel.getByText('No unread notifications.')).toBeVisible();
+
+	// Nothing was deleted: turned off, they all show again.
+	await panel.getByText('Hide read', { exact: true }).click();
+	await expect(toggle).not.toBeChecked();
+	await expect(panel.getByRole('link')).toHaveCount(5);
+	await close();
+
+	// The same switch in Settings, which follows the person.
+	await dana.goto('/settings/notifications');
+	const setting = dana.getByRole('checkbox', { name: 'Hide read notifications' });
+	await expect(setting).not.toBeChecked();
+	await dana.getByText('Hide read notifications', { exact: true }).click();
+	await expect(setting).toBeChecked();
+	await open();
+	await expect(panel.getByRole('checkbox', { name: 'Hide read' })).toBeChecked();
+	await expect(panel.getByText('No unread notifications.')).toBeVisible();
+	await close();
+	await dana.reload();
+	await expect(dana.getByRole('checkbox', { name: 'Hide read notifications' })).toBeChecked();
+});

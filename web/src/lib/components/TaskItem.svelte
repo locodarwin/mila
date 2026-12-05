@@ -15,7 +15,7 @@
 	import { swipe, type Swipe } from '../swipe';
 	import { sayCount, selection } from '../selection.svelte';
 	import { announce } from '../announce.svelte';
-	import { openTask } from '../taskLink';
+	import { clickTask } from '../taskLink';
 	import type { PaletteColor } from '../theme/palette';
 	import LabelChip from './LabelChip.svelte';
 	import PriorityIcon from './PriorityIcon.svelte';
@@ -215,7 +215,7 @@
 		{/if}
 		{#if !picking}<Checkbox label={task.title} hideLabel checked={done} onchange={toggle} />{/if}
 		{#if status && show('status')}<StatusIcon category={done ? 'done' : status.category} />{/if}
-		<button class="title" type="button" onclick={() => openTask(task.id)}
+		<button class="title" type="button" onclick={(e) => clickTask(task.id, e)}
 			><span class="text">{task.title}</span></button
 		>
 		<span class="meta">

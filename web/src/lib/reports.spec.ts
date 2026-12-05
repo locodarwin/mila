@@ -17,6 +17,7 @@ import {
 	periodOf,
 	sayDays,
 	statusReport,
+	stepsOf,
 	tablesCsv,
 	weeksOf,
 	workloadReport,
@@ -74,6 +75,64 @@ describe('periods and weeks', () => {
 		expect(three).toEqual({ from: '2026-08-02', to: TODAY });
 		expect(weeksOf(three, SUNDAY)[0]).toEqual({ from: '2026-08-02', to: '2026-08-08' });
 		expect(periodOf('year', TODAY, SUNDAY)).toEqual({ from: '2026-01-01', to: TODAY });
+	});
+
+	const SATURDAY = 6;
+	const MON = '2026-11-02';
+	const SAT = '2026-11-07';
+	const SUN = '2026-11-08';
+
+	it('takes this work week from Monday, whatever day the week starts', () => {
+		for (const first of [SUNDAY, MONDAY, SATURDAY]) {
+			expect(periodOf('workweek', TODAY, first)).toEqual({ from: MON, to: TODAY });
+			expect(periodOf('workweek', MON, first)).toEqual({ from: MON, to: MON });
+			// On a weekend, from the Monday just past.
+			expect(periodOf('workweek', SAT, first)).toEqual({ from: MON, to: SAT });
+			expect(periodOf('workweek', SUN, first)).toEqual({ from: MON, to: SUN });
+		}
+	});
+
+	it('takes last week whole, by the first day of the week', () => {
+		expect(periodOf('lastweek', TODAY, SUNDAY)).toEqual({ from: '2026-10-25', to: '2026-10-31' });
+		expect(periodOf('lastweek', TODAY, MONDAY)).toEqual({ from: '2026-10-26', to: '2026-11-01' });
+		expect(periodOf('lastweek', TODAY, SATURDAY)).toEqual({
+			from: '2026-10-24',
+			to: '2026-10-30'
+		});
+		// Today a Monday.
+		expect(periodOf('lastweek', MON, MONDAY)).toEqual({ from: '2026-10-26', to: '2026-11-01' });
+		expect(periodOf('lastweek', MON, SUNDAY)).toEqual({ from: '2026-10-25', to: '2026-10-31' });
+		// Today a Sunday.
+		expect(periodOf('lastweek', SUN, SUNDAY)).toEqual({ from: '2026-11-01', to: '2026-11-07' });
+		expect(periodOf('lastweek', SUN, MONDAY)).toEqual({ from: '2026-10-26', to: '2026-11-01' });
+		expect(periodOf('lastweek', SUN, SATURDAY)).toEqual({ from: '2026-10-31', to: '2026-11-06' });
+	});
+
+	it('takes the last 7 and 30 days counting today, whatever day the week starts', () => {
+		for (const first of [SUNDAY, MONDAY, SATURDAY]) {
+			expect(periodOf('days7', TODAY, first)).toEqual({ from: '2026-10-30', to: TODAY });
+			expect(periodOf('days30', TODAY, first)).toEqual({ from: '2026-10-07', to: TODAY });
+			expect(periodOf('days7', MON, first)).toEqual({ from: '2026-10-27', to: MON });
+			expect(periodOf('days7', SUN, first)).toEqual({ from: MON, to: SUN });
+		}
+		expect(periodOf('days7', '2026-01-03', SUNDAY)).toEqual({
+			from: '2025-12-28',
+			to: '2026-01-03'
+		});
+		expect(periodOf('days30', '2026-03-01', SUNDAY)).toEqual({
+			from: '2026-01-31',
+			to: '2026-03-01'
+		});
+	});
+
+	it('counts two weeks or less by the day, and longer by the week', () => {
+		expect(stepsOf(periodOf('workweek', MON, SUNDAY), SUNDAY)).toEqual([{ from: MON, to: MON }]);
+		expect(stepsOf(periodOf('days7', TODAY, SUNDAY), SUNDAY)).toHaveLength(7);
+		expect(stepsOf({ from: '2026-10-23', to: TODAY }, SUNDAY)).toHaveLength(14);
+		expect(stepsOf({ from: '2026-10-22', to: TODAY }, SUNDAY)).toHaveLength(3);
+		expect(stepsOf(periodOf('days30', TODAY, SUNDAY), SUNDAY)).toEqual(
+			weeksOf(periodOf('days30', TODAY, SUNDAY), SUNDAY)
+		);
 	});
 
 	it('cuts the first and last weeks to the period', () => {
@@ -292,6 +351,37 @@ describe('flowReport', () => {
 		expect(r.median).toBe(3);
 		expect(r.p80).toBeCloseTo(10, 0);
 		expect(r.buckets.map((b) => b.count)).toEqual([1, 0, 1, 0, 1, 0]);
+	});
+
+	it('counts a short period by the day, with done a day on average', () => {
+		const week = flowReport(
+			[
+				task('a', { madeAt: at('2026-11-02'), completedAt: at('2026-11-03') }),
+				task('b', { madeAt: at('2026-11-03'), completedAt: at('2026-11-03') }),
+				task('c', { madeAt: at('2026-11-05') })
+			],
+			{ period: periodOf('workweek', TODAY, SUNDAY), weekStart: SUNDAY, category }
+		);
+		expect(week.weeks.map((w) => w.from)).toEqual([
+			'2026-11-02',
+			'2026-11-03',
+			'2026-11-04',
+			'2026-11-05'
+		]);
+		expect(week.made).toEqual([1, 1, 0, 1]);
+		expect(week.done).toEqual([0, 2, 0, 0]);
+		expect(week.perDay).toBeCloseTo(2 / 4);
+		expect(week.perWeek).toBe(2);
+		const status = statusReport([task('a', { madeAt: at('2026-11-02') })], {
+			period: { from: TODAY, to: TODAY },
+			today: TODAY,
+			weekStart: SUNDAY,
+			category,
+			openBlockers: () => 0,
+			logged: () => 0
+		});
+		expect(status.weeks).toEqual([{ from: TODAY, to: TODAY }]);
+		expect(status.scope).toEqual([1]);
 	});
 
 	it('says nothing of a period with nothing done', () => {

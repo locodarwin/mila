@@ -7,7 +7,7 @@
 	import { uuid } from '../../uuid';
 	import { localToday, setTaskFields } from '../../sync/data';
 	import type { Task } from '../../sync/entities';
-	import { openTask } from '../../taskLink';
+	import { clickTask } from '../../taskLink';
 	import type { CommandId } from '../../keys/commands';
 	import { keymap } from '../../keys/keymap.svelte';
 	import PriorityIcon from '../PriorityIcon.svelte';
@@ -185,7 +185,7 @@
 							use:menu={taskActions(ws, task.id)}
 							title={task.title}
 							aria-describedby={helpId}
-							onclick={() => openTask(task.id)}
+							onclick={(e) => clickTask(task.id, e)}
 							onkeydown={(e) => chipKeys(e, task)}
 							ondragstart={(e) => {
 								dragging = task.id;
@@ -206,7 +206,7 @@
 							class="chip ghost"
 							aria-label={ghostLabel(task, day)}
 							title={ghostLabel(task, day)}
-							onclick={() => openTask(task.id)}
+							onclick={(e) => clickTask(task.id, e)}
 						>
 							{#if task.dueTime}<span class="time tabular">{formatTime(task.dueTime)}</span>{/if}
 							<span class="name">{task.title}</span>
@@ -228,7 +228,7 @@
 						type="button"
 						class="chip"
 						class:done={task.completedAt}
-						onclick={() => openTask(task.id)}
+						onclick={(e) => clickTask(task.id, e)}
 					>
 						{#if task.dueTime}<span class="time tabular">{formatTime(task.dueTime)}</span>{/if}
 						<span class="name">{task.title}</span>
@@ -240,7 +240,7 @@
 						type="button"
 						class="chip ghost"
 						aria-label={ghostLabel(task, day)}
-						onclick={() => openTask(task.id)}
+						onclick={(e) => clickTask(task.id, e)}
 					>
 						{#if task.dueTime}<span class="time tabular">{formatTime(task.dueTime)}</span>{/if}
 						<span class="name">{task.title}</span>

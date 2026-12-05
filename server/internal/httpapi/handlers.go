@@ -405,6 +405,7 @@ func preferencesJSON(p accounts.Preferences) api.Preferences {
 		ThemeAnswers: themeAnswersJSON(p.ThemeAnswers),
 		TaskPanel:    api.PreferencesTaskPanel(p.TaskPanel),
 		WikiToolbar:  p.WikiToolbar,
+		HideRead:     p.HideRead,
 	}
 }
 

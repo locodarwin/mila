@@ -106,7 +106,8 @@
 
 <h2 id="where" tabindex="-1">Where the task goes</h2>
 <p>
-	<Keys id="quickadd.add" trail=" adds" otherwise="Adding" /> the task and closes quick add. <Keys
+	<Keys id="quickadd.add" trail=" adds" otherwise="Adding" /> the task and closes quick add, wherever
+	you are in it: the text, the Project list (while its choices are not open) or Syntax. <Keys
 		id="panel.close"
 		trail=" closes it without adding, as does Cancel on a touch screen."
 		otherwise="Cancel on a touch screen closes it without adding."

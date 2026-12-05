@@ -326,7 +326,11 @@ export const HELP: Topic[] = [
 				keywords: ['offline', 'guest', 'trash', 'reopened']
 			},
 			{ id: 'project', title: 'One project', keywords: ['project', 'one', 'link'] },
-			{ id: 'filter', title: 'The filter and the period', keywords: ['filter', 'period', 'weeks'] },
+			{
+				id: 'filter',
+				title: 'The filter and the period',
+				keywords: ['filter', 'period', 'weeks', 'work week', 'last week', 'days']
+			},
 			{
 				id: 'status',
 				title: 'Project status',
@@ -840,6 +844,11 @@ export const HELP: Topic[] = [
 		keywords: ['task', 'panel', 'details', 'fields', 'sections', 'layout', 'boxes', 'summary'],
 		sections: [
 			{
+				id: 'opening',
+				title: 'Opening and closing a task',
+				keywords: ['open', 'close', 'click', 'toggle', 'double click']
+			},
+			{
 				id: 'layouts',
 				title: 'Labeled boxes or summary lines',
 				keywords: ['preference', 'layout', 'boxes', 'summary', 'collapse', 'open', 'close']
@@ -901,6 +910,11 @@ export const HELP: Topic[] = [
 		sections: [
 			{ id: 'reminders', title: 'Reminders', keywords: ['remind', 'before', 'due time'] },
 			{ id: 'channels', title: 'Where notifications go', keywords: ['bell', 'email', 'app'] },
+			{
+				id: 'hide-read',
+				title: 'Hiding read notifications',
+				keywords: ['hide', 'read', 'unread', 'clean', 'tidy']
+			},
 			{
 				id: 'by-workspace',
 				title: 'Notifications by workspace',

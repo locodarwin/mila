@@ -13,6 +13,7 @@
 		enablePush,
 		type PushSupport
 	} from '#lib/push.js';
+	import { preferences } from '#lib/preferences.svelte.js';
 	import { session } from '#lib/session.svelte.js';
 	import { toasts } from '#lib/toasts.svelte.js';
 
@@ -322,6 +323,19 @@
 			</p>
 		</section>
 	{/if}
+
+	<section class="half" aria-labelledby="list-heading">
+		<h2 id="list-heading">The notification list</h2>
+		<Checkbox
+			label="Hide read notifications"
+			checked={preferences.current.hideRead}
+			onchange={(on) => preferences.set({ hideRead: on })}
+		/>
+		<p class="hint">
+			A notification you open stays in the list while you are on its task or page, and leaves when
+			you go somewhere else. Nothing is deleted: turn this off to see them again.
+		</p>
+	</section>
 
 	{#if settings.workspaces && session.workspaces.length}
 		<section aria-labelledby="by-workspace-heading">

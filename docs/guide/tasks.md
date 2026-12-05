@@ -55,7 +55,7 @@ Choose the trash button in the task's panel, press `Delete` on its row, or choos
 
 ## The task panel
 
-Click a task to open it in a panel beside the list. Its address changes too, so you can copy the link to it.
+Click a task to open it in a panel beside the list. Its address changes too, so you can copy the link to it. Click the same task again to close the panel, or another task to open that one instead. This works in every view: lists, boards, tables, timelines and calendars.
 
 ![A project's tasks with one task's panel open on the right, showing its details and schedule.](images/app-light.webp)
 

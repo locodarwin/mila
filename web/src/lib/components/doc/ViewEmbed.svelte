@@ -20,7 +20,7 @@
 		type SummaryContext,
 		type TableColumn
 	} from '../../table';
-	import { openTask } from '../../taskLink';
+	import { clickTask } from '../../taskLink';
 	import { boardColumns } from '../../boardColumns';
 	import { resolveDisplay, type DisplayLookups } from '../../viewDisplay';
 	import { statusesById, viewList } from '../../viewList';
@@ -204,7 +204,7 @@
 										checked={!!t.completedAt}
 										onchange={(done) => void setTaskCompleted(ws, t, done)}
 									/>
-									<button type="button" class="task" onclick={() => openTask(t.id)}
+									<button type="button" class="task" onclick={(e) => clickTask(t.id, e)}
 										>{untitled(t)}</button
 									>
 								</span>
@@ -246,7 +246,7 @@
 												checked={!!t.completedAt}
 												onchange={(done) => void setTaskCompleted(ws, t, done)}
 											/>
-											<button type="button" class="task" onclick={() => openTask(t.id)}
+											<button type="button" class="task" onclick={(e) => clickTask(t.id, e)}
 												>{untitled(t)}</button
 											>
 										</span>
@@ -294,7 +294,9 @@
 						checked={!!t.completedAt}
 						onchange={(done) => void setTaskCompleted(ws, t, done)}
 					/>
-					<button type="button" class="task" onclick={() => openTask(t.id)}>{untitled(t)}</button>
+					<button type="button" class="task" onclick={(e) => clickTask(t.id, e)}
+						>{untitled(t)}</button
+					>
 					{#if t.dueDate}<span class="due">{formatDate(t.dueDate)}</span>{/if}
 				</li>
 			{/each}

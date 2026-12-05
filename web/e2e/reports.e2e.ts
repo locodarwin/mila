@@ -72,6 +72,16 @@ async function seed(page: Page) {
 	return { ws, project };
 }
 
+/** Chooses a period from the Period menu. */
+async function choosePeriod(page: Page, name: string) {
+	await page.getByRole('button', { name: /^Period/ }).click();
+	await page.getByRole('menu', { name: 'Period' }).getByRole('menuitemradio', { name }).click();
+	await expect(page.getByRole('menu', { name: 'Period' })).toBeHidden();
+	await expect(page.getByRole('button', { name: /^Period/ })).toHaveAccessibleName(
+		`Period ${name}`
+	);
+}
+
 test('Reports count status, workload and throughput, filter them and download CSV', async ({
 	page,
 	isMobile
@@ -167,12 +177,108 @@ test('Reports count status, workload and throughput, filter them and download CS
 	await expect(panel.getByRole('heading', { name: 'No tasks match this filter' })).toBeVisible();
 
 	// The tab, filter and period are kept on this device.
-	await page.getByRole('combobox', { name: 'Period' }).selectOption('year');
+	await choosePeriod(page, 'This year');
 	await page.reload();
 	await expect(panel.getByRole('heading', { name: 'No tasks match this filter' })).toBeVisible();
-	await expect(page.getByRole('combobox', { name: 'Period' })).toHaveValue('year');
+	await expect(page.getByRole('button', { name: /^Period/ })).toHaveAccessibleName(
+		'Period This year'
+	);
 	await panel.getByRole('button', { name: 'Clear the filter' }).click();
 	await expect(panel.getByText('Done of 6')).toBeVisible();
+});
+
+test('The Period menu lists the periods shortest first, each saying what it counts', async ({
+	page,
+	isMobile
+}) => {
+	const { ws } = await seed(page);
+	await page.goto(`/reports?ws=${ws}`);
+	const panel = page.getByRole('tabpanel');
+	await expect(panel.getByText('Done of 6')).toBeVisible();
+	const button = page.getByRole('button', { name: /^Period/ });
+	await expect(button).toHaveAccessibleName('Period Last 6 weeks');
+	await expect(button).toHaveAttribute('aria-haspopup', 'menu');
+
+	await button.click();
+	const menu = page.getByRole('menu', { name: 'Period' });
+	const items = menu.getByRole('menuitemradio');
+	await expect(items).toHaveText([
+		'This work week',
+		'Last week',
+		'Last 7 days',
+		'Last 30 days',
+		'Last 6 weeks',
+		'Last 3 months',
+		'This year',
+		'Pick dates'
+	]);
+	await expect(menu.getByRole('menuitemradio', { name: 'Last 6 weeks' })).toHaveAttribute(
+		'aria-checked',
+		'true'
+	);
+	// Each says what it counts, with the days it covers today.
+	const shown = /\w{3}, .+?/.source;
+	const titles: [string, RegExp][] = [
+		['This work week', new RegExp(`^From Monday to today: (today|${shown} to today)$`)],
+		['Last week', new RegExp(`^The whole week before this one: ${shown} to ${shown}$`)],
+		['Last 7 days', new RegExp(`^Today and the 6 days before: ${shown} to today$`)],
+		['Last 30 days', new RegExp(`^Today and the 29 days before: ${shown} to today$`)],
+		['Last 6 weeks', /^This week and the 5 whole weeks before: /],
+		['Last 3 months', /^About 3 months, in whole weeks: /],
+		['This year', /^From January 1 to today: /],
+		['Pick dates', /^Choose the first and last day$/]
+	];
+	for (const [name, title] of titles)
+		await expect(menu.getByRole('menuitemradio', { name })).toHaveAttribute('title', title);
+	if (!isMobile) {
+		await menu.getByRole('menuitemradio', { name: 'Last week' }).hover();
+		await expect(menu.getByRole('menuitemradio', { name: 'Last week' })).toHaveAttribute(
+			'title',
+			titles[1][1]
+		);
+	}
+	await page.keyboard.press('Escape');
+	await expect(menu).toBeHidden();
+
+	// A short period counts by the day; the button says so when hovered too.
+	await choosePeriod(page, 'Last 7 days');
+	await expect(button).toHaveAttribute('title', titles[2][1]);
+	const burnup = panel.getByRole('region', { name: 'Burnup' });
+	await expect(burnup).toContainText('all tasks and those done, by day');
+	await burnup.getByRole('button', { name: 'Show as table' }).click();
+	await expect(
+		burnup.getByRole('region', { name: 'Burnup, as a table' }).getByRole('row')
+	).toHaveCount(8);
+	await page.getByRole('tab', { name: 'Throughput and cycle time' }).click();
+	await expect(panel.getByRole('region', { name: 'Made and done each day' })).toBeVisible();
+	await expect(panel.getByText('Done a day, on average')).toBeVisible();
+	await axe(page);
+
+	// Every other period, by the keyboard as well as the pointer.
+	await choosePeriod(page, 'This work week');
+	await expect(panel.getByRole('region', { name: 'Cumulative flow' })).toBeVisible();
+	await choosePeriod(page, 'Last week');
+	await expect(panel.getByRole('region', { name: 'Made and done each day' })).toBeVisible();
+	await choosePeriod(page, 'Last 30 days');
+	await expect(panel.getByRole('region', { name: 'Made and done each week' })).toBeVisible();
+	await expect(panel.getByText('Done a week, on average')).toBeVisible();
+	await choosePeriod(page, 'Last 3 months');
+	await choosePeriod(page, 'Pick dates');
+	await expect(page.getByRole('textbox', { name: 'From', exact: true })).toBeVisible();
+	if (!isMobile) {
+		await button.focus();
+		await page.keyboard.press('Enter');
+		await expect(menu.getByRole('menuitemradio', { name: 'Pick dates' })).toBeFocused();
+		await page.keyboard.press('Home');
+		await expect(menu.getByRole('menuitemradio', { name: 'This work week' })).toBeFocused();
+		await page.keyboard.press('ArrowDown');
+		await page.keyboard.press('Enter');
+		await expect(menu).toBeHidden();
+		await expect(button).toHaveAccessibleName('Period Last week');
+		await expect(button).toBeFocused();
+	} else await choosePeriod(page, 'Last week');
+	await page.reload();
+	await expect(button).toHaveAccessibleName('Period Last week');
 });
 
 test('Reports show one project alone, with its own statuses, from its menu', async ({

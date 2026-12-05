@@ -21,6 +21,7 @@ import { weekOf } from './timeReport';
 export {
 	chartOf,
 	PERIOD_KINDS,
+	PERIOD_LABELS,
 	REPORT_CHARTS,
 	REPORT_TABS,
 	type PeriodKind,
@@ -61,9 +62,11 @@ export function daysBetween(from: string, to: string): number {
 }
 
 /**
- * A period ending today: the last 6 weeks or about 3 months in whole
- * weeks, this year from January 1, or two days picked (in either order,
- * and no later than today).
+ * A period ending today, or the week before this one: this work week from
+ * Monday (the Monday just past on a weekend), last week (whole, by the
+ * week's first day), the last 7 or 30 days counting today, the last 6
+ * weeks or about 3 months in whole weeks, this year from January 1, or
+ * two days picked (in either order, and no later than today).
  */
 export function periodOf(
 	kind: PeriodKind,
@@ -72,6 +75,16 @@ export function periodOf(
 	picked?: { from: string | null; to: string | null }
 ): Period {
 	switch (kind) {
+		case 'workweek':
+			return { from: addDays(today, -((parse(today).getDay() + 6) % 7)), to: today };
+		case 'lastweek': {
+			const start = addDays(weekOf(today, weekStart), -7);
+			return { from: start, to: addDays(start, 6) };
+		}
+		case 'days7':
+			return { from: addDays(today, -6), to: today };
+		case 'days30':
+			return { from: addDays(today, -29), to: today };
 		case 'weeks6':
 			return { from: addDays(weekOf(today, weekStart), -35), to: today };
 		case 'months3': {
@@ -106,6 +119,27 @@ export function weeksOf(p: Period, weekStart: number): Week[] {
 		const end = addDays(start, 6);
 		out.push({ from: start < p.from ? p.from : start, to: end > p.to ? p.to : end });
 	}
+	return out;
+}
+
+/**
+ * The longest period, in days, that the charts over time count by the day
+ * rather than by the week: a week or two reads better as days than as
+ * one or two points.
+ */
+export const BY_DAY_DAYS = 14;
+
+/** Whether a period's charts over time count by the day. */
+export const byDay = (p: Period) => daysBetween(p.from, p.to) < BY_DAY_DAYS;
+
+/**
+ * The steps the charts over time count in: each day of a period of two
+ * weeks or less, else its weeks, the first and last cut to it.
+ */
+export function stepsOf(p: Period, weekStart: number): Week[] {
+	if (!byDay(p)) return weeksOf(p, weekStart);
+	const out: Week[] = [];
+	for (let d = p.from; d <= p.to; d = addDays(d, 1)) out.push({ from: d, to: d });
 	return out;
 }
 
@@ -181,10 +215,11 @@ export interface StatusReport {
 	overdue: number;
 	/** Open and due from today to the end of next week. */
 	dueSoon: number;
+	/** The period's weeks, or its days when it is two weeks or less (`stepsOf`). */
 	weeks: Week[];
-	/** Tasks there by the end of each week. */
+	/** Tasks there by the end of each week (or day). */
 	scope: number[];
-	/** Tasks done by the end of each week. */
+	/** Tasks done by the end of each week (or day). */
 	doneBy: number[];
 	/** Open tasks by their status's kind. */
 	byStatus: { category: OpenCategory; label: string; count: number }[];
@@ -204,7 +239,7 @@ export interface StatusOptions {
 }
 
 export function statusReport(tasks: Task[], o: StatusOptions): StatusReport {
-	const weeks = weeksOf(o.period, o.weekStart);
+	const weeks = stepsOf(o.period, o.weekStart);
 	const soon = addDays(weekOf(o.today, o.weekStart), 13);
 	const counts = new Map<OpenCategory, number>();
 	const attention: Attention[] = [];
@@ -389,6 +424,7 @@ const BUCKETS: [number, number | null][] = [
 ];
 
 export interface FlowReport {
+	/** The period's weeks, or its days when it is two weeks or less (`stepsOf`). */
 	weeks: Week[];
 	made: number[];
 	done: number[];
@@ -396,6 +432,8 @@ export interface FlowReport {
 	doneTotal: number;
 	/** Done each week, on average over the period's weeks. */
 	perWeek: number;
+	/** Done each day, on average over the period's days: for a period counted by the day. */
+	perDay: number;
 	/** Days from first in progress to done, for the tasks done in the period that started. */
 	cycle: number[];
 	median: number | null;
@@ -439,7 +477,7 @@ export interface FlowOptions {
  * started, is left out of the time and counted apart.
  */
 export function flowReport(tasks: Task[], o: FlowOptions): FlowReport {
-	const weeks = weeksOf(o.period, o.weekStart);
+	const weeks = stepsOf(o.period, o.weekStart);
 	const made = weeks.map(() => 0);
 	const done = weeks.map(() => 0);
 	const at = (day: string | null) =>
@@ -476,7 +514,8 @@ export function flowReport(tasks: Task[], o: FlowOptions): FlowReport {
 		made,
 		done,
 		doneTotal,
-		perWeek: weeks.length ? doneTotal / weeks.length : 0,
+		perWeek: weeks.length ? doneTotal / weeksOf(o.period, o.weekStart).length : 0,
+		perDay: doneTotal / (daysBetween(o.period.from, o.period.to) + 1),
 		cycle,
 		median: median(cycle),
 		p80: percentile(cycle, 0.8),

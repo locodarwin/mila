@@ -23,6 +23,10 @@
 	let { ws, id, chart, name }: Props = $props();
 
 	const PERIODS: Record<string, string> = {
+		workweek: 'this work week',
+		lastweek: 'last week',
+		days7: 'last 7 days',
+		days30: 'last 30 days',
 		weeks6: 'last 6 weeks',
 		months3: 'last 3 months',
 		year: 'this year',

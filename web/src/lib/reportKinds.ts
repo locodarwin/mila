@@ -32,5 +32,28 @@ export type ReportChart = (typeof REPORT_CHARTS)[number]['key'];
 /** The chart a key names, or none for one this app doesn't know. */
 export const chartOf = (key: unknown) => REPORT_CHARTS.find((c) => c.key === key);
 
-export type PeriodKind = 'weeks6' | 'months3' | 'year' | 'range';
-export const PERIOD_KINDS: PeriodKind[] = ['weeks6', 'months3', 'year', 'range'];
+export type PeriodKind =
+	'workweek' | 'lastweek' | 'days7' | 'days30' | 'weeks6' | 'months3' | 'year' | 'range';
+/** Every period, shortest first, as the Period menu lists them; a picked range last. */
+export const PERIOD_KINDS: PeriodKind[] = [
+	'workweek',
+	'lastweek',
+	'days7',
+	'days30',
+	'weeks6',
+	'months3',
+	'year',
+	'range'
+];
+
+/** Each period's name in the Period menu. */
+export const PERIOD_LABELS: Record<PeriodKind, string> = {
+	workweek: 'This work week',
+	lastweek: 'Last week',
+	days7: 'Last 7 days',
+	days30: 'Last 30 days',
+	weeks6: 'Last 6 weeks',
+	months3: 'Last 3 months',
+	year: 'This year',
+	range: 'Pick dates'
+};

@@ -47,6 +47,9 @@ type Preferences struct {
 	TaskPanel string `json:"taskPanel"`
 	// WikiToolbar is whether wiki pages show the formatting toolbar.
 	WikiToolbar bool `json:"wikiToolbar"`
+	// HideRead is whether the notifications panel leaves out the ones
+	// already read. Nothing is deleted: turned off, they show again.
+	HideRead bool `json:"hideRead"`
 }
 
 // The choices each preference allows, its default first.
@@ -131,6 +134,8 @@ func (p *Preferences) set(key string, raw json.RawMessage) error {
 		return flag(&p.SingleKeyShortcuts)
 	case "wikiToolbar":
 		return flag(&p.WikiToolbar)
+	case "hideRead":
+		return flag(&p.HideRead)
 	case "accentHue":
 		var hue *int
 		if json.Unmarshal(raw, &hue) != nil || (hue != nil && (*hue < 0 || *hue > 359)) {

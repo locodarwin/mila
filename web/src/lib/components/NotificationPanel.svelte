@@ -6,6 +6,7 @@
 	import { focusOnShow } from '../focus';
 	import type { Notification } from '../notifications.svelte';
 	import { relative } from '../time';
+	import Checkbox from './Checkbox.svelte';
 	import Avatar from './task/Avatar.svelte';
 	import { session } from '../session.svelte';
 
@@ -24,6 +25,11 @@
 		onmore?: () => void;
 		/** The popover opened. */
 		onshow?: () => void;
+		/** The popover closed, other than by opening a notification. */
+		onhide?: () => void;
+		/** Whether read notifications are left out (the hideRead preference). */
+		hideRead?: boolean;
+		onhideread?: (on: boolean) => void;
 	}
 
 	let {
@@ -37,7 +43,10 @@
 		onclear,
 		onclearall,
 		onmore,
-		onshow
+		onshow,
+		onhide,
+		hideRead = false,
+		onhideread
 	}: Props = $props();
 	let panel = $state<HTMLElement>();
 	let heading = $state<HTMLElement>();
@@ -48,9 +57,13 @@
 	// The server's links are app paths ("/?task=…&ws=…").
 	const href = (n: Notification) => resolve('/(app)') + n.url.replace(/^\//, '');
 
+	/** Closing because one was opened, which keeps it listed while its place is open. */
+	let opening = false;
 	function open(n: Notification) {
 		onopen?.(n);
-		if (!inline) panel?.hidePopover();
+		if (inline) return;
+		opening = true;
+		panel?.hidePopover();
 	}
 
 	// Focus stays in the list, on the next one, as the one it was on goes.
@@ -86,8 +99,14 @@
 	aria-labelledby="{id}-title"
 	bind:this={panel}
 	ontoggle={(e) => {
-		if ((e as ToggleEvent).newState === 'open') onshow?.();
-		else confirming = false;
+		if ((e as ToggleEvent).newState === 'open') {
+			opening = false;
+			onshow?.();
+		} else {
+			confirming = false;
+			if (!opening) onhide?.();
+			opening = false;
+		}
 	}}
 >
 	<header>
@@ -109,9 +128,17 @@
 					onclick={keep}>Keep</button
 				>
 			</div>
-		{:else if items.length}
+		{:else}
 			<div class="actions">
-				{#if unread}
+				<span class="hide-read">
+					<Checkbox
+						label="Hide read"
+						title="Leave out notifications you have read. Nothing is deleted."
+						checked={hideRead}
+						onchange={(on) => onhideread?.(on)}
+					/>
+				</span>
+				{#if items.length && unread}
 					<button
 						title="Mark every notification as read"
 						type="button"
@@ -119,20 +146,26 @@
 						onclick={() => onreadall?.()}>Mark all read</button
 					>
 				{/if}
-				<button
-					title="Clear every notification"
-					type="button"
-					class="link"
-					bind:this={clearAllButton}
-					onclick={() => (confirming = true)}>Clear all</button
-				>
+				{#if items.length}
+					<button
+						title="Clear every notification"
+						type="button"
+						class="link"
+						bind:this={clearAllButton}
+						onclick={() => (confirming = true)}>Clear all</button
+					>
+				{/if}
 			</div>
 		{/if}
 	</header>
 	{#if items.length === 0}
 		<p class="empty">
-			Nothing yet. Reminders, due tasks, mentions, tasks assigned to you and comments on your tasks
-			show up here.
+			{#if hideRead}
+				No unread notifications.
+			{:else}
+				Nothing yet. Reminders, due tasks, mentions, tasks assigned to you and comments on your
+				tasks show up here.
+			{/if}
 		</p>
 	{:else}
 		<ul>
@@ -247,6 +280,10 @@
 	.ask {
 		color: var(--text-secondary);
 		font-size: var(--text-sm);
+	}
+	.hide-read :global(.checkbox) {
+		font-size: var(--text-sm);
+		color: var(--text-secondary);
 	}
 	h2:focus {
 		outline: none;

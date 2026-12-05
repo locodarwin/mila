@@ -10,7 +10,7 @@
 	import { formatDuration, sayDuration } from '../../duration';
 	import { engine } from '../../sync/engine.svelte';
 	import type { Task } from '../../sync/entities';
-	import { openTask } from '../../taskLink';
+	import { clickTask, openTask } from '../../taskLink';
 	import type { CommandId } from '../../keys/commands';
 	import { keymap } from '../../keys/keymap.svelte';
 	import {
@@ -131,7 +131,7 @@
 			announce(sayCount());
 			return;
 		}
-		void openTask(task.id);
+		void clickTask(task.id, e);
 	}
 
 	/** Whether a card can go into a column: one that writes nothing (Overdue) takes none from elsewhere. */

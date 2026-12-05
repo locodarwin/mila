@@ -5879,7 +5879,10 @@ type Preferences struct {
 	DateFormat PreferencesDateFormat `json:"dateFormat"`
 	Density    PreferencesDensity    `json:"density"`
 	FontSize   PreferencesFontSize   `json:"fontSize"`
-	Scheme     PreferencesScheme     `json:"scheme"`
+
+	// HideRead Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again.
+	HideRead bool              `json:"hideRead"`
+	Scheme   PreferencesScheme `json:"scheme"`
 
 	// Shortcuts The keys the person changed, by command id ("quick-add": ["n"]); commands left out keep their default keys, and an empty list leaves a command without one. A binding is a chord such as "Mod+k", "Alt+Shift+ArrowUp" or "?", or two plain keys in turn such as "g i".
 	Shortcuts map[string][]string `json:"shortcuts"`
@@ -5953,7 +5956,10 @@ type PreferencesPatch struct {
 	DateFormat *PreferencesPatchDateFormat `json:"dateFormat,omitempty"`
 	Density    *PreferencesPatchDensity    `json:"density,omitempty"`
 	FontSize   *PreferencesPatchFontSize   `json:"fontSize,omitempty"`
-	Scheme     *PreferencesPatchScheme     `json:"scheme,omitempty"`
+
+	// HideRead Whether the notifications panel leaves out notifications already read. Off by default; nothing is deleted, and turning it off shows them again.
+	HideRead *bool                   `json:"hideRead,omitempty"`
+	Scheme   *PreferencesPatchScheme `json:"scheme,omitempty"`
 
 	// Shortcuts The keys the person changed, by command id ("quick-add": ["n"]); commands left out keep their default keys, and an empty list leaves a command without one. A binding is a chord such as "Mod+k", "Alt+Shift+ArrowUp" or "?", or two plain keys in turn such as "g i".
 	Shortcuts *map[string][]string `json:"shortcuts,omitempty"`
@@ -6291,7 +6297,7 @@ type SavedView struct {
 	// - fields: {"list": {"show": [...], "hide": [...]}, "board": {...}, "table": {...}}, what rows, cards and table columns show beyond each type's defaults: custom field IDs, a label group as "label_group:<name>", or the built-in names status, project, priority, labels, subtasks, checklist, comments, repeat, reminders, assignees, start, due, estimate, logged and remaining (the last three are a task's own estimate, the time logged on it, and what is left of the estimate). A table shows every custom field unless it is hidden. A label group shown on its own leaves its labels out of labels.
 	// - table (table views): {"order": [...], "widths": [{"col": ..., "px": 60 to 640}], "summaries": [{"col": ..., "fn": ...}]}: the order of the columns after the title, their widths, and what each column's summary row works out where it differs from the default (fn: none, count, filled, sum, avg, min, max, range, earliest, latest, overdue or bar). Columns are named as in fields, and the title column is "title".
 	// - timeline (timeline views): {"zoom": day, week, month or quarter}, how much time the timeline shows across its width; week when absent.
-	// - report (report views): {"tab": status, workload or flow, "period": weeks6, months3, year or range, "from" and "to": the days of a range, "project": a project ID or null}, how the Reports page is set up: the tab it opens on, the weeks it counts, and, for a view of no project, the one project it reports on (null for all). The view's filter narrows the tasks it counts, as everywhere.
+	// - report (report views): {"tab": status, workload or flow, "period": workweek (Monday to today), lastweek, days7, days30, weeks6, months3, year or range, "from" and "to": the days of a range, "project": a project ID or null}, how the Reports page is set up: the tab it opens on, the days it counts (an app that does not know a period counts the last 6 weeks), and, for a view of no project, the one project it reports on (null for all). The view's filter narrows the tasks it counts, as everywhere.
 	//
 	// A label named "Group: value" (split on the first ": ") is in the label group Group; a group is named as any of its labels spell it, without regard to case or the spaces around it.
 	//
@@ -6342,7 +6348,7 @@ type SavedViewCreate struct {
 	// - fields: {"list": {"show": [...], "hide": [...]}, "board": {...}, "table": {...}}, what rows, cards and table columns show beyond each type's defaults: custom field IDs, a label group as "label_group:<name>", or the built-in names status, project, priority, labels, subtasks, checklist, comments, repeat, reminders, assignees, start, due, estimate, logged and remaining (the last three are a task's own estimate, the time logged on it, and what is left of the estimate). A table shows every custom field unless it is hidden. A label group shown on its own leaves its labels out of labels.
 	// - table (table views): {"order": [...], "widths": [{"col": ..., "px": 60 to 640}], "summaries": [{"col": ..., "fn": ...}]}: the order of the columns after the title, their widths, and what each column's summary row works out where it differs from the default (fn: none, count, filled, sum, avg, min, max, range, earliest, latest, overdue or bar). Columns are named as in fields, and the title column is "title".
 	// - timeline (timeline views): {"zoom": day, week, month or quarter}, how much time the timeline shows across its width; week when absent.
-	// - report (report views): {"tab": status, workload or flow, "period": weeks6, months3, year or range, "from" and "to": the days of a range, "project": a project ID or null}, how the Reports page is set up: the tab it opens on, the weeks it counts, and, for a view of no project, the one project it reports on (null for all). The view's filter narrows the tasks it counts, as everywhere.
+	// - report (report views): {"tab": status, workload or flow, "period": workweek (Monday to today), lastweek, days7, days30, weeks6, months3, year or range, "from" and "to": the days of a range, "project": a project ID or null}, how the Reports page is set up: the tab it opens on, the days it counts (an app that does not know a period counts the last 6 weeks), and, for a view of no project, the one project it reports on (null for all). The view's filter narrows the tasks it counts, as everywhere.
 	//
 	// A label named "Group: value" (split on the first ": ") is in the label group Group; a group is named as any of its labels spell it, without regard to case or the spaces around it.
 	//
@@ -6402,7 +6408,7 @@ type SavedViewPatch struct {
 	// - fields: {"list": {"show": [...], "hide": [...]}, "board": {...}, "table": {...}}, what rows, cards and table columns show beyond each type's defaults: custom field IDs, a label group as "label_group:<name>", or the built-in names status, project, priority, labels, subtasks, checklist, comments, repeat, reminders, assignees, start, due, estimate, logged and remaining (the last three are a task's own estimate, the time logged on it, and what is left of the estimate). A table shows every custom field unless it is hidden. A label group shown on its own leaves its labels out of labels.
 	// - table (table views): {"order": [...], "widths": [{"col": ..., "px": 60 to 640}], "summaries": [{"col": ..., "fn": ...}]}: the order of the columns after the title, their widths, and what each column's summary row works out where it differs from the default (fn: none, count, filled, sum, avg, min, max, range, earliest, latest, overdue or bar). Columns are named as in fields, and the title column is "title".
 	// - timeline (timeline views): {"zoom": day, week, month or quarter}, how much time the timeline shows across its width; week when absent.
-	// - report (report views): {"tab": status, workload or flow, "period": weeks6, months3, year or range, "from" and "to": the days of a range, "project": a project ID or null}, how the Reports page is set up: the tab it opens on, the weeks it counts, and, for a view of no project, the one project it reports on (null for all). The view's filter narrows the tasks it counts, as everywhere.
+	// - report (report views): {"tab": status, workload or flow, "period": workweek (Monday to today), lastweek, days7, days30, weeks6, months3, year or range, "from" and "to": the days of a range, "project": a project ID or null}, how the Reports page is set up: the tab it opens on, the days it counts (an app that does not know a period counts the last 6 weeks), and, for a view of no project, the one project it reports on (null for all). The view's filter narrows the tasks it counts, as everywhere.
 	//
 	// A label named "Group: value" (split on the first ": ") is in the label group Group; a group is named as any of its labels spell it, without regard to case or the spaces around it.
 	//

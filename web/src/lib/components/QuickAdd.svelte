@@ -79,6 +79,39 @@
 		}
 	});
 
+	// Enter adds the task wherever focus is in the form: the text does it by
+	// itself, and so do the project list (closed) and Syntax here. Cancel and
+	// the help link keep Enter as theirs, and an open list keeps it for picking.
+	// Where the browser can't say whether a list is open, the keys and the
+	// pointer that open one stand in.
+	let listOpen = false;
+	function isOpen(select: HTMLSelectElement) {
+		try {
+			return select.matches(':open');
+		} catch {
+			return listOpen;
+		}
+	}
+	function enterAdds(e: KeyboardEvent) {
+		const t = e.target as HTMLElement;
+		if (t instanceof HTMLSelectElement && e.key !== 'Enter') {
+			if (e.key === ' ' || e.key === 'F4' || (e.altKey && /^Arrow(Up|Down)$/.test(e.key)))
+				listOpen = true;
+			else if (e.key === 'Escape' || e.key === 'Tab') listOpen = false;
+			return;
+		}
+		if (e.key !== 'Enter' || e.isComposing || e.defaultPrevented) return;
+		if (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+		if (t instanceof HTMLSelectElement) {
+			if (isOpen(t)) {
+				listOpen = false;
+				return;
+			}
+		} else if (t.tagName !== 'SUMMARY') return;
+		e.preventDefault();
+		(e.currentTarget as HTMLFormElement).requestSubmit();
+	}
+
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
 		if (!parsed.title || !ws) return;
@@ -115,7 +148,17 @@
 	onclose={(e) => !e.currentTarget.open && ui.overlay === 'quickadd' && ui.close()}
 	oncancel={() => ui.overlay === 'quickadd' && ui.close()}
 >
-	<form onsubmit={submit}>
+	<!-- The keys and pointer are heard for the controls inside it (enterAdds). -->
+	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+	<form
+		onsubmit={submit}
+		onkeydown={enterAdds}
+		onpointerdown={(e) => {
+			if (e.target instanceof HTMLSelectElement) listOpen = !listOpen;
+		}}
+		onchange={() => (listOpen = false)}
+		onfocusout={() => (listOpen = false)}
+	>
 		<!-- svelte-ignore a11y_autofocus -->
 		<input
 			aria-label="Quick add"
