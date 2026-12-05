@@ -22,6 +22,13 @@ type deviceNotices struct {
 	mu      sync.Mutex
 	got     []accounts.SecurityEvent
 	changed []string
+	bots    []string // workspace/bot/owner/admin of accounts turned into bots
+}
+
+func (n *deviceNotices) BotConverted(_ context.Context, workspaceID, bot, owner, by string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.bots = append(n.bots, workspaceID+"/"+bot+"/"+owner+"/"+by)
 }
 
 func (n *deviceNotices) PasskeyAdded(context.Context, store.User, accounts.SecurityEvent) {}

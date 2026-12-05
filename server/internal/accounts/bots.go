@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/locodarwin/mila/server/internal/authz"
+	mailer "github.com/locodarwin/mila/server/internal/mail"
 	"github.com/locodarwin/mila/server/internal/store"
 	"github.com/locodarwin/mila/server/internal/store/sqlitedb"
 )
@@ -38,6 +39,32 @@ var errBotSignIn = fail(Forbidden, "A bot can't sign in. It works only through t
 
 // isBot reports whether an account is a bot.
 func isBot(u store.User) bool { return u.Kind == KindBot }
+
+// BotReaches reports whether a bot's token may reach a workspace as far as
+// its owner goes: only where the owner could add the bot with its role
+// there. Dropping bots when their owner leaves or steps down keeps this so;
+// this is the second lock. Anyone else, or a bot not in the workspace (the
+// usual checks refuse that), passes.
+func (s *Service) BotReaches(ctx context.Context, bot store.User, workspaceID string) (bool, error) {
+	if !isBot(bot) {
+		return true, nil
+	}
+	m, err := s.st.GetMembership(ctx, sqlitedb.GetMembershipParams{WorkspaceID: workspaceID, UserID: bot.ID})
+	if errors.Is(err, sql.ErrNoRows) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	owner, err := s.st.GetMembership(ctx, sqlitedb.GetMembershipParams{WorkspaceID: workspaceID, UserID: bot.OwnerID.String})
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return authz.CanAddBotAs(authz.Role(owner.Role), authz.Role(m.Role)), nil
+}
 
 // IsBot reports whether an account is a bot, for other packages.
 func IsBot(u store.User) bool { return isBot(u) }
@@ -232,7 +259,8 @@ func (s *Service) canMakeBot(ctx context.Context, q store.Queries, userID string
 	}
 	best := authz.Guest
 	for _, w := range spaces {
-		if r := authz.Role(w.Role); authz.Can(r, authz.EditContent) {
+		// Everyone owns their Personal workspace; it says nothing.
+		if r := authz.Role(w.Role); !w.IsPersonal && authz.Can(r, authz.EditContent) {
 			best = authz.Member
 		}
 	}
@@ -240,7 +268,7 @@ func (s *Service) canMakeBot(ctx context.Context, q store.Queries, userID string
 		if isBot(owner) {
 			return fail(Forbidden, "A bot can't make bots.")
 		}
-		return fail(Forbidden, "Only a member of a workspace can make a bot, not a guest.")
+		return fail(Forbidden, "Only a member of a shared workspace can make a bot, not a guest.")
 	}
 	n, err := q.CountBotsOf(ctx, sql.NullString{String: userID, Valid: true})
 	if err != nil {
@@ -379,7 +407,7 @@ func (s *Service) AddBotToWorkspace(ctx context.Context, actorID, botID, workspa
 // remove it too, as they remove anyone (RemoveMember).
 func (s *Service) RemoveBotFromWorkspace(ctx context.Context, actorID, botID, workspaceID string) (Bot, error) {
 	var b store.User
-	paused := false
+	var out removal
 	err := s.st.InTx(ctx, func(q store.Queries) error {
 		_, bot, err := s.bot(ctx, q, actorID, botID, false)
 		if err != nil {
@@ -391,16 +419,13 @@ func (s *Service) RemoveBotFromWorkspace(ctx context.Context, actorID, botID, wo
 		} else if err != nil {
 			return err
 		}
-		return s.removeMembership(ctx, q, workspaceID, botID, &paused)
+		return s.removeMembership(ctx, q, workspaceID, botID, &out)
 	})
 	if err != nil {
 		return Bot{}, err
 	}
-	if paused {
-		s.notices.WebhooksPaused(ctx, workspaceID)
-	}
-	s.events.MembershipChanged(botID)
-	s.events.AccessChanged(workspaceID, botID)
+	out.bots = append(out.bots, botID)
+	s.removed(ctx, workspaceID, out)
 	s.peopleChanged(ctx, actorID)
 	return s.botView(ctx, s.st, b)
 }
@@ -491,17 +516,22 @@ func (s *Service) RevokeBotToken(ctx context.Context, actorID, botID, tokenID st
 // keeping its secret: none for all of the bot's, now and later.
 func (s *Service) SetBotTokenReach(ctx context.Context, actorID, botID, tokenID string, workspaces []string, c Client) (Token, error) {
 	var t Token
+	var owner, bot store.User
+	grew := false
 	err := s.st.InTx(ctx, func(q store.Queries) error {
-		owner, bot, err := s.bot(ctx, q, actorID, botID, false)
-		if err != nil {
+		var err error
+		if owner, bot, err = s.bot(ctx, q, actorID, botID, false); err != nil {
 			return err
 		}
-		if t, err = s.setTokenReach(ctx, q, botID, tokenID, workspaces); err != nil {
+		if t, grew, err = s.setTokenReach(ctx, q, botID, tokenID, workspaces); err != nil {
 			return err
 		}
 		_, err = record(ctx, q, owner.ID, EventBotTokenReachChanged, "", bot.Name+"\n"+t.Name, c, false, store.Now())
 		return err
 	})
+	if err == nil && grew {
+		s.reachMail(ctx, owner, t, &bot)
+	}
 	return t, err
 }
 
@@ -676,6 +706,21 @@ func (s *Service) GiveBot(ctx context.Context, adminID, botID, ownerID string, c
 		if err := roomForBot(ctx, q, owner); err != nil {
 			return err
 		}
+		places, err := q.ListWorkspacesForUser(ctx, botID)
+		if err != nil {
+			return err
+		}
+		held := make([]heldPlace, len(places))
+		for i, p := range places {
+			held[i] = heldPlace{ID: p.ID, Name: p.Name, Role: authz.Role(p.Role)}
+		}
+		if err := ownerMayHold(ctx, q, owner, b.Name, held); err != nil {
+			return err
+		}
+		// The new owner makes its tokens anew: the old owner's keys stop.
+		if err := q.RevokeUserApiTokens(ctx, sqlitedb.RevokeUserApiTokensParams{UserID: botID, Now: sql.NullTime{Time: store.Now(), Valid: true}}); err != nil {
+			return err
+		}
 		if err := q.SetBotOwner(ctx, sqlitedb.SetBotOwnerParams{ID: botID, OwnerID: sql.NullString{String: ownerID, Valid: true}, Now: store.Now()}); err != nil {
 			return err
 		}
@@ -708,6 +753,41 @@ func (s *Service) GiveBot(ctx context.Context, adminID, botID, ownerID string, c
 	return AdminBot{}, fail(NotFound, "No such bot.")
 }
 
+// heldPlace is a workspace a bot is in, or would be, with its role there.
+type heldPlace struct {
+	ID, Name string
+	Role     authz.Role
+}
+
+// ownerMayHold refuses an owner who could not have added the bot to each of
+// its workspaces with its role there (CanAddBotAs): a bot never reaches
+// further than its owner could put it.
+func ownerMayHold(ctx context.Context, q store.Queries, owner store.User, botName string, places []heldPlace) error {
+	var out []string
+	for _, p := range places {
+		m, err := q.GetMembership(ctx, sqlitedb.GetMembershipParams{WorkspaceID: p.ID, UserID: owner.ID})
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if err != nil || !authz.CanAddBotAs(authz.Role(m.Role), p.Role) {
+			out = append(out, p.Name)
+		}
+	}
+	if len(out) > 0 {
+		slices.Sort(out)
+		return fail(Conflict, "%s can't own %s: they can't add people to %s, where it is. Take it out of %s first, or choose someone who runs %s.",
+			owner.Name, botName, strings.Join(out, ", "), plural(len(out), "that workspace", "those workspaces"), plural(len(out), "it", "them"))
+	}
+	return nil
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
 // ownerNameOf is the name of a bot's owner, or "nobody".
 func ownerNameOf(ctx context.Context, q store.Queries, b store.User) string {
 	if !b.OwnerID.Valid {
@@ -737,7 +817,7 @@ func (s *Service) ConvertToBot(ctx context.Context, adminID, targetID, ownerID, 
 	if targetID == adminID {
 		return AdminBot{}, fail(Invalid, "You can't turn your own account into a bot.")
 	}
-	if err := s.convert(ctx, target, ownerID, MethodAdmin, admin.Name, c); err != nil {
+	if err := s.convert(ctx, target, ownerID, MethodAdmin, admin.ID, admin.Name, c); err != nil {
 		return AdminBot{}, err
 	}
 	all, err := s.AllBots(ctx, adminID)
@@ -777,7 +857,7 @@ func (s *Service) MakeBotCommand(ctx context.Context, rawEmail, rawOwner string)
 	if err != nil {
 		return store.User{}, err
 	}
-	if err := s.convert(ctx, target, owner.ID, MethodCommand, "", Client{}); err != nil {
+	if err := s.convert(ctx, target, owner.ID, MethodCommand, "", "", Client{}); err != nil {
 		return store.User{}, err
 	}
 	return s.st.GetUser(ctx, target.ID)
@@ -790,7 +870,7 @@ func (s *Service) MakeBotCommand(ctx context.Context, rawEmail, rawOwner string)
 // own Personal workspace goes to the new owner, shared from now on. It is
 // refused while the account is the instance's last admin or the only owner
 // of a shared workspace.
-func (s *Service) convert(ctx context.Context, target store.User, ownerID, method, by string, c Client) error {
+func (s *Service) convert(ctx context.Context, target store.User, ownerID, method, adminID, by string, c Client) error {
 	if target.ID == ownerID {
 		return fail(Invalid, "An account can't own itself as a bot. Choose another owner.")
 	}
@@ -798,7 +878,9 @@ func (s *Service) convert(ctx context.Context, target store.User, ownerID, metho
 	if err != nil {
 		return err
 	}
-	var pausedIn, personal []string
+	var pausedIn, personal, shared []string
+	var owner store.User
+	oldEmail := target.Email
 	defer func() {
 		for _, ws := range pausedIn {
 			s.notices.WebhooksPaused(ctx, ws)
@@ -809,12 +891,18 @@ func (s *Service) convert(ctx context.Context, target store.User, ownerID, metho
 		if err != nil {
 			return err
 		}
-		owner, err := livePerson(ctx, q, ownerID, "owner")
-		if err != nil {
+		oldEmail = target.Email
+		if owner, err = livePerson(ctx, q, ownerID, "owner"); err != nil {
 			return err
 		}
 		if err := roomForBot(ctx, q, owner); err != nil {
 			return err
+		}
+		// Its own bots would be left owned by a bot, working on.
+		if n, err := q.CountBotsOf(ctx, sql.NullString{String: target.ID, Valid: true}); err != nil {
+			return err
+		} else if n > 0 {
+			return fail(Conflict, "%s owns %d %s. Give them to someone else or delete them first.", target.Name, n, plural(int(n), "bot", "bots"))
 		}
 		if target.IsInstanceAdmin {
 			if err := q.LockInstanceAdmins(ctx); err != nil {
@@ -863,6 +951,29 @@ func (s *Service) convert(ctx context.Context, target store.User, ownerID, metho
 		if len(blockers) > 0 {
 			slices.Sort(blockers)
 			return fail(Conflict, "%s is the only owner of %s. Make someone else an owner there first.", target.Name, strings.Join(blockers, ", "))
+		}
+		// The owner must be someone who could have added it, with the role it
+		// ends with, to every shared workspace it is in: turning an account
+		// into a bot is no way into a workspace for its new owner.
+		var held []heldPlace
+		for _, m := range memberships {
+			if m.IsPersonal || m.DeletedAt.Valid {
+				continue
+			}
+			role := authz.Member
+			if authz.Role(m.Role) == authz.Guest {
+				role = authz.Guest
+			}
+			held = append(held, heldPlace{ID: m.ID, Name: m.Name, Role: role})
+			shared = append(shared, m.ID)
+		}
+		if err := ownerMayHold(ctx, q, owner, target.Name, held); err != nil {
+			return err
+		}
+		// What apps were given by OAuth, the person said yes to; their own
+		// API tokens stay, which is how an agent's account keeps working.
+		if _, err := q.RevokeUserAppApiTokens(ctx, sqlitedb.RevokeUserAppApiTokensParams{UserID: target.ID, Now: sql.NullTime{Time: store.Now(), Valid: true}}); err != nil {
+			return err
 		}
 		now := store.Now()
 		// Its Personal workspace goes to the owner, shared from now on, with
@@ -914,11 +1025,36 @@ func (s *Service) convert(ctx context.Context, target store.User, ownerID, metho
 		if method == MethodAdmin {
 			detail += "\n" + by
 		}
-		_, err = record(ctx, q, owner.ID, EventBotConverted, method, detail, c, false, now)
-		return err
+		if _, err := record(ctx, q, owner.ID, EventBotConverted, method, detail, c, false, now); err != nil {
+			return err
+		}
+		// And in the admin's own log.
+		if method == MethodAdmin && adminID != "" {
+			if _, err := record(ctx, q, adminID, EventMadeBotOf, MethodAdmin, target.Name+"\n"+oldEmail+"\n"+owner.Name, c, false, now); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return err
+	}
+	// The person is told at the address that is theirs no more, and each
+	// shared workspace's owners and admins in the app.
+	who := "an admin of this Mila, " + by + ","
+	if method != MethodAdmin {
+		who = "an admin of this Mila, at the server,"
+	}
+	if err := s.mail.Send(ctx, mailer.Message{
+		To:      oldEmail,
+		Subject: "Your Mila account was turned into a bot",
+		Text: "Hi " + target.Name + ",\n\nYour Mila account was just turned into a bot by " + who + " and is now owned by " + owner.Name +
+			". It can no longer sign in, and this address is no longer on it; its work and its API tokens stay.\n\nIf you did not expect this, ask an admin of this Mila.\n",
+	}); err != nil {
+		s.log.Warn("telling an account it became a bot", "err", err)
+	}
+	for _, ws := range shared {
+		s.notices.BotConverted(ctx, ws, target.Name, owner.Name, by)
 	}
 	for _, sess := range sessions {
 		s.events.SessionEnded(sess.ID)

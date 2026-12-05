@@ -227,8 +227,12 @@ func (h *handlers) ListWorkspacePeople(w http.ResponseWriter, r *http.Request, w
 			Projects: append([]string{}, p.Projects...),
 		}
 		if p.Bot {
-			bot, owner := true, p.Owner
-			out[i].Bot, out[i].Owner = &bot, &owner
+			bot := true
+			out[i].Bot = &bot
+			if p.Owner != "" {
+				owner := p.Owner
+				out[i].Owner = &owner
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, out)

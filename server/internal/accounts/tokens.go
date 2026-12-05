@@ -289,35 +289,107 @@ func (s *Service) SetTokenReach(ctx context.Context, userID, tokenID string, wor
 		return Token{}, err
 	}
 	var t Token
+	var user store.User
+	grew := false
 	err := s.st.InTx(ctx, func(q store.Queries) error {
 		var err error
-		t, err = s.setTokenReach(ctx, q, userID, tokenID, workspaces)
+		if user, err = q.GetUser(ctx, userID); err != nil {
+			return err
+		}
+		t, grew, err = s.setTokenReach(ctx, q, userID, tokenID, workspaces)
 		if err != nil {
 			return err
 		}
 		_, err = record(ctx, q, userID, EventTokenReachChanged, "", t.Name, c, false, store.Now())
 		return err
 	})
+	if err == nil && grew {
+		s.reachMail(ctx, user, t, nil)
+	}
 	return t, err
 }
 
-func (s *Service) setTokenReach(ctx context.Context, q store.Queries, userID, tokenID string, workspaces []string) (Token, error) {
-	row, err := q.GetApiToken(ctx, sqlitedb.GetApiTokenParams{ID: tokenID, UserID: userID})
+// ReachGrows reports whether a change to a token's workspaces would let it
+// reach one it doesn't now: that asks for a recent sign-in, as making a
+// token does, while narrowing one never does. botID is "" for the person's
+// own token.
+func (s *Service) ReachGrows(ctx context.Context, actorID, botID, tokenID string, workspaces []string) (bool, error) {
+	userID := actorID
+	if botID != "" {
+		if _, _, err := s.bot(ctx, s.st, actorID, botID, false); err != nil {
+			return false, err
+		}
+		userID = botID
+	}
+	row, err := s.st.GetApiToken(ctx, sqlitedb.GetApiTokenParams{ID: tokenID, UserID: userID})
 	if errors.Is(err, sql.ErrNoRows) {
-		return Token{}, fail(NotFound, "No such token.")
+		return false, fail(NotFound, "No such token.")
 	}
 	if err != nil {
-		return Token{}, err
+		return false, err
+	}
+	return s.grows(ctx, s.st, row, workspaces)
+}
+
+// grows reports whether workspaces (none for all) reach beyond what a token
+// reaches now.
+func (s *Service) grows(ctx context.Context, q store.Queries, t sqlitedb.ApiToken, workspaces []string) (bool, error) {
+	if t.AllWorkspaces {
+		return false, nil
+	}
+	if len(workspaces) == 0 {
+		return true, nil
+	}
+	now, err := q.ListApiTokenWorkspaces(ctx, t.ID)
+	if err != nil {
+		return false, err
+	}
+	for _, ws := range workspaces {
+		if !slices.Contains(now, ws) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// reachMail tells someone that one of their tokens, or their bot's, now
+// reaches more workspaces than before, as making one tells them.
+func (s *Service) reachMail(ctx context.Context, user store.User, t Token, bot *store.User) {
+	whose, where := "your account", s.cfg.BaseURL+"/settings/tokens"
+	if bot != nil {
+		whose, where = "your bot "+bot.Name, s.cfg.BaseURL+"/settings/bots/"+bot.ID
+	}
+	if err := s.mail.Send(ctx, mailer.Message{
+		To:      user.Email,
+		Subject: "An API token of yours now reaches more of Mila",
+		Text: "Hi " + user.Name + ",\n\nThe API token \"" + t.Name + "\" of " + whose + " was just changed to reach more workspaces than before. If this was not you, revoke it now:\n\n" +
+			where + "\n",
+	}); err != nil {
+		s.log.Warn("API token email not sent", "err", err)
+	}
+}
+
+func (s *Service) setTokenReach(ctx context.Context, q store.Queries, userID, tokenID string, workspaces []string) (Token, bool, error) {
+	row, err := q.GetApiToken(ctx, sqlitedb.GetApiTokenParams{ID: tokenID, UserID: userID})
+	if errors.Is(err, sql.ErrNoRows) {
+		return Token{}, false, fail(NotFound, "No such token.")
+	}
+	if err != nil {
+		return Token{}, false, err
 	}
 	reach, err := s.checkReach(ctx, q, userID, workspaces)
 	if err != nil {
-		return Token{}, err
+		return Token{}, false, err
+	}
+	grew, err := s.grows(ctx, q, row, reach)
+	if err != nil {
+		return Token{}, false, err
 	}
 	if err := setReach(ctx, q, tokenID, reach); err != nil {
-		return Token{}, err
+		return Token{}, false, err
 	}
 	row.AllWorkspaces = reach == nil
-	return Token{ApiToken: row, Workspaces: reach}, nil
+	return Token{ApiToken: row, Workspaces: reach}, grew, nil
 }
 
 // AuthenticateToken finds who a token acts as. One that is unknown, revoked or
@@ -353,8 +425,9 @@ func (s *Service) AuthenticateToken(ctx context.Context, secret string) (*Authen
 		if !on {
 			return nil, fail(Unauthenticated, "Bots are turned off on this Mila, so a bot's tokens do not work. An instance admin can turn them on again.")
 		}
-		// A bot goes with its owner; one left behind does nothing.
-		if owner, err := s.st.GetUser(ctx, user.OwnerID.String); errors.Is(err, sql.ErrNoRows) || err == nil && owner.DeletedAt.Valid {
+		// A bot goes with its owner; one left behind, or owned by a bot,
+		// does nothing.
+		if owner, err := s.st.GetUser(ctx, user.OwnerID.String); errors.Is(err, sql.ErrNoRows) || err == nil && (owner.DeletedAt.Valid || isBot(owner)) {
 			return nil, refused
 		} else if err != nil {
 			return nil, err

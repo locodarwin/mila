@@ -266,6 +266,7 @@ func TestBotLimit(t *testing.T) {
 	s := newAuthServer(t)
 	owner := s.browser(t)
 	s.setup(t, owner)
+	owner.do("POST", "/workspaces", map[string]string{"name": "Team"})
 	for i := range 25 {
 		if resp, body := owner.do("POST", "/bots", map[string]any{"name": fmt.Sprintf("Bot %d", i), "workspaces": []any{}}); resp.StatusCode != 201 {
 			t.Fatalf("bot %d = %d %v", i, resp.StatusCode, body)

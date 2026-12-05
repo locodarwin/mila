@@ -118,6 +118,7 @@
 						<Button
 							size="sm"
 							disabled={!giving[b.id]}
+							title="Give it to the owner chosen; its tokens stop, and they make new ones"
 							aria-label={`Give ${b.name} to the owner chosen`}
 							onclick={() => give(b)}>Give</Button
 						>
@@ -136,8 +137,9 @@
 		<p class="hint">There are no bots yet.</p>
 	{/if}
 	<p class="hint">
-		Each bot's owner manages it in Settings, Bots. An admin can give a bot to another owner, or
-		delete it; its owner's security log says so.
+		Each bot's owner manages it in Settings, Bots. An admin can give a bot to another owner, who
+		must be able to add it to each of its workspaces, or delete it; its owner's security log says
+		so. Giving a bot away revokes its tokens: the new owner makes their own.
 	</p>
 </section>
 

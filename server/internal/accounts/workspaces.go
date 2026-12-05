@@ -114,6 +114,22 @@ func (s *Service) Members(ctx context.Context, userID, workspaceID string) ([]Me
 	return s.st.ListMembers(ctx, workspaceID)
 }
 
+// OwnerShown names a bot's owner in a workspace's lists only where the owner
+// is in it too, as someone everyone there may know: a bot says nothing of
+// people outside the workspace.
+func OwnerShown(members []Member) func(Member) string {
+	in := map[string]bool{}
+	for _, m := range members {
+		in[m.ID] = true
+	}
+	return func(m Member) string {
+		if m.Kind != KindBot || !in[m.OwnerID.String] {
+			return ""
+		}
+		return m.OwnerName
+	}
+}
+
 // Person is someone in a workspace as anyone in it may know them: a name
 // and a picture, no email address. A guest's Projects are those they are
 // given, as far as the one asking may know.
@@ -150,11 +166,12 @@ func (s *Service) People(ctx context.Context, userID, workspaceID string) ([]Per
 			projects[a.UserID] = append(projects[a.UserID], a.ProjectID)
 		}
 	}
+	shown := OwnerShown(members)
 	out := make([]Person, 0, len(members))
 	for _, m := range members {
 		p := Person{ID: m.ID, Name: m.Name, Avatar: m.Avatar, Guest: m.Role == string(authz.Guest), Bot: m.Kind == KindBot}
 		if p.Bot {
-			p.Owner = m.OwnerName
+			p.Owner = shown(m)
 		}
 		if p.Guest {
 			p.Projects = projects[m.ID]
@@ -178,12 +195,9 @@ func (s *Service) People(ctx context.Context, userID, workspaceID string) ([]Per
 // moves up loses the projects given to them one by one.
 func (s *Service) ChangeRole(ctx context.Context, userID, workspaceID, memberID string, to authz.Role) error {
 	defer s.membershipChanged(memberID)
-	reset, paused := false, false
-	defer func() {
-		if paused {
-			s.notices.WebhooksPaused(ctx, workspaceID)
-		}
-	}()
+	reset := false
+	var out removal
+	defer func() { s.removed(ctx, workspaceID, out) }()
 	err := s.st.InTx(ctx, func(q store.Queries) error {
 		_, actor, err := s.access(ctx, q, userID, workspaceID, authz.ManageMembers)
 		if err != nil {
@@ -220,9 +234,13 @@ func (s *Service) ChangeRole(ctx context.Context, userID, workspaceID, memberID 
 			}
 		}
 		if !authz.Can(to, authz.ManageWebhooks) {
-			if err := s.pauseWebhooksOf(ctx, q, workspaceID, memberID, &paused); err != nil {
+			if err := s.pauseWebhooksOf(ctx, q, workspaceID, memberID, &out.paused); err != nil {
 				return err
 			}
+		}
+		// Bots they may no longer add here leave with the role.
+		if err := s.dropBots(ctx, q, workspaceID, memberID, to, &out); err != nil {
+			return err
 		}
 		if reset = from != to && (from == authz.Guest || to == authz.Guest); !reset {
 			return nil
@@ -243,6 +261,9 @@ func (s *Service) ChangeRole(ctx context.Context, userID, workspaceID, memberID 
 		}
 		return store.ResetMember(ctx, q, workspaceID, memberID)
 	})
+	if err != nil {
+		out = removal{}
+	}
 	if err == nil && reset {
 		s.events.AccessChanged(workspaceID, memberID)
 	}
@@ -266,12 +287,8 @@ func (s *Service) pauseWebhooksOf(ctx context.Context, q store.Queries, workspac
 // RemoveMember takes someone out of a workspace. Members may always remove
 // themselves (leave), except the last owner.
 func (s *Service) RemoveMember(ctx context.Context, userID, workspaceID, memberID string) error {
-	paused := false
-	defer func() {
-		if paused {
-			s.notices.WebhooksPaused(ctx, workspaceID)
-		}
-	}()
+	var out removal
+	defer func() { s.removed(ctx, workspaceID, out) }()
 	defer s.membershipChanged(memberID)
 	err := s.st.InTx(ctx, func(q store.Queries) error {
 		action := authz.ManageMembers
@@ -299,20 +316,75 @@ func (s *Service) RemoveMember(ctx context.Context, userID, workspaceID, memberI
 		if err := keepAnOwner(ctx, q, workspaceID, from, ""); err != nil {
 			return err
 		}
-		return s.removeMembership(ctx, q, workspaceID, memberID, &paused)
+		return s.removeMembership(ctx, q, workspaceID, memberID, &out)
 	})
 	if err == nil {
 		// Their open sockets leave the workspace's documents now.
 		s.events.AccessChanged(workspaceID, memberID)
+	} else {
+		out = removal{}
 	}
 	return err
+}
+
+// removal is what taking people out of a workspace set off, for after its
+// transaction: webhooks paused, and bots that went with their owner.
+type removal struct {
+	paused bool
+	bots   []string
+}
+
+// removed tells of a removal once it is done.
+func (s *Service) removed(ctx context.Context, workspaceID string, out removal) {
+	if out.paused {
+		s.notices.WebhooksPaused(ctx, workspaceID)
+	}
+	for _, bot := range out.bots {
+		s.events.MembershipChanged(bot)
+		s.events.AccessChanged(workspaceID, bot)
+	}
+	if len(out.bots) > 0 {
+		s.peopleChanged(ctx, out.bots[0])
+	}
+}
+
+// dropBots takes someone's bots out of a workspace where they may no longer
+// add them: they left it (role ""), or their role there no longer lets them
+// invite with the bot's role. A bot never reaches further than its owner
+// could put it.
+func (s *Service) dropBots(ctx context.Context, q store.Queries, workspaceID, ownerID string, role authz.Role, out *removal) error {
+	bots, err := q.ListBotsOf(ctx, sql.NullString{String: ownerID, Valid: true})
+	if err != nil {
+		return err
+	}
+	for _, b := range bots {
+		m, err := q.GetMembership(ctx, sqlitedb.GetMembershipParams{WorkspaceID: workspaceID, UserID: b.ID})
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if role != "" && authz.CanAddBotAs(role, authz.Role(m.Role)) {
+			continue
+		}
+		if err := s.removeMembership(ctx, q, workspaceID, b.ID, out); err != nil {
+			return err
+		}
+		out.bots = append(out.bots, b.ID)
+	}
+	return nil
 }
 
 // removeMembership takes someone out of a workspace and everything they had
 // there as a member, inside the caller's transaction, once the caller has
 // checked they may go.
-func (s *Service) removeMembership(ctx context.Context, q store.Queries, workspaceID, memberID string, paused *bool) error {
+func (s *Service) removeMembership(ctx context.Context, q store.Queries, workspaceID, memberID string, out *removal) error {
 	if err := q.DeleteMembership(ctx, sqlitedb.DeleteMembershipParams{WorkspaceID: workspaceID, UserID: memberID}); err != nil {
+		return err
+	}
+	// Their bots go with them.
+	if err := s.dropBots(ctx, q, workspaceID, memberID, "", out); err != nil {
 		return err
 	}
 	if err := q.DeleteMemberProjectAccess(ctx, sqlitedb.DeleteMemberProjectAccessParams{UserID: memberID, WorkspaceID: workspaceID}); err != nil {
@@ -323,7 +395,7 @@ func (s *Service) removeMembership(ctx context.Context, q store.Queries, workspa
 	}
 	// Their calendar feeds end with the membership, rather than waiting
 	// to serve again should they rejoin.
-	if err := s.pauseWebhooksOf(ctx, q, workspaceID, memberID, paused); err != nil {
+	if err := s.pauseWebhooksOf(ctx, q, workspaceID, memberID, &out.paused); err != nil {
 		return err
 	}
 	if err := q.DeleteMemberApiTokenWorkspaces(ctx, sqlitedb.DeleteMemberApiTokenWorkspacesParams{UserID: memberID, WorkspaceID: workspaceID}); err != nil {

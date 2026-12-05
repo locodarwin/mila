@@ -59,11 +59,11 @@ func TestTurnAccountIntoBot(t *testing.T) {
 		wantKind(t, second(f.svc.ConvertToBot(ctx, owner.ID, owner.ID, larry.ID, "Shawn", accounts.Client{})), accounts.Invalid)
 		wantKind(t, second(f.svc.ConvertToBot(ctx, owner.ID, larry.ID, larry.ID, "Larry", accounts.Client{})), accounts.Invalid)
 
-		mailed := f.mail.count()
 		bot, err := f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", accounts.Client{})
 		if err != nil {
 			t.Fatal(err)
 		}
+		mailed := f.mail.count()
 		if bot.Name != "Larry" || bot.OwnerID.String != owner.ID || bot.Workspaces != 3 {
 			t.Fatalf("bot = %+v", bot)
 		}
@@ -119,7 +119,8 @@ func TestTurnAccountIntoBot(t *testing.T) {
 		if m, err := f.st.GetMembership(ctx, sqlitedb.GetMembershipParams{WorkspaceID: personal, UserID: owner.ID}); err != nil || m.Role != "owner" {
 			t.Fatalf("owner in its Personal = %+v, %v", m, err)
 		}
-		if got := kinds(t, f, owner.ID); got[0] != "bot_converted/admin" {
+		// The owner's log, and the admin's (Shawn is both here).
+		if got := kinds(t, f, owner.ID); !contains(got, "bot_converted/admin") || !contains(got, "made_bot_of/admin") {
 			t.Fatalf("owner's log = %v", got)
 		}
 		// Listed as the owner's, turned into a bot after it was made.
@@ -209,7 +210,18 @@ func TestBotsGoWithTheirOwner(t *testing.T) {
 		if _, err := f.svc.SetInstanceAdmin(ctx, owner.ID, admin2.ID, true, accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
+		// Not while Ada couldn't have added it where it is.
+		wantKind(t, second(f.svc.GiveBot(ctx, admin2.ID, kept.ID, admin2.ID, accounts.Client{})), accounts.Conflict)
+		if _, _, err := f.svc.AcceptInvite(ctx, f.invite(t, owner, team, "ada@example.com", authz.Admin), &admin2, "", accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := f.svc.GiveBot(ctx, admin2.ID, kept.ID, admin2.ID, accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
+		// Its old keys stop; the new owner makes their own.
+		wantKind(t, second(f.svc.AuthenticateToken(ctx, keptSecret)), accounts.Unauthenticated)
+		_, keptSecret, err = f.svc.MakeBotToken(ctx, admin2.ID, kept.ID, accounts.TokenInput{Name: "Ada's"}, accounts.Client{})
+		if err != nil {
 			t.Fatal(err)
 		}
 		// Shawn owns workspaces others use: Dana and Ada take them over.
@@ -238,7 +250,7 @@ func TestBotsGoWithTheirOwner(t *testing.T) {
 		if _, err := f.svc.AuthenticateToken(ctx, keptSecret); err != nil {
 			t.Fatalf("the bot given away = %v", err)
 		}
-		if m, _ := f.svc.Members(ctx, dana.ID, team); len(m) != 2 {
+		if m, _ := f.svc.Members(ctx, dana.ID, team); len(m) != 3 {
 			t.Fatalf("members left = %+v", m)
 		}
 	})

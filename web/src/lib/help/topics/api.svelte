@@ -24,8 +24,10 @@
 <p>
 	To change which workspaces a token reaches, choose Change beside it in the list. The token stays
 	the same, so whatever uses it goes on working, and read only or read and write stays as it was.
-	The list says how many workspaces each one reaches; point at the number for their names. Leave a
-	workspace and your tokens stop reaching it; one that reached only that workspace stops working.
+	Reaching more workspaces than before asks for a recent sign-in and emails you, as making a token
+	does. The list says how many workspaces each one reaches; point at the number for their names.
+	Leave a workspace and your tokens stop reaching it; one that reached only that workspace stops
+	working.
 </p>
 <Tip
 	>For an agent, make a <HelpLink topic="bots">bot</HelpLink> rather than a token of your own: its work

@@ -253,6 +253,12 @@ func (h *handlers) SetBotTokenReach(w http.ResponseWriter, r *http.Request, botI
 	if a == nil || !h.decode(w, r, &body) {
 		return
 	}
+	if grows, err := h.acc.ReachGrows(r.Context(), a.User.ID, botID, tokenID, body.WorkspaceIds); err != nil {
+		h.fail(w, r, err)
+		return
+	} else if grows && !h.requireRecentSignIn(w, r, a) {
+		return
+	}
 	t, err := h.acc.SetBotTokenReach(r.Context(), a.User.ID, botID, tokenID, body.WorkspaceIds, clientOf(r))
 	if err != nil {
 		h.fail(w, r, err)
@@ -315,7 +321,7 @@ func (h *handlers) SetBotsAllowed(w http.ResponseWriter, r *http.Request) {
 func (h *handlers) GiveBot(w http.ResponseWriter, r *http.Request, botID api.BotId) {
 	a := h.requireUser(w, r)
 	var body api.GiveBotJSONRequestBody
-	if a == nil || !h.decode(w, r, &body) {
+	if a == nil || !h.requireRecentSignIn(w, r, a) || !h.decode(w, r, &body) {
 		return
 	}
 	b, err := h.acc.GiveBot(r.Context(), a.User.ID, botID, body.OwnerId, clientOf(r))

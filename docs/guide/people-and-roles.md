@@ -40,7 +40,7 @@ Separately, someone running the Mila server can be an instance admin. That role 
 
 On Settings, Admin, the Admin switch beside an account makes that person an instance admin. Turning it on needs a sign-in from the last 10 minutes, with a passkey if you have one. See [Signing in again for sensitive changes](signing-in.md#signing-in-again-for-sensitive-changes).
 
-Sign out everywhere, beside an account, takes a second click to confirm. It ends that person's sessions on every device, their API tokens, calendar feeds and email-to-task addresses, and any change of address or sign-in link they had asked for, and it removes their passkeys. Each of their devices deletes its copy of their workspaces as soon as Mila there reaches the server. They are emailed, and sign in again with an email link. Use it when an account may be in someone else's hands.
+Sign out everywhere, beside an account, takes a second click to confirm. It ends that person's sessions on every device, their API tokens and their bots' tokens, calendar feeds and email-to-task addresses, and any change of address or sign-in link they had asked for, and it removes their passkeys. Each of their devices deletes its copy of their workspaces as soon as Mila there reaches the server. They are emailed, and sign in again with an email link. Use it when an account may be in someone else's hands.
 
 ## Inviting someone
 
@@ -100,7 +100,7 @@ Everyone in a workspace can see names and pictures. Comments and mentions need t
 
 People's pictures can be seen only by those who share a live workspace with them, and by instance admins.
 
-A bot shows with a Bot badge beside its name everywhere people are shown, and Settings, People lists bots under their own heading with their owner. A bot has no email address, and is only ever a member or a guest. Its owner adds it to a workspace by that workspace's rules for adding people, and owners and admins can remove it as they remove anyone. See [Bots](api-and-webhooks.md#bots).
+A bot shows with a Bot badge beside its name everywhere people are shown, and Settings, People lists bots under their own heading with their owner. A bot has no email address, and is only ever a member or a guest. Its owner adds it to a workspace by that workspace's rules for adding people, and owners and admins can remove it as they remove anyone. When its owner leaves the workspace, or is no longer an owner or admin there, the bot leaves too. A bot's owner is named only where the owner is in the workspace too. See [Bots](api-and-webhooks.md#bots).
 
 ## Who is told what
 

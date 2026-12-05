@@ -401,7 +401,8 @@ type Querier interface {
 	// Each member's settings, to count who uses each theme the workspace offers.
 	ListMemberSettings(ctx context.Context, workspaceID string) ([]ListMemberSettingsRow, error)
 	// A bot's email is its reserved address, which callers leave out; owner_name
-	// is the person who owns it.
+	// is the person who owns it, which callers show only where the owner is a
+	// member too (OwnerShown).
 	ListMembers(ctx context.Context, workspaceID string) ([]ListMembersRow, error)
 	ListNotifications(ctx context.Context, arg ListNotificationsParams) ([]ListNotificationsRow, error)
 	// An app's tokens that still work.
@@ -530,6 +531,9 @@ type Querier interface {
 	// Ends every token someone made when an admin signs them out everywhere: a
 	// token outlives sessions, so a stolen one would.
 	RevokeUserApiTokens(ctx context.Context, arg RevokeUserApiTokensParams) error
+	// Ends the tokens apps were given by OAuth for someone, keeping the rest:
+	// an account turned into a bot said yes to those as a person.
+	RevokeUserAppApiTokens(ctx context.Context, arg RevokeUserAppApiTokensParams) (int64, error)
 	// Ends every feed someone made, in every workspace, when an admin signs
 	// them out everywhere: a feed outlives sessions, so a stolen one would.
 	RevokeUserIcalTokens(ctx context.Context, arg RevokeUserIcalTokensParams) error

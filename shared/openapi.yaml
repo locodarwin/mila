@@ -2623,7 +2623,9 @@ paths:
       operationId: setApiTokenReach
       description: >-
         Changes the workspaces a token reaches. The secret stays the same, and so
-        does whether it may write. Goes in the security log. Not open to a token.
+        does whether it may write. Goes in the security log. Reaching more than before
+        needs a sign-in from the last ten minutes (403 sign_in_again) and emails you;
+        reaching less needs neither. Not open to a token.
       parameters:
         - { name: tokenId, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -2865,7 +2867,9 @@ paths:
       operationId: setBotTokenReach
       description: >-
         Changes the workspaces one of a bot's tokens reaches. The secret stays the
-        same, and so does whether it may write. Goes in your security log.
+        same, and so does whether it may write. Goes in your security log. Reaching
+        more than before needs a sign-in from the last ten minutes (403 sign_in_again)
+        and emails you.
       parameters:
         - { $ref: "#/components/parameters/BotId" }
         - { name: tokenId, in: path, required: true, schema: { type: string } }
@@ -3638,8 +3642,10 @@ paths:
       tags: [admin]
       operationId: giveBot
       description: >-
-        Gives a bot to another owner, who may own 25 at most. Both owners' security
-        logs say so.
+        Gives a bot to another owner, who may own 25 at most and must be able to add it,
+        with its role, to every workspace it is in (409 names those where they can't).
+        Its tokens are revoked: the new owner makes their own. Both owners' security logs
+        say so. Needs a sign-in from the last ten minutes (403 sign_in_again).
       parameters:
         - { $ref: "#/components/parameters/BotId" }
       requestBody:
@@ -3677,9 +3683,14 @@ paths:
         typed to confirm. It keeps its name, picture, history, workspaces and tokens.
         Its email address, passkeys and second step go, it is signed out everywhere
         and can never sign in; an admin or owner role becomes member, and its own
-        Personal workspace goes to the owner, shared from now on. Refused for the
-        instance's last admin, the only owner of a shared workspace, or yourself.
-        Needs a sign-in from the last ten minutes (403 sign_in_again).
+        Personal workspace goes to the owner, shared from now on. Tokens apps were
+        given by OAuth end; its own API tokens stay. The owner must be able to add it,
+        with the role it ends with, to every shared workspace it is in. Refused for the
+        instance's last admin, the only owner of a shared workspace, an account that
+        owns bots, or yourself. The person is emailed at the address they had, each
+        shared workspace's owners and admins are told in the app, and it goes in the
+        owner's and the admin's security logs. Needs a sign-in from the last ten
+        minutes (403 sign_in_again).
       parameters:
         - { $ref: "#/components/parameters/UserId" }
       requestBody:
@@ -7259,7 +7270,7 @@ components:
         avatar: { type: string, nullable: true, description: The address of their picture. }
         guest: { type: boolean }
         bot: { type: boolean, description: "True for a bot, shown with a Bot badge." }
-        owner: { type: string, description: "A bot's owner's name." }
+        owner: { type: string, description: "A bot's owner's name, when the owner is in the workspace too." }
         projects:
           type: array
           items: { type: string }
@@ -7575,7 +7586,7 @@ components:
         userId: { type: string }
         email: { type: string, description: Empty for a bot, which has none. }
         bot: { type: boolean, description: "True for a bot, shown with a Bot badge." }
-        owner: { type: string, description: "A bot's owner's name." }
+        owner: { type: string, description: "A bot's owner's name, when the owner is in the workspace too." }
         name: { type: string }
         avatar: { type: string, nullable: true, description: "The picture's path, /api/v1/avatars/<key>, or null to show initials." }
         role: { $ref: "#/components/schemas/Role" }
@@ -8328,7 +8339,7 @@ components:
 
     NotificationKind:
       type: string
-      enum: [mention, assigned, comment, page_comment, unblocked, due, reminder, invite_accepted, email_task, automation, export_ready, import_done, webhook_stopped]
+      enum: [mention, assigned, comment, page_comment, unblocked, due, reminder, invite_accepted, email_task, automation, export_ready, import_done, webhook_stopped, member_became_bot]
 
     Notification:
       type: object
@@ -8651,7 +8662,8 @@ components:
         authenticator_added, authenticator_removed, security_key_added, security_key_removed, recovery_codes_made, recovery_code_used,
         second_step_reset, reset_second_step_of, second_step_rule, org_sign_in_changed, app_code_paused, app_code_wrong_before,
         org_linked, org_sign_in_refused, org_unlinked, unlinked_org_of, token_reach_changed, bot_made, bot_deleted,
-        bot_token_made, bot_token_revoked, bot_token_reach_changed, bot_received, bot_given_away, bot_converted]
+        bot_token_made, bot_token_revoked, bot_token_reach_changed, bot_received, bot_given_away, bot_converted,
+        made_bot_of, bot_tokens_ended]
 
     SecurityEvent:
       type: object
@@ -8689,7 +8701,10 @@ components:
             bot_converted, its name, and with method admin the admin's on a line of its own;
             for bot_token_made, bot_token_revoked and bot_token_reach_changed, the bot's name
             and the token's, a line each; for bot_received and bot_given_away, the bot's
-            name, the other owner's and the admin's, a line each.
+            name, the other owner's and the admin's, a line each. For made_bot_of (in the converting
+            admin's log), the account's name, the address it had and its new owner's name, a line each;
+            for bot_tokens_ended (signed out everywhere by an admin), how many of the person's bots'
+            tokens ended.
             For a sign_in by second_step, what was used (app, key, passkey or
             recovery) and its name, a line each; for an authenticator app or
             security key added or removed, its name; for recovery_code_used,

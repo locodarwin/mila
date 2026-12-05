@@ -480,8 +480,9 @@ SELECT * FROM memberships WHERE workspace_id = sqlc.arg(workspace_id) AND user_i
 
 -- name: ListMembers :many
 -- A bot's email is its reserved address, which callers leave out; owner_name
--- is the person who owns it.
-SELECT u.id, u.email, u.name, m.role, m.created_at, u.avatar, u.kind, COALESCE(o.name, '') AS owner_name
+-- is the person who owns it, which callers show only where the owner is a
+-- member too (OwnerShown).
+SELECT u.id, u.email, u.name, m.role, m.created_at, u.avatar, u.kind, COALESCE(o.name, '') AS owner_name, u.owner_id
 FROM memberships m JOIN users u ON u.id = m.user_id
 LEFT JOIN users o ON o.id = u.owner_id
 WHERE m.workspace_id = sqlc.arg(workspace_id)
@@ -1432,6 +1433,12 @@ DELETE FROM api_tokens WHERE user_id = sqlc.arg(user_id);
 -- Ends the tokens an app was given before, when the person connects it again.
 UPDATE api_tokens SET revoked_at = sqlc.arg(now)
 WHERE user_id = sqlc.arg(user_id) AND oauth_client_id = sqlc.arg(client_id) AND revoked_at IS NULL;
+
+-- name: RevokeUserAppApiTokens :execrows
+-- Ends the tokens apps were given by OAuth for someone, keeping the rest:
+-- an account turned into a bot said yes to those as a person.
+UPDATE api_tokens SET revoked_at = sqlc.arg(now)
+WHERE user_id = sqlc.arg(user_id) AND oauth_client_id IS NOT NULL AND revoked_at IS NULL;
 
 -- name: RevokeApiTokenByID :exec
 UPDATE api_tokens SET revoked_at = sqlc.arg(now) WHERE id = sqlc.arg(id) AND revoked_at IS NULL;

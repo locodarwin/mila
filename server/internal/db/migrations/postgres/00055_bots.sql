@@ -33,6 +33,10 @@ ALTER TABLE api_tokens ADD COLUMN workspace_id TEXT REFERENCES workspaces (id) O
 UPDATE api_tokens SET workspace_id = (
     SELECT MIN(w.workspace_id) FROM api_token_workspaces w WHERE w.token_id = api_tokens.id
 ) WHERE NOT all_workspaces;
+-- A token that reached chosen workspaces and now none would read as one
+-- for every workspace without its column: it stops instead.
+UPDATE api_tokens SET revoked_at = CURRENT_TIMESTAMP
+WHERE NOT all_workspaces AND workspace_id IS NULL AND revoked_at IS NULL;
 ALTER TABLE api_tokens DROP COLUMN all_workspaces;
 DROP TABLE api_token_workspaces;
 DROP INDEX users_owner;

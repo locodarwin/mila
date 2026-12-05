@@ -220,6 +220,17 @@ func (d *DB) MigrateTo(ctx context.Context, version int64) (int, error) {
 	return len(results), err
 }
 
+// MigrateDownTo undoes the migrations after version, for tests of a
+// migration's Down. Nothing else runs it: Mila never migrates down.
+func (d *DB) MigrateDownTo(ctx context.Context, version int64) error {
+	p, err := d.provider()
+	if err != nil {
+		return err
+	}
+	_, err = p.DownTo(ctx, version)
+	return err
+}
+
 // IsUniqueViolation reports whether err is Postgres refusing a row whose
 // key another row already has (SQLSTATE 23505), as when two transactions
 // create the same row at once.

@@ -5700,7 +5700,7 @@ func (q *Queries) ListMemberSettings(ctx context.Context, workspaceID string) ([
 }
 
 const listMembers = `-- name: ListMembers :many
-SELECT u.id, u.email, u.name, m.role, m.created_at, u.avatar, u.kind, COALESCE(o.name, '') AS owner_name
+SELECT u.id, u.email, u.name, m.role, m.created_at, u.avatar, u.kind, COALESCE(o.name, '') AS owner_name, u.owner_id
 FROM memberships m JOIN users u ON u.id = m.user_id
 LEFT JOIN users o ON o.id = u.owner_id
 WHERE m.workspace_id = $1
@@ -5716,10 +5716,12 @@ type ListMembersRow struct {
 	Avatar    sql.NullString
 	Kind      string
 	OwnerName string
+	OwnerID   sql.NullString
 }
 
 // A bot's email is its reserved address, which callers leave out; owner_name
-// is the person who owns it.
+// is the person who owns it, which callers show only where the owner is a
+// member too (OwnerShown).
 func (q *Queries) ListMembers(ctx context.Context, workspaceID string) ([]ListMembersRow, error) {
 	rows, err := q.db.QueryContext(ctx, listMembers, workspaceID)
 	if err != nil {
@@ -5738,6 +5740,7 @@ func (q *Queries) ListMembers(ctx context.Context, workspaceID string) ([]ListMe
 			&i.Avatar,
 			&i.Kind,
 			&i.OwnerName,
+			&i.OwnerID,
 		); err != nil {
 			return nil, err
 		}
@@ -7648,6 +7651,26 @@ type RevokeUserApiTokensParams struct {
 func (q *Queries) RevokeUserApiTokens(ctx context.Context, arg RevokeUserApiTokensParams) error {
 	_, err := q.db.ExecContext(ctx, revokeUserApiTokens, arg.Now, arg.UserID)
 	return err
+}
+
+const revokeUserAppApiTokens = `-- name: RevokeUserAppApiTokens :execrows
+UPDATE api_tokens SET revoked_at = $1
+WHERE user_id = $2 AND oauth_client_id IS NOT NULL AND revoked_at IS NULL
+`
+
+type RevokeUserAppApiTokensParams struct {
+	Now    sql.NullTime
+	UserID string
+}
+
+// Ends the tokens apps were given by OAuth for someone, keeping the rest:
+// an account turned into a bot said yes to those as a person.
+func (q *Queries) RevokeUserAppApiTokens(ctx context.Context, arg RevokeUserAppApiTokensParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, revokeUserAppApiTokens, arg.Now, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const revokeUserIcalTokens = `-- name: RevokeUserIcalTokens :exec

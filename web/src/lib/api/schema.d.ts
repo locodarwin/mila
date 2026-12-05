@@ -2016,7 +2016,7 @@ export interface paths {
 		delete: operations['revokeApiToken'];
 		options?: never;
 		head?: never;
-		/** @description Changes the workspaces a token reaches. The secret stays the same, and so does whether it may write. Goes in the security log. Not open to a token. */
+		/** @description Changes the workspaces a token reaches. The secret stays the same, and so does whether it may write. Goes in the security log. Reaching more than before needs a sign-in from the last ten minutes (403 sign_in_again) and emails you; reaching less needs neither. Not open to a token. */
 		patch: operations['setApiTokenReach'];
 		trace?: never;
 	};
@@ -2124,7 +2124,7 @@ export interface paths {
 		delete: operations['revokeBotToken'];
 		options?: never;
 		head?: never;
-		/** @description Changes the workspaces one of a bot's tokens reaches. The secret stays the same, and so does whether it may write. Goes in your security log. */
+		/** @description Changes the workspaces one of a bot's tokens reaches. The secret stays the same, and so does whether it may write. Goes in your security log. Reaching more than before needs a sign-in from the last ten minutes (403 sign_in_again) and emails you. */
 		patch: operations['setBotTokenReach'];
 		trace?: never;
 	};
@@ -2723,7 +2723,7 @@ export interface paths {
 		delete: operations['adminDeleteBot'];
 		options?: never;
 		head?: never;
-		/** @description Gives a bot to another owner, who may own 25 at most. Both owners' security logs say so. */
+		/** @description Gives a bot to another owner, who may own 25 at most and must be able to add it, with its role, to every workspace it is in (409 names those where they can't). Its tokens are revoked: the new owner makes their own. Both owners' security logs say so. Needs a sign-in from the last ten minutes (403 sign_in_again). */
 		patch: operations['giveBot'];
 		trace?: never;
 	};
@@ -2736,7 +2736,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Turns an account into a bot owned by someone, once the account's name is typed to confirm. It keeps its name, picture, history, workspaces and tokens. Its email address, passkeys and second step go, it is signed out everywhere and can never sign in; an admin or owner role becomes member, and its own Personal workspace goes to the owner, shared from now on. Refused for the instance's last admin, the only owner of a shared workspace, or yourself. Needs a sign-in from the last ten minutes (403 sign_in_again). */
+		/** @description Turns an account into a bot owned by someone, once the account's name is typed to confirm. It keeps its name, picture, history, workspaces and tokens. Its email address, passkeys and second step go, it is signed out everywhere and can never sign in; an admin or owner role becomes member, and its own Personal workspace goes to the owner, shared from now on. Tokens apps were given by OAuth end; its own API tokens stay. The owner must be able to add it, with the role it ends with, to every shared workspace it is in. Refused for the instance's last admin, the only owner of a shared workspace, an account that owns bots, or yourself. The person is emailed at the address they had, each shared workspace's owners and admins are told in the app, and it goes in the owner's and the admin's security logs. Needs a sign-in from the last ten minutes (403 sign_in_again). */
 		post: operations['makeUserBot'];
 		delete?: never;
 		options?: never;
@@ -4402,7 +4402,7 @@ export interface components {
 			guest: boolean;
 			/** @description True for a bot, shown with a Bot badge. */
 			bot?: boolean;
-			/** @description A bot's owner's name. */
+			/** @description A bot's owner's name, when the owner is in the workspace too. */
 			owner?: string;
 			/** @description The projects a guest is given, as far as the asker may know. Empty for a member, who reaches them all. */
 			projects: string[];
@@ -4687,7 +4687,7 @@ export interface components {
 			email: string;
 			/** @description True for a bot, shown with a Bot badge. */
 			bot?: boolean;
-			/** @description A bot's owner's name. */
+			/** @description A bot's owner's name, when the owner is in the workspace too. */
 			owner?: string;
 			name: string;
 			/** @description The picture's path, /api/v1/avatars/<key>, or null to show initials. */
@@ -5433,7 +5433,8 @@ export interface components {
 			| 'automation'
 			| 'export_ready'
 			| 'import_done'
-			| 'webhook_stopped';
+			| 'webhook_stopped'
+			| 'member_became_bot';
 		Notification: {
 			id: string;
 			workspaceId: string;
@@ -5731,7 +5732,9 @@ export interface components {
 			| 'bot_token_reach_changed'
 			| 'bot_received'
 			| 'bot_given_away'
-			| 'bot_converted';
+			| 'bot_converted'
+			| 'made_bot_of'
+			| 'bot_tokens_ended';
 		SecurityEvent: {
 			id: string;
 			kind: components['schemas']['SecurityEventKind'];
@@ -5739,7 +5742,7 @@ export interface components {
 			method: string;
 			/** @description A sign-in from a browser this account had not signed in from before. */
 			newDevice: boolean;
-			/** @description The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made, token_revoked and token_reach_changed, the token's name; for app_connected, the app's; for webhook_changed, its address. About one of the person's bots: for bot_made, the bot's name; for bot_deleted and bot_converted, its name, and with method admin the admin's on a line of its own; for bot_token_made, bot_token_revoked and bot_token_reach_changed, the bot's name and the token's, a line each; for bot_received and bot_given_away, the bot's name, the other owner's and the admin's, a line each. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address. */
+			/** @description The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made, token_revoked and token_reach_changed, the token's name; for app_connected, the app's; for webhook_changed, its address. About one of the person's bots: for bot_made, the bot's name; for bot_deleted and bot_converted, its name, and with method admin the admin's on a line of its own; for bot_token_made, bot_token_revoked and bot_token_reach_changed, the bot's name and the token's, a line each; for bot_received and bot_given_away, the bot's name, the other owner's and the admin's, a line each. For made_bot_of (in the converting admin's log), the account's name, the address it had and its new owner's name, a line each; for bot_tokens_ended (signed out everywhere by an admin), how many of the person's bots' tokens ended. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address. */
 			detail: string;
 			/** @description The address the request came from. */
 			ip: string;

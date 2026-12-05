@@ -215,6 +215,17 @@ func (h *handlers) authenticate(next http.Handler) http.Handler {
 				writeError(w, http.StatusForbidden, "token_not_allowed", why)
 				return
 			}
+			if ws := workspaceOf(r.URL.Path); ws != "" && accounts.IsBot(auth.User) {
+				ok, err := h.acc.BotReaches(r.Context(), auth.User, ws)
+				if err != nil {
+					h.fail(w, r, err)
+					return
+				}
+				if !ok {
+					writeError(w, http.StatusForbidden, "token_not_allowed", "This bot's owner can no longer add it to that workspace, so its tokens don't reach it.")
+					return
+				}
+			}
 			// An app's token is for the MCP endpoint, whose tools reach the
 			// rest of the API from inside the server; and only while apps
 			// may connect.
@@ -249,6 +260,17 @@ func (h *handlers) authenticate(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// workspaceOf is the workspace an API path names, as /api/v1/workspaces/{id}/…
+// does, or "".
+func workspaceOf(path string) string {
+	rest, ok := strings.CutPrefix(path, "/api/v1/workspaces/")
+	if !ok {
+		return ""
+	}
+	id, _, _ := strings.Cut(rest, "/")
+	return id
 }
 
 func authOf(r *http.Request) *accounts.Authenticated {
@@ -821,8 +843,23 @@ func (h *handlers) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, err)
 		return
 	}
-	// A token for chosen workspaces knows of those.
+	// A token for chosen workspaces knows of those, and a bot's only those
+	// its owner could have put it in.
 	list = slices.DeleteFunc(list, func(ws accounts.WorkspaceSummary) bool { return !a.Reaches(ws.ID) })
+	if accounts.IsBot(a.User) {
+		var kept []accounts.WorkspaceSummary
+		for _, ws := range list {
+			ok, err := h.acc.BotReaches(r.Context(), a.User, ws.ID)
+			if err != nil {
+				h.fail(w, r, err)
+				return
+			}
+			if ok {
+				kept = append(kept, ws)
+			}
+		}
+		list = kept
+	}
 	// Each says how much it may tell the caller, for the workspace switcher.
 	prefs := notify.PrefsOf(a.User)
 	out := make([]api.Workspace, len(list))
@@ -886,12 +923,16 @@ func (h *handlers) ListMembers(w http.ResponseWriter, r *http.Request, workspace
 		return
 	}
 	out := make([]api.Member, len(members))
+	shown := accounts.OwnerShown(members)
 	for i, m := range members {
 		out[i] = api.Member{UserId: m.ID, Email: m.Email, Name: m.Name, Avatar: avatarPath(m.Avatar), Role: api.Role(m.Role), JoinedAt: m.CreatedAt}
 		if m.Kind == accounts.KindBot {
 			// A bot's address is a reserved one nobody uses.
-			bot, owner := true, m.OwnerName
-			out[i].Email, out[i].Bot, out[i].Owner = "", &bot, &owner
+			bot := true
+			out[i].Email, out[i].Bot = "", &bot
+			if owner := shown(m); owner != "" {
+				out[i].Owner = &owner
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, out)

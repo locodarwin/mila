@@ -1065,6 +1065,29 @@ func (s *Service) WebhookTaken(ctx context.Context, userID, workspaceID, url, by
 
 // WebhooksPaused tells a workspace's owners and admins that webhooks were paused
 // because whoever made them can no longer manage them.
+// BotConverted tells a workspace's owners and admins that one of its people
+// is a bot now, and whose.
+func (s *Service) BotConverted(ctx context.Context, workspaceID, bot, owner, by string) {
+	members, err := s.st.ListMembers(ctx, workspaceID)
+	if err != nil {
+		s.log.Warn("telling of an account turned into a bot", "err", err)
+		return
+	}
+	who := "An admin of this Mila, " + by + ","
+	if by == "" {
+		who = "An admin of this Mila, at the server,"
+	}
+	for _, m := range members {
+		if m.Kind == accounts.KindBot || !authz.Can(authz.Role(m.Role), authz.ManageMembers) {
+			continue
+		}
+		if err := s.Inform(ctx, m.ID, workspaceID, MemberBecameBot, bot+" is a bot now",
+			who+" turned "+bot+"'s account into a bot owned by "+owner+". It keeps its role here, as a member or guest, and what it did; it can no longer sign in. Remove it in Settings, People if it shouldn't stay."); err != nil {
+			s.log.Warn("telling of an account turned into a bot", "err", err)
+		}
+	}
+}
+
 func (s *Service) WebhooksPaused(ctx context.Context, workspaceID string) {
 	members, err := s.st.ListMembers(ctx, workspaceID)
 	if err != nil {

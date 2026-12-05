@@ -188,6 +188,18 @@ test('an admin turns bots off and on, and turns an account into a bot', async ({
 	await expect(dialog.getByRole('button', { name: 'Turn into a bot' })).toBeDisabled();
 	await dialog.getByLabel(`Type ${name} to confirm`).fill(name);
 	await axe(page);
+	// Otto runs none of Ann's shared workspaces: refused, saying which.
+	await dialog.getByRole('button', { name: 'Turn into a bot' }).click();
+	await expect(page.getByText(`${owner} can't own ${name}`).first()).toBeVisible();
+	await expect(dialog).toBeVisible();
+	// Ann leaves her team; then it goes through.
+	const annId = (await apiCall(ann.page, 'GET', '/me')).body.id;
+	const left = await apiCall(
+		ann.page,
+		'DELETE',
+		`/workspaces/${ann.workspace.id}/members/${annId}`
+	);
+	expect(left.status).toBe(204);
 	await dialog.getByRole('button', { name: 'Turn into a bot' }).click();
 	await expect(dialog).toHaveCount(0);
 	const every = page.getByRole('list', { name: 'Every bot' });
