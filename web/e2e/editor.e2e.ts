@@ -171,4 +171,58 @@ test.describe('the editor', () => {
 			.poll(async () => (await apiCall(page, 'GET', `/workspaces/${ws}/pages`)).body.items[0].body)
 			.toContain(`![north-bed](/api/v1/workspaces/${ws}/attachments/${files[0].id}/file)`);
 	});
+
+	test('the image dialog takes images dropped on it', async ({ page }) => {
+		const { ws, project } = await seed(page);
+		await page.goto(`/projects/${project}?ws=${ws}&tab=wiki`);
+		const body = page.getByLabel('Page', { exact: true });
+		await body.click();
+		await page.keyboard.type('/ima');
+		await page.keyboard.press('Enter');
+		const picker = page.getByRole('dialog', { name: 'Insert an image' });
+		await expect(picker).toContainText('Upload one or drop it here');
+
+		const dropped = (files: { name: string; type: string; data: string }[]) =>
+			page.evaluateHandle((list) => {
+				const dt = new DataTransfer();
+				for (const f of list) {
+					const bytes = Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0));
+					dt.items.add(new File([bytes], f.name, { type: f.type }));
+				}
+				return dt;
+			}, files);
+
+		// Something that isn't an image is refused, and the dialog stays.
+		const text = await dropped([
+			{ name: 'notes.txt', type: 'text/plain', data: Buffer.from('hello').toString('base64') }
+		]);
+		await picker.dispatchEvent('dragenter', { dataTransfer: text });
+		await expect(picker.getByText('Drop to put it in the page')).toBeVisible();
+		await picker.dispatchEvent('drop', { dataTransfer: text });
+		await expect(
+			page.getByText('Images can be PNG, JPEG, GIF, WebP or SVG.').first()
+		).toBeVisible();
+		await expect(picker).toBeVisible();
+		await expect(picker.getByText('Drop to put it in the page')).toBeHidden();
+
+		// Two images dropped at once both go in, in order.
+		const two = await dropped([
+			{ name: 'east-bed.png', type: 'image/png', data: pngBuffer(90, 60).toString('base64') },
+			{ name: 'west-bed.png', type: 'image/png', data: pngBuffer(60, 90).toString('base64') }
+		]);
+		await picker.dispatchEvent('dragenter', { dataTransfer: two });
+		await picker.dispatchEvent('drop', { dataTransfer: two });
+		await expect(picker).toBeHidden();
+		await expect(body.getByRole('img', { name: 'east-bed' })).toBeVisible();
+		await expect(body.getByRole('img', { name: 'west-bed' })).toBeVisible();
+		await expect
+			.poll(async () => {
+				const md: string = (await apiCall(page, 'GET', `/workspaces/${ws}/pages`)).body.items[0]
+					.body;
+				return (
+					md.indexOf('![east-bed]') >= 0 && md.indexOf('![east-bed]') < md.indexOf('![west-bed]')
+				);
+			})
+			.toBe(true);
+	});
 });

@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Choosing an image for a task's notes or a wiki page: one of the task's
-	// or page's own image files, or a new one uploaded to it. Loaded with
+	// or page's own image files, or a new one uploaded to it, picked or
+	// dropped on the dialog (several dropped go in, in order). Loaded with
 	// the editor's tools (DocTools).
 	import ImagePlus from '@lucide/svelte/icons/image-plus';
 	import { engine } from '../../sync/engine.svelte';
@@ -42,22 +43,63 @@
 		onpick(fileUrl(ws, id), altOf(filename));
 	}
 
-	async function upload(e: Event & { currentTarget: HTMLInputElement }) {
-		const file = e.currentTarget.files?.[0];
-		e.currentTarget.value = '';
-		if (!file) return;
-		if (!IMAGE_TYPES.includes(file.type)) {
-			toasts.error('Images can be PNG, JPEG, GIF, WebP or SVG.');
-			return;
-		}
+	/** Uploads the images among `files`, in order, and puts in each one uploaded. */
+	async function put(files: File[]) {
+		if (busy || !files.length) return;
+		const wanted = files.filter((f) => IMAGE_TYPES.includes(f.type));
+		if (wanted.length < files.length)
+			toasts.error(
+				wanted.length
+					? 'Only the images went in: they can be PNG, JPEG, GIF, WebP or SVG.'
+					: 'Images can be PNG, JPEG, GIF, WebP or SVG.'
+			);
+		if (!wanted.length) return;
 		busy = true;
+		const done: { id: string; name: string }[] = [];
 		try {
-			pick(await uploadFile(ws, target, file), file.name);
+			for (const file of wanted)
+				done.push({ id: await uploadFile(ws, target, file), name: file.name });
 		} catch (err) {
 			toasts.error(err instanceof Error ? err.message : 'The upload failed.');
 		} finally {
 			busy = false;
 		}
+		if (!done.length) return;
+		open = false;
+		for (const f of done) onpick(fileUrl(ws, f.id), altOf(f.name));
+	}
+
+	function upload(e: Event & { currentTarget: HTMLInputElement }) {
+		const file = e.currentTarget.files?.[0];
+		e.currentTarget.value = '';
+		if (file) void put([file]);
+	}
+
+	// Files dragged over the dialog (or the backdrop around it, which is the
+	// dialog's too): it takes them, and the editor behind never sees the drop.
+	let over = $state(0);
+	const hasFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false;
+	function dragenter(e: DragEvent) {
+		if (!hasFiles(e)) return;
+		e.preventDefault();
+		over++;
+	}
+	function dragover(e: DragEvent) {
+		if (!hasFiles(e)) return;
+		e.preventDefault();
+		e.stopPropagation();
+		if (e.dataTransfer) e.dataTransfer.dropEffect = busy ? 'none' : 'copy';
+	}
+	function dragleave(e: DragEvent) {
+		if (!hasFiles(e)) return;
+		over = Math.max(0, over - 1);
+	}
+	function drop(e: DragEvent) {
+		if (!hasFiles(e)) return;
+		e.preventDefault();
+		e.stopPropagation();
+		over = 0;
+		void put(Array.from(e.dataTransfer?.files ?? []));
 	}
 </script>
 
@@ -65,7 +107,14 @@
 	bind:this={dialog}
 	class="picker"
 	aria-labelledby="image-picker-title"
-	onclose={() => (open = false)}
+	onclose={() => {
+		open = false;
+		over = 0;
+	}}
+	ondragenter={dragenter}
+	ondragover={dragover}
+	ondragleave={dragleave}
+	ondrop={drop}
 >
 	<h2 id="image-picker-title">Insert an image</h2>
 	{#if images.length}
@@ -73,14 +122,14 @@
 			{#each images as img (img.id)}
 				<li>
 					<button type="button" onclick={() => pick(img.id, img.filename)}>
-						<img src={fileUrl(ws, img.id)} alt="" loading="lazy" />
+						<img src={fileUrl(ws, img.id)} alt="" loading="lazy" draggable="false" />
 						<span>{img.filename}</span>
 					</button>
 				</li>
 			{/each}
 		</ul>
 	{:else}
-		<p class="hint">This {where} has no images yet. Upload one to put it here.</p>
+		<p class="hint">This {where} has no images yet. Upload one or drop it here.</p>
 	{/if}
 	<div class="actions">
 		<label class="upload" class:busy>
@@ -95,6 +144,9 @@
 		</label>
 		<form method="dialog"><button>Cancel</button></form>
 	</div>
+	{#if over > 0 && !busy}
+		<div class="drop" aria-hidden="true"><strong>Drop to put it in the {where}</strong></div>
+	{/if}
 	{#if open}<Announcer inDialog />{/if}
 </dialog>
 
@@ -180,5 +232,17 @@
 	}
 	.upload.busy {
 		color: var(--text-secondary);
+	}
+	.drop {
+		position: absolute;
+		inset: var(--space-2);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border: var(--border-width) dashed var(--accent);
+		border-radius: var(--radius-md);
+		background: var(--accent-soft);
+		color: var(--text-primary);
+		pointer-events: none;
 	}
 </style>

@@ -202,8 +202,9 @@
 <h2 id="images" tabindex="-1">Images</h2>
 <p>
 	Choose Image from the <code>/</code> menu to put a picture in the text. The images already attached
-	to the task or page show to pick from, or upload a new one, which is attached for you. Images can be
-	PNG, JPEG, GIF, WebP or SVG, and uploading needs a connection.
+	to the task or page show to pick from, or upload a new one, which is attached for you. You can also
+	drop image files from your computer on that window, several at once if you like, and they go in in the
+	order you picked them. Images can be PNG, JPEG, GIF, WebP or SVG, and uploading needs a connection.
 </p>
 <p>
 	Click an image and the bar gives it a size (a quarter, half, three quarters or the full width), a
