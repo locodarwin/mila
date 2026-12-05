@@ -25,7 +25,7 @@ The API reference, at `/api/docs`, lists every endpoint.
 
 A token can never do more than you can, and stops reaching a workspace you leave. It works on tasks and the rest of your work. It cannot sign in, manage your account or other tokens, change who is in a workspace, or use admin powers. An export takes a token that can write. Each change it makes is yours in a task's history, marked with its name.
 
-To change where a token reaches, press Change beside it. The token itself stays the same, so whatever uses it keeps working, and Read only or Read and write stays as it was made. The list says how many workspaces each token reaches; point at the number to see their names. Leave a workspace and your tokens stop reaching it; a token that reached only that one stops working.
+To change where a token reaches, press Change beside it. The token itself stays the same, so whatever uses it keeps working, and Read only or Read and write stays as it was made. Reaching more workspaces than before needs a sign-in from the last 10 minutes and emails you, as making a token does. The list says how many workspaces each token reaches; point at the number to see their names. Leave a workspace and your tokens stop reaching it; a token that reached only that one stops working.
 
 If one might have got out, revoke it in Settings, API tokens. It stops working at once. An admin signing you out everywhere ends all your tokens too.
 
@@ -39,11 +39,13 @@ A bot is a member that works through API tokens, made for an agent or a script. 
 
 A bot's page, from Settings, Bots, has its workspaces, its tokens and Delete bot. Add it to more workspaces there, or take it out of one. New token makes another token for it, reaching all its workspaces or just some; Change and Revoke work as they do for your own tokens. Each is in your security log, and a new token emails you. You can have 25 bots.
 
+A bot never reaches further than you could put it: leave a workspace, or stop being an owner or admin there, and your bots leave it too, their tokens no longer reaching it. An admin signing you out everywhere ends your bots' tokens as well.
+
 Bots get no email or push. To hear when one of yours is assigned a task or mentioned, turn on Tell me about my bots' assignments and mentions in [Settings, Notifications](notifications.md).
 
 Deleting a bot stops its tokens at once and takes it out of every workspace; what it did keeps its name. Deleting your account deletes your bots too, unless an admin gives them to someone else first.
 
-An instance admin sees every bot in Settings, Admin, Bots, and can give one to another owner, delete it, or turn off People may make bots, which also stops every bot's tokens until it is on again. An account made for an agent before bots can be turned into a bot there, or at the server with `mila user make-bot <email> --owner <email>`: it keeps its name, history, workspaces and tokens, loses its email address, passkeys and second step, and can never sign in again.
+An instance admin sees every bot in Settings, Admin, Bots, and can give one to another owner, delete it, or turn off People may make bots, which also stops every bot's tokens until it is on again. A bot goes only to someone who is an owner or admin wherever it is, and its tokens stop: the new owner makes their own. An account made for an agent before bots can be turned into a bot there, or at the server with `mila user make-bot <email> --owner <email>`: it keeps its name, history, workspaces and its own tokens, loses its email address, passkeys, second step and apps' tokens, and can never sign in again. Its new owner must be an owner or admin of every shared workspace it is in, and it must own no bots. The person is emailed at the address they had, and each of those workspaces' owners and admins is told.
 
 ## Actions for scripts and agents
 

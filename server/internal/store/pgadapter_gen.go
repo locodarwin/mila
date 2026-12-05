@@ -1661,6 +1661,10 @@ func (p pgQueries) RevokeUserApiTokens(ctx context.Context, arg sqlitedb.RevokeU
 	return p.q.RevokeUserApiTokens(ctx, pgdb.RevokeUserApiTokensParams(arg))
 }
 
+func (p pgQueries) RevokeUserAppApiTokens(ctx context.Context, arg sqlitedb.RevokeUserAppApiTokensParams) (int64, error) {
+	return p.q.RevokeUserAppApiTokens(ctx, pgdb.RevokeUserAppApiTokensParams(arg))
+}
+
 func (p pgQueries) RevokeUserIcalTokens(ctx context.Context, arg sqlitedb.RevokeUserIcalTokensParams) error {
 	return p.q.RevokeUserIcalTokens(ctx, pgdb.RevokeUserIcalTokensParams(arg))
 }

@@ -69,14 +69,18 @@
 		<ul>
 			<li>
 				Stays: its name, picture, workspaces and roles, every task, comment and change it made, and
-				its tokens.
+				its own API tokens.
 			</li>
 			<li>
-				Goes: its email address, passkeys and second step. It's signed out everywhere and can never
-				sign in.
+				Goes: its email address, passkeys, second step and the tokens apps were given. It's signed
+				out everywhere and can never sign in.
 			</li>
 			<li>An admin or owner role becomes member. Its own Personal workspace goes to the owner.</li>
 			<li>It shows with a Bot badge from now on, and is listed in {ownerName}'s Bots.</li>
+			<li>
+				The person is emailed at the address they had, and each workspace's owners and admins are
+				told.
+			</li>
 		</ul>
 	</div>
 	{#if target}
@@ -86,7 +90,10 @@
 		</label>
 	{/if}
 	<p>
-		Also from the server: <code>mila user make-bot &lt;email&gt; --owner &lt;email&gt;</code>
+		The owner must be an owner or admin of every shared workspace it is in, and it must own no bots
+		of its own. Also from the server: <code
+			>mila user make-bot &lt;email&gt; --owner &lt;email&gt;</code
+		>
 	</p>
 	{#snippet foot()}
 		<Button onclick={onclose}>Cancel</Button>

@@ -100,6 +100,13 @@ const (
 	// detail is its name, then the admin's (method admin) on a line of its
 	// own; method command is `mila user make-bot`.
 	EventBotConverted = "bot_converted"
+	// EventMadeBotOf is the same in the converting admin's own log: detail
+	// is the account's name, the address it had and its new owner's name, a
+	// line each.
+	EventMadeBotOf = "made_bot_of"
+	// EventBotsSignedOut is an admin signing someone out everywhere ending
+	// their bots' tokens too: detail is how many, in the person's log.
+	EventBotsSignedOut = "bot_tokens_ended"
 )
 
 // How someone signed in, and who changed something for them.

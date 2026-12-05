@@ -178,6 +178,14 @@
 				const [bot, to, admin] = e.detail.split('\n');
 				return `Your bot ${bot} was given to ${to} by ${admin}, an admin`;
 			}
+			case 'made_bot_of': {
+				const [bot, address, owner] = e.detail.split('\n');
+				return `Turned the account ${bot} (${address}) into a bot owned by ${owner}`;
+			}
+			case 'bot_tokens_ended':
+				return e.detail === '1'
+					? "Your bot's token was revoked too, as you were signed out everywhere"
+					: `${e.detail} of your bots' tokens were revoked too, as you were signed out everywhere`;
 			case 'bot_converted': {
 				const [bot, admin] = e.detail.split('\n');
 				return e.method === 'command'
@@ -228,7 +236,9 @@
 		bot_token_reach_changed: KeyRound,
 		bot_received: BotIcon,
 		bot_given_away: BotIcon,
-		bot_converted: BotIcon
+		bot_converted: BotIcon,
+		made_bot_of: BotIcon,
+		bot_tokens_ended: KeyRound
 	};
 
 	function when(at: string): string {

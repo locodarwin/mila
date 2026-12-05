@@ -126,6 +126,10 @@ type Notices interface {
 	// PasskeyAdded is called after a passkey was added to an account,
 	// with the event that records it.
 	PasskeyAdded(ctx context.Context, user store.User, ev SecurityEvent)
+	// BotConverted is called after an account in a shared workspace was
+	// turned into a bot, with its name, its new owner's and the admin's
+	// ("" from the server), to tell the workspace's owners and admins.
+	BotConverted(ctx context.Context, workspaceID, bot, owner, by string)
 }
 
 type noEvents struct{}
@@ -144,6 +148,7 @@ func (noNotices) WebhooksPaused(context.Context, string)                        
 func (noNotices) NewDeviceSignIn(context.Context, store.User, SecurityEvent)      {}
 func (noNotices) EmailChanged(context.Context, store.User, string, SecurityEvent) {}
 func (noNotices) PasskeyAdded(context.Context, store.User, SecurityEvent)         {}
+func (noNotices) BotConverted(context.Context, string, string, string, string)    {}
 
 // Service is the accounts API used by the HTTP handlers and the CLI.
 type Service struct {

@@ -189,7 +189,7 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string
 	var ended []string
 	var actor, target store.User
 	var keys []sqlitedb.Passkey
-	steps := 0
+	steps, botTokens := 0, 0
 	err := s.st.InTx(ctx, func(q store.Queries) error {
 		var err error
 		actor, err = s.admin(ctx, q, userID, authz.ManageUsers)
@@ -209,6 +209,26 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string
 		}
 		if err := q.RevokeUserApiTokens(ctx, sqlitedb.RevokeUserApiTokensParams{UserID: targetID, Now: sql.NullTime{Time: now, Valid: true}}); err != nil {
 			return err
+		}
+		// Their bots' tokens too: whoever took the account may have made them.
+		bots, err := q.ListBotsOf(ctx, sql.NullString{String: targetID, Valid: true})
+		if err != nil {
+			return err
+		}
+		for _, b := range bots {
+			live, err := q.ListApiTokens(ctx, b.ID)
+			if err != nil {
+				return err
+			}
+			botTokens += len(live)
+			if err := q.RevokeUserApiTokens(ctx, sqlitedb.RevokeUserApiTokensParams{UserID: b.ID, Now: sql.NullTime{Time: now, Valid: true}}); err != nil {
+				return err
+			}
+		}
+		if botTokens > 0 {
+			if _, err := record(ctx, q, targetID, EventBotsSignedOut, MethodAdmin, fmt.Sprint(botTokens), c, false, now); err != nil {
+				return err
+			}
 		}
 		if err := q.DeleteUserDesktopCodes(ctx, targetID); err != nil {
 			return err
@@ -265,11 +285,15 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string
 	if steps > 0 {
 		removed += ", and took away your second step"
 	}
+	bots := ""
+	if botTokens > 0 {
+		bots = ", your bots' tokens"
+	}
 	if err := s.mail.Send(ctx, mailer.Message{
 		To:      target.Email,
 		Subject: "You were signed out of Mila everywhere",
 		Text: "Hi " + target.Name + ",\n\n" + actor.Name + ", an admin of Mila, signed your account out on every device" + removed +
-			". Your API tokens, calendar feeds and email-to-task addresses stopped working too.\n\nTo sign in again, ask for a sign-in link at:\n\n" +
+			". Your API tokens" + bots + ", calendar feeds and email-to-task addresses stopped working too.\n\nTo sign in again, ask for a sign-in link at:\n\n" +
 			s.cfg.BaseURL + "/login\n\nThen make new ones in Settings as you need them, passkeys included.\n",
 	}); err != nil {
 		// It is done, and in the security log; that is enough.

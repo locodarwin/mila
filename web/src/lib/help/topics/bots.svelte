@@ -24,6 +24,11 @@
 	The bot is yours: only you change its name, picture, workspaces and tokens, on its page in
 	Settings, Bots. You can have up to 25.
 </p>
+<p>
+	A bot never reaches further than you could put it. If you leave a workspace, or are no longer an
+	owner or admin there, your bots leave it too and their tokens stop reaching it. An admin signing
+	you out everywhere ends your bots' tokens as well.
+</p>
 
 <h2 id="tokens" tabindex="-1">A bot's tokens</h2>
 <p>
@@ -32,8 +37,9 @@
 </p>
 <p>
 	Each token is read only or read and write, and reaches all the bot's workspaces (and any it joins
-	later), or just the ones you choose. Change sets which, without a new token. Revoke one and it
-	stops at once; the bot and everything it did stay.
+	later), or just the ones you choose. Change sets which, without a new token; reaching more than
+	before asks for a recent sign-in and emails you, as making one does. Revoke one and it stops at
+	once; the bot and everything it did stay.
 </p>
 <p>
 	Making, changing and revoking a bot's tokens go in your security log, and making one emails you. A
@@ -68,13 +74,17 @@
 <h2 id="admins" tabindex="-1">For admins</h2>
 <p>
 	An instance admin finds every bot in Settings, Admin, Bots, with its owner, its workspaces and
-	when it was last used, and can give a bot to another owner or delete it. Turning off "People may
-	make bots" stops anyone making one, and every bot's tokens stop working until it is on again.
+	when it was last used, and can give a bot to another owner or delete it. The new owner must be
+	able to add it to each of its workspaces, and its tokens stop: they make their own. Turning off
+	"People may make bots" stops anyone making one, and every bot's tokens stop working until it is on
+	again.
 </p>
 <p>
 	An account made for an agent before bots can be turned into one there, with Turn an account into a
 	bot, or at the server with <code>mila user make-bot</code>. It keeps its name, picture, history,
-	workspaces and tokens. Its email address, passkeys and second step go, it is signed out
-	everywhere, an admin or owner role becomes member, and its own Personal workspace goes to its new
-	owner.
+	workspaces and its own tokens. Its email address, passkeys, second step and apps' tokens go, it is
+	signed out everywhere, an admin or owner role becomes member, and its own Personal workspace goes
+	to its new owner. Its new owner must be an owner or admin wherever it is, and it must own no bots
+	itself. The person is emailed at the address they had, and each workspace's owners and admins are
+	told.
 </p>

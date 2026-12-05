@@ -1302,19 +1302,20 @@ func (e NewBotWorkspacesRole) Valid() bool {
 
 // Defines values for NotificationKind.
 const (
-	NotificationKindAssigned       NotificationKind = "assigned"
-	NotificationKindAutomation     NotificationKind = "automation"
-	NotificationKindComment        NotificationKind = "comment"
-	NotificationKindDue            NotificationKind = "due"
-	NotificationKindEmailTask      NotificationKind = "email_task"
-	NotificationKindExportReady    NotificationKind = "export_ready"
-	NotificationKindImportDone     NotificationKind = "import_done"
-	NotificationKindInviteAccepted NotificationKind = "invite_accepted"
-	NotificationKindMention        NotificationKind = "mention"
-	NotificationKindPageComment    NotificationKind = "page_comment"
-	NotificationKindReminder       NotificationKind = "reminder"
-	NotificationKindUnblocked      NotificationKind = "unblocked"
-	NotificationKindWebhookStopped NotificationKind = "webhook_stopped"
+	NotificationKindAssigned        NotificationKind = "assigned"
+	NotificationKindAutomation      NotificationKind = "automation"
+	NotificationKindComment         NotificationKind = "comment"
+	NotificationKindDue             NotificationKind = "due"
+	NotificationKindEmailTask       NotificationKind = "email_task"
+	NotificationKindExportReady     NotificationKind = "export_ready"
+	NotificationKindImportDone      NotificationKind = "import_done"
+	NotificationKindInviteAccepted  NotificationKind = "invite_accepted"
+	NotificationKindMemberBecameBot NotificationKind = "member_became_bot"
+	NotificationKindMention         NotificationKind = "mention"
+	NotificationKindPageComment     NotificationKind = "page_comment"
+	NotificationKindReminder        NotificationKind = "reminder"
+	NotificationKindUnblocked       NotificationKind = "unblocked"
+	NotificationKindWebhookStopped  NotificationKind = "webhook_stopped"
 )
 
 // Valid indicates whether the value is a known member of the NotificationKind enum.
@@ -1335,6 +1336,8 @@ func (e NotificationKind) Valid() bool {
 	case NotificationKindImportDone:
 		return true
 	case NotificationKindInviteAccepted:
+		return true
+	case NotificationKindMemberBecameBot:
 		return true
 	case NotificationKindMention:
 		return true
@@ -2145,11 +2148,13 @@ const (
 	SecurityEventKindBotTokenMade         SecurityEventKind = "bot_token_made"
 	SecurityEventKindBotTokenReachChanged SecurityEventKind = "bot_token_reach_changed"
 	SecurityEventKindBotTokenRevoked      SecurityEventKind = "bot_token_revoked"
+	SecurityEventKindBotTokensEnded       SecurityEventKind = "bot_tokens_ended"
 	SecurityEventKindEmailAddressMade     SecurityEventKind = "email_address_made"
 	SecurityEventKindEmailAddressRemoved  SecurityEventKind = "email_address_removed"
 	SecurityEventKindEmailChanged         SecurityEventKind = "email_changed"
 	SecurityEventKindEmailSenderAdded     SecurityEventKind = "email_sender_added"
 	SecurityEventKindInviteAccepted       SecurityEventKind = "invite_accepted"
+	SecurityEventKindMadeBotOf            SecurityEventKind = "made_bot_of"
 	SecurityEventKindOrgLinked            SecurityEventKind = "org_linked"
 	SecurityEventKindOrgSignInChanged     SecurityEventKind = "org_sign_in_changed"
 	SecurityEventKindOrgSignInRefused     SecurityEventKind = "org_sign_in_refused"
@@ -2205,6 +2210,8 @@ func (e SecurityEventKind) Valid() bool {
 		return true
 	case SecurityEventKindBotTokenRevoked:
 		return true
+	case SecurityEventKindBotTokensEnded:
+		return true
 	case SecurityEventKindEmailAddressMade:
 		return true
 	case SecurityEventKindEmailAddressRemoved:
@@ -2214,6 +2221,8 @@ func (e SecurityEventKind) Valid() bool {
 	case SecurityEventKindEmailSenderAdded:
 		return true
 	case SecurityEventKindInviteAccepted:
+		return true
+	case SecurityEventKindMadeBotOf:
 		return true
 	case SecurityEventKindOrgLinked:
 		return true
@@ -4867,7 +4876,7 @@ type Member struct {
 	JoinedAt time.Time `json:"joinedAt"`
 	Name     string    `json:"name"`
 
-	// Owner A bot's owner's name.
+	// Owner A bot's owner's name, when the owner is in the workspace too.
 	Owner  *string `json:"owner,omitempty"`
 	Role   Role    `json:"role"`
 	UserId string  `json:"userId"`
@@ -6162,7 +6171,7 @@ type SecondStepStatus struct {
 type SecurityEvent struct {
 	CreatedAt time.Time `json:"createdAt"`
 
-	// Detail The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made, token_revoked and token_reach_changed, the token's name; for app_connected, the app's; for webhook_changed, its address. About one of the person's bots: for bot_made, the bot's name; for bot_deleted and bot_converted, its name, and with method admin the admin's on a line of its own; for bot_token_made, bot_token_revoked and bot_token_reach_changed, the bot's name and the token's, a line each; for bot_received and bot_given_away, the bot's name, the other owner's and the admin's, a line each. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address.
+	// Detail The workspace joined, the passkey's name, the user agent of the device signed out (method self), the admin's name, or for email_changed the old address and the new one, a line each. For token_made, token_revoked and token_reach_changed, the token's name; for app_connected, the app's; for webhook_changed, its address. About one of the person's bots: for bot_made, the bot's name; for bot_deleted and bot_converted, its name, and with method admin the admin's on a line of its own; for bot_token_made, bot_token_revoked and bot_token_reach_changed, the bot's name and the token's, a line each; for bot_received and bot_given_away, the bot's name, the other owner's and the admin's, a line each. For made_bot_of (in the converting admin's log), the account's name, the address it had and its new owner's name, a line each; for bot_tokens_ended (signed out everywhere by an admin), how many of the person's bots' tokens ended. For a sign_in by second_step, what was used (app, key, passkey or recovery) and its name, a line each; for an authenticator app or security key added or removed, its name; for recovery_code_used, how many are left; for second_step_reset, the admin's name; for reset_second_step_of, the person's name and address; for second_step_rule, the rule; for app_code_paused, how many wrong codes in a row paused signing in with an app's code; for app_code_wrong_before, how many wrong app codes were tried for the address since the last that worked, before a sign-in. For a sign_in by organization and org_sign_in_changed, the button's words (empty when turned off). For org_linked (the account linked to its account at the organization's provider, at its first sign-in with it) and org_sign_in_refused (a sign-in refused because the provider signed in another account there than the one linked), the button's words; for org_unlinked, the admin's name, empty from the server; for unlinked_org_of, the person's name and address.
 	Detail string `json:"detail"`
 	Id     string `json:"id"`
 
@@ -7193,7 +7202,7 @@ type WorkspacePerson struct {
 	Guest bool   `json:"guest"`
 	Name  string `json:"name"`
 
-	// Owner A bot's owner's name.
+	// Owner A bot's owner's name, when the owner is in the workspace too.
 	Owner *string `json:"owner,omitempty"`
 
 	// Projects The projects a guest is given, as far as the asker may know. Empty for a member, who reaches them all.

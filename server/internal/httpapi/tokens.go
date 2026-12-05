@@ -227,6 +227,13 @@ func (h *handlers) SetApiTokenReach(w http.ResponseWriter, r *http.Request, toke
 	if a == nil || !h.decode(w, r, &body) {
 		return
 	}
+	// Reaching more asks for a recent sign-in, as making a token does.
+	if grows, err := h.acc.ReachGrows(r.Context(), a.User.ID, "", tokenID, body.WorkspaceIds); err != nil {
+		h.fail(w, r, err)
+		return
+	} else if grows && !h.requireRecentSignIn(w, r, a) {
+		return
+	}
 	t, err := h.acc.SetTokenReach(r.Context(), a.User.ID, tokenID, body.WorkspaceIds, clientOf(r))
 	if err != nil {
 		h.fail(w, r, err)
