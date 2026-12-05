@@ -533,6 +533,8 @@ type Page struct {
 	Clocks      string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	LockedBy    sql.NullString
+	LockedAt    sql.NullTime
 }
 
 type PageAttachment struct {
@@ -623,6 +625,7 @@ type PageVersion struct {
 	Body        string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	Event       string
 }
 
 type PairID struct {

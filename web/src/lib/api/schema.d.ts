@@ -5092,11 +5092,16 @@ export interface components {
 			/** @description Who left the page so; empty for the body it had before its history began. */
 			actorId: string;
 			actorName: string;
-			/** @description The page's body as Markdown. */
+			/** @description The page's body as Markdown; empty for a lock or unlock. */
 			body: string;
 			/**
+			 * @description Set for a lock or unlock of the page, by who and when, rather than a version of its body.
+			 * @enum {string}
+			 */
+			event?: 'locked' | 'unlocked';
+			/**
 			 * Format: date-time
-			 * @description When the editing session ended.
+			 * @description When the editing session ended
 			 */
 			at: string;
 		};
@@ -5139,6 +5144,8 @@ export interface components {
 			/** @enum {string} */
 			status: 'applied' | 'duplicate' | 'rejected';
 			message?: string;
+			/** @description Tells some rejections apart. page_locked is a change to a locked wiki page. */
+			code?: string;
 			row?: components['schemas']['SyncRow'];
 		};
 		Session: {
@@ -6849,6 +6856,13 @@ export interface components {
 			sort_key: string;
 			/** Format: date-time */
 			deleted_at: string | null;
+			/** @description Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null). */
+			locked_by: string | null;
+			/**
+			 * Format: date-time
+			 * @description When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in.
+			 */
+			locked_at: string | null;
 			/** Format: date-time */
 			readonly created_at: string;
 			/** Format: date-time */
@@ -6886,6 +6900,14 @@ export interface components {
 			 * @default null
 			 */
 			deleted_at: string | null;
+			/** @description Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null). */
+			locked_by?: string | null;
+			/**
+			 * Format: date-time
+			 * @description When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in.
+			 * @default null
+			 */
+			locked_at: string | null;
 		};
 		PagePatch: {
 			/** @description The ID of a page in this workspace. */
@@ -6897,6 +6919,13 @@ export interface components {
 			sort_key?: string;
 			/** Format: date-time */
 			deleted_at?: string | null;
+			/** @description Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null). */
+			locked_by?: string | null;
+			/**
+			 * Format: date-time
+			 * @description When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in.
+			 */
+			locked_at?: string | null;
 		};
 		/** @description Comments pinned to some words of a wiki page. Anyone who can read the page can comment and can resolve or reopen a thread. Only an owner or admin can delete one that holds other people's comments. */
 		PageThread: {
@@ -14586,6 +14615,8 @@ export interface operations {
 				project_id?: string;
 				/** @description Only rows whose parent_id is this; empty for none. */
 				parent_id?: string;
+				/** @description Only rows whose locked_by is this; empty for none. */
+				locked_by?: string;
 			};
 			header?: never;
 			path: {

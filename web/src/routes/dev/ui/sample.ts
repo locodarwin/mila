@@ -409,7 +409,10 @@ export function sampleRows(): Row[] {
 			project_id: SAMPLE_PROJECT,
 			parent_id: PLANTING,
 			title: 'Frost dates',
-			sort_key: 'a0'
+			sort_key: 'a0',
+			// Locked, so the tree shows how a locked page looks.
+			locked_by: SAMPLE_ME,
+			locked_at: '2026-03-01T09:00:00Z'
 		}),
 		row('page', 'pg-suppliers', {
 			project_id: SAMPLE_PROJECT,

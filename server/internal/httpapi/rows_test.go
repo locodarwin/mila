@@ -116,6 +116,9 @@ func sample(t *testing.T, e syncer.EntityInfo, f syncer.FieldInfo, made map[stri
 	case "enum":
 		return f.Enum[len(f.Enum)-1], true
 	case "time":
+		if f.Name == "locked_at" {
+			return nil, false // a page's lock, which goes with locked_by
+		}
 		return "2026-10-28T09:30:00Z", true
 	case "ref":
 		// A row pointing at its own kind (a line's shapes) has none made yet.

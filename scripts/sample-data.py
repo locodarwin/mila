@@ -340,15 +340,23 @@ class Workspace:
         return pid
 
     def page(self, title: str, parent: str, *, project: str | None = None, body: str = "",
-             deleted_days: float | None = None, versions: list[tuple[str, float, str | None]] = ()) -> str:
-        """A subpage. versions are earlier bodies, oldest first: (body, days ago, who), who "" for the first, with no editor."""
+             deleted_days: float | None = None, versions: list[tuple[str, float, str | None]] = (),
+             locked: tuple[str | None, float] | None = None) -> str:
+        """A subpage. versions are earlier bodies, oldest first: (body, days ago, who), who "" for the first, with no editor.
+        locked is (who, days ago) for a page locked against changes, which its history shows."""
+        lock = {}
+        if locked is not None:
+            lock = {"locked_by": self.who(locked[0]), "locked_at": iso(self.ago(locked[1]))}
         pid = self.row("page", self.id(), project_id=project, parent_id=parent, title=title, body=body,
                        sort_key=self.next_key(("page", parent)),
-                       deleted_at=iso(self.ago(deleted_days)) if deleted_days is not None else None)
+                       deleted_at=iso(self.ago(deleted_days)) if deleted_days is not None else None, **lock)
         self.page_names[title] = pid
         self.page_info[pid] = (title, project, body)
         for old, days, editor in versions:
             self.version(pid, old, days, editor)
+        if locked is not None:
+            self.versions.append({"id": self.id(), "pageId": pid, "actorId": self.who(locked[0]), "actorName": "",
+                                  "body": "", "event": "locked", "at": iso(self.ago(locked[1]))})
         return pid
 
     def page_thread(self, page: str, quote: str, comments: list[tuple[str, float, str | None]],
@@ -1107,7 +1115,7 @@ Bright Spark Electric. Quote for the fan is on {t:Replace the upstairs bath fan}
     w.page("Furnace", manuals, body="Filter size 16x25x1. Changed by {t:Replace the furnace filter}.\n\n> [!WARNING]\n> The pilot needs a long lighter. Do not use the short one.")
     w.page("Water heater", manuals, body="Flush once a year: {t:Flush the water heater}.")
     w.page("Wi-Fi and printer", house_page, body="Guest network: **Visitors**. Ask for the password.\n\nTo reset the printer:\n\n```bash\nlpadmin -p study-printer -E -v socket://192.0.2.40\n```")
-    w.page("If the power goes out", house_page, body="## First\n\n1. Check the breaker in the garage\n2. Flashlights are in the hall closet\n\n## Then\n\n- [ ] Call the utility on 555-0100\n- [ ] Do not open the freezer")
+    w.page("If the power goes out", house_page, locked=(None, 12), body="## First\n\n1. Check the breaker in the garage\n2. Flashlights are in the hall closet\n\n## Then\n\n- [ ] Call the utility on 555-0100\n- [ ] Do not open the freezer")
     food = w.page("Food", top, body="Recipes that survived the kids. Plans are in the Meals project.")
     w.page("Sheet-pan chicken", food, body="## Ingredients\n\n- 8 chicken thighs\n- 1 kg potatoes\n- Lemon, garlic\n\n## Method\n\n1. 220 C oven\n2. Everything on one pan\n3. 40 minutes")
     w.page("Red lentil soup", food, body="Freezes well. Makes twice what you think.\n\n## Ingredients\n\n| What | How much |\n| --- | ---: |\n| Red lentils | 400 g |\n| Carrots | 3 |\n| Stock | 1.5 l |")

@@ -25,9 +25,11 @@
 		pageId: string;
 		projectId: string | null;
 		pins: CommentPins;
+		/** The page is locked: its comments are read, and none is added or changed. */
+		locked?: boolean;
 	}
 
-	let { ws, pageId, projectId, pins }: Props = $props();
+	let { ws, pageId, projectId, pins, locked = false }: Props = $props();
 
 	const replica = $derived(engine.replica(ws));
 	const me = $derived(session.user?.id ?? '');
@@ -77,7 +79,7 @@
 	// The first comment of a thread being begun, on the words picked or the page.
 	let box = $state<CommentEditor>();
 	let empty = $state(true);
-	const drafting = $derived(!!pins.draft || pins.whole);
+	const drafting = $derived(!locked && (!!pins.draft || pins.whole));
 	function clear() {
 		box?.clear();
 		pins.draft = null;
@@ -132,6 +134,8 @@
 				</div>
 			</form>
 		{/key}
+	{:else if locked}
+		<p class="empty">This page is locked, so it takes no comments until it is unlocked.</p>
 	{:else}
 		<div class="start">
 			<Button
@@ -141,7 +145,7 @@
 			>
 		</div>
 	{/if}
-	{#if !open.length && !drafting}
+	{#if !open.length && !drafting && !locked}
 		<p class="empty">
 			Nothing to discuss yet. Select some words in the page and choose Comment, or press <Kbd
 				command="doc.comment"
@@ -156,6 +160,7 @@
 			{people}
 			active={pins.active === t.id}
 			gone={!!t.quote && pins.ready && pins.gone.has(t.id)}
+			{locked}
 			onpick={pick}
 		/>
 	{/each}
@@ -169,6 +174,7 @@
 				{people}
 				active={pins.active === t.id}
 				gone={false}
+				{locked}
 				onpick={pick}
 			/>
 		{/each}

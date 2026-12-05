@@ -65,7 +65,7 @@ Color and icon lists the colors, then Choose an icon. An archived project has Un
 
 | Menu | Holds |
 |---|---|
-| A wiki page | Open, Open in a new tab, New page under it, Rename, Copy link, History, Save as a template, Delete. A wiki's main page has no Rename or Delete. See [The wiki](wiki.md) |
+| A wiki page | Open, Open in a new tab, New page under it, Rename, Copy link, History, Lock page or Unlock page, Save as a template, Delete. A wiki's main page has no Rename or Delete; a locked page's Rename and Delete say why they can't be done. See [The wiki](wiki.md#locking-a-page) |
 | A board column | New task here, Rename the status, Its kind, Move left, Move right, Delete the status. Deleting a status moves its tasks to another, with Undo. See [Statuses](projects.md#statuses) |
 | A comment | Copy text, Copy link to the task, and on your own comments Edit and Delete. Admins and owners can delete others' comments. See [Comments](comments.md) |
 | A file on a task | Open, Download, Copy link, Delete |

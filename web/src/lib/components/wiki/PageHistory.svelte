@@ -1,8 +1,11 @@
 <script lang="ts">
 	// A wiki page's history: a version for each
 	// editing session, by who and when, what each changed with the words
-	// marked, and Restore. History lives on the server, so it needs a
-	// connection. Loaded only when opened.
+	// marked, and Restore; and among them, who locked and unlocked the page,
+	// and when. History lives on the server, so it needs a connection.
+	// Loaded only when opened.
+	import Lock from '@lucide/svelte/icons/lock';
+	import LockOpen from '@lucide/svelte/icons/lock-open';
 	import { api, call, messageOf, type Schemas } from '../../api/client';
 	import { formatClock, formatDate } from '../../dates';
 	import { restorePageBody } from '../../sync/data';
@@ -58,10 +61,10 @@
 	const who = (v: Schemas['PageVersion']) =>
 		v.actorId ? v.actorName || 'Someone' : 'Before its history began';
 
-	const shown = $derived(versions?.[chosen]);
-	const changes = $derived(
-		versions && shown ? wordDiff(versions[chosen + 1]?.body ?? '', shown.body) : []
-	);
+	// The versions of the body; a lock or unlock is listed among them but holds none.
+	const bodies = $derived(versions?.filter((v) => !v.event) ?? []);
+	const shown = $derived(bodies[chosen]);
+	const changes = $derived(shown ? wordDiff(bodies[chosen + 1]?.body ?? '', shown.body) : []);
 	const current = $derived(engine.replica(ws)?.page(pageId)?.body ?? '');
 
 	async function restore() {
@@ -94,23 +97,36 @@
 	{:else}
 		<div class="split">
 			<ul class="versions" aria-label="Versions">
-				{#each versions as v, i (v.id)}
-					<li>
-						<button
-							type="button"
-							aria-current={i === chosen ? 'true' : undefined}
-							onclick={() => (chosen = i)}
-						>
-							<span class="who">{who(v)}</span>
+				{#each versions as v (v.id)}
+					{#if v.event}
+						<li class="event">
+							<span class="who"
+								><span class="mark" aria-hidden="true"
+									>{#if v.event === 'locked'}<Lock size={13} />{:else}<LockOpen
+											size={13}
+										/>{/if}</span
+								>{v.event === 'locked' ? 'Locked' : 'Unlocked'} by {who(v)}</span
+							>
 							<span class="when">{when(v.at)}</span>
-						</button>
-					</li>
+						</li>
+					{:else}
+						<li>
+							<button
+								type="button"
+								aria-current={v === shown ? 'true' : undefined}
+								onclick={() => (chosen = bodies.indexOf(v))}
+							>
+								<span class="who">{who(v)}</span>
+								<span class="when">{when(v.at)}</span>
+							</button>
+						</li>
+					{/if}
 				{/each}
 			</ul>
 			{#if shown}
 				<section class="version" aria-label={`The version from ${when(shown.at)}`}>
 					<p class="hint">
-						{#if chosen === versions.length - 1}The first version.{:else}What changed since the
+						{#if chosen === bodies.length - 1}The first version.{:else}What changed since the
 							version before: added words are underlined, removed ones struck through.{/if}
 					</p>
 					<pre class="diff">{#each changes as c, i (i)}{#if c.kind === 'added'}<ins
@@ -196,6 +212,21 @@
 	.who {
 		font-size: var(--text-sm);
 		font-weight: 600;
+	}
+	/* A lock or unlock: listed in its place, with nothing to choose. */
+	.event {
+		display: grid;
+		padding: var(--space-1) var(--space-2);
+		color: var(--text-secondary);
+	}
+	.event .who {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		font-weight: 500;
+	}
+	.mark {
+		display: inline-flex;
 	}
 	.when {
 		font-size: var(--text-xs);

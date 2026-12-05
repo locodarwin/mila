@@ -131,6 +131,15 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 	if (quiet.length) found['insert an image'] = quiet;
 	await page.keyboard.press('Escape');
 
+	// A locked page, with its comments and its tree's lock.
+	await page.goto(`/projects/${project}?tab=wiki`);
+	await page.getByRole('button', { name: 'Lock this page' }).click();
+	await expect(page.getByText(/^Locked by /)).toBeVisible();
+	quiet = await silent(page);
+	if (quiet.length) found['a locked wiki page'] = quiet;
+	await page.getByRole('button', { name: 'Lock this page' }).click();
+	await expect(page.getByText(/^Locked by /)).toHaveCount(0);
+
 	// The Time page with Log time open, then by week with its chart.
 	await page.goto('/time');
 	await page.getByRole('button', { name: 'Log time', exact: true }).click();

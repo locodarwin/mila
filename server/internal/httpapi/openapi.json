@@ -9347,6 +9347,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "locked_by",
+            "in": "query",
+            "description": "Only rows whose locked_by is this; empty for none.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -16578,12 +16586,21 @@
           },
           "body": {
             "type": "string",
-            "description": "The page's body as Markdown."
+            "description": "The page's body as Markdown; empty for a lock or unlock."
+          },
+          "event": {
+            "type": "string",
+            "enum": [
+              "locked",
+              "unlocked"
+            ],
+            "description": "Set for a lock or unlock of the page, by who and when, rather than a version of its body."
           },
           "at": {
             "type": "string",
             "format": "date-time",
-            "description": "When the editing session ended."
+            "description": "When the editing session ended",
+            "or the page was locked or unlocked.": null
           }
         }
       },
@@ -16713,6 +16730,10 @@
           },
           "message": {
             "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "description": "Tells some rejections apart. page_locked is a change to a locked wiki page."
           },
           "row": {
             "$ref": "#/components/schemas/SyncRow"
@@ -20889,6 +20910,8 @@
           "body",
           "sort_key",
           "deleted_at",
+          "locked_by",
+          "locked_at",
           "created_at",
           "updated_at"
         ],
@@ -20926,6 +20949,17 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "locked_by": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null)."
+          },
+          "locked_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in."
           },
           "created_at": {
             "type": "string",
@@ -21000,6 +21034,18 @@
             "format": "date-time",
             "nullable": true,
             "default": null
+          },
+          "locked_by": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null)."
+          },
+          "locked_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "default": null,
+            "description": "When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in."
           }
         }
       },
@@ -21032,6 +21078,17 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "locked_by": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null)."
+          },
+          "locked_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in."
           }
         }
       },

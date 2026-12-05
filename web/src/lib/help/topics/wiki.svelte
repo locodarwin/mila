@@ -102,12 +102,45 @@
 	reopen it. People you mention are told, and so is everyone already in the thread.
 </p>
 
+<h2 id="locking" tabindex="-1">Locking a page</h2>
+<p>
+	Lock a page when it is finished and should stay as it is. The lock button, right after Markdown
+	above the page, locks it and unlocks it again. Lock page and Unlock page are also in the page's
+	menu, and in the menu you get by right-clicking a page in the tree.
+</p>
+<p>
+	While a page is locked, nobody can change its title, text, font or files, move it, delete it, or
+	comment on it. It shows as it is, with a line under its title saying who locked it and when, and a
+	lock beside it in the tree. You can still read its comments, open its history and add a subpage
+	under it.
+</p>
+<p>
+	A page with a locked page anywhere under it cannot be moved or deleted either, since that would
+	take the locked page along. In the tree's menu, Rename and Delete stay listed and say why they
+	can't be done, and dragging or moving the page with the keys says why too.
+</p>
+<p>
+	A lock guards against accidents; it is not a permission. Anyone who can change the page can lock
+	or unlock it, guests included in the projects shared with them. Locking and unlocking show in the
+	page's history, with who did it and when.
+</p>
+<p>
+	If you changed a page while offline and someone locked it meanwhile, your changes are taken back
+	when they reach the server. A message says so, and Copy my changes copies what you had written, as
+	Markdown, so nothing is lost.
+</p>
+<p>
+	Exports and imports keep a page's lock, and so do copies to another workspace. A template saved
+	from a locked page makes pages that are not locked.
+</p>
+
 <h2 id="history" tabindex="-1">History</h2>
 <p>
 	History, in a page's menu, lists a version of the page for each time someone wrote in it: the same
 	person's writing counts as one version until they stop for five minutes. Each version shows who
 	wrote it and when, with the words it added underlined and those it removed struck through.
 </p>
+<p>Locking and unlocking the page are listed among the versions too, with who did it and when.</p>
 <p>
 	Restore this version puts a page back as it was then. The page as it was before stays in the
 	history too, so a restore can be undone, or restored over in turn. History needs a connection.

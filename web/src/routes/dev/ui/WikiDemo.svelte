@@ -25,6 +25,22 @@
 			body: 'Beds: tomatoes along the south fence, beans where the squash was.'
 		},
 		{
+			id: 'e1',
+			actorId: 'u-pia',
+			actorName: 'Pia',
+			at: new Date(Date.now() - 20 * hour).toISOString(),
+			body: '',
+			event: 'unlocked' as const
+		},
+		{
+			id: 'e0',
+			actorId: 'u-pia',
+			actorName: 'Pia',
+			at: new Date(Date.now() - 25 * hour).toISOString(),
+			body: '',
+			event: 'locked' as const
+		},
+		{
 			id: 'v2',
 			actorId: 'u-pia',
 			actorName: 'Pia',
@@ -49,7 +65,11 @@
 	</p>
 	<p class="note">
 		Links typed with [[ show what they point at; a page ends with what links to it. Its history
-		shows each version's changes.
+		shows each version's changes, and who locked and unlocked the page.
+	</p>
+	<p class="note">
+		The lock beside Markdown locks a page against changes until someone unlocks it; a locked page
+		says who locked it under its title.
 	</p>
 	<p class="note">
 		In the app, selecting words offers Comment. A thread's words are highlighted, and its comments

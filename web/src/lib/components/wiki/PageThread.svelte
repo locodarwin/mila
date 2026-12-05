@@ -37,10 +37,12 @@
 		active: boolean;
 		/** The words it is on are no longer in the page. */
 		gone: boolean;
+		/** Its page is locked: it is read, and nothing more, until unlocked. */
+		locked?: boolean;
 		onpick: (id: string) => void;
 	}
 
-	let { ws, thread, comments, people, active, gone, onpick }: Props = $props();
+	let { ws, thread, comments, people, active, gone, locked = false, onpick }: Props = $props();
 
 	const me = $derived(session.user?.id ?? '');
 	const references = $derived(referenceSource(ws));
@@ -155,12 +157,14 @@
 								{titleOf}
 								{sectionOf}
 								{images}
-								ontick={c.authorId === me
+								ontick={c.authorId === me && !locked
 									? (next) => void editPageComment(ws, c.id, next)
 									: undefined}
 							/>
 						</div>
-						{#if c.authorId === me}
+						{#if locked}
+							<!-- A locked page's comments stay as they are. -->
+						{:else if c.authorId === me}
 							<div class="links">
 								<button title="Edit this comment" type="button" onclick={() => (editing = c.id)}
 									>Edit</button
@@ -183,7 +187,7 @@
 			</li>
 		{/each}
 	</ul>
-	{#if active}
+	{#if active && !locked}
 		{#if resolved}
 			<div class="actions">
 				<Button

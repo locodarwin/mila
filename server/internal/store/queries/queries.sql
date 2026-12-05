@@ -1351,13 +1351,14 @@ DELETE FROM known_devices WHERE last_seen_at < sqlc.arg(before);
 
 -- name: LatestPageVersion :one
 -- A page's newest version, so an edit in the same session updates it.
+-- A lock or unlock is no version of the body, so it is passed over.
 SELECT id, actor_id, created_at, updated_at
-FROM page_versions WHERE page_id = sqlc.arg(page_id)
+FROM page_versions WHERE page_id = sqlc.arg(page_id) AND event = ''
 ORDER BY created_at DESC, id DESC LIMIT 1;
 
 -- name: InsertPageVersion :exec
-INSERT INTO page_versions (id, workspace_id, page_id, actor_id, body, created_at, updated_at)
-VALUES (sqlc.arg(id), sqlc.arg(workspace_id), sqlc.arg(page_id), sqlc.narg(actor_id), sqlc.arg(body), sqlc.arg(now), sqlc.arg(now));
+INSERT INTO page_versions (id, workspace_id, page_id, actor_id, body, event, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(workspace_id), sqlc.arg(page_id), sqlc.narg(actor_id), sqlc.arg(body), sqlc.arg(event), sqlc.arg(now), sqlc.arg(now));
 
 -- name: UpdatePageVersion :exec
 UPDATE page_versions SET body = sqlc.arg(body), updated_at = sqlc.arg(now) WHERE id = sqlc.arg(id);
@@ -1373,7 +1374,7 @@ ORDER BY created_at DESC, id DESC;
 DELETE FROM page_versions WHERE id = sqlc.arg(id);
 
 -- name: ListPageVersions :many
-SELECT v.id, v.actor_id, COALESCE(u.name, '') AS actor_name, v.body, v.created_at, v.updated_at
+SELECT v.id, v.actor_id, COALESCE(u.name, '') AS actor_name, v.body, v.event, v.created_at, v.updated_at
 FROM page_versions v LEFT JOIN users u ON u.id = v.actor_id
 WHERE v.workspace_id = sqlc.arg(workspace_id) AND v.page_id = sqlc.arg(page_id)
 ORDER BY v.created_at DESC, v.id DESC

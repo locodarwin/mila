@@ -42,6 +42,8 @@ From the text, `Alt+F10` goes to the toolbar when no words are selected, and to 
 
 On a phone the toolbar sits above the keyboard while you write in a page; swipe it sideways for the rest, Undo included. To hide it, clear Show the formatting toolbar in the page's More menu. The choice follows you to every device.
 
+To the right of the toolbar are the page's own buttons: Comments, Markdown, the lock and More. The lock locks the page against changes, and the toolbar goes away until it is unlocked; see [Locking a page](wiki.md#locking-a-page).
+
 ## Lists, tables and more
 
 Type `/` at the start of a line for a menu of what can go there:

@@ -9,6 +9,7 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Minus from '@lucide/svelte/icons/minus';
 	import { tick } from 'svelte';
+	import { uuid } from '../uuid';
 	import { announce } from '../announce.svelte';
 	import {
 		contextMenu,
@@ -22,6 +23,7 @@
 	let { open, inline = false }: { open: OpenMenu; inline?: boolean } = $props();
 
 	type Level = { title: string | null; items: MenuItem[]; from: number };
+	const menuId = `cmenu-${uuid()}`;
 	// Levels: the menu, then each list opened from it.
 	let levels = $state<Level[]>([]);
 	let box = $state<HTMLElement>();
@@ -60,6 +62,10 @@
 	}
 
 	async function choose(item: MenuAction, index: number) {
+		if (item.unavailable) {
+			announce(item.unavailable);
+			return;
+		}
 		if (item.sub) {
 			const items = await item.sub();
 			levels = [...levels, { title: item.label, items, from: index }];
@@ -196,9 +202,13 @@
 						type="button"
 						class="item"
 						class:danger={item.danger}
+						class:unavailable={!!item.unavailable}
 						role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
 						aria-checked={item.checked === undefined ? undefined : item.checked}
 						aria-haspopup={item.sub ? 'menu' : undefined}
+						aria-disabled={item.unavailable ? 'true' : undefined}
+						aria-describedby={item.unavailable ? `${menuId}-why-${i}` : undefined}
+						title={item.unavailable}
 						onclick={() => void choose(item, i)}
 					>
 						<span class="mark"
@@ -207,6 +217,9 @@
 								/>{/if}</span
 						>
 						<span class="label">{item.label}</span>
+						{#if item.unavailable}<span class="why" id={`${menuId}-why-${i}`} aria-hidden="true"
+								>{item.unavailable}</span
+							>{/if}
 						<span class="end">
 							{#if item.sub}<ChevronRight size={15} />{:else if item.command && !open.sheet}<Kbd
 									command={item.command}
@@ -296,6 +309,23 @@
 	}
 	.item.danger {
 		color: var(--danger);
+	}
+	.item.unavailable {
+		color: var(--text-secondary);
+		cursor: default;
+	}
+	.item.unavailable:hover,
+	.item.unavailable:focus-visible {
+		background: var(--surface-2);
+		color: var(--text-secondary);
+	}
+	.why {
+		grid-column: 2 / -1;
+		margin-top: calc(-1 * var(--space-1));
+		padding-bottom: var(--space-1);
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
+		white-space: normal;
 	}
 	.mark {
 		display: inline-flex;

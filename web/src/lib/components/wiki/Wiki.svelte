@@ -14,6 +14,8 @@
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import FileCode from '@lucide/svelte/icons/file-code';
 	import History from '@lucide/svelte/icons/history';
+	import Lock from '@lucide/svelte/icons/lock';
+	import LockOpen from '@lucide/svelte/icons/lock-open';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import Type from '@lucide/svelte/icons/type';
 	import LayoutTemplate from '@lucide/svelte/icons/layout-template';
@@ -39,9 +41,13 @@
 		createPage,
 		deletePage,
 		ensureMainPage,
+		setPageLock,
 		setPageTitle,
 		subpagesOf
 	} from '../../sync/data';
+	import { announce } from '../../announce.svelte';
+	import { formatDate } from '../../dates';
+	import { isLocked, LOCKED_MESSAGE, lockReason } from '../../pageLock';
 	import { engine } from '../../sync/engine.svelte';
 	import { wikiMain } from '../../sync/pages';
 	import { toasts } from '../../toasts.svelte';
@@ -116,6 +122,16 @@
 	const page = $derived(pages.find((p) => p.id === pageId) ?? pages.find((p) => p.id === mainId));
 	const currentId = $derived(page?.id ?? mainId);
 	const isMain = $derived(currentId === mainId);
+	// Locked against changes (pageLock.ts): shown as it is, with who locked it.
+	const locked = $derived(isLocked(page));
+	const lockedLine = $derived.by(() => {
+		if (!page?.lockedBy) return '';
+		const who = session.personOf(ws, page.lockedBy).name;
+		return page.lockedAt
+			? `Locked by ${who}, ${formatDate(new Date(page.lockedAt))}`
+			: `Locked by ${who}`;
+	});
+	const deleteReason = $derived(page ? lockReason(pages, page.id, 'delete') : null);
 	const titleOf = (id: string) => {
 		if (id === mainId) return mainTitle;
 		return pages.find((p) => p.id === id)?.title.trim() || 'Untitled';
@@ -245,6 +261,7 @@
 	});
 	// Page templates: an empty page offers them.
 	let pageEditor = $state<{
+		flush(): Promise<void>;
 		fill(md: string): boolean;
 		clear(): void;
 		currentMarkdown(): string | null;
@@ -353,7 +370,7 @@
 			keymap.match('elsewhere', e, { field: true }) === 'doc.comment'
 		) {
 			e.preventDefault();
-			pins.comment();
+			comment();
 		}
 	}
 
@@ -388,7 +405,31 @@
 	function saveTitle() {
 		clearTimeout(saving);
 		const p = pages.find((x) => x.id === typedFor);
-		if (p && p.id !== mainId && draft.trim() !== p.title) void setPageTitle(ws, p.id, draft);
+		if (p && p.id !== mainId && !isLocked(p) && draft.trim() !== p.title)
+			void setPageTitle(ws, p.id, draft);
+	}
+
+	/**
+	 * Locks a page, or unlocks it. What was typed in it goes first, so the
+	 * lock never refuses its own locker's last words.
+	 */
+	async function toggleLock(id: string) {
+		menu?.hidePopover();
+		const p = pages.find((x) => x.id === id);
+		if (!p) return;
+		const on = !isLocked(p);
+		if (on && id === currentId) {
+			if (saving) saveTitle();
+			await pageEditor?.flush();
+		}
+		await setPageLock(ws, id, on);
+		announce(on ? `Locked ${titleOf(id)}` : `Unlocked ${titleOf(id)}`);
+	}
+	/** Starts a comment, unless the page is locked. */
+	function comment(whole = false) {
+		if (locked) return void toasts.show(LOCKED_MESSAGE);
+		if (whole) pins.beginWhole();
+		else pins.comment();
 	}
 
 	let source = $state(false);
@@ -449,7 +490,13 @@
 					rename: () => show(() => (titleInput?.focus(), titleInput?.select())),
 					history: () => show(() => (historyOpen = true)),
 					template: () => show(() => (savingTemplate = true)),
-					remove: () => show(() => void remove())
+					remove: () => show(() => void remove()),
+					locked: isLocked(pages.find((p) => p.id === id)),
+					lock: () => toggleLock(id),
+					why: {
+						rename: lockReason(pages, id, 'rename'),
+						delete: lockReason(pages, id, 'delete')
+					}
 				})
 			);
 	}
@@ -458,6 +505,8 @@
 		menu?.hidePopover();
 		const p = page;
 		if (!p || isMain) return;
+		const why = lockReason(pages, p.id, 'delete');
+		if (why) return void toasts.show(why);
 		const name = titleOf(p.id);
 		const under = subpagesOf(pages, p.id).length;
 		const back = p.parentId ?? mainId;
@@ -647,6 +696,15 @@
 				onclick={() => (source = !source)}><FileCode size={15} /><span>Markdown</span></button
 			>
 			<button
+				class="tool lock"
+				type="button"
+				aria-pressed={locked}
+				aria-label="Lock this page"
+				title={locked ? 'Unlock this page' : 'Lock this page'}
+				onclick={() => void toggleLock(currentId)}
+				>{#if locked}<Lock size={15} />{:else}<LockOpen size={15} />{/if}</button
+			>
+			<button
 				class="icon"
 				type="button"
 				popovertarget={menuId}
@@ -691,6 +749,7 @@
 					<svelte:element this={heading} class="title main"
 						>{mainTitle}<span class="tag">Main page</span></svelte:element
 					>
+					{#if locked}<p class="locked-by"><Lock size={13} />{lockedLine}</p>{/if}
 				{:else}
 					<svelte:element this={heading} class="visually-hidden"
 						>{titleOf(currentId)}</svelte:element
@@ -700,6 +759,8 @@
 						aria-label="Page title"
 						placeholder="Untitled"
 						maxlength="200"
+						readonly={locked}
+						title={locked ? 'This page is locked. Unlock it to rename it.' : undefined}
 						bind:this={titleInput}
 						bind:value={draft}
 						oninput={() => {
@@ -715,6 +776,7 @@
 							}
 						}}
 					/>
+					{#if locked}<p class="locked-by"><Lock size={13} />{lockedLine}</p>{/if}
 				{/if}
 				{#key currentId}
 					<DocEditor
@@ -730,9 +792,10 @@
 						bind:empty={pageEmpty}
 						bind:this={pageEditor}
 						{pins}
+						{locked}
 					/>
 				{/key}
-				{#if pageEmpty && !source && pageTemplates.length}
+				{#if pageEmpty && !source && !locked && pageTemplates.length}
 					<div class="starters" role="group" aria-label="Start from a template">
 						<span class="startlabel">Start from a template</span>
 						{#each pageTemplates as t (t.id)}
@@ -749,7 +812,7 @@
 				{/if}
 				{#if pageFiles.length}
 					{#await import('../files/PageFiles.svelte') then { default: PageFiles }}
-						<PageFiles {ws} pageId={currentId} files={pageFiles} />
+						<PageFiles {ws} pageId={currentId} files={pageFiles} {locked} />
 					{/await}
 				{/if}
 				<LinkedFrom {ws} id={currentId} />
@@ -798,7 +861,7 @@
 							<WikiContents root={doc} scroller={leaf} {barHeight} {source} />
 						{:else if layout.wikiSide === 'comments'}
 							{#await import('./PageComments.svelte') then { default: PageComments }}
-								<PageComments {ws} pageId={currentId} {projectId} {pins} />
+								<PageComments {ws} pageId={currentId} {projectId} {pins} {locked} />
 							{/await}
 						{:else}
 							<WikiTree
@@ -835,7 +898,7 @@
 					</div>
 					<div class="sidebody">
 						{#await import('./PageComments.svelte') then { default: PageComments }}
-							<PageComments {ws} pageId={currentId} {projectId} {pins} />
+							<PageComments {ws} pageId={currentId} {projectId} {pins} {locked} />
 						{/await}
 					</div>
 				</div>
@@ -853,15 +916,17 @@
 			void newPage();
 		}}><Plus size={15} />New page under this one</button
 	>
-	<button
-		type="button"
-		class="option"
-		title="Start a thread about the whole page, with no words picked"
-		onclick={() => {
-			menu?.hidePopover();
-			pins.beginWhole();
-		}}><MessageSquarePlus size={15} />Comment on the page</button
-	>
+	{#if !locked}
+		<button
+			type="button"
+			class="option"
+			title="Start a thread about the whole page, with no words picked"
+			onclick={() => {
+				menu?.hidePopover();
+				comment(true);
+			}}><MessageSquarePlus size={15} />Comment on the page</button
+		>
+	{/if}
 	<button type="button" class="option" onclick={copyLink}><Link size={15} />Copy link</button>
 	<div class="option toggle">
 		<Checkbox
@@ -892,15 +957,17 @@
 			}}><CopyIcon size={15} />{COPY_LABEL}</button
 		>
 	{/if}
-	<button
-		type="button"
-		class="option"
-		onclick={() => {
-			menu?.hidePopover();
-			typeNow = pageEditor?.pageStyle() ?? { font: null, size: null };
-			typeOpen = true;
-		}}><Type size={15} />Font and size</button
-	>
+	{#if !locked}
+		<button
+			type="button"
+			class="option"
+			onclick={() => {
+				menu?.hidePopover();
+				typeNow = pageEditor?.pageStyle() ?? { font: null, size: null };
+				typeOpen = true;
+			}}><Type size={15} />Font and size</button
+		>
+	{/if}
 	<button
 		type="button"
 		class="option"
@@ -909,16 +976,23 @@
 			historyOpen = true;
 		}}><History size={15} />History</button
 	>
-	<button
-		type="button"
-		class="option"
-		onclick={() => {
-			menu?.hidePopover();
-			attachingFiles = true;
-		}}><FolderOpen size={15} />Attach from Files…</button
+	{#if !locked}
+		<button
+			type="button"
+			class="option"
+			onclick={() => {
+				menu?.hidePopover();
+				attachingFiles = true;
+			}}><FolderOpen size={15} />Attach from Files…</button
+		>
+	{/if}
+	<button type="button" class="option" onclick={() => void toggleLock(currentId)}
+		>{#if locked}<LockOpen size={15} />Unlock page{:else}<Lock size={15} />Lock page{/if}</button
 	>
 	{#if isMain}
 		<p class="note">The main page goes with its {projectId ? 'project' : 'workspace'}.</p>
+	{:else if deleteReason}
+		<p class="note">{deleteReason}</p>
 	{:else}
 		<button type="button" class="option danger" onclick={remove}><Trash2 size={15} />Delete</button>
 	{/if}
@@ -1018,7 +1092,7 @@
 			>
 		</div>
 		{#await import('./PageComments.svelte') then { default: PageComments }}
-			<PageComments {ws} pageId={currentId} {projectId} {pins} />
+			<PageComments {ws} pageId={currentId} {projectId} {pins} {locked} />
 		{/await}
 	</dialog>
 {/if}
@@ -1325,6 +1399,15 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-3);
+	}
+	/* Who locked the page, quietly under its title. */
+	.locked-by {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
 	}
 	.tag {
 		padding: 2px var(--space-2);

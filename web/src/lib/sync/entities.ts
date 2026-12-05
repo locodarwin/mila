@@ -14,7 +14,7 @@ import { hashId } from '../hashid';
  * with update_required, and the app keeps its edits until it reloads.
  * Raising it needs an upgrade step in outbox.ts for the edits kept.
  */
-export const SYNC_SCHEMA = 8;
+export const SYNC_SCHEMA = 9;
 
 export type Entity =
 	| 'project'
@@ -94,7 +94,17 @@ export const DEFAULTS: Record<Entity, Values> = {
 	comment: { task_id: '', author_id: '', body: '', edited_at: null, deleted_at: null },
 	// One Yjs update to a task's notes, as base64 (docs.svelte.ts).
 	doc_update: { task_id: '', data: '', deleted_at: null },
-	page: { project_id: null, parent_id: null, title: '', body: '', sort_key: '', deleted_at: null },
+	page: {
+		project_id: null,
+		parent_id: null,
+		title: '',
+		body: '',
+		sort_key: '',
+		deleted_at: null,
+		// A lock against accidents (pageLock.ts): who locked it, and when.
+		locked_by: null,
+		locked_at: null
+	},
 	// One Yjs update to a page's body, as a doc_update is to a task's notes.
 	page_update: { page_id: '', data: '', deleted_at: null },
 	my_day_entry: { task_id: '', user_id: '', day: '', sort_key: '', deleted_at: null },
@@ -311,6 +321,10 @@ export interface Page {
 	body: string;
 	sortKey: string;
 	deletedAt: string | null;
+	/** Who locked the page against changes, or null while it is not locked. */
+	lockedBy: string | null;
+	/** When it was locked. */
+	lockedAt: string | null;
 }
 
 export interface Task {

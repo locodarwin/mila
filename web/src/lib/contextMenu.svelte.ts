@@ -22,6 +22,11 @@ export interface MenuAction {
 	danger?: boolean;
 	/** Stays open after a choice, for choosing several (labels, people). */
 	keep?: boolean;
+	/**
+	 * Why it can't be done just now (a locked page's Rename): shown, but
+	 * choosing it only says why.
+	 */
+	unavailable?: string;
 	run?: () => unknown;
 	/** A list one step in: Priority, Move to. */
 	sub?: () => MenuItem[] | Promise<MenuItem[]>;

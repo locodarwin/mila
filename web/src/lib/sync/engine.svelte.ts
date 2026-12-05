@@ -489,10 +489,24 @@ class SyncEngine {
 		);
 		const replica = this.replicas.get(ws);
 		const refused: string[] = [];
+		// Pages whose typing was refused for a lock: their documents as this
+		// device had them, before the typing was taken back.
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this push
+		const lockedOut = new Map<string, string[]>();
 		await local.transaction('rw', local.rows, local.outbox, async () => {
 			for (let i = 0; i < batch.length; i++) {
 				const result = results[i] as OpResult;
 				if (result.status === 'rejected') refused.push(result.message ?? '');
+				const op = sent[i];
+				// page_locked: LOCKED_CODE in pageLock.ts, kept out of what every page loads.
+				if (result.code === 'page_locked' && op.entity === 'page_update' && replica) {
+					const page = String(op.fields.page_id ?? replica.get(op.entity, op.id)?.values.page_id);
+					if (!lockedOut.has(page))
+						lockedOut.set(
+							page,
+							replica.pageUpdates(page).map((r) => String(r.values.data ?? ''))
+						);
+				}
 				if (result.status === 'rejected' && replica) {
 					const row = replica.revert(sent[i], result.row);
 					if (row === null) await local.rows.delete([ws, sent[i].entity, sent[i].id]);
@@ -502,8 +516,11 @@ class SyncEngine {
 			}
 			await local.outbox.bulkDelete(batch.map((p) => p.n!));
 		});
-		// The edit showed at once and has just been taken back: say so.
-		if (refused.length) {
+		// The edit showed at once and has just been taken back: say so, and
+		// for typing in a page locked meanwhile, keep it to copy.
+		if (lockedOut.size) {
+			void import('./lockedOut').then((m) => m.lockedOut(lockedOut, refused[0]));
+		} else if (refused.length) {
 			const what = refused.length === 1 ? 'A change' : `${refused.length} changes`;
 			toasts.error(`${what} could not be saved. ${refused[0]}`.trim());
 		}

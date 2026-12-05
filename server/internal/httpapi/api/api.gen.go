@@ -1408,6 +1408,24 @@ func (e OrgSignInSettingsProvider) Valid() bool {
 	}
 }
 
+// Defines values for PageVersionEvent.
+const (
+	Locked   PageVersionEvent = "locked"
+	Unlocked PageVersionEvent = "unlocked"
+)
+
+// Valid indicates whether the value is a known member of the PageVersionEvent enum.
+func (e PageVersionEvent) Valid() bool {
+	switch e {
+	case Locked:
+		return true
+	case Unlocked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PreferencesClock.
 const (
 	PreferencesClockAuto PreferencesClock = "auto"
@@ -5247,6 +5265,12 @@ type Page struct {
 	DeletedAt *time.Time `json:"deleted_at"`
 	Id        *string    `json:"id,omitempty"`
 
+	// LockedAt When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in.
+	LockedAt *time.Time `json:"locked_at"`
+
+	// LockedBy Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null).
+	LockedBy *string `json:"locked_by"`
+
 	// ParentId The ID of a page in this workspace.
 	ParentId *string `json:"parent_id"`
 
@@ -5355,6 +5379,12 @@ type PageCreate struct {
 
 	// Id A new ID of yours (letters, digits and dashes, at most 64), or left out for one the server makes. A UUID should be drawn (versions 1 to 7 of RFC 9562): one of the shapes Mila works IDs out in (version 8, or another variant) is refused unless it is the one Mila would work out for the row.
 	Id *string `json:"id,omitempty"`
+
+	// LockedAt When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in.
+	LockedAt *time.Time `json:"locked_at,omitempty"`
+
+	// LockedBy Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null).
+	LockedBy *string `json:"locked_by,omitempty"`
 
 	// ParentId The ID of a page in this workspace.
 	ParentId *string `json:"parent_id,omitempty"`
@@ -5483,6 +5513,12 @@ type PagePatch struct {
 	Body      *string    `json:"body,omitempty"`
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 
+	// LockedAt When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in.
+	LockedAt *time.Time `json:"locked_at,omitempty"`
+
+	// LockedBy Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null).
+	LockedBy *string `json:"locked_by,omitempty"`
+
 	// ParentId The ID of a page in this workspace.
 	ParentId *string `json:"parent_id,omitempty"`
 
@@ -5551,13 +5587,19 @@ type PageVersion struct {
 	ActorId   string `json:"actorId"`
 	ActorName string `json:"actorName"`
 
-	// At When the editing session ended.
+	// At When the editing session ended
 	At time.Time `json:"at"`
 
-	// Body The page's body as Markdown.
+	// Body The page's body as Markdown; empty for a lock or unlock.
 	Body string `json:"body"`
-	Id   string `json:"id"`
+
+	// Event Set for a lock or unlock of the page, by who and when, rather than a version of its body.
+	Event *PageVersionEvent `json:"event,omitempty"`
+	Id    string            `json:"id"`
 }
+
+// PageVersionEvent Set for a lock or unlock of the page, by who and when, rather than a version of its body.
+type PageVersionEvent string
 
 // Passkey defines model for Passkey.
 type Passkey struct {
@@ -6359,6 +6401,8 @@ type SyncOp struct {
 
 // SyncResult defines model for SyncResult.
 type SyncResult struct {
+	// Code Tells some rejections apart. page_locked is a change to a locked wiki page.
+	Code    *string          `json:"code,omitempty"`
 	Message *string          `json:"message,omitempty"`
 	OpId    string           `json:"opId"`
 	Row     *SyncRow         `json:"row,omitempty"`
@@ -8696,6 +8740,9 @@ type ListPagesParams struct {
 
 	// ParentId Only rows whose parent_id is this; empty for none.
 	ParentId *string `form:"parent_id,omitempty" json:"parent_id,omitempty"`
+
+	// LockedBy Only rows whose locked_by is this; empty for none.
+	LockedBy *string `form:"locked_by,omitempty" json:"locked_by,omitempty"`
 }
 
 // CreatePageParams defines parameters for CreatePage.
@@ -20921,6 +20968,19 @@ func (siw *ServerInterfaceWrapper) ListPages(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "parent_id"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "parent_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "locked_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "locked_by", r.URL.Query(), &params.LockedBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "locked_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "locked_by", Err: err})
 		}
 		return
 	}
