@@ -68,7 +68,7 @@ Moving a card to another column gives it that status, priority or choice, and a 
 
 ### Show
 
-Show chooses what rows or cards carry beside the title, or a table's columns: status, project, priority, labels, subtasks, checklist, comments, repeat, reminders, assignees, start date, due date, estimate, time logged, remaining, your label groups, and your custom fields.
+Show chooses what rows or cards carry beside the title, or a table's columns: status, project, priority, labels, subtasks, checklist, comments, repeat, reminders, assignees, start date, due date, estimate, time logged, remaining, your label groups, and your custom fields. Each is a chip: click it to show or hide it, and the ones shown are marked with a check.
 
 A table shows every custom field until you hide it. A row with its due date hidden still has its schedule button.
 

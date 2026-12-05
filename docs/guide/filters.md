@@ -8,6 +8,8 @@ A project's own page always shows all its tasks. To filter a project, save it as
 
 ## What you can filter by
 
+The panel puts its rows in three parts: words, project, status and priority first, then Labels with each label group, then People and time. Its top line says how many parts are set, and Clear all takes every one of them away at once. In a saved view that is one step you can undo.
+
 | Part | Finds |
 |---|---|
 | Words | Words in the title or notes, matched as one phrase |

@@ -179,9 +179,9 @@
 <p>
 	Show chooses what rows or cards carry beside the title, or a table's columns: status, project,
 	priority, labels, subtasks, checklist, comments, repeat, reminders, assignees, start date, due
-	date, estimate, time logged, time remaining, your label groups and your custom fields. A table
-	shows every custom field until you hide it. A row with its due date hidden still has its schedule
-	button.
+	date, estimate, time logged, time remaining, your label groups and your custom fields. Each is a
+	chip: click it to show or hide it, and the ones shown are marked with a check. A table shows every
+	custom field until you hide it. A row with its due date hidden still has its schedule button.
 </p>
 
 <h2 id="label-groups" tabindex="-1">Label groups</h2>
@@ -225,6 +225,11 @@
 	others. Time finds tasks with an estimate or none, tasks over their estimate, and tasks with time
 	logged lately or by you. In my My Day keeps the tasks you picked for today or an earlier day, and
 	the Due choice Has a due date keeps any task with one.
+</p>
+<p>
+	The panel puts its rows in three parts: words, project, status and priority first, then Labels
+	with each label group, then People and time. Its top line says how many parts are set, and Clear
+	all takes every one of them away at once. In a saved view that is one step you can undo.
 </p>
 <p>
 	Status offers the five kinds of status first (Backlog, To do, In progress, Done and Canceled),

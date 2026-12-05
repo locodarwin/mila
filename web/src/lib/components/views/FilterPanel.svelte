@@ -1,12 +1,12 @@
 <script lang="ts">
-	import Check from '@lucide/svelte/icons/check';
-	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { tick } from 'svelte';
+	import Button from '../Button.svelte';
 	import Checkbox from '../Checkbox.svelte';
+	import ToggleChip from './ToggleChip.svelte';
 	import type { ViewEdit } from '../../sync/data';
 	import FieldConditionRow from './FieldCondition.svelte';
-	import { CATEGORY_LABELS, FIELD_OPS, statusChoices } from '../../filter';
+	import { CATEGORY_LABELS, FIELD_OPS, filterCount, statusChoices } from '../../filter';
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import type {
@@ -43,6 +43,7 @@
 
 	let { ws, filter, acrossProjects, projectId = null, onchange, onclose, hide }: Props = $props();
 	let panel = $state<HTMLElement>();
+	const uid = $props.id();
 	const replica = $derived(engine.replica(ws));
 	const fields = $derived(replica?.fields(projectId ?? undefined) ?? []);
 	// Fields of a type from a newer app cannot start a condition here.
@@ -258,7 +259,55 @@
 			]
 		}
 	]);
+
+	type Group = (typeof groups)[number];
+	// The rows in three sections: what and where, labels, people and time.
+	const FIRST: ListKey[] = ['projects', 'statuses', 'priorities'];
+	const PEOPLE: ListKey[] = ['assignees', 'dependencies', 'time'];
+	const groupOf = (key: ListKey) => groups.find((g) => g.key === key);
+	const shown = (g: Group | undefined): g is Group => !!g && g.items.length > 0;
+	const labelRow = $derived(groupOf('labels'));
+	const hasLabels = $derived(shown(labelRow) || groupsHere.length > 0 || lostGroups.length > 0);
+
+	// The header: how many parts are set, as the Filter button's badge
+	// counts them, and Clear all, one change and so one undo.
+	const active = $derived(filterCount(filter));
+	async function clearAll() {
+		await onchange(
+			(f) => Object.fromEntries(Object.keys(f).map((k) => [k, undefined])) as Partial<ViewFilter>
+		);
+		await tick();
+		// Clear all goes away with what it cleared; focus stays in the panel.
+		panel?.querySelector<HTMLElement>('input')?.focus();
+	}
 </script>
+
+{#snippet chipRow(g: Group)}
+	<div class="row" role="group" aria-label={g.label}>
+		<span class="name">{g.label}</span>
+		<div class="chips">
+			{#each g.items as item (item.value)}
+				<ToggleChip
+					pressed={chosen(filter, g.key).includes(item.value)}
+					onclick={() => toggle(g.key, item.value)}>{item.label}</ToggleChip
+				>
+			{/each}
+			{#if g.key === 'statuses'}
+				{#each ownStatuses as s (s.ids[0])}
+					{@const on = pickedOf(s.ids)}
+					<!-- Some of a name's statuses picked: a project added it since. -->
+					<ToggleChip
+						pressed={on}
+						title={on === 'mixed'
+							? `${s.name}: picked in some projects only; click to pick it in all`
+							: undefined}
+						onclick={() => toggleStatus(s.ids)}>{s.name}</ToggleChip
+					>
+				{/each}
+			{/if}
+		</div>
+	</div>
+{/snippet}
 
 <!-- Escape from any control in it closes the panel. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -274,65 +323,53 @@
 		}
 	}}
 >
-	<label class="search">
-		<span>Words</span>
-		<input
-			type="search"
-			aria-label="Words in the title or notes"
-			placeholder="In the title or notes"
-			value={typeof filter.text === 'string' ? filter.text : ''}
-			onchange={(e) => onchange({ text: e.currentTarget.value.trim() || undefined })}
-		/>
-	</label>
-	{#each groups as g (g.key)}
-		{#if g.items.length}
-			<div class="group" role="group" aria-label={g.label}>
-				<span class="name">{g.label}</span>
-				<div class="chips">
-					{#each g.items as item (item.value)}
-						{@const on = chosen(filter, g.key).includes(item.value)}
-						<!-- A check as well as the color shows which are on. -->
-						<button type="button" aria-pressed={on} onclick={() => toggle(g.key, item.value)}
-							>{#if on}<Check size={12} />{/if}{item.label}</button
-						>
-					{/each}
-					{#if g.key === 'statuses'}
-						{#each ownStatuses as s (s.ids[0])}
-							{@const on = pickedOf(s.ids)}
-							<!-- Some of a name's statuses picked: a project added it since. -->
-							<button
-								type="button"
-								aria-pressed={on}
-								title={on === 'mixed'
-									? `${s.name}: picked in some projects only; click to pick it in all`
-									: undefined}
-								onclick={() => toggleStatus(s.ids)}
-								>{#if on === 'mixed'}<Minus size={12} />{:else if on}<Check
-										size={12}
-									/>{/if}{s.name}</button
-							>
-						{/each}
-					{/if}
-				</div>
-			</div>
+	<div class="top">
+		<span class="title">Filter</span>
+		{#if active}
+			<span class="count tabular">{active} active</span>
+			<span class="clear">
+				<Button size="sm" title="Take away every part of this filter" onclick={clearAll}
+					>Clear all</Button
+				>
+			</span>
 		{/if}
-		{#if g.key === 'labels'}
+	</div>
+
+	<div class="section">
+		<label class="row">
+			<span class="name">Words</span>
+			<input
+				type="search"
+				aria-label="Words in the title or notes"
+				placeholder="In the title or notes"
+				value={typeof filter.text === 'string' ? filter.text : ''}
+				onchange={(e) => onchange({ text: e.currentTarget.value.trim() || undefined })}
+			/>
+		</label>
+		{#each FIRST as key (key)}
+			{@const g = groupOf(key)}
+			{#if shown(g)}{@render chipRow(g)}{/if}
+		{/each}
+	</div>
+
+	{#if hasLabels}
+		<div class="section">
+			<div class="heading">Labels</div>
+			{#if shown(labelRow)}{@render chipRow(labelRow)}{/if}
 			{#each groupsHere as lg (lg.key)}
 				{@const c = conditionOf(filter, lg)}
 				{@const picked = chosenIn(c)}
-				<div class="group" role="group" aria-label={lg.name}>
+				<div class="row" role="group" aria-label={lg.name}>
 					<span class="name">{lg.name}</span>
 					<div class="chips">
 						{#each lg.labels as l (l.id)}
-							{@const on = picked.includes(l.id)}
-							<button type="button" aria-pressed={on} onclick={() => toggleGroupValue(lg, l.id)}
-								>{#if on}<Check size={12} />{/if}{valueOf(l)}</button
+							<ToggleChip pressed={picked.includes(l.id)} onclick={() => toggleGroupValue(lg, l.id)}
+								>{valueOf(l)}</ToggleChip
 							>
 						{/each}
 						{#each [{ op: 'not_empty' as const, label: `Any ${lg.name}` }, { op: 'empty' as const, label: `No ${lg.name}` }] as o (o.op)}
-							{@const on = c?.op === o.op}
-							<button type="button" aria-pressed={on} onclick={() => toggleGroupOp(lg, o.op)}
-								>{#if on}<Check size={12} />{/if}{o.label}</button
+							<ToggleChip pressed={c?.op === o.op} onclick={() => toggleGroupOp(lg, o.op)}
+								>{o.label}</ToggleChip
 							>
 						{/each}
 					</div>
@@ -343,111 +380,199 @@
 					keyOfCondition(c) === null
 						? 'A label group'
 						: (c as LabelGroupCondition).group.trim() || 'A label group'}
-				<div class="group" role="group" aria-label={name}>
+				<div class="row" role="group" aria-label={name}>
 					<span class="name">{name}</span>
 					<div class="chips">
 						<span class="note">Not available</span>
 						<button
 							type="button"
-							class="remove"
+							class="link"
 							aria-label={`Remove the condition on ${name}`}
 							onclick={() => removeLost(i, c)}>Remove</button
 						>
 					</div>
 				</div>
 			{/each}
-		{/if}
-	{/each}
-	<label class="search">
-		<span>Due</span>
-		<select
-			aria-label="Due"
-			value={typeof filter.due === 'string' ? filter.due : ''}
-			onchange={(e) =>
-				onchange({ due: (e.currentTarget.value || undefined) as DueFilter | undefined })}
-		>
-			{#each dues as d (d.value)}<option value={d.value}>{d.label}</option>{/each}
-		</select>
-	</label>
-	{#if !hide?.includes('myDay')}
-		<Checkbox
-			label="In my My Day"
-			checked={filter.myDay === true}
-			onchange={(on) => onchange({ myDay: on || undefined })}
-		/>
+		</div>
 	{/if}
-	{#if !hide?.includes('showDone')}
-		<Checkbox
-			label="Show finished tasks"
-			checked={filter.showDone === true}
-			onchange={(on) => onchange({ showDone: on || undefined })}
-		/>
-	{/if}
-	{#if fields.length || conditions.length}
-		<div class="group fields" role="group" aria-label="Fields">
-			<span class="name">Fields</span>
-			<div class="conditions">
-				{#each conditions as c, i (i)}
-					<FieldConditionRow
-						{ws}
-						condition={asCondition(c)}
-						{fields}
-						n={i + 1}
-						onchange={(edit) =>
-							void setConditions((all) => all.map((x, j) => (j === i ? edit(asCondition(x)) : x)))}
-						onremove={() => removeCondition(i)}
+
+	<div class="section">
+		<div class="heading">People and time</div>
+		{#each PEOPLE as key (key)}
+			{@const g = groupOf(key)}
+			{#if shown(g)}{@render chipRow(g)}{/if}
+		{/each}
+		<div class="row">
+			<label class="name" for={`${uid}-due`}>Due</label>
+			<div class="line">
+				<select
+					id={`${uid}-due`}
+					value={typeof filter.due === 'string' ? filter.due : ''}
+					onchange={(e) =>
+						onchange({ due: (e.currentTarget.value || undefined) as DueFilter | undefined })}
+				>
+					{#each dues as d (d.value)}<option value={d.value}>{d.label}</option>{/each}
+				</select>
+				{#if !hide?.includes('myDay')}
+					<Checkbox
+						label="In my My Day"
+						checked={filter.myDay === true}
+						onchange={(on) => onchange({ myDay: on || undefined })}
 					/>
-				{/each}
-				{#if usable.length}
-					<button class="add" type="button" data-add-condition onclick={addCondition}
-						><Plus size={14} />Add a field condition</button
-					>
+				{/if}
+				{#if !hide?.includes('showDone')}
+					<Checkbox
+						label="Show finished tasks"
+						checked={filter.showDone === true}
+						onchange={(on) => onchange({ showDone: on || undefined })}
+					/>
 				{/if}
 			</div>
 		</div>
-	{/if}
+		{#if fields.length || conditions.length}
+			<div class="row" role="group" aria-label="Fields">
+				<span class="name">Fields</span>
+				<div class="conditions">
+					{#each conditions as c, i (i)}
+						<FieldConditionRow
+							{ws}
+							condition={asCondition(c)}
+							{fields}
+							n={i + 1}
+							onchange={(edit) =>
+								void setConditions((all) =>
+									all.map((x, j) => (j === i ? edit(asCondition(x)) : x))
+								)}
+							onremove={() => removeCondition(i)}
+						/>
+					{/each}
+					{#if usable.length}
+						<button class="link" type="button" data-add-condition onclick={addCondition}
+							><Plus size={14} />Add a field condition</button
+						>
+					{/if}
+				</div>
+			</div>
+		{/if}
+	</div>
 </div>
 
 <style>
+	/* Two columns every row shares, through subgrid: the names, right
+	   aligned and as wide as the longest (long label group names wrap past
+	   a cap that grows with the font size), then the choices. */
 	.panel {
 		position: relative;
 		display: grid;
-		gap: var(--space-3);
+		grid-template-columns: fit-content(calc(10rem * var(--ui-scale))) minmax(0, 1fr);
+		column-gap: var(--space-4);
 		padding: var(--space-3) var(--space-4) calc(var(--space-3) - 1px);
 		border-bottom: var(--border-width) solid var(--border);
 		background: var(--surface-1);
 	}
-	.search,
-	.group {
-		display: grid;
-		grid-template-columns: 80px 1fr;
-		gap: var(--space-3);
+	.top {
+		grid-column: 1 / -1;
+		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
+		gap: var(--space-2);
+		min-height: max(var(--tap-min), calc(28px * var(--control-scale)));
+		padding-bottom: var(--space-2);
 	}
-	.search span,
-	.name {
+	.title {
 		font-size: var(--text-sm);
+		font-weight: 600;
+	}
+	.count {
+		padding: 1px var(--space-2);
+		border-radius: var(--radius-full);
+		background: var(--accent-soft);
+		color: var(--accent-text);
+		font-size: var(--text-xs);
+		font-weight: 550;
+	}
+	.clear {
+		margin-left: auto;
+	}
+	.section {
+		grid-column: 1 / -1;
+		display: grid;
+		grid-template-columns: subgrid;
+		row-gap: var(--space-3);
+		padding-block: var(--space-4);
+		border-top: var(--border-width) solid var(--border);
+	}
+	.top + .section {
+		padding-top: var(--space-2);
+		border-top: none;
+	}
+	.section:last-child {
+		padding-bottom: var(--space-2);
+	}
+	.heading {
+		grid-column: 1 / -1;
+		color: var(--text-muted);
+		font-size: var(--text-xs);
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+	/* Each name sits on the first line of its choices: their text shares a baseline. */
+	.row {
+		grid-column: 1 / -1;
+		display: grid;
+		grid-template-columns: subgrid;
+		align-items: baseline;
+	}
+	.name {
 		color: var(--text-secondary);
+		font-size: var(--text-sm);
+		text-align: right;
+		overflow-wrap: anywhere;
 	}
 	input,
 	select {
-		max-width: 360px;
-		height: 30px;
+		min-height: max(var(--tap-min), calc(30px * var(--control-scale)));
 		padding: 0 calc(var(--space-2) - 1px);
-		border: var(--border-width) solid var(--border);
-		border-radius: var(--radius-md);
-		background: var(--surface-0);
+		border: var(--border-width) solid var(--input-border);
+		border-radius: var(--input-radius);
+		background: var(--input-bg);
+		color: var(--input-text);
 		font-size: var(--text-sm);
 	}
-	.fields {
-		align-items: start;
+	input {
+		width: 100%;
+		max-width: 360px;
+	}
+	input::placeholder {
+		color: var(--input-placeholder);
+	}
+	.line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-5);
+	}
+	.line :global(.checkbox) {
+		font-size: var(--text-sm);
 	}
 	.conditions {
 		display: grid;
 		gap: var(--space-2);
 		justify-items: start;
 	}
-	.add {
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: calc(var(--space-1) + 2px);
+	}
+	.note {
+		font-size: var(--text-sm);
+		color: var(--text-secondary);
+	}
+	/* Add a field condition and Remove: words in the accent, as links read. */
+	.link {
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-1);
@@ -456,50 +581,24 @@
 		border: none;
 		border-radius: var(--radius-md);
 		background: none;
-		color: var(--text-secondary);
+		color: var(--accent-text);
 		font-size: var(--text-sm);
 		cursor: pointer;
 	}
-	.add:hover {
-		background: var(--surface-3);
-		color: var(--text-primary);
-	}
-	.chips {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-1);
-	}
-	.chips button {
-		display: inline-flex;
-		align-items: center;
-		gap: 3px;
-		padding: 1px calc(var(--space-2) - 1px);
-		border: var(--border-width) solid var(--border);
-		border-radius: var(--radius-full);
-		background: var(--surface-0);
-		color: var(--text-secondary);
-		font-size: var(--text-sm);
-		cursor: pointer;
-	}
-	.chips button:hover {
-		border-color: var(--border-strong);
-	}
-	.note {
-		align-self: center;
-		font-size: var(--text-sm);
-		color: var(--text-secondary);
-	}
-	.chips button[aria-pressed='true'],
-	.chips button[aria-pressed='mixed'] {
-		border-color: var(--accent);
-		background: var(--accent-soft);
-		color: var(--text-primary);
+	.link:hover {
+		background: var(--button-ghost-hover);
 	}
 	@media (max-width: 720px) {
-		.search,
-		.group {
-			grid-template-columns: 1fr;
-			gap: var(--space-1);
+		/* On a phone each name goes above its choices. */
+		.panel,
+		.row {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.row {
+			row-gap: var(--space-1);
+		}
+		.name {
+			text-align: left;
 		}
 	}
 </style>

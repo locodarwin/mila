@@ -469,8 +469,14 @@ test('a saved view sorts, groups and shows a field, and remembers', async ({ pag
 	const show = display.getByRole('group', { name: 'Show' });
 	await show.getByText(size, { exact: true }).click();
 	await show.getByText('Start date', { exact: true }).click();
-	await expect(display.getByRole('checkbox', { name: size })).toBeChecked();
-	await expect(display.getByRole('checkbox', { name: 'Start date' })).toBeChecked();
+	await expect(show.getByRole('button', { name: size, exact: true })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await expect(show.getByRole('button', { name: 'Start date', exact: true })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
 	await axe(page); // with the display panel open
 
 	const check = async () => {
@@ -484,7 +490,10 @@ test('a saved view sorts, groups and shows a field, and remembers', async ({ pag
 	// Back to manual order; focus goes on to Add a sort, and Escape still
 	// closes the panel.
 	await page.getByRole('button', { name: 'Display' }).click();
-	await expect(display.getByRole('checkbox', { name: 'Start date' })).toBeChecked();
+	await expect(show.getByRole('button', { name: 'Start date', exact: true })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
 	await display.getByRole('button', { name: 'Remove sort by Due date' }).click();
 	await expect(titles(page)).toHaveText(['Water', 'Plant', 'Weed', 'Mulch']);
 	await expect(display.getByRole('button', { name: 'Add a sort' })).toBeFocused();
@@ -945,7 +954,10 @@ test('a saved view sorts, groups, filters and shows by a label group', async ({ 
 	// Shown on its own, the group's label is not said again among the labels.
 	const show = display.getByRole('group', { name: 'Show' });
 	await show.getByText('Complexity', { exact: true }).click();
-	await expect(display.getByRole('checkbox', { name: 'Complexity' })).toBeChecked();
+	await expect(show.getByRole('button', { name: 'Complexity', exact: true })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
 	await expect(row(page, 'Typo').getByText('Complexity: Low', { exact: true })).toHaveCount(1);
 	await expect(row(page, 'Typo')).toContainText('Home');
 	await show.getByText('Labels', { exact: true }).click();
@@ -995,8 +1007,11 @@ test('a saved view sorts, groups, filters and shows by a label group', async ({ 
 	await expect(display.getByLabel('Group by')).toHaveValue('');
 	await expect(display.getByLabel('Sort by', { exact: true })).toHaveValue('');
 	// The group shown on its own is gone too; Labels, turned off above, stay off.
-	await expect(display.getByRole('checkbox', { name: 'Complexity' })).toHaveCount(0);
-	await expect(display.getByRole('checkbox', { name: 'Effort' })).not.toBeChecked();
+	await expect(show.getByRole('button', { name: 'Complexity', exact: true })).toHaveCount(0);
+	await expect(show.getByRole('button', { name: 'Effort', exact: true })).toHaveAttribute(
+		'aria-pressed',
+		'false'
+	);
 	await expect(row(page, 'Typo')).not.toContainText('Low');
 });
 

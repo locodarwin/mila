@@ -1,8 +1,8 @@
 <script lang="ts">
 	// One condition on a custom field in a saved view's filter: the field,
 	// how it compares, and what with. lib/filter.ts says what each means.
-	import Check from '@lucide/svelte/icons/check';
 	import X from '@lucide/svelte/icons/x';
+	import ToggleChip from './ToggleChip.svelte';
 	import { FIELD_OPS } from '../../filter';
 	import { session } from '../../session.svelte';
 	import { localToday } from '../../sync/data';
@@ -218,9 +218,8 @@
 			{:else if ['any', 'all', 'none_of'].includes(condition.op)}
 				<span class="chips" role="group" aria-label={`${field.name} choices`}>
 					{#each choices as c (c.id)}
-						{@const on = chosen.includes(c.id)}
-						<button type="button" aria-pressed={on} onclick={() => toggle(c.id)}
-							>{#if on}<Check size={12} />{/if}{c.name}</button
+						<ToggleChip pressed={chosen.includes(c.id)} onclick={() => toggle(c.id)}
+							>{c.name}</ToggleChip
 						>
 					{:else}
 						<span class="none">No choices yet</span>
@@ -282,24 +281,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-1);
-	}
-	.chips button {
-		display: inline-flex;
-		align-items: center;
-		gap: 3px;
-		min-height: max(var(--tap-min), 24px);
-		padding: 1px calc(var(--space-2) - 1px);
-		border: var(--border-width) solid var(--border);
-		border-radius: var(--radius-full);
-		background: var(--surface-0);
-		color: var(--text-secondary);
-		font-size: var(--text-sm);
-		cursor: pointer;
-	}
-	.chips button[aria-pressed='true'] {
-		border-color: var(--accent);
-		background: var(--accent-soft);
-		color: var(--text-primary);
 	}
 	.remove {
 		display: grid;
