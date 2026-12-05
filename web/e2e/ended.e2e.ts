@@ -1,5 +1,5 @@
-import { expect, request, test, type BrowserContext, type Page } from '@playwright/test';
-import { apiCall, linkFromEmail, newPerson, OWNER, SIGNED_OUT } from './helpers';
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { apiCall, linkFromEmail, newPerson, OWNER, serverSignIn, SIGNED_OUT } from './helpers';
 
 // A session that ends while the app is closed (signed out from another
 // device, by an admin, or by age) takes the device's copy with it the next
@@ -70,16 +70,19 @@ function copyOf(page: Page, ws: string) {
 	}, ws);
 }
 
-/** Ends every session of the person, as an admin does, from outside the browser. */
-async function endSessions(baseURL: string, user: string) {
-	const admin = await request.newContext({
-		baseURL,
-		storageState: OWNER,
-		extraHTTPHeaders: { Origin: baseURL }
+/**
+ * Ends every session of the person, as an admin does, from outside their
+ * browser. That needs a recent sign-in, so the owner signs in afresh rather
+ * than using the run's saved session, which may be older than that by now.
+ */
+async function endSessions(browser: Browser, origin: string, user: string) {
+	const admin = await browser.newContext(SIGNED_OUT);
+	const page = await serverSignIn(admin, 'owner@example.com');
+	const res = await page.request.post(`${origin}/api/v1/admin/users/${user}/sign-out`, {
+		headers: { Origin: origin }
 	});
-	const res = await admin.post(`/api/v1/admin/users/${user}/sign-out`);
 	expect(res.status()).toBe(200);
-	await admin.dispose();
+	await admin.close();
 }
 
 for (const opening of ['/upcoming', '/login']) {
@@ -93,7 +96,7 @@ for (const opening of ['/upcoming', '/login']) {
 		// Every page closed, so nothing can hear of it.
 		await page.close();
 		await context.unroute(PUSH);
-		await endSessions(origin, me.id);
+		await endSessions(browser, origin, me.id);
 
 		const back = await context.newPage();
 		await back.goto(origin + opening);
@@ -151,7 +154,7 @@ test('a session that ended keeps its copy while the server cannot be asked', asy
 	);
 	await page.close();
 	await context.unroute(PUSH);
-	await endSessions(origin, me.id);
+	await endSessions(browser, origin, me.id);
 	const before = await (async () => {
 		const peek = await context.newPage();
 		await context.setOffline(true);
