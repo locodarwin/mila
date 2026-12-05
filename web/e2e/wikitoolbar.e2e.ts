@@ -164,11 +164,15 @@ test.describe('the wiki toolbar', () => {
 		await expect(body(page)).toBeFocused();
 
 		// Words selected: the bar over them, as before. End first, since focus coming
-		// back from the toolbar need not leave the caret after the words.
-		await page.keyboard.press('End');
-		await page.keyboard.press('Shift+Home');
+		// back from the toolbar need not leave the caret after the words; and again
+		// if the editor, putting back its caret as focus returns, undid the selection
+		// made at once (no person is that quick).
 		const over = page.getByRole('toolbar', { name: 'Formatting' });
-		await expect(over).toBeVisible();
+		await expect(async () => {
+			await page.keyboard.press('End');
+			await page.keyboard.press('Shift+Home');
+			await expect(over).toBeVisible({ timeout: 1000 });
+		}).toPass();
 		await page.keyboard.press('Alt+F10');
 		await expect(over.getByRole('button', { name: 'Bold' })).toBeFocused();
 	});
