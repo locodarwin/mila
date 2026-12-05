@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The files from Files a wiki page links to, under it: each opens in
-	// Files at its newest version, and can be taken off the page.
+	// Files at its newest version, and can be taken off the page unless the
+	// page is locked.
 	import { resolve } from '$app/paths';
 	import X from '@lucide/svelte/icons/x';
 	import { sizeWords } from '../../files';
@@ -10,7 +11,12 @@
 	import { toasts } from '../../toasts.svelte';
 	import FileBadge from './FileBadge.svelte';
 
-	let { ws, pageId, files }: { ws: string; pageId: string; files: StoredFile[] } = $props();
+	let {
+		ws,
+		pageId,
+		files,
+		locked = false
+	}: { ws: string; pageId: string; files: StoredFile[]; locked?: boolean } = $props();
 	const uid = $props.id();
 
 	const openIn = (f: StoredFile) =>
@@ -34,11 +40,13 @@
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- openIn resolves -->
 				<a href={openIn(f)}>{f.name}</a>
 				{#if f.current}<span class="size">{sizeWords(f.current.size)}</span>{/if}
-				<button
-					type="button"
-					aria-label={`Take ${f.name} off this page`}
-					onclick={() => void unlink(f)}><X size={14} /></button
-				>
+				{#if !locked}
+					<button
+						type="button"
+						aria-label={`Take ${f.name} off this page`}
+						onclick={() => void unlink(f)}><X size={14} /></button
+					>
+				{/if}
 			</li>
 		{/each}
 	</ul>

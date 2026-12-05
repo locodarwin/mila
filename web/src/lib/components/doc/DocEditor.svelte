@@ -18,6 +18,7 @@
 	import type { DocPresence, DocTarget, LiveDoc } from '../../sync/docs';
 	import { editable, FRAGMENT } from '../../sync/liveNotes';
 	import { engine } from '../../sync/engine.svelte';
+	import { resetsOf } from '../../sync/docResets.svelte';
 	import { PALETTE } from '../../theme/palette';
 	import Avatar from '../task/Avatar.svelte';
 	import type { DocToolsApi, ToolbarParts } from '../../docs/toolbar';
@@ -42,6 +43,8 @@
 		pins?: CommentPins;
 		/** Whether the document is empty, once it has drawn. */
 		empty?: boolean;
+		/** A locked page: shown as it is, and the Markdown view read-only. */
+		locked?: boolean;
 	}
 
 	let {
@@ -56,13 +59,20 @@
 		showHere = true,
 		pins,
 		// eslint-disable-next-line no-useless-assignment -- read by the page, through bind:empty
-		empty = $bindable(false)
+		empty = $bindable(false),
+		locked = false
 	}: Props = $props();
 
 	/** Fills an empty document with Markdown, as an edit; false if it holds anything. */
 	export function fill(md: string): boolean {
 		if (!editor || editor.isDestroyed || !editor.isEmpty) return false;
 		return editor.commands.setContent(md, { contentType: 'markdown' });
+	}
+
+	/** Sends what has been typed and not yet sent, as before a lock. */
+	export async function flush() {
+		if (source) apply();
+		await doc?.flush();
 	}
 
 	/** The document as it stands, as Markdown; null until it has drawn. */
@@ -121,7 +131,11 @@
 		const r = engine.replica(ws);
 		return (kind === 'task' ? r?.docUpdates(docId) : r?.pageUpdates(docId)) ?? [];
 	});
-	const live = $derived(editable(markdown, rows));
+	// A locked page shows as it is, read-only, until it is unlocked.
+	const live = $derived(!locked && editable(markdown, rows));
+	// Typing the server refused and the device took back: the document is
+	// built again from its rows.
+	const resets = $derived(resetsOf(`${kind}:${docId}`));
 	let element = $state<HTMLDivElement>();
 	let frame = $state<HTMLDivElement>();
 	let doc: LiveDoc | undefined;
@@ -221,6 +235,7 @@
 	// another, and closing sends what was typed.
 	$effect(() => {
 		if (!element || !live) return;
+		const startedAt = resets;
 		const el = element;
 		const t: DocTarget = { kind, id: docId };
 		let d: LiveDoc | undefined;
@@ -367,7 +382,9 @@
 			presence?.close();
 			here = [];
 			if (doc === d) doc = undefined;
-			void d?.close();
+			// Taken back by the server: what is left unsent goes too.
+			if (untrack(() => resets) !== startedAt) d?.discard();
+			else void d?.close();
 		};
 	});
 
@@ -508,14 +525,15 @@
 		aria-label={`${label} as Markdown`}
 		spellcheck="false"
 		bind:value={text}
-		disabled={!live}
+		readonly={locked}
+		disabled={!live && !locked}
 		oninput={() => {
 			clearTimeout(timer);
 			timer = setTimeout(apply, 800);
 		}}
 		onblur={apply}></textarea>
 {/if}
-{#if !live}
+{#if !live && !locked}
 	<p class="waiting">This becomes editable once this device has synced.</p>
 {/if}
 

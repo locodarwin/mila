@@ -121,7 +121,10 @@ type Result struct {
 	// row so the client can undo its optimistic change. Row is nil when
 	// the row does not exist on the server.
 	Message string `json:"message,omitempty"`
-	Row     *Row   `json:"row,omitempty"`
+	// Code tells some rejections apart: page_locked for a change to a
+	// locked page.
+	Code string `json:"code,omitempty"`
+	Row  *Row   `json:"row,omitempty"`
 
 	// reason is the rejection, with its kind, for REST; created says an
 	// applied op made its row.
@@ -591,6 +594,8 @@ type rejection struct {
 	msg   string
 	kind  apperr.Kind
 	field string
+	// code tells a refusal apart for the app (LockedCode).
+	code string
 }
 
 func (r *rejection) Error() string { return r.msg }
@@ -756,7 +761,7 @@ func (s *Service) apply(ctx context.Context, v *viewer, workspaceID string, op O
 	})
 	var rej *rejection
 	if errors.As(err, &rej) {
-		res.Status, res.Message, res.reason = "rejected", rej.msg, rej
+		res.Status, res.Message, res.Code, res.reason = "rejected", rej.msg, rej.code, rej
 		current, err := loadRow(ctx, d, d.Dialect, e, op.ID)
 		if err != nil {
 			return res, false, err
@@ -932,6 +937,9 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		if err := checkChosenID(ctx, tx, d.Dialect, e, r, workspaceID); err != nil {
 			return err
 		}
+	}
+	if err := checkLock(ctx, tx, d.Dialect, e, r, previous, accepted, op); err != nil {
+		return err
 	}
 	if err := s.checkRefs(ctx, q, tx, v, e, r, accepted, workspaceID); err != nil {
 		return err

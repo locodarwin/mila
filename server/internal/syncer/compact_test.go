@@ -195,6 +195,9 @@ var fingerprints = map[int]string{
 	// with an empty quote, which an app of 7 would show as a thread whose
 	// words were removed.
 	8: "b92e7d12142a091f",
+	// 9: a page's lock, locked_by and locked_at, which an app of 8 would not
+	// know to keep its edits off: they would be refused and taken back.
+	9: "738f6c904fc675dc",
 }
 
 func TestSchemaFingerprint(t *testing.T) {

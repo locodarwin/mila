@@ -24,7 +24,9 @@ import (
 // two IDs XORed: an app of 4 would make pair rows under IDs refused now.
 // 8 let a wiki page's thread be on the page as a whole (an empty quote),
 // which an app of 7 would show as a thread whose words were removed.
-const Schema = 8
+// 9 added a page's lock (locked_by, locked_at), which an app of 8 would
+// not know to keep its edits off.
+const Schema = 9
 
 type kind int
 
@@ -133,6 +135,9 @@ type entity struct {
 
 // pageBodyDoc says what a page's body is, for the API reference.
 const pageBodyDoc = "The page as Markdown. The page itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ."
+
+// lockedByDoc says what a page's lock is, for the API reference.
+const lockedByDoc = "Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null)."
 
 // commentBodyDoc says what a task comment's body is.
 const commentBodyDoc = "The comment as Markdown, read as GitHub reads comments: a line break is a line break, and HTML shows as the words typed. It may hold headings, bold, italic, strikethrough, code, links, lists, checklists (- [ ] and - [x]), quotes and code blocks. A mention is @[Name](user:<user ID>), which tells that person; a link to an address in the app, such as [task](/?task=<task ID>), refers to that task or page. The app writes task or page as its words and shows the title now, only to those who can open it. An image shows only when it is one of the task's or page's own files, ![words](/api/v1/workspaces/<workspace ID>/attachments/<attachment ID>/file); any other stays as the words written."
@@ -284,6 +289,9 @@ var entities = map[string]*entity{
 			{name: "body", kind: kText, max: 1_000_000, def: "", doc: pageBodyDoc},
 			{name: "sort_key", kind: kString, required: true, min: 1, max: 64, check: validateKey, doc: sortKeyDoc},
 			{name: "deleted_at", kind: kTime, nullable: true},
+			// A lock against accidents, not a permission (locks.go).
+			{name: "locked_by", kind: kSelf, nullable: true, doc: lockedByDoc},
+			{name: "locked_at", kind: kTime, nullable: true, doc: "When the page was locked, or null while it is not. It goes with locked_by; a write that gives locked_by alone fills it in."},
 		},
 	},
 	"page_update": {

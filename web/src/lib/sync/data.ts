@@ -947,6 +947,18 @@ export function setPageTitle(ws: string, pageId: string, title: string) {
 }
 
 /**
+ * Locks a page against changes in the name of whoever is signed in, or
+ * unlocks it (pageLock.ts). The two fields go together.
+ */
+export function setPageLock(ws: string, pageId: string, locked: boolean) {
+	const who = locked ? me() : null;
+	return engine.mutate(ws, 'page', pageId, {
+		locked_by: who,
+		locked_at: who ? new Date().toISOString() : null
+	});
+}
+
+/**
  * Puts a page under a parent, between two siblings' sort keys (null for an
  * end). The server refuses a parent inside the page's own subpages.
  */

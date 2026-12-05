@@ -735,6 +735,11 @@ export const HELP: Topic[] = [
 					'whole page'
 				]
 			},
+			{
+				id: 'locking',
+				title: 'Locking a page',
+				keywords: ['lock', 'unlock', 'locked', 'read-only', 'protect', 'freeze', 'finished']
+			},
 			{ id: 'history', title: 'History', keywords: ['versions', 'restore', 'changes', 'undo'] },
 			{ id: 'deleting', title: 'Deleting pages', keywords: ['delete', 'trash', 'restore', 'undo'] },
 			{ id: 'finding', title: 'Finding a page', keywords: ['search', 'palette', 'link', 'copy'] },

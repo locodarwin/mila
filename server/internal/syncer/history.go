@@ -292,6 +292,9 @@ func (s *Service) CreateAttachment(ctx context.Context, userID, workspaceID stri
 		return nil, err
 	}
 	if res.Status == "rejected" {
+		if res.Code == LockedCode {
+			return nil, &apperr.Error{Kind: apperr.Conflict, Message: res.Message, Code: res.Code}
+		}
 		return nil, apperr.New(apperr.Invalid, "%s", res.Message)
 	}
 	if changed && s.notify != nil {

@@ -135,6 +135,16 @@ export class LiveDoc {
 		this.#closed = true;
 		this.ydoc.destroy();
 	}
+
+	/**
+	 * Lets the document go without sending what is left: typing the server
+	 * refused, which would only build on what it never took.
+	 */
+	discard() {
+		clearTimeout(this.#timer);
+		this.#pending = [];
+		void this.close();
+	}
 }
 
 /** How often this device says where its cursor is, at most, in milliseconds. */

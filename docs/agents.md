@@ -249,6 +249,8 @@ A diagram is a fenced code block in the language `mermaid` (```` ```mermaid ````
 
 A drawing in a page is `<!-- mila:drawing <id> -->` with a picture of it after; its shapes are `drawing_shape` rows, which the REST endpoints read and write. Keep the marker and picture as they are when you change a page's text.
 
+A page may be locked: its `locked_by` names who locked it. While it is, every change to it is refused with a 409, the code `page_locked` and the words "This page is locked. Unlock it to change it.": its title, body, place and deletion, its files, drawings, threads and comments, through REST, the actions (`append-notes`, `replace-section`) and the MCP tools alike. A page with a locked page under it is not moved or deleted either. Don't unlock a page to get round this unless the person asked you to: the lock means someone wants the page left as it is. To lock or unlock one when asked, PATCH the page with `locked_by` set to your own user ID or to null; `locked_at` is filled in for you.
+
 ## Files
 
 Files are `folder`, `file` and `file_version` rows: a project's with `project_id`, Workspace Files' without. Upload a file with `POST /workspaces/{workspaceId}/file-uploads` (multipart: `project_id`, `folder_id` and `path`, then `file` last; `path` such as `Notes/plan.md` makes or finds the folders on the way), and a new version of one with `POST .../files/{fileId}/versions`. Read a version's bytes from `.../file-versions/{fileVersionId}/file`. Rename, move or delete a file or folder with the REST rows; moving a folder to another project means setting `project_id` on everything in it too, the folder first. Link a file to a task or page with a `task_file` or `page_file` row, named by the pair. A token that can write may upload; any token may read.

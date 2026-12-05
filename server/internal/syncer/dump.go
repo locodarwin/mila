@@ -128,7 +128,7 @@ func (s *Service) Dump(ctx context.Context, userID, workspaceID string) (*Dump, 
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	versions, err := d.QueryContext(ctx, rebind(d.Dialect, `SELECT v.id, v.page_id, COALESCE(v.actor_id, ''), COALESCE(u.name, ''), v.body, v.updated_at
+	versions, err := d.QueryContext(ctx, rebind(d.Dialect, `SELECT v.id, v.page_id, COALESCE(v.actor_id, ''), COALESCE(u.name, ''), v.body, v.event, v.updated_at
 		FROM page_versions v LEFT JOIN users u ON u.id = v.actor_id
 		WHERE v.workspace_id = ? ORDER BY v.created_at, v.id`), workspaceID)
 	if err != nil {
@@ -137,7 +137,7 @@ func (s *Service) Dump(ctx context.Context, userID, workspaceID string) (*Dump, 
 	defer func() { _ = versions.Close() }()
 	for versions.Next() {
 		var pv PageVersionEntry
-		if err := versions.Scan(&pv.ID, &pv.PageID, &pv.ActorID, &pv.ActorName, &pv.Body, &pv.At); err != nil {
+		if err := versions.Scan(&pv.ID, &pv.PageID, &pv.ActorID, &pv.ActorName, &pv.Body, &pv.Event, &pv.At); err != nil {
 			return nil, err
 		}
 		if !pages[pv.PageID] {

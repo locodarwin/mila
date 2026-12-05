@@ -81,7 +81,10 @@ function source(): Source {
 			title: 'Permits',
 			body: `See [Electrical](/?task=${ELEC}).`,
 			sortKey: 'a0',
-			deletedAt: null
+			deletedAt: null,
+			// Locked where it is; what a template makes of it is not.
+			lockedBy: 'u-me',
+			lockedAt: '2026-12-05T10:00:00Z'
 		}
 	];
 	const views: SavedView[] = [
@@ -240,6 +243,7 @@ describe('templates', () => {
 			parent_id: mainPageId(plan.id),
 			body: `See [Electrical](/?task=${tasks.Electrical.id}).`
 		});
+		expect(pages.every((p) => p.values.locked_by == null)).toBe(true);
 		// The view is the maker's, naming the new project and field.
 		expect(rows('saved_view')[0].values).toMatchObject({
 			owner_id: 'u-me',

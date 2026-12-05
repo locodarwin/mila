@@ -3739,8 +3739,8 @@ func (q *Queries) InsertOIDCSignIn(ctx context.Context, arg InsertOIDCSignInPara
 }
 
 const insertPageVersion = `-- name: InsertPageVersion :exec
-INSERT INTO page_versions (id, workspace_id, page_id, actor_id, body, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $6)
+INSERT INTO page_versions (id, workspace_id, page_id, actor_id, body, event, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
 `
 
 type InsertPageVersionParams struct {
@@ -3749,6 +3749,7 @@ type InsertPageVersionParams struct {
 	PageID      string
 	ActorID     sql.NullString
 	Body        string
+	Event       string
 	Now         time.Time
 }
 
@@ -3759,6 +3760,7 @@ func (q *Queries) InsertPageVersion(ctx context.Context, arg InsertPageVersionPa
 		arg.PageID,
 		arg.ActorID,
 		arg.Body,
+		arg.Event,
 		arg.Now,
 	)
 	return err
@@ -3877,7 +3879,7 @@ func (q *Queries) InsertWebhookDelivery(ctx context.Context, arg InsertWebhookDe
 const latestPageVersion = `-- name: LatestPageVersion :one
 
 SELECT id, actor_id, created_at, updated_at
-FROM page_versions WHERE page_id = $1
+FROM page_versions WHERE page_id = $1 AND event = ''
 ORDER BY created_at DESC, id DESC LIMIT 1
 `
 
@@ -3890,6 +3892,7 @@ type LatestPageVersionRow struct {
 
 // Page history: a wiki page's body after each editing session.
 // A page's newest version, so an edit in the same session updates it.
+// A lock or unlock is no version of the body, so it is passed over.
 func (q *Queries) LatestPageVersion(ctx context.Context, pageID string) (LatestPageVersionRow, error) {
 	row := q.db.QueryRowContext(ctx, latestPageVersion, pageID)
 	var i LatestPageVersionRow
@@ -6162,7 +6165,7 @@ func (q *Queries) ListPageVersionSizes(ctx context.Context, pageID string) ([]Li
 }
 
 const listPageVersions = `-- name: ListPageVersions :many
-SELECT v.id, v.actor_id, COALESCE(u.name, '') AS actor_name, v.body, v.created_at, v.updated_at
+SELECT v.id, v.actor_id, COALESCE(u.name, '') AS actor_name, v.body, v.event, v.created_at, v.updated_at
 FROM page_versions v LEFT JOIN users u ON u.id = v.actor_id
 WHERE v.workspace_id = $1 AND v.page_id = $2
 ORDER BY v.created_at DESC, v.id DESC
@@ -6180,6 +6183,7 @@ type ListPageVersionsRow struct {
 	ActorID   sql.NullString
 	ActorName string
 	Body      string
+	Event     string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -6198,6 +6202,7 @@ func (q *Queries) ListPageVersions(ctx context.Context, arg ListPageVersionsPara
 			&i.ActorID,
 			&i.ActorName,
 			&i.Body,
+			&i.Event,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {

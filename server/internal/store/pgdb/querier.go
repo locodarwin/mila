@@ -325,6 +325,7 @@ type Querier interface {
 	InsertWebhookDelivery(ctx context.Context, arg InsertWebhookDeliveryParams) error
 	// Page history: a wiki page's body after each editing session.
 	// A page's newest version, so an edit in the same session updates it.
+	// A lock or unlock is no version of the body, so it is passed over.
 	LatestPageVersion(ctx context.Context, pageID string) (LatestPageVersionRow, error)
 	// A task's newest history entry, so an edit to its notes in the same
 	// editing session updates it rather than adding another.

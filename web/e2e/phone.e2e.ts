@@ -348,6 +348,14 @@ test('controls are big enough to tap', async ({ page }) => {
 			}
 		],
 		[
+			'locked wiki page',
+			async () => {
+				await page.goto(url + '?tab=wiki');
+				await page.getByRole('button', { name: 'Lock this page' }).click();
+				await expect(page.getByText(/^Locked by /)).toBeVisible();
+			}
+		],
+		[
 			'project time log',
 			async () => {
 				await page.goto(url + '?tab=time');

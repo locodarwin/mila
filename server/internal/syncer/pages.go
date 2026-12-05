@@ -141,13 +141,17 @@ func pruneVersions(ctx context.Context, q store.Queries, pageID string) error {
 }
 
 // PageVersion is one version of a page's body: who left it so, and when
-// their session ended.
+// their session ended. A lock or unlock of the page is one too, saying
+// who and when.
 type PageVersion struct {
-	ID        string    `json:"id"`
-	ActorID   string    `json:"actorId"`
-	ActorName string    `json:"actorName"`
-	Body      string    `json:"body"`
-	At        time.Time `json:"at"`
+	ID        string `json:"id"`
+	ActorID   string `json:"actorId"`
+	ActorName string `json:"actorName"`
+	Body      string `json:"body"`
+	// Event is locked or unlocked for a lock or unlock of the page, whose
+	// Body is empty; empty for a version of the body.
+	Event string    `json:"event,omitempty"`
+	At    time.Time `json:"at"`
 }
 
 // maxVersions is how many versions of a page are kept, and so all one
@@ -185,7 +189,7 @@ func (s *Service) PageVersions(ctx context.Context, userID, workspaceID, pageID 
 		if hidden[actor] {
 			actor = ""
 		}
-		out = append(out, PageVersion{ID: r.ID, ActorID: actor, ActorName: name, Body: r.Body, At: r.UpdatedAt})
+		out = append(out, PageVersion{ID: r.ID, ActorID: actor, ActorName: name, Body: r.Body, Event: r.Event, At: r.UpdatedAt})
 	}
 	return out, nil
 }

@@ -50,7 +50,11 @@ export const UPGRADES: Record<number, (op: Op) => Op> = {
 	// 8 let a wiki page's thread be on the page as a whole (an empty quote),
 	// which an app of 7 would show as a thread whose words were removed. What
 	// it kept is sent as it is.
-	7: (op) => op
+	7: (op) => op,
+	// 9 added a page's lock (locked_by and locked_at), which an app of 8 would
+	// not know to keep its edits off. What it kept is sent as it is; an edit
+	// to a page locked meanwhile is refused and taken back.
+	8: (op) => op
 };
 
 /**

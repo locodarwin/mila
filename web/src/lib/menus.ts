@@ -651,6 +651,11 @@ export function pageMenu(
 		history: () => unknown;
 		template: () => unknown;
 		remove: () => unknown;
+		/** Whether the page is locked (pageLock.ts), and Lock page or Unlock page. */
+		locked: boolean;
+		lock: () => unknown;
+		/** Why it can't be renamed or deleted just now, or null. */
+		why: { rename: string | null; delete: string | null };
 	}
 ): MenuSpec {
 	const items: MenuItem[] = [
@@ -658,10 +663,17 @@ export function pageMenu(
 		{ id: 'tab', label: 'Open in a new tab', run: () => void window.open(p.href, '_blank') },
 		{ id: 'new', label: 'New page under it', run: p.newUnder }
 	];
-	if (!p.main) items.push({ id: 'rename', label: 'Rename', run: p.rename });
+	if (!p.main)
+		items.push({
+			id: 'rename',
+			label: 'Rename',
+			run: p.rename,
+			unavailable: p.why.rename ?? undefined
+		});
 	items.push(
 		{ id: 'link', label: 'Copy link', run: () => copyLink(p.href) },
-		{ id: 'history', label: 'History', run: p.history }
+		{ id: 'history', label: 'History', run: p.history },
+		{ id: 'lock', label: p.locked ? 'Unlock page' : 'Lock page', run: p.lock }
 	);
 	if (p.templates) items.push({ id: 'template', label: 'Save as a template', run: p.template });
 	if (canCopyFrom(ws))
@@ -671,6 +683,13 @@ export function pageMenu(
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- copyHref resolves
 			run: () => goto(copyHref(ws, { pages: [p.id] }))
 		});
-	if (!p.main) items.push(sep, { id: 'delete', label: 'Delete', danger: true, run: p.remove });
+	if (!p.main)
+		items.push(sep, {
+			id: 'delete',
+			label: 'Delete',
+			danger: true,
+			run: p.remove,
+			unavailable: p.why.delete ?? undefined
+		});
 	return { name: p.title, kind: 'page actions', items };
 }

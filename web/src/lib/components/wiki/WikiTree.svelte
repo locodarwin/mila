@@ -20,14 +20,18 @@
 	// A wiki's pages as a tree: the main page at
 	// the root, subpages under their parents. One Tab stop; the arrows walk
 	// it and fold and unfold pages; Alt and the arrows move a page; a page
-	// drags before, after or into another. The main page stays where it is.
+	// drags before, after or into another. The main page stays where it is,
+	// and so does a locked page, or one with a locked page under it.
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import House from '@lucide/svelte/icons/house';
+	import Lock from '@lucide/svelte/icons/lock';
 	import { tick } from 'svelte';
 	import { announce } from '../../announce.svelte';
+	import { lockReason } from '../../pageLock';
 	import { movePage } from '../../sync/data';
 	import type { Page } from '../../sync/entities';
+	import { toasts } from '../../toasts.svelte';
 
 	interface Props {
 		ws: string;
@@ -54,6 +58,8 @@
 			// Kept for this visit only.
 		}
 	}
+
+	const locked = $derived(new Set(pages.filter((p) => p.lockedBy).map((p) => p.id)));
 
 	const children = $derived.by(() => {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- made afresh by each derivation
@@ -117,6 +123,8 @@
 	/** Moves a page among its siblings, under the page above, or out a level. */
 	async function move(id: string, how: 'up' | 'down' | 'in' | 'out') {
 		if (id === mainId) return announce('The main page stays at the top.');
+		const why = lockReason(pages, id, 'move');
+		if (why) return void toasts.show(why);
 		const page = pages.find((p) => p.id === id);
 		if (!page?.parentId) return;
 		const sibs = siblingsOf(id);
@@ -247,6 +255,8 @@
 		const page = pages.find((p) => p.id === d.id);
 		const onto = pages.find((p) => p.id === target.id);
 		if (!page) return;
+		const why = lockReason(pages, d.id, 'move');
+		if (why) return void toasts.show(why);
 		if (target.where === 'into') {
 			const kids = (children.get(target.id) ?? []).filter((p) => p.id !== d.id);
 			fold(target.id, false);
@@ -280,6 +290,7 @@
 			aria-expanded={item.kids ? !folded.has(item.id) : undefined}
 			aria-selected={item.id === current}
 			aria-current={item.id === current ? 'page' : undefined}
+			aria-label={locked.has(item.id) ? `${item.title}, locked` : undefined}
 			data-page={item.id}
 			use:menu={menuOf?.(item.id) ?? (() => null)}
 			tabindex={item.id === active ? 0 : -1}
@@ -320,6 +331,9 @@
 			{:else}<span class="gap"></span>{/if}
 			{#if item.id === mainId}<House size={14} />{:else}<FileText size={14} />{/if}
 			<span class="title">{item.title}</span>
+			{#if locked.has(item.id)}<span class="locked" title="Locked" aria-hidden="true"
+					><Lock size={12} /></span
+				>{/if}
 		</li>
 	{/each}
 </ul>
@@ -412,5 +426,10 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.locked {
+		display: inline-flex;
+		flex: none;
+		color: var(--text-secondary);
 	}
 </style>

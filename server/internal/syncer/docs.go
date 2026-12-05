@@ -101,6 +101,11 @@ func (s *Service) afterApply(ctx context.Context, q store.Queries, tx *sql.Tx, v
 			}
 		}
 	}
+	if e.name == "page" && slices.Contains(news, "locked_by") && !op.copied && (!created || r.values["locked_by"] != nil) {
+		if err := recordLock(ctx, q, workspaceID, r.id, v.userID, r.values["locked_by"] != nil, now); err != nil {
+			return err
+		}
+	}
 	if (e.name == "page" || e.name == "task") && slices.Contains(news, "title") && !created && !op.derived {
 		old, _ := previous["title"].(string)
 		title, _ := r.values["title"].(string)

@@ -18,9 +18,9 @@ The tree beside the page shows every page in the wiki. To add a page, use the pl
 
 The path above the title shows where the page sits.
 
-The page's menu is More, the button above the page. It holds New page under this one, Copy link, Save as a template, Font and size, History and Delete.
+The page's menu is More, the button above the page. It holds New page under this one, Copy link, Save as a template, Font and size, History, Lock page and Delete.
 
-Right-click a page in the tree for its own menu: Open, Open in a new tab, New page under it, Rename, Copy link, History, Save as a template and Delete. A main page has no Rename or Delete. See [Right-click menus](menus.md).
+Right-click a page in the tree for its own menu: Open, Open in a new tab, New page under it, Rename, Copy link, History, Lock page, Save as a template and Delete. A main page has no Rename or Delete. See [Right-click menus](menus.md).
 
 To move a page, drag it in the tree before, after or into another page. With the keyboard, focus it in the tree:
 
@@ -56,6 +56,20 @@ Several people can write in a page at once, and everything each of them types st
 
 The Markdown button above a page shows it as Markdown, to read or edit. Press it again to go back.
 
+## Locking a page
+
+Lock a page when it is finished and should stay as it is. The lock button, right after Markdown above the page, locks it, and pressing it again unlocks it. Lock page and Unlock page are also in the page's menu and in its right-click menu in the tree.
+
+While a page is locked, nobody can change its title, text, font, files or drawings, move it, delete it, or comment on it, through the app, the API or an agent. The page shows as it is, read-only, with a line under its title saying who locked it and when, and a lock beside it in the tree. Its comments can still be read, its history opened, and a subpage added under it.
+
+A page with a locked page anywhere under it cannot be moved or deleted either, since that would take the locked page along. In the tree's menu, Rename and Delete stay listed and say why they can't be done.
+
+A lock guards against accidents; it is not a permission. Anyone who can change the page can lock or unlock it, guests included in the projects shared with them. Locking and unlocking are listed in the page's history, with who and when.
+
+If you change a page while offline and someone locks it before your changes reach the server, they are taken back. A message says so and offers Copy my changes, which copies the page as you had it, as Markdown, so nothing you typed is lost.
+
+Exports, imports and copies to another workspace keep a page's lock. A template saved from a locked page makes pages that are not locked.
+
 ## Comments on a page
 
 Select some words in a page and choose Comment in the formatting bar, or press `Ctrl+Shift+M` (`Ctrl+Alt+M` works too, where the browser and keyboard let it through). Write your comment and choose Comment, or press `Ctrl+Enter`. `Escape` or Cancel drops it.
@@ -89,6 +103,8 @@ Templates belong to the workspace, and guests do not see them. See [Templates](t
 ## History
 
 History, in a page's menu, lists a version of the page for each time someone wrote in it. The same person's writing counts as one version until they stop for five minutes or leave the page. Each version shows who wrote it and when, with the words it added underlined and those it removed struck through.
+
+Locking and unlocking the page are listed among the versions too, with who did it and when.
 
 Restore this version puts a page back as it was then. The page as it was before stays in the history too, so a restore can be undone, or restored over in turn.
 

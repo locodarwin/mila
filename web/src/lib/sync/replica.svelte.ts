@@ -77,7 +77,9 @@ function toPage(r: Row): Page {
 		title: (v.title as string | undefined) ?? '',
 		body: (v.body as string | undefined) ?? '',
 		sortKey: (v.sort_key as string | undefined) ?? '',
-		deletedAt: (v.deleted_at as string | null | undefined) ?? null
+		deletedAt: (v.deleted_at as string | null | undefined) ?? null,
+		lockedBy: (v.locked_by as string | null | undefined) ?? null,
+		lockedAt: (v.locked_at as string | null | undefined) ?? null
 	};
 }
 
@@ -118,6 +120,8 @@ export interface OpResult {
 	opId: string;
 	status: 'applied' | 'duplicate' | 'rejected';
 	message?: string;
+	/** Tells some refusals apart: page_locked for a change to a locked page. */
+	code?: string;
 	row?: { entity: string; id: string; fields: Values; clocks: Record<string, string> };
 }
 

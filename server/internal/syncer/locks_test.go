@@ -1,0 +1,297 @@
+package syncer_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/locodarwin/mila/server/internal/apperr"
+	"github.com/locodarwin/mila/server/internal/db"
+	"github.com/locodarwin/mila/server/internal/dbtest"
+	"github.com/locodarwin/mila/server/internal/store"
+	"github.com/locodarwin/mila/server/internal/store/sqlitedb"
+	"github.com/locodarwin/mila/server/internal/syncer"
+)
+
+// lockWorld is a project's wiki with a page holding a drawing, a thread
+// with a comment by the member, and a subpage.
+type lockWorld struct {
+	project, main, page, sub, drawing, shape, thread, comment string
+}
+
+func newLockWorld(t *testing.T, w *world) lockWorld {
+	t.Helper()
+	l := lockWorld{project: uuid.NewString(), page: uuid.NewString(), sub: uuid.NewString(),
+		drawing: uuid.NewString(), shape: uuid.NewString(), thread: uuid.NewString(), comment: uuid.NewString()}
+	l.main = syncer.MainPageID(l.project)
+	member := w.users["member"]
+	for _, r := range w.push("owner", op("project", l.project, later(0), newProject("Garden")),
+		op("page", l.main, later(1), newPage(l.project, nil, "Garden")),
+		op("page", l.page, later(2), newPage(l.project, l.main, "Plan")),
+		op("page", l.sub, later(3), newPage(l.project, l.page, "Beds"))) {
+		wantStatus(t, r, "applied")
+	}
+	for _, r := range w.push("member",
+		op("page_drawing", l.drawing, later(4), map[string]any{"page_id": l.page, "name": "Beds", "made_by": member}),
+		op("drawing_shape", l.shape, later(5), shapeRow(l.page, l.drawing, "rect", nil)),
+		op("page_thread", l.thread, later(6), map[string]any{"page_id": l.page, "created_by": member, "quote": "the soil"}),
+		op("page_comment", l.comment, later(7), map[string]any{"page_id": l.page, "thread_id": l.thread, "author_id": member, "body": "Which soil?"})) {
+		wantStatus(t, r, "applied")
+	}
+	return l
+}
+
+func lockOp(id, who string, n int) syncer.Op {
+	return op("page", id, later(n), map[string]any{"locked_by": who, "locked_at": time.Now().UTC().Format(time.RFC3339)})
+}
+
+func unlockOp(id string, n int) syncer.Op {
+	return op("page", id, later(n), map[string]any{"locked_by": nil, "locked_at": nil})
+}
+
+func wantLocked(t *testing.T, what string, res syncer.Result) {
+	t.Helper()
+	if res.Status != "rejected" || res.Code != syncer.LockedCode {
+		t.Errorf("%s: %s (%s, code %q), want refused for the lock", what, res.Status, res.Message, res.Code)
+	}
+}
+
+// While a page is locked nothing about it changes, through any op, until
+// someone who may edit it unlocks it.
+func TestALockedPageRefusesChanges(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		w := newWorld(t, d)
+		l := newLockWorld(t, w)
+		member := w.users["member"]
+
+		// Locking names who locked it, and both fields go together.
+		wantStatus(t, w.push("member", lockOp(l.page, w.users["owner"], 10))[0], "rejected")
+		wantStatus(t, w.push("member", op("page", l.page, later(10), map[string]any{"locked_by": member}))[0], "rejected")
+		wantStatus(t, w.push("member", lockOp(l.page, member, 11))[0], "applied")
+		if f := w.rowFields("page", l.page); f["locked_by"] != member || f["locked_at"] == nil {
+			t.Fatalf("the lock: %v", f)
+		}
+
+		gone := "2026-12-05T00:00:00Z"
+		refused := map[string]syncer.Op{
+			"its title":          op("page", l.page, later(12), map[string]any{"title": "Renamed"}),
+			"its body":           op("page", l.page, later(12), map[string]any{"body": "New words"}),
+			"its place":          op("page", l.page, later(12), map[string]any{"parent_id": l.sub}),
+			"its order":          op("page", l.page, later(12), map[string]any{"sort_key": "a5"}),
+			"deleting it":        op("page", l.page, later(12), map[string]any{"deleted_at": gone}),
+			"typing in it":       op("page_update", uuid.NewString(), later(12), pageRow(l.page, edit(t, 90, "Typed"))),
+			"a new drawing":      op("page_drawing", uuid.NewString(), later(12), map[string]any{"page_id": l.page, "made_by": member}),
+			"a drawing's shape":  op("drawing_shape", l.shape, later(12), map[string]any{"text": "Moved"}),
+			"a new thread":       op("page_thread", uuid.NewString(), later(12), map[string]any{"page_id": l.page, "created_by": member, "quote": ""}),
+			"a reply":            op("page_comment", uuid.NewString(), later(12), map[string]any{"page_id": l.page, "thread_id": l.thread, "author_id": member, "body": "Loam"}),
+			"editing a comment":  op("page_comment", l.comment, later(12), map[string]any{"body": "Which loam?"}),
+			"resolving a thread": op("page_thread", l.thread, later(12), map[string]any{"resolved_at": gone}),
+		}
+		for what, o := range refused {
+			wantLocked(t, what, w.push("member", o)[0])
+		}
+		// Nor through REST, whose answer says the same.
+		_, _, err := w.write("owner", syncer.Write{Entity: "page", ID: l.page, Mode: syncer.Update, Fields: fields(map[string]any{"title": "Mine"})})
+		var e *apperr.Error
+		if !errors.As(err, &e) || e.Kind != apperr.Conflict || e.Message != syncer.LockedMessage || e.Code != syncer.LockedCode {
+			t.Errorf("a REST write to a locked page: %v", err)
+		}
+		// Nor its files.
+		_, err = w.svc.CreateAttachment(ctx, member, w.ws, syncer.NewAttachment{ID: uuid.NewString(), PageID: l.page, Filename: "a.png", Mime: "image/png", StorageKey: "k", Size: 1})
+		if !errors.As(err, &e) || e.Code != syncer.LockedCode {
+			t.Errorf("an upload to a locked page: %v", err)
+		}
+		up, err := w.svc.CreateFile(ctx, member, w.ws, syncer.NewFile{ProjectID: l.project, Name: "Plan.pdf", Mime: "application/pdf", StorageKey: "k2", Size: 1}, syncer.Limits{})
+		must(t, err)
+		wantLocked(t, "a file from Files", w.push("member", op("page_file", uuid.NewString(), later(13), map[string]any{"page_id": l.page, "file_id": up.File.ID, "added_by": member}))[0])
+
+		// A subpage may still be made under it, which leaves it as it is.
+		wantStatus(t, w.push("member", op("page", uuid.NewString(), later(14), newPage(l.project, l.page, "Seeds")))[0], "applied")
+
+		// Unlocking, then changing, goes through; so does both in one op.
+		wantStatus(t, w.push("owner", unlockOp(l.page, 15))[0], "applied")
+		wantStatus(t, w.push("member", op("page", l.page, later(16), map[string]any{"title": "Plans"}))[0], "applied")
+		wantStatus(t, w.push("member", lockOp(l.page, member, 17))[0], "applied")
+		unlockAndRename := op("page", l.page, later(18), map[string]any{"locked_by": nil, "locked_at": nil, "title": "The plan"})
+		wantStatus(t, w.push("owner", unlockAndRename)[0], "applied")
+		wantStatus(t, w.push("member", op("page_comment", uuid.NewString(), later(19), map[string]any{"page_id": l.page, "thread_id": l.thread, "author_id": member, "body": "Loam"}))[0], "applied")
+
+		// The history says who locked and unlocked it, and when.
+		versions, err := w.svc.PageVersions(ctx, member, w.ws, l.page)
+		must(t, err)
+		var events []string
+		for _, v := range versions {
+			if v.Event != "" {
+				events = append(events, v.Event+" by "+v.ActorName)
+				if v.Body != "" {
+					t.Errorf("a lock's entry holds a body: %q", v.Body)
+				}
+			}
+		}
+		if got := strings.Join(events, ", "); got != "unlocked by owner, locked by member, unlocked by owner, locked by member" {
+			t.Errorf("history: %s", got)
+		}
+	})
+}
+
+// A page with a locked page under it is not moved or deleted, since that
+// would take the locked one along; the refusal names it.
+func TestALockedSubpageHoldsItsParents(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		l := newLockWorld(t, w)
+		deep := uuid.NewString()
+		wantStatus(t, w.push("owner", op("page", deep, later(9), newPage(l.project, l.sub, "Raised beds")))[0], "applied")
+		wantStatus(t, w.push("member", lockOp(deep, w.users["member"], 10))[0], "applied")
+		other := uuid.NewString()
+		wantStatus(t, w.push("owner", op("page", other, later(11), newPage(l.project, l.main, "Other")))[0], "applied")
+
+		for what, o := range map[string]syncer.Op{
+			"deleting its grandparent": op("page", l.page, later(12), map[string]any{"deleted_at": "2026-12-05T00:00:00Z"}),
+			"moving its grandparent":   op("page", l.page, later(12), map[string]any{"parent_id": other}),
+			"moving its parent":        op("page", l.sub, later(12), map[string]any{"parent_id": other}),
+		} {
+			res := w.push("owner", o)[0]
+			wantLocked(t, what, res)
+			if !strings.Contains(res.Message, `"Raised beds"`) {
+				t.Errorf("%s: %q names no locked page", what, res.Message)
+			}
+		}
+		// A change that takes nothing along goes through.
+		wantStatus(t, w.push("owner", op("page", l.page, later(13), map[string]any{"title": "Plans"}))[0], "applied")
+		// Once it is in the trash it holds nothing up.
+		wantStatus(t, w.push("owner", unlockOp(deep, 14))[0], "applied")
+		wantStatus(t, w.push("owner", op("page", deep, later(15), map[string]any{"deleted_at": "2026-12-05T00:00:00Z"}))[0], "applied")
+		wantStatus(t, w.push("owner", lockOp(deep, w.users["owner"], 16))[0], "applied")
+		wantStatus(t, w.push("owner", op("page", l.page, later(17), map[string]any{"parent_id": other}))[0], "applied")
+	})
+}
+
+// Anyone who may edit a page may lock or unlock it; a guest as for any
+// edit to a page, only in a project they are given.
+func TestWhoLocksAPage(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		l := newLockWorld(t, w)
+		guest := w.users["guest"]
+		wantStatus(t, w.push("guest", lockOp(l.page, guest, 10))[0], "rejected")
+		w.share(l.project, true)
+		wantStatus(t, w.push("guest", lockOp(l.page, guest, 11))[0], "applied")
+		wantLocked(t, "a guest's edit", w.push("guest", op("page", l.page, later(12), map[string]any{"title": "Guest's"}))[0])
+		wantStatus(t, w.push("member", unlockOp(l.page, 13))[0], "applied")
+		// The workspace's wiki is never a guest's.
+		ws := uuid.NewString()
+		wantStatus(t, w.push("owner", op("page", syncer.MainPageID(w.ws), later(14), newPage(nil, nil, "")),
+			op("page", ws, later(15), newPage(nil, syncer.MainPageID(w.ws), "Policies")))[1], "applied")
+		wantStatus(t, w.push("guest", lockOp(ws, guest, 16))[0], "rejected")
+	})
+}
+
+// The server's own follow-ups still reach a locked page: a link in it to a
+// page renamed elsewhere follows the new name.
+func TestLinksInALockedPageFollowRenames(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		l := newLockWorld(t, w)
+		other := uuid.NewString()
+		wantStatus(t, w.push("owner", op("page", other, later(9), newPage(l.project, l.main, "Soil")))[0], "applied")
+		href := "/projects/" + l.project + "?tab=wiki&page=" + other
+		wantStatus(t, w.push("owner", op("page_update", uuid.NewString(), later(10), pageRow(l.page, edit(t, 91, "See [Soil]("+href+")."))))[0], "applied")
+		wantStatus(t, w.push("member", lockOp(l.page, w.users["member"], 11))[0], "applied")
+		wantStatus(t, w.push("owner", op("page", other, later(12), map[string]any{"title": "Loam"}))[0], "applied")
+		if body := w.rowFields("page", l.page)["body"]; body != "See [Loam]("+href+")." {
+			t.Errorf("body = %v", body)
+		}
+	})
+}
+
+// An export keeps a page's lock and its history; an import and a copy
+// bring the lock along with the page and everything on it.
+func TestImportsAndCopiesKeepTheLock(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		w := newWorld(t, d)
+		owner, member := w.users["owner"], w.users["member"]
+		l := newLockWorld(t, w)
+		wantStatus(t, w.push("member", lockOp(l.page, member, 10))[0], "applied")
+
+		dump, err := w.svc.Dump(ctx, owner, w.ws)
+		must(t, err)
+		into := newHidden(t, w.st)
+		_, err = w.svc.Restore(ctx, into, dump.Rows, dump.Activity, syncer.RestoreOptions{
+			FreshIDs: true, Owner: owner, Exporter: owner, From: w.ws, Versions: dump.Versions,
+			Keep: func(context.Context, string) (bool, error) { return true, nil },
+		})
+		must(t, err)
+		must(t, w.st.CreateMembership(ctx, sqlitedb.CreateMembershipParams{WorkspaceID: into, UserID: owner, Role: "owner", Now: store.Now()}))
+		snap, err := w.svc.Bootstrap(ctx, owner, into)
+		must(t, err)
+		var page *syncer.Row
+		for i, r := range snap.Rows {
+			if r.Entity == "page" && r.Fields["title"] == "Plan" {
+				page = &snap.Rows[i]
+			}
+		}
+		if page == nil || page.Fields["locked_by"] != member || page.Fields["locked_at"] == nil {
+			t.Fatalf("the imported page: %+v", page)
+		}
+		threads := 0
+		for _, r := range snap.Rows {
+			if r.Entity == "page_thread" && r.Fields["page_id"] == page.ID {
+				threads++
+			}
+		}
+		if threads != 1 {
+			t.Errorf("the imported page has %d threads", threads)
+		}
+		versions, err := w.svc.PageVersions(ctx, owner, into, page.ID)
+		must(t, err)
+		if len(versions) == 0 || versions[0].Event != "locked" || versions[0].ActorID != member {
+			t.Errorf("the imported history: %+v", versions)
+		}
+		res, _, err := w.svc.Push(ctx, owner, into, []syncer.Op{op("page", page.ID, later(20), map[string]any{"title": "Mine"})})
+		must(t, err)
+		wantLocked(t, "an edit to the imported page", res[0])
+	})
+}
+
+func TestCopiesKeepTheLock(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := fill(t, d)
+		p := newPersonal(t, f)
+		owner := f.users["owner"]
+		h := hlcAt(time.Now().Add(-time.Minute), "a")
+		main, page, thread := syncer.MainPageID(f.shared), uuid.NewString(), uuid.NewString()
+		for _, res := range f.push("owner",
+			op("page", main, h, newPage(f.shared, nil, "")),
+			op("page", page, h, newPage(f.shared, main, "Paint")),
+			op("page_thread", thread, h, map[string]any{"page_id": page, "created_by": owner, "quote": ""}),
+			op("page_comment", uuid.NewString(), h, map[string]any{"page_id": page, "thread_id": thread, "author_id": owner, "body": "All of it?"}),
+			lockOp(page, owner, 1),
+		) {
+			wantStatus(t, res, "applied")
+		}
+		_, err := f.svc.Copy(ctx, owner, syncer.CopyRequest{From: f.ws, To: p.ws, Pages: []string{page}, Into: syncer.IntoWiki}, "seed-lock", false)
+		must(t, err)
+		rows := rowsOf(t, f, owner, p.ws)
+		pages := titled(rows, "page", "title", "Paint")
+		if len(pages) != 1 || pages[0].Fields["locked_by"] != owner {
+			t.Fatalf("the copied page: %+v", pages)
+		}
+		if c := titled(rows, "page_comment", "body", "All of it?"); len(c) != 1 {
+			t.Errorf("its comment: %+v", c)
+		}
+		// Moving it away would delete the original, which its lock refuses.
+		rep, err := f.svc.Copy(ctx, owner, syncer.CopyRequest{From: f.ws, To: p.ws, Pages: []string{page}, Into: syncer.IntoWiki, Move: true}, "seed-lock-2", false)
+		must(t, err)
+		if rep.Moved != 0 {
+			t.Errorf("moved %d locked pages", rep.Moved)
+		}
+	})
+}

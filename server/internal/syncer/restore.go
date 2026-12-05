@@ -337,7 +337,14 @@ func (s *Service) Restore(ctx context.Context, workspaceID string, rows []Row, h
 			}
 			pv.ActorID = who
 		}
-		pv.Body = ids.text(pv.Body, opts.From, workspaceID)
+		switch pv.Event {
+		case "":
+			pv.Body = ids.text(pv.Body, opts.From, workspaceID)
+		case eventLocked, eventUnlocked:
+			pv.Body = ""
+		default:
+			continue
+		}
 		versions = append(versions, pv)
 	}
 	for start := 0; start < len(versions); start += restoreChunk {
@@ -350,7 +357,7 @@ func (s *Service) Restore(ctx context.Context, workspaceID string, rows []Row, h
 				}
 				if err := q.InsertPageVersion(ctx, sqlitedb.InsertPageVersionParams{
 					ID: uuid.Must(uuid.NewV7()).String(), WorkspaceID: workspaceID, PageID: pv.PageID,
-					ActorID: sql.NullString{String: pv.ActorID, Valid: pv.ActorID != ""}, Body: pv.Body, Now: at,
+					ActorID: sql.NullString{String: pv.ActorID, Valid: pv.ActorID != ""}, Body: pv.Body, Event: pv.Event, Now: at,
 				}); err != nil {
 					return err
 				}
