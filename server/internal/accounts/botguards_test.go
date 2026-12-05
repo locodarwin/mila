@@ -229,6 +229,30 @@ func TestConvertGuards(t *testing.T) {
 		if _, err := d.ExecContext(ctx, rebind(d, "DELETE FROM folders WHERE id = ?"), folder); err != nil {
 			t.Fatal(err)
 		}
+		// The wiki's main page, which opening the wiki makes, counts once it
+		// holds words, or held them: its history keeps them.
+		main := uuid.NewString()
+		if _, err := d.ExecContext(ctx, rebind(d, "INSERT INTO pages (id, workspace_id, body, sort_key, clocks, created_at, updated_at) VALUES (?, ?, 'Notes to self', 'a', '{}', ?, ?)"),
+			main, personal, now, now); err != nil {
+			t.Fatal(err)
+		}
+		for _, step := range []string{"", "UPDATE pages SET body = '' WHERE id = ?"} {
+			if step != "" {
+				if _, err := d.ExecContext(ctx, rebind(d, step), main); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := d.ExecContext(ctx, rebind(d, "INSERT INTO page_versions (id, workspace_id, page_id, body, created_at, updated_at) VALUES (?, ?, ?, 'Notes to self', ?, ?)"),
+					uuid.NewString(), personal, main, now, now); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, err = f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", accounts.Client{})
+			wantKind(t, err, accounts.Conflict)
+		}
+		// Blank, and always was: it doesn't count.
+		if _, err := d.ExecContext(ctx, rebind(d, "DELETE FROM page_versions WHERE page_id = ?"), main); err != nil {
+			t.Fatal(err)
+		}
 
 		if _, err := f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", accounts.Client{}); err != nil {
 			t.Fatal(err)

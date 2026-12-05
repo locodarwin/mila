@@ -84,8 +84,10 @@ type Querier interface {
 	CountUsers(ctx context.Context) (int64, error)
 	CountWebhooks(ctx context.Context, workspaceID string) (int64, error)
 	// What was ever put in a workspace, the trash included: tasks, projects,
-	// pages, files, folders, templates, webhooks and automations. A Personal
-	// workspace without any is empty.
+	// pages, files, folders, templates, webhooks and automations. Not the
+	// wiki's main page, which opening the wiki makes, while it is blank and
+	// always was, with nothing hanging off it. A Personal workspace without
+	// any is empty.
 	CountWorkspaceWork(ctx context.Context, workspaceID string) (int64, error)
 	// Bots
 	CreateBot(ctx context.Context, arg CreateBotParams) error

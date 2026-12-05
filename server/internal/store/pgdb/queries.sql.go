@@ -739,7 +739,14 @@ const countWorkspaceWork = `-- name: CountWorkspaceWork :one
 SELECT COUNT(*) FROM (
     SELECT 1 AS one FROM tasks x0 WHERE x0.workspace_id = $1
     UNION ALL SELECT 1 AS one FROM projects x1 WHERE x1.workspace_id = $1
-    UNION ALL SELECT 1 AS one FROM pages x2 WHERE x2.workspace_id = $1
+    UNION ALL SELECT 1 AS one FROM pages x2 WHERE x2.workspace_id = $1 AND NOT (
+        x2.parent_id IS NULL AND x2.project_id IS NULL AND TRIM(x2.body) = ''
+        AND NOT EXISTS (SELECT 1 FROM page_versions pv WHERE pv.page_id = x2.id)
+        AND NOT EXISTS (SELECT 1 FROM page_attachments pa WHERE pa.page_id = x2.id)
+        AND NOT EXISTS (SELECT 1 FROM page_threads pt WHERE pt.page_id = x2.id)
+        AND NOT EXISTS (SELECT 1 FROM page_drawings pd WHERE pd.page_id = x2.id)
+        AND NOT EXISTS (SELECT 1 FROM page_files pf WHERE pf.page_id = x2.id)
+    )
     UNION ALL SELECT 1 AS one FROM files x3 WHERE x3.workspace_id = $1
     UNION ALL SELECT 1 AS one FROM folders x4 WHERE x4.workspace_id = $1
     UNION ALL SELECT 1 AS one FROM templates x5 WHERE x5.workspace_id = $1
@@ -749,8 +756,10 @@ SELECT COUNT(*) FROM (
 `
 
 // What was ever put in a workspace, the trash included: tasks, projects,
-// pages, files, folders, templates, webhooks and automations. A Personal
-// workspace without any is empty.
+// pages, files, folders, templates, webhooks and automations. Not the
+// wiki's main page, which opening the wiki makes, while it is blank and
+// always was, with nothing hanging off it. A Personal workspace without
+// any is empty.
 func (q *Queries) CountWorkspaceWork(ctx context.Context, workspaceID string) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countWorkspaceWork, workspaceID)
 	var count int64
