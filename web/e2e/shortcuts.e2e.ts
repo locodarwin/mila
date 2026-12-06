@@ -136,7 +136,10 @@ test('reserved keys are refused, and the recorder keeps keys to itself', async (
 	await expect(panel).toBeVisible();
 
 	await record(own, 'Q, shortcut for Add a task, change', 'Control+l');
-	await expect(own.getByText("Ctrl+L is kept for the browser; Mila can't use it.")).toBeVisible();
+	// The live region repeats a problem's words too, so name the element.
+	await expect(own.locator('#key-problem')).toContainText(
+		"Ctrl+L is kept for the browser; Mila can't use it."
+	);
 	await own.getByRole('button', { name: 'Try another key' }).click();
 	// Escape ends the recording, not the open task.
 	await own.keyboard.press('Escape');
@@ -149,7 +152,9 @@ test('reserved keys are refused, and the recorder keeps keys to itself', async (
 	// Ctrl+K is a key to record, not the palette.
 	await record(own, 'Q, shortcut for Add a task, change', 'Control+k');
 	await expect(own.getByRole('dialog', { name: 'Command palette' })).toBeHidden();
-	await expect(own.getByText('Ctrl+K already does “Command palette” anywhere.')).toBeVisible();
+	await expect(own.locator('#key-problem')).toContainText(
+		'Ctrl+K already does “Command palette” anywhere.'
+	);
 	await own.getByRole('button', { name: 'Cancel' }).click();
 	expect((await apiCall(own, 'GET', '/me')).body.preferences.shortcuts).toEqual({});
 });
