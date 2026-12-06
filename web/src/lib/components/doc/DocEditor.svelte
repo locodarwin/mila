@@ -65,7 +65,7 @@
 
 	/** Fills an empty document with Markdown, as an edit; false if it holds anything. */
 	export function fill(md: string): boolean {
-		if (!editor || editor.isDestroyed || !editor.isEmpty) return false;
+		if (locked || !editor || editor.isDestroyed || !editor.isEmpty) return false;
 		return editor.commands.setContent(md, { contentType: 'markdown' });
 	}
 
@@ -82,7 +82,7 @@
 
 	/** Empties the document, as an edit. */
 	export function clear() {
-		if (editor && !editor.isDestroyed) editor.commands.clearContent();
+		if (!locked && editor && !editor.isDestroyed) editor.commands.clearContent();
 	}
 
 	/** The page's own font and size, which its first block keeps (docs/formatting.ts). */
@@ -94,7 +94,7 @@
 	/** Gives the page its own font and size, or takes them away, as an edit. */
 	export function setPageStyle(font: string | null, size: string | null) {
 		const ed = editor;
-		if (!ed || ed.isDestroyed) return;
+		if (locked || !ed || ed.isDestroyed) return;
 		const { state } = ed;
 		let at = -1;
 		state.doc.forEach((n, pos) => {
@@ -131,8 +131,11 @@
 		const r = engine.replica(ws);
 		return (kind === 'task' ? r?.docUpdates(docId) : r?.pageUpdates(docId)) ?? [];
 	});
+	// Whether the document can be drawn from its rows here (with its comment
+	// highlights), rather than from the Markdown as it is.
+	const drawable = $derived(editable(markdown, rows));
 	// A locked page shows as it is, read-only, until it is unlocked.
-	const live = $derived(!locked && editable(markdown, rows));
+	const live = $derived(!locked && drawable);
 	// Typing the server refused and the device took back: the document is
 	// built again from its rows.
 	const resets = $derived(resetsOf(`${kind}:${docId}`));
@@ -233,8 +236,12 @@
 	// The editor loads only when a document opens, so it never weighs on
 	// the app's first load. One document per task or page: another builds
 	// another, and closing sends what was typed.
+	// A locked page is drawn from its rows too, so its comments' highlights
+	// show, but read-only: nothing typed, no tools, no cursors, and its
+	// document sends nothing.
 	$effect(() => {
-		if (!element || !live) return;
+		if (!element || !drawable) return;
+		const readOnly = locked;
 		const startedAt = resets;
 		const el = element;
 		const t: DocTarget = { kind, id: docId };
@@ -253,14 +260,14 @@
 			import('@tiptap/extension-collaboration'),
 			import('@tiptap/extension-collaboration-caret'),
 			import('../../sync/docs'),
-			import('./DocTools.svelte'),
+			readOnly ? null : import('./DocTools.svelte'),
 			import('../../docs/linkview'),
 			import('../../docs/commentMarks'),
 			import('../../docs/nodeviews.svelte'),
 			import('../../docs/formatting'),
 			import('../../docs/diagrams'),
 			import('../../docs/imageInput'),
-			page ? import('./DocToolbar.svelte') : null
+			page && !readOnly ? import('./DocToolbar.svelte') : null
 		]).then(
 			([
 				{ Editor },
@@ -270,7 +277,7 @@
 				{ default: Collaboration },
 				{ default: CollaborationCaret },
 				{ LiveDoc, DocPresence },
-				{ default: DocTools },
+				toolsModule,
 				{ LinkView },
 				{ CommentMarks, pinSelection, revealMark },
 				{
@@ -290,13 +297,14 @@
 				if (destroyed) return;
 				stacks = FONT_STACKS;
 				pageScale = PAGE_SCALE;
-				d = doc = new LiveDoc(ws, t);
+				d = doc = readOnly ? new LiveDoc(ws, t, async () => {}) : new LiveDoc(ws, t);
 				d.sync(untrack(() => rows));
-				presence = new DocPresence(ws, d);
+				if (!readOnly) presence = new DocPresence(ws, d);
 				const p = presence;
-				p.awareness.on('change', () => (here = p.others()));
+				p?.awareness.on('change', () => (here = p.others()));
 				made = editor = new Editor({
 					element: el,
+					editable: !readOnly,
 					extensions: [
 						// Yjs keeps the undo history, one person's typing at a time.
 						...docExtensions({
@@ -310,36 +318,47 @@
 							}
 						}),
 						FoldReveal,
-						DiagramEditing,
-						// Pasted and dropped images, and other sites', go to the task's or page's files.
-						ImageInput.configure({ ws, target: t }),
+						// A locked page takes none of these: nothing is typed, dropped or pasted.
+						...(p
+							? [
+									DiagramEditing,
+									// Pasted and dropped images, and other sites', go to the task's or page's files.
+									ImageInput.configure({ ws, target: t })
+								]
+							: []),
 						LinkView.configure({ noteFor, follow }),
 						CommentMarks.configure({ pins: untrack(() => pins) ?? null }),
 						Markdown,
-						Placeholder.configure({ placeholder }),
+						...(p ? [Placeholder.configure({ placeholder })] : []),
 						Collaboration.configure({ document: d.ydoc, field: FRAGMENT }),
-						CollaborationCaret.configure({
-							provider: { awareness: p.awareness },
-							user: { id: session.user?.id ?? '' },
-							render: caret,
-							selectionRender: (user) => {
-								const id = typeof user.id === 'string' ? user.id : '';
-								return id && id === session.user?.id
-									? {}
-									: {
-											class: 'peer-selection',
-											style: `--peer: var(--palette-${colorOf(id)}-soft)`
-										};
-							}
-						})
+						...(p
+							? [
+									CollaborationCaret.configure({
+										provider: { awareness: p.awareness },
+										user: { id: session.user?.id ?? '' },
+										render: caret,
+										selectionRender: (user) => {
+											const id = typeof user.id === 'string' ? user.id : '';
+											return id && id === session.user?.id
+												? {}
+												: {
+														class: 'peer-selection',
+														style: `--peer: var(--palette-${colorOf(id)}-soft)`
+													};
+										}
+									})
+								]
+							: [])
 					],
 					editorProps: {
-						attributes: {
-							'aria-label': label,
-							role: 'textbox',
-							'aria-multiline': 'true',
-							class: 'doc-body'
-						},
+						attributes: readOnly
+							? { 'aria-label': label, 'aria-readonly': 'true', class: 'doc-body' }
+							: {
+									'aria-label': label,
+									role: 'textbox',
+									'aria-multiline': 'true',
+									class: 'doc-body'
+								},
 						handleKeyDown: (_view, e) => tools?.keydown(e) ?? false
 					},
 					onTransaction: ({ editor: ed }) => {
@@ -351,21 +370,24 @@
 					onFocus: () => (focused = true),
 					onBlur: () => (focused = false)
 				});
-				Tools = DocTools as never;
-				if (toolbarModule) Toolbar = toolbarModule.default as never;
+				// None on a locked page, whatever an editor before it had.
+				Tools = toolsModule ? (toolsModule.default as never) : undefined;
+				Toolbar = toolbarModule ? (toolbarModule.default as never) : undefined;
 				shownEditor = made;
 				const ed = made;
 				const held = untrack(() => pins);
 				if (held) {
-					held.begin = () => {
-						const pin = pinSelection(ed.state);
-						if (!pin) return false;
-						held.whole = false;
-						held.draft = pin;
-						held.active = DRAFT;
-						held.onshow();
-						return true;
-					};
+					// A locked page takes no comments: none is begun on its words.
+					if (!readOnly)
+						held.begin = () => {
+							const pin = pinSelection(ed.state);
+							if (!pin) return false;
+							held.whole = false;
+							held.draft = pin;
+							held.active = DRAFT;
+							held.onshow();
+							return true;
+						};
 					held.reveal = (id) => revealMark(ed.view, id);
 				}
 			}
@@ -418,7 +440,7 @@
 
 	// Text waiting for its document, shown as it is.
 	$effect(() => {
-		if (!element || live) return;
+		if (!element || drawable) return;
 		const el = element;
 		const md = markdown;
 		let made: Editor | undefined;
@@ -474,7 +496,7 @@
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	function apply() {
 		clearTimeout(timer);
-		if (!editor || text === shown) return;
+		if (locked || !editor || text === shown) return;
 		shown = text;
 		editor.commands.setContent(text, { contentType: 'markdown' });
 	}

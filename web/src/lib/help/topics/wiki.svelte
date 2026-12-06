@@ -111,8 +111,8 @@
 <p>
 	While a page is locked, nobody can change its title, text, font or files, move it, delete it, or
 	comment on it. It shows as it is, with a line under its title saying who locked it and when, and a
-	lock beside it in the tree. You can still read its comments, open its history and add a subpage
-	under it.
+	lock beside it in the tree. You can still read its comments, whose words stay highlighted in the
+	page, open its history and add a subpage under it.
 </p>
 <p>
 	A page with a locked page anywhere under it cannot be moved or deleted either, since that would

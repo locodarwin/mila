@@ -60,7 +60,7 @@ The Markdown button above a page shows it as Markdown, to read or edit. Press it
 
 Lock a page when it is finished and should stay as it is. The lock button, right after Markdown above the page, locks it, and pressing it again unlocks it. Lock page and Unlock page are also in the page's menu and in its right-click menu in the tree.
 
-While a page is locked, nobody can change its title, text, font, files or drawings, move it, delete it, or comment on it, through the app, the API or an agent. The page shows as it is, read-only, with a line under its title saying who locked it and when, and a lock beside it in the tree. Its comments can still be read, its history opened, and a subpage added under it.
+While a page is locked, nobody can change its title, text, font, files or drawings, move it, delete it, or comment on it, through the app, the API or an agent. The page shows as it is, read-only, with a line under its title saying who locked it and when, and a lock beside it in the tree. Its comments can still be read, with their words highlighted in the page, its history opened, and a subpage added under it.
 
 A page with a locked page anywhere under it cannot be moved or deleted either, since that would take the locked page along. In the tree's menu, Rename and Delete stay listed and say why they can't be done.
 

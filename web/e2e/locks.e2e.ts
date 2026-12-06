@@ -182,3 +182,91 @@ test('another device sees a lock at once, and typing that crossed it can be copi
 	await expect(body(page)).not.toContainText('Batch two');
 	await other.close();
 });
+
+/** Selects some words of the page by searching for them, as a drag would. */
+async function select(page: Page, words: string) {
+	await page.evaluate((w) => {
+		const root = document.querySelector('.wiki .doc-body')!;
+		const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+		for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+			const at = (n.textContent ?? '').indexOf(w);
+			if (at < 0) continue;
+			const range = document.createRange();
+			range.setStart(n, at);
+			range.setEnd(n, at + w.length);
+			const s = getSelection()!;
+			s.removeAllRanges();
+			s.addRange(range);
+			return;
+		}
+		throw new Error(`no such words: ${w}`);
+	}, words);
+}
+
+test('a locked page shows its comments on their words, and a thread goes to them', async ({
+	page
+}) => {
+	const { ws, id } = await seed(page, 'Cupping notes', 'First cup.');
+	// A long page, so the words commented on start out of view.
+	await page.getByRole('button', { name: 'Markdown' }).click();
+	const filler = Array.from({ length: 60 }, (_, i) => `Cup ${i + 1} was even.`).join('\n\n');
+	await page.getByLabel('Page as Markdown').fill(`${filler}\n\nThe washed lot tasted of jasmine.`);
+	await page.getByRole('button', { name: 'Markdown' }).click();
+	await expect(body(page)).toContainText('tasted of jasmine');
+
+	const words = 'tasted of jasmine';
+	const formatting = page.getByRole('toolbar', { name: 'Formatting' });
+	await expect(async () => {
+		await select(page, words);
+		await expect(formatting.getByRole('button', { name: 'Comment' })).toBeVisible({
+			timeout: 1000
+		});
+	}).toPass();
+	await formatting.getByRole('button', { name: 'Comment' }).click();
+	await page.getByLabel('Your comment on the selected words').fill('Brew it again?');
+	await page
+		.getByRole('form', { name: 'New comment' })
+		.getByRole('button', { name: 'Comment' })
+		.click();
+	const thread = page.getByRole('article', { name: `Comments on: ${words}` });
+	await expect(thread).toContainText('Brew it again?');
+	await expect
+		.poll(async () => (await apiCall(page, 'GET', `/workspaces/${ws}/pages/${id}`)).body.body)
+		.toContain(words);
+
+	await lockButton(page).click();
+	await expect(lockedLine(page)).toBeVisible();
+	// The lock on the server, as it stands from here on.
+	const server = async () => (await apiCall(page, 'GET', `/workspaces/${ws}/pages/${id}`)).body;
+	await expect.poll(async () => (await server()).locked_by).not.toBeNull();
+	const before = (await server()).updated_at;
+
+	// Drawn on the locked page, from the device's copy after a reload too.
+	await page.reload();
+	await expect(body(page)).toHaveAttribute('aria-readonly', 'true');
+	const mark = page.locator('.wiki .doc-body .comment-mark');
+	await expect(mark).toHaveText(words);
+	await expect(formatting).toHaveCount(0);
+	await page.getByLabel('Page title').scrollIntoViewIfNeeded();
+	await expect(mark).not.toBeInViewport();
+
+	// The thread in the panel goes to its words and marks them.
+	const panelButton = page.getByRole('button', { name: /^Comments on this page/ });
+	if (!(await thread.isVisible())) await panelButton.click();
+	await thread.getByRole('button', { name: words }).click();
+	await expect(mark).toBeInViewport();
+	await expect(mark).toHaveClass(/active/);
+
+	// Clicking the words picks the thread, and still no thread can be begun.
+	await page.getByLabel('Page title').scrollIntoViewIfNeeded();
+	await mark.click();
+	await expect(mark).toHaveClass(/active/);
+	await select(page, 'Cup 3 was even');
+	await expect(formatting).toHaveCount(0);
+	await expect(page.getByRole('form', { name: 'New comment' })).toHaveCount(0);
+
+	// Nothing was written to the page while it was shown.
+	await page.waitForTimeout(1500);
+	expect((await server()).updated_at).toBe(before);
+	await expect(page.getByText(/^Your changes could not be saved/)).toHaveCount(0);
+});
