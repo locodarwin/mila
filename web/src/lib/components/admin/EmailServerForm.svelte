@@ -97,6 +97,7 @@
 
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
+		if (busy) return;
 		error = '';
 		busy = true;
 		const body = {
@@ -305,8 +306,9 @@
 	{/if}
 	{#if error}<p class="problem" role="alert">{error}</p>{/if}
 	<div class="actions">
-		<Button type="submit" variant="primary" disabled={busy}>{profile ? 'Save' : 'Add'}</Button>
-		<Button disabled={busy} onclick={oncancel}>Cancel</Button>
+		<!-- Marked busy, not disabled, so a failure leaves focus where it was. -->
+		<Button type="submit" variant="primary" aria-disabled={busy}>{profile ? 'Save' : 'Add'}</Button>
+		<Button aria-disabled={busy} onclick={() => !busy && oncancel()}>Cancel</Button>
 	</div>
 </form>
 

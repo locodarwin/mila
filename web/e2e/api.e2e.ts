@@ -49,14 +49,28 @@ test('a token is made, shown once, works as its owner, and is revoked', async ({
 	await expect(list).toContainText('last used');
 	await expect(list).toContainText('All your workspaces');
 
-	// Its reach changes and the token stays: one workspace now.
-	await own.getByRole('button', { name: 'Change what Backup script reaches' }).click();
+	// Its reach changes and the token stays: one workspace now. The dialog
+	// starts on the choice made, and Cancel and Save go back to Change.
+	const changeButton = own.getByRole('button', { name: 'Change what Backup script reaches' });
+	await changeButton.click();
 	const change = own.getByRole('dialog', { name: 'Change what Backup script reaches' });
+	await expect(change.getByRole('radio', { name: /^All your workspaces/ })).toBeFocused();
+	await change.getByRole('button', { name: 'Cancel' }).click();
+	await expect(change).toHaveCount(0);
+	await expect(changeButton).toBeFocused();
+	await changeButton.click();
 	await change.getByRole('radio', { name: 'These workspaces only' }).check();
 	await change.getByRole('checkbox', { name: ws.body[0].name }).check();
 	await axe(own);
 	await change.getByRole('button', { name: 'Save' }).click();
 	await expect(change).toHaveCount(0);
+	await expect(changeButton).toBeFocused();
+	// Again, it starts on These workspaces only, the choice now.
+	await changeButton.press('Enter');
+	await expect(change.getByRole('radio', { name: 'These workspaces only' })).toBeFocused();
+	await own.keyboard.press('Escape');
+	await expect(change).toHaveCount(0);
+	await expect(changeButton).toBeFocused();
 	await expect(list).toContainText(ws.body[0].name);
 	expect((await request.get(tasks, { headers })).status()).toBe(200);
 

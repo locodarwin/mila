@@ -109,13 +109,17 @@ test('a bot is made, works through a token reaching two workspaces, is assigned,
 	// Changing what the token reaches keeps the token.
 	await bea.goto('/settings/bots');
 	await bea.getByRole('region', { name: 'Your bots' }).getByRole('link', { name: 'Larry' }).click();
-	await bea.getByRole('button', { name: 'Change what Reviews reaches' }).click();
+	const changeButton = bea.getByRole('button', { name: 'Change what Reviews reaches' });
+	await changeButton.click();
 	const change = bea.getByRole('dialog', { name: 'Change what Reviews reaches' });
+	// It starts on the choice made, not the first.
+	await expect(change.getByRole('radio', { name: 'These workspaces only' })).toBeFocused();
 	await change.getByRole('checkbox', { name: 'Bea Two' }).uncheck();
 	await change.getByRole('checkbox', { name: 'Bea Three' }).check();
 	await axe(bea);
 	await change.getByRole('button', { name: 'Save' }).click();
 	await expect(change).toHaveCount(0);
+	await expect(changeButton).toBeFocused();
 	await expect(list.getByText('2 workspaces')).toHaveAttribute('title', 'Bea One, Bea Three');
 	expect((await request.get(`${at('Bea Three')}/tasks`, { headers })).status()).toBe(200);
 	expect((await request.get(`${at('Bea Two')}/tasks`, { headers })).status()).toBe(403);

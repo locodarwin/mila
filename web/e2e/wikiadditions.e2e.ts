@@ -306,20 +306,28 @@ test.describe('comments pinned to text', () => {
 		await start.click();
 		const box = page.getByLabel('Your comment on the page');
 		await expect(box).toBeFocused();
+		// Cancel goes back to the button that opened the box.
+		await panel.getByRole('button', { name: 'Cancel' }).click();
+		await expect(box).toHaveCount(0);
+		await expect(start).toBeFocused();
+		await start.press('Enter');
+		await expect(box).toBeFocused();
 		await page.keyboard.type('Is this still how we work?');
 		await page.keyboard.press('ControlOrMeta+Enter');
 		const whole = page.getByRole('article', { name: 'Comments on the page' });
 		await expect(whole).toContainText('Is this still how we work?');
-		await expect(whole.getByRole('button', { name: 'On the whole page' })).toBeVisible();
+		// Sent, focus goes to the new thread.
+		await expect(whole.getByRole('button', { name: 'On the whole page' })).toBeFocused();
 		await expect(mark(page)).toHaveCount(0);
 
-		// The key, with nothing selected, does the same from the text.
+		// The key, with nothing selected, does the same from the text, and Escape goes back there.
 		await body.click();
 		await page.keyboard.press('ControlOrMeta+End');
 		await page.keyboard.press('ControlOrMeta+Shift+m');
 		await expect(box).toBeFocused();
 		await page.keyboard.press('Escape');
 		await expect(box).toHaveCount(0);
+		await expect(body).toBeFocused();
 
 		// With words selected, it comments on them, with either key.
 		for (const key of ['ControlOrMeta+Shift+m', 'Control+Alt+m']) {
@@ -344,6 +352,9 @@ test.describe('comments pinned to text', () => {
 		await page.keyboard.type('Thursdays?');
 		await page.keyboard.press('ControlOrMeta+Enter');
 		await expect(card(page, 'Tuesdays and Fridays')).toContainText('Thursdays?');
+		await expect(
+			card(page, 'Tuesdays and Fridays').getByRole('button', { name: 'Tuesdays and Fridays' })
+		).toBeFocused();
 		// The thread on the whole page stays first.
 		await expect(panel.getByRole('article').first()).toHaveAccessibleName('Comments on the page');
 

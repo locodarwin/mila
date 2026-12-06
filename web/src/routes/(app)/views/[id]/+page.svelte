@@ -17,7 +17,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import TaskSections from '#lib/components/TaskSections.svelte';
-	import { filterCount, keepsMatches, matches, type FilterContext } from '#lib/filter.js';
+	import { filterCount, keepsMatches, matcher, type FilterContext } from '#lib/filter.js';
 	import { groupDeep } from '#lib/groupDeep.js';
 	import { filterContextOf, tasksOfView } from '#lib/viewList.js';
 	import { labelSplit } from '#lib/labelGroupKey.js';
@@ -165,8 +165,8 @@
 		// (groupDeep.ts): one whose parent is elsewhere is a row of its own, with the
 		// parent's title. They are found under the top-level tasks kept for them.
 		const r = replica;
-		const filter = view.filter;
-		const hit = (t: Task) => matches(t, filter, ctx);
+		const filter = matcher(view.filter);
+		const hit = (t: Task) => filter(t, ctx);
 		const keeps = keepsMatches(hit, (id) => r.subtasks(id));
 		const tops = tasksOfView(r, { ...view, filter: {} }, ctx).filter(keeps);
 		const kids = (t: Task) => sortTasks(r.subtasks(t.id).filter(keeps), resolved.sort, sortCtx);
@@ -356,6 +356,25 @@
 					{#if filterCount(view.filter)}<span class="badge tabular">{filterCount(view.filter)}</span
 						>{/if}
 				</button>
+			{/if}
+			{#if filtering}
+				<!-- Right after its button, for Tab and screen readers; shown under the bar.
+				     data-menu: the header's menu is not for what is in it. -->
+				<div class="row filter" data-menu>
+					<!-- Loaded when first opened, as Display is. -->
+					{#await import('#lib/components/views/FilterPanel.svelte') then { default: FilterPanel }}
+						<FilterPanel
+							{ws}
+							filter={view.filter}
+							acrossProjects={!view.projectId}
+							projectId={view.projectId}
+							onchange={setFilter}
+							onclose={() => closePanel('filter')}
+						/>
+					{/await}
+				</div>
+			{/if}
+			{#if view.type !== 'report'}
 				{#if view.type !== 'calendar'}
 					<button
 						title="Choose what shows, and how it is sorted and grouped"
@@ -370,6 +389,20 @@
 						{#if customized}<span class="dot" aria-hidden="true"></span>{/if}
 					</button>
 					<span id="display-changed" hidden>Changed from the defaults</span>
+					{#if displaying}
+						<div class="row display" data-menu>
+							<!-- Loaded when first opened, which keeps the page's first load small. -->
+							{#await import('#lib/components/views/DisplayPanel.svelte') then { default: DisplayPanel }}
+								<DisplayPanel
+									type={view.type}
+									display={view.display}
+									{look}
+									onchange={setDisplay}
+									onclose={() => closePanel('display')}
+								/>
+							{/await}
+						</div>
+					{/if}
 				{/if}
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved, with a query -->
 				<a
@@ -392,40 +425,15 @@
 					<Trash2 size={16} />
 				</button>
 			{/if}
+			{#if mine}
+				<div class="row unsaved" role="region" aria-label="Unsaved changes" data-menu>
+					<span>Changes here are only for you and are not saved.</span>
+					<button type="button" title="Go back to the view as saved" onclick={() => (local = null)}
+						>Reset</button
+					>
+				</div>
+			{/if}
 		</header>
-		{#if mine}
-			<div class="unsaved" role="region" aria-label="Unsaved changes">
-				<span>Changes here are only for you and are not saved.</span>
-				<button type="button" title="Go back to the view as saved" onclick={() => (local = null)}
-					>Reset</button
-				>
-			</div>
-		{/if}
-		{#if filtering}
-			<!-- Loaded when first opened, as Display is. -->
-			{#await import('#lib/components/views/FilterPanel.svelte') then { default: FilterPanel }}
-				<FilterPanel
-					{ws}
-					filter={view.filter}
-					acrossProjects={!view.projectId}
-					projectId={view.projectId}
-					onchange={setFilter}
-					onclose={() => closePanel('filter')}
-				/>
-			{/await}
-		{/if}
-		{#if displaying && view.type !== 'calendar' && view.type !== 'report'}
-			<!-- Loaded when first opened, which keeps the page's first load small. -->
-			{#await import('#lib/components/views/DisplayPanel.svelte') then { default: DisplayPanel }}
-				<DisplayPanel
-					type={view.type}
-					display={view.display}
-					{look}
-					onchange={setDisplay}
-					onclose={() => closePanel('display')}
-				/>
-			{/await}
-		{/if}
 		<div class="body">
 			<!-- The board and the calendar, like the table and timeline, load only when shown. -->
 			{#if view.type === 'report'}
@@ -522,6 +530,33 @@
 		min-height: 52px;
 		padding-block: var(--space-2);
 	}
+	/* The unsaved note and the Filter and Display panels follow their
+	   buttons in the page, and show below the bar, edge to edge, as when
+	   they came after it: the bar's line above each, the bar's own below the
+	   last. The margins take back the bar's gap and padding. */
+	.row {
+		order: 2;
+		flex: 0 0 calc(100% + 2 * var(--space-5));
+		margin: calc(var(--space-2) - var(--space-3)) calc(-1 * var(--space-5))
+			calc(-1 * var(--space-2));
+		border-top: var(--border-width) solid var(--border);
+	}
+	.row.unsaved {
+		order: 1;
+	}
+	.row.display {
+		order: 3;
+	}
+	.row > :global(.panel) {
+		border-bottom: none;
+	}
+	/* The bar's own line keeps the header's least height, which the rows
+	   below no longer leave it: an item of no width as tall as that. */
+	.page::before {
+		content: '';
+		height: calc(52px - 2 * var(--space-2) - var(--border-width));
+		margin-right: calc(-1 * var(--space-3));
+	}
 	.name {
 		flex: 1;
 		min-width: 8rem;
@@ -582,7 +617,6 @@
 		align-items: center;
 		gap: var(--space-3);
 		padding: var(--space-2) var(--space-4) calc(var(--space-2) - 1px);
-		border-bottom: var(--border-width) solid var(--border);
 		background: var(--accent-soft);
 		font-size: var(--text-sm);
 	}

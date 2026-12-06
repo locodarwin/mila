@@ -4,7 +4,7 @@
 	// Choosing one takes effect at once. The server's own settings show as
 	// the read-only "Server settings". Exports hold no password or sign-in,
 	// so an imported profile needs its password before it can be used.
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { announce } from '../../announce.svelte';
 	import { ApiError, api, call, messageOf, type Schemas } from '../../api/client';
 	import { showFailure } from '../../signInAgain';
@@ -71,8 +71,21 @@
 
 	const inUse = (kind: Kind) => list?.inUse[kind] ?? '';
 
+	/**
+	 * Puts focus on an element of the page by its ID once the page shows it:
+	 * where a form closed from, or what a change left. A button that is
+	 * working is only marked so (aria-disabled), never disabled, which would
+	 * drop focus to the page.
+	 */
+	async function focusOn(id: string) {
+		await tick();
+		document.getElementById(id)?.focus();
+	}
+	const rowId = (id: string) => `email-profile-${id}`;
+
 	/** Runs an action on a profile, saying a failure; a change that wants a recent sign-in offers one. */
 	async function act(id: string, fn: () => Promise<void>) {
+		if (busy) return;
 		busy = id;
 		try {
 			await fn();
@@ -95,6 +108,8 @@
 					? 'Email now goes to the server log'
 					: 'Email to task is off';
 			toasts.show(said);
+			// The Use button goes with the change: on to the row in use, or the line saying it's off.
+			void focusOn(p ? rowId(p.id) : kind === 'sending' ? rowId('log') : 'email-receiving-state');
 		});
 
 	const check = (p: Profile) =>
@@ -125,6 +140,7 @@
 			confirming = '';
 			toasts.show(`Deleted ${p.name}`);
 			await load();
+			void focusOn(`email-add-${p.kind}`);
 		});
 
 	/** Saves an export as a file. */
@@ -169,9 +185,19 @@
 		});
 	}
 
-	function saved() {
+	/** The form closes, saved or not: focus goes back to what opened it, or to a profile just added. */
+	async function closeForm(made?: Profile) {
+		const was = open;
 		open = null;
-		void load();
+		if (!was) return;
+		if (made) await load();
+		void focusOn(
+			was.profile
+				? `email-change-${was.profile.id}`
+				: made
+					? rowId(made.id)
+					: `email-add-${was.kind}`
+		);
 	}
 
 	const NEEDS: Record<string, string> = {
@@ -182,7 +208,7 @@
 
 {#snippet row(p: Profile)}
 	{@const used = inUse(p.kind) === p.id}
-	<li class="profile" class:used>
+	<li class="profile" class:used id={rowId(p.id)} tabindex="-1">
 		<div class="top">
 			<div class="what">
 				<span class="name">{p.name}</span>
@@ -196,7 +222,8 @@
 					<Button
 						size="sm"
 						variant="primary"
-						disabled={!!busy || !!p.needs}
+						disabled={!!p.needs}
+						aria-disabled={!!busy}
 						title={p.needs ? NEEDS[p.needs] : `Put ${p.name} in use now`}
 						aria-label={`Use ${p.name}`}
 						onclick={() => use(p.kind, p)}>Use</Button
@@ -204,7 +231,9 @@
 				{/if}
 				<Button
 					size="sm"
-					disabled={!!busy || !!p.needs}
+					disabled={!!p.needs}
+					aria-disabled={!!busy}
+					aria-busy={busy === p.id}
 					title="Connect and sign in, sending and reading nothing"
 					aria-label={`Check ${p.name}`}
 					onclick={() => check(p)}>Check</Button
@@ -212,7 +241,9 @@
 				{#if p.kind === 'sending'}
 					<Button
 						size="sm"
-						disabled={!!busy || !!p.needs}
+						disabled={!!p.needs}
+						aria-disabled={!!busy}
+						aria-busy={busy === p.id}
 						title="Send yourself a test email through it now"
 						aria-label={`Send a test email through ${p.name}`}
 						onclick={() => test(p)}>Send a test</Button
@@ -221,16 +252,19 @@
 				{#if !p.server}
 					<Button
 						size="sm"
-						disabled={!!busy}
+						id="email-change-{p.id}"
+						aria-disabled={!!busy}
 						aria-label={`Change ${p.name}`}
 						title="Change its settings"
-						onclick={() => (open = { kind: p.kind, profile: p })}>Change</Button
+						onclick={() => {
+							if (!busy) open = { kind: p.kind, profile: p };
+						}}>Change</Button
 					>
 				{/if}
 				<Button
 					size="sm"
 					variant="ghost"
-					disabled={!!busy}
+					aria-disabled={!!busy}
 					title="Save it as a file, without its password"
 					aria-label={`Export ${p.name}`}
 					onclick={() => exportOne(p)}>Export</Button
@@ -239,9 +273,12 @@
 					<Button
 						size="sm"
 						variant="ghost"
-						disabled={!!busy}
+						id="email-delete-{p.id}"
+						aria-disabled={!!busy}
 						aria-label={`Delete ${p.name}`}
-						onclick={() => (confirming = p.id)}>Delete</Button
+						onclick={() => {
+							if (!busy) confirming = p.id;
+						}}>Delete</Button
 					>
 				{/if}
 			</div>
@@ -255,8 +292,13 @@
 			<div class="confirm" role="group" aria-label={`Delete ${p.name}`}>
 				<p>Delete {p.name}? Its password or sign-in goes with it.</p>
 				<div class="actions">
-					<Button variant="danger" disabled={!!busy} onclick={() => remove(p)}>Delete</Button>
-					<Button onclick={() => (confirming = '')}>Keep it</Button>
+					<Button variant="danger" aria-disabled={!!busy} onclick={() => remove(p)}>Delete</Button>
+					<Button
+						onclick={() => {
+							confirming = '';
+							void focusOn(`email-delete-${p.id}`);
+						}}>Keep it</Button
+					>
 				</div>
 			</div>
 		{/if}
@@ -293,8 +335,8 @@
 				profile={p}
 				files={list.files[p.kind]}
 				microsoftApp={list.microsoftApp}
-				onsaved={saved}
-				oncancel={() => (open = null)}
+				onsaved={closeForm}
+				oncancel={() => closeForm()}
 			/>
 		{/if}
 	</li>
@@ -323,7 +365,7 @@
 				{@render row(p)}
 			{/each}
 			{#if kind === 'sending' && !hasServer}
-				<li class="profile" class:used={!inUse(kind)}>
+				<li class="profile" class:used={!inUse(kind)} id={rowId('log')} tabindex="-1">
 					<div class="top">
 						<div class="what">
 							<span class="name">The server log</span>
@@ -334,7 +376,7 @@
 						</div>
 						{#if inUse(kind)}
 							<div class="actions">
-								<Button size="sm" disabled={!!busy} onclick={() => use(kind, null)}
+								<Button size="sm" aria-disabled={!!busy} onclick={() => use(kind, null)}
 									>Use the log</Button
 								>
 							</div>
@@ -344,21 +386,25 @@
 			{/if}
 		</ul>
 		{#if kind === 'receiving'}
-			<p class="hint">
+			<p class="hint" id="email-receiving-state" tabindex="-1">
 				{inUse(kind) ? 'Email to task is on.' : 'Email to task is off: no mailbox is in use.'}
 			</p>
 		{/if}
 		<div class="actions">
 			<Button
-				disabled={!!busy || !list}
-				onclick={() => (open = { kind })}
+				id="email-add-{kind}"
+				disabled={!list}
+				aria-disabled={!!busy}
+				onclick={() => {
+					if (!busy) open = { kind };
+				}}
 				aria-expanded={open?.kind === kind && !open.profile}
 			>
 				{kind === 'sending' ? 'Add a sending profile' : 'Add a receiving profile'}
 			</Button>
 			{#if kind === 'receiving' && inUse(kind)}
 				<Button
-					disabled={!!busy}
+					aria-disabled={!!busy}
 					title="Stop reading any mailbox; addresses stop working until one is in use"
 					onclick={() => use(kind, null)}>Turn off email to task</Button
 				>
@@ -369,8 +415,8 @@
 				{kind}
 				files={list.files[kind]}
 				microsoftApp={list.microsoftApp}
-				onsaved={saved}
-				oncancel={() => (open = null)}
+				onsaved={closeForm}
+				oncancel={() => closeForm()}
 			/>
 		{/if}
 	</section>
@@ -396,8 +442,10 @@
 			in beside those here, never over them, and need their password before they can be used.
 		</p>
 		<div class="actions">
-			<Button disabled={!!busy} onclick={() => exportOne()}>Export every profile</Button>
-			<Button disabled={!!busy} onclick={() => importing?.click()}>Import profiles…</Button>
+			<Button aria-disabled={!!busy} onclick={() => exportOne()}>Export every profile</Button>
+			<Button aria-disabled={!!busy} onclick={() => !busy && importing?.click()}
+				>Import profiles…</Button
+			>
 			<input
 				bind:this={importing}
 				class="visually-hidden"

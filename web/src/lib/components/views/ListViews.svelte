@@ -187,6 +187,23 @@
 			{#if filterCount(setup.filter)}<span class="badge tabular">{filterCount(setup.filter)}</span
 				>{/if}
 		</button>
+		{#if filtering}
+			<!-- Right after its button, for Tab and screen readers; shown under the bar. -->
+			<div class="panel-row">
+				<!-- Loaded when first opened, as on a saved view's page. -->
+				{#await import('./FilterPanel.svelte') then { default: FilterPanel }}
+					<FilterPanel
+						{ws}
+						filter={setup.filter}
+						acrossProjects={list !== 'inbox'}
+						projectId={null}
+						hide={list === 'myday' ? ['myDay'] : undefined}
+						onchange={setFilter}
+						onclose={() => closePanel('filter')}
+					/>
+				{/await}
+			</div>
+		{/if}
 		{#if setup.type !== 'calendar'}
 			<button
 				title="Choose what shows, and how it is sorted and grouped"
@@ -201,6 +218,20 @@
 				{#if displayed}<span class="dot" aria-hidden="true"></span>{/if}
 			</button>
 			<span id={`${list}-display-changed`} hidden>Changed from the defaults</span>
+			{#if displaying}
+				<div class="panel-row display">
+					{#await import('./DisplayPanel.svelte') then { default: DisplayPanel }}
+						<DisplayPanel
+							type={setup.type}
+							display={setup.display}
+							{look}
+							ownGroup={`As ${title} has it`}
+							onchange={setDisplay}
+							onclose={() => closePanel('display')}
+						/>
+					{/await}
+				</div>
+			{/if}
 		{/if}
 		<span class="spacer"></span>
 		{#if isChanged}
@@ -224,32 +255,6 @@
 			</button>
 		{/if}
 	</header>
-	{#if filtering}
-		<!-- Loaded when first opened, as on a saved view's page. -->
-		{#await import('./FilterPanel.svelte') then { default: FilterPanel }}
-			<FilterPanel
-				{ws}
-				filter={setup.filter}
-				acrossProjects={list !== 'inbox'}
-				projectId={null}
-				hide={list === 'myday' ? ['myDay'] : undefined}
-				onchange={setFilter}
-				onclose={() => closePanel('filter')}
-			/>
-		{/await}
-	{/if}
-	{#if displaying && setup.type !== 'calendar'}
-		{#await import('./DisplayPanel.svelte') then { default: DisplayPanel }}
-			<DisplayPanel
-				type={setup.type}
-				display={setup.display}
-				{look}
-				ownGroup={`As ${title} has it`}
-				onchange={setDisplay}
-				onclose={() => closePanel('display')}
-			/>
-		{/await}
-	{/if}
 	<div class="body" class:rows={plain || setup.type === 'list'}>
 		{#if plain}
 			{@render own()}
@@ -291,6 +296,28 @@
 		min-height: 52px;
 		padding-block: var(--space-2);
 		gap: var(--space-2);
+	}
+	/* The Filter and Display panels follow their buttons in the page, and
+	   show below the bar, edge to edge, as when they came after it: the
+	   bar's line above each, the bar's own below the last. */
+	.panel-row {
+		order: 1;
+		flex: 0 0 calc(100% + 2 * var(--space-5));
+		margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-2));
+		border-top: var(--border-width) solid var(--border);
+	}
+	.panel-row.display {
+		order: 2;
+	}
+	.panel-row > :global(.panel) {
+		border-bottom: none;
+	}
+	/* The bar's own line keeps the header's least height, which the rows
+	   below no longer leave it: an item of no width as tall as that. */
+	.page::before {
+		content: '';
+		height: calc(52px - 2 * var(--space-2) - var(--border-width));
+		margin-right: calc(-1 * var(--space-2));
 	}
 	/* The tasks scroll here, below the header, as on a saved view's page. */
 	.body {

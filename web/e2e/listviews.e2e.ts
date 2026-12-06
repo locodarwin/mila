@@ -419,3 +419,68 @@ test("a board's columns and a timeline's task names resize, kept on the device",
 	await axe(page);
 	await context.close();
 });
+
+test("the Filter and Display panels come right after their buttons, in Tab's order", async ({
+	browser,
+	isMobile
+}) => {
+	test.skip(isMobile, 'the same page on a phone; the keys are tried at the desktop width');
+	const { page, context, workspace } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Tab');
+	const ws = workspace.id;
+	await apiCall(page, 'POST', `/workspaces/${ws}/tasks`, { title: 'Water the ferns' });
+	/** The panel focus is in, by its name: Filter or Display. */
+	const inPanel = () =>
+		page.evaluate(
+			() =>
+				document.activeElement?.closest('[role="group"].panel')?.getAttribute('aria-label') ?? null
+		);
+	/** Tab from a panel's button goes into the panel, and Shift+Tab back to it, and it shows under the bar. */
+	async function follows(name: 'Filter' | 'Display') {
+		const button = page.getByRole('button', { name, exact: true });
+		await button.click();
+		const panel = page.getByRole('group', { name, exact: true });
+		await expect(panel).toBeVisible();
+		await button.focus();
+		await page.keyboard.press('Tab');
+		await expect.poll(inPanel).toBe(name);
+		await page.keyboard.press('Shift+Tab');
+		await expect(button).toBeFocused();
+		// It still shows below the bar, as wide as the page.
+		const bar = (await button.boundingBox())!;
+		const box = (await panel.boundingBox())!;
+		const frame = (await page.locator('[data-screen]').boundingBox())!;
+		expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+		expect(Math.abs(box.x - frame.x)).toBeLessThan(1);
+		expect(Math.abs(box.width - frame.width)).toBeLessThan(1);
+	}
+
+	// Inbox, Reset and Save as view showing after the panels' buttons.
+	await page.goto(`/?ws=${ws}`);
+	await expect(page.getByRole('button', { name: 'Water the ferns', exact: true })).toBeVisible();
+	await page.getByRole('group', { name: 'Show as' }).getByRole('button', { name: 'Table' }).click();
+	await expect(page.getByRole('button', { name: 'Save as view' })).toBeVisible();
+	await follows('Filter');
+	await follows('Display');
+	// Both open: the Filter panel sits between the two buttons.
+	await page.getByRole('button', { name: 'Display', exact: true }).focus();
+	await page.keyboard.press('Shift+Tab');
+	await expect.poll(inPanel).toBe('Filter');
+	await axe(page);
+
+	// A saved view's page, the same.
+	const view = (
+		await apiCall(page, 'POST', `/workspaces/${ws}/saved-views`, {
+			name: 'Ferns',
+			type: 'list',
+			project_id: null,
+			owner_id: null,
+			config: { filter: {} }
+		})
+	).body.id as string;
+	await page.goto(`/views/${view}?ws=${ws}`);
+	await expect(page.getByRole('button', { name: 'Water the ferns', exact: true })).toBeVisible();
+	await follows('Filter');
+	await follows('Display');
+	await axe(page);
+	await context.close();
+});

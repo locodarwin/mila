@@ -1191,11 +1191,24 @@
 		if (e.key === 'Escape') {
 			e.preventDefault();
 			e.stopPropagation();
-			// Out of a short list, back to the tools; from the tools, back to the text.
+			// Out of a short list, back to the tool that opened it; from the tools, back to the text.
 			if (choosing) {
+				// The bar holds focus while the list goes, or the bar would go with it.
+				bar?.focus();
 				choosing = null;
 				void focusBar();
 			} else closeBar();
+			return;
+		}
+		// Select all on a button would select the whole page; a field keeps its own.
+		if (
+			(e.ctrlKey || e.metaKey) &&
+			!e.altKey &&
+			!e.shiftKey &&
+			e.key.toLowerCase() === 'a' &&
+			(e.target as HTMLElement).tagName !== 'INPUT'
+		) {
+			e.preventDefault();
 			return;
 		}
 		if (linking || captioning || (e.target as HTMLElement).tagName === 'INPUT') return;

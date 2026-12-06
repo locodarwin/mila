@@ -140,6 +140,46 @@ test.describe('formatting beyond Markdown', () => {
 		);
 	});
 
+	test("from the keyboard, Escape goes back to a short list's button, and Select all stays put", async ({
+		page
+	}) => {
+		const { ws } = await seed(page);
+		await page.goto(`/wiki?ws=${ws}`);
+		await body(page).click();
+		await page.keyboard.type('Plant the beans');
+		await selectLine(page);
+		const selected = () => page.evaluate(() => document.getSelection()?.toString() ?? '');
+		await expect.poll(selected).toBe('Plant the beans');
+		await page.keyboard.press('Alt+F10');
+		await expect(bar(page).getByRole('button').first()).toBeFocused();
+
+		// Highlight's colors: Escape goes back to Highlight, not to the page.
+		const highlight = bar(page).getByRole('button', { name: 'Highlight' });
+		await page.keyboard.press('End');
+		while (!(await highlight.evaluate((b) => b === document.activeElement)))
+			await page.keyboard.press('ArrowLeft');
+		await page.keyboard.press('Enter');
+		await expect(bar(page).getByRole('button', { name: 'Green' })).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(highlight).toBeFocused();
+
+		// The sizes: Select all keeps to the bar, and Escape goes back to Size.
+		const size = bar(page).getByRole('button', { name: 'Size', exact: true });
+		await page.keyboard.press('ArrowLeft');
+		await expect(size).toBeFocused();
+		await page.keyboard.press('Enter');
+		const normal = bar(page).getByRole('button', { name: 'Normal' });
+		await expect(normal).toBeFocused();
+		await page.keyboard.press('ControlOrMeta+a');
+		await expect(normal).toBeFocused();
+		expect(await selected()).toBe('Plant the beans');
+		await page.keyboard.press('Escape');
+		await expect(size).toBeFocused();
+		// And from the tools, Escape goes back to the words.
+		await page.keyboard.press('Escape');
+		await expect(body(page)).toBeFocused();
+	});
+
 	test('the / menu keeps the chosen block in view as the arrows move', async ({ page }) => {
 		const { ws } = await seed(page);
 		await page.goto(`/wiki?ws=${ws}`);
@@ -200,7 +240,15 @@ test.describe('formatting beyond Markdown', () => {
 		const img = body(page).getByRole('img', { name: 'beds' });
 		await expect(img).toBeVisible();
 		await img.click();
-		await bar(page).getByRole('button', { name: 'Image size' }).click();
+		const imageSize = bar(page).getByRole('button', { name: 'Image size' });
+		await imageSize.click();
+		// Escape from its sizes goes back to Image size.
+		await expect(
+			bar(page).getByRole('group', { name: 'Image size' }).locator(':focus')
+		).toHaveCount(1);
+		await page.keyboard.press('Escape');
+		await expect(imageSize).toBeFocused();
+		await page.keyboard.press('Enter');
 		await bar(page).getByRole('button', { name: 'Half' }).click();
 		await img.click();
 		await bar(page).getByRole('button', { name: 'Where it sits' }).click();

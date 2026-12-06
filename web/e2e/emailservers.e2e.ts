@@ -32,9 +32,14 @@ test('an admin adds a sending profile, checks it, tries it, uses it, and moves i
 	await page.waitForLoadState('networkidle');
 	await axe(page);
 
-	// Add one.
-	await page.getByRole('button', { name: 'Add a sending profile' }).click();
+	// Add one. Cancel goes back to the button that opened the form.
+	const add = page.getByRole('button', { name: 'Add a sending profile' });
+	await add.click();
 	const form = page.getByRole('form', { name: 'A new sending profile' });
+	await form.getByRole('button', { name: 'Cancel' }).click();
+	await expect(form).toHaveCount(0);
+	await expect(add).toBeFocused();
+	await add.press('Enter');
 	await form.getByLabel('Profile name').fill(name);
 	await form.getByLabel('Send through').selectOption('files');
 	await form.getByLabel('From').fill('Mila profile <profile@example.test>');
@@ -43,20 +48,29 @@ test('an admin adds a sending profile, checks it, tries it, uses it, and moves i
 	await expect(page.getByText(`Added ${name}`)).toBeVisible();
 	const row = sending.getByRole('listitem').filter({ hasText: name });
 	await expect(row).toContainText('from Mila profile <profile@example.test>');
+	// Focus goes to the profile just added.
+	await expect(row).toBeFocused();
 
-	// Check it, and send a test through it.
-	await row.getByRole('button', { name: `Check ${name}` }).click();
+	// Check it, and send a test through it: focus stays on the button while it works.
+	const checkIt = row.getByRole('button', { name: `Check ${name}` });
+	await checkIt.press('Enter');
 	await expect(row.getByRole('status')).toContainText('It works: written to files');
-	await row.getByRole('button', { name: `Send a test email through ${name}` }).click();
+	await expect(checkIt).toBeFocused();
+	const testIt = row.getByRole('button', { name: `Send a test email through ${name}` });
+	await testIt.press('Enter');
 	await expect(row.getByRole('status')).toContainText('Sent a test email to owner@example.com');
+	await expect(testIt).toBeFocused();
 	const sent = await emailTo('owner@example.com', /^Mila: a test email$/, name);
 	expect(sent).toContain('From: Mila profile <profile@example.test>');
 
 	// Use it, at once, and go back to the server's settings.
-	await row.getByRole('button', { name: `Use ${name}` }).click();
+	// The Use button goes, and focus goes to the row now in use.
+	await row.getByRole('button', { name: `Use ${name}` }).press('Enter');
 	await expect(page.getByText(`${name} is in use`)).toBeVisible();
+	await expect(row).toBeFocused();
 	await server.getByRole('button', { name: 'Use Server settings' }).click();
 	await expect(page.getByText('Server settings is in use')).toBeVisible();
+	await expect(server).toBeFocused();
 
 	// Export it: the file holds no password, and says what it is.
 	const [download] = await Promise.all([
@@ -133,7 +147,8 @@ test('a receiving profile needs its password after an import, and the form keeps
 	await expect(row).toContainText('imap.example.test:993, TLS');
 
 	// Its password is kept, never shown, and kept again when left empty.
-	await row.getByRole('button', { name: `Change ${name}` }).click();
+	const changeIt = row.getByRole('button', { name: `Change ${name}` });
+	await changeIt.click();
 	const change = page.getByRole('form', { name: `Change ${name}` });
 	await expect(change.getByLabel('Password', { exact: true })).toHaveValue('');
 	await expect(change.getByLabel('Password', { exact: true })).toHaveAttribute(
@@ -143,6 +158,9 @@ test('a receiving profile needs its password after an import, and the form keeps
 	await change.getByLabel('Check every (seconds)').fill('120');
 	await change.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByText(`Saved ${name}`)).toBeVisible();
+	// Back to the button that opened the form.
+	await expect(change).toHaveCount(0);
+	await expect(changeIt).toBeFocused();
 	await expect(row.getByText('Needs a password')).toHaveCount(0);
 
 	// An imported copy has no password, so it can't be used yet.

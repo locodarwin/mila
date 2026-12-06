@@ -80,11 +80,27 @@
 	let box = $state<CommentEditor>();
 	let empty = $state(true);
 	const drafting = $derived(!locked && (!!pins.draft || pins.whole));
+	// What opened the box (the words, Comment on the page), for focus to go back to.
+	let opener: Element | null = null;
+	$effect.pre(() => {
+		if (drafting) opener = document.activeElement;
+	});
 	function clear() {
 		box?.clear();
 		pins.draft = null;
 		pins.whole = false;
 		if (pins.active === DRAFT) pins.active = null;
+	}
+	/** The comment dropped: back to what opened the box, or the button that starts one. */
+	async function drop() {
+		const back = opener;
+		clear();
+		await tick();
+		const usable = back instanceof HTMLElement && back !== document.body && back.isConnected;
+		if (usable) back.focus();
+		// Gone, or out of reach (behind a phone's sheet): the button that starts one.
+		if (!usable || document.activeElement !== back)
+			list?.querySelector<HTMLElement>('.start button')?.focus();
 	}
 	async function send(e?: Event) {
 		e?.preventDefault();
@@ -92,7 +108,13 @@
 		const text = box?.markdown() ?? '';
 		if (!pin || !text.trim() || !me) return;
 		clear();
-		pins.active = await startThread(ws, pageId, me, pin, text);
+		const id = await startThread(ws, pageId, me, pin, text);
+		pins.active = id;
+		// On to the new thread, as a task's comment stays by its box.
+		await tick();
+		list
+			?.querySelector<HTMLElement>(`[data-thread-card="${CSS.escape(id)}"] button.quote`)
+			?.focus();
 	}
 </script>
 
@@ -118,7 +140,7 @@
 					{sectionOf}
 					autofocus
 					onsend={() => void send()}
-					onescape={clear}
+					onescape={() => void drop()}
 				/>
 				<div class="actions">
 					<Button
@@ -128,7 +150,8 @@
 						variant="primary"
 						disabled={empty}>Comment</Button
 					>
-					<Button title="Drop this comment" size="sm" variant="ghost" onclick={clear}>Cancel</Button
+					<Button title="Drop this comment" size="sm" variant="ghost" onclick={() => void drop()}
+						>Cancel</Button
 					>
 					<span class="hint">{label('Mod+Enter', keymap.apple)} to send</span>
 				</div>

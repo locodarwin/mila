@@ -1,6 +1,7 @@
 <script lang="ts">
 	// A dialog of Files': a title, what it asks, and its buttons, open
-	// while mounted. Escape or Cancel closes it.
+	// while mounted. Escape or Cancel closes it, and focus goes back to
+	// what had it before.
 	import type { Snippet } from 'svelte';
 	import Announcer from '../Announcer.svelte';
 
@@ -19,7 +20,27 @@
 	let dialog = $state<HTMLDialogElement>();
 
 	$effect(() => {
-		if (dialog && !dialog.open) dialog.showModal();
+		if (!dialog || dialog.open) return;
+		// What had focus before: a dialog taken away while open (Cancel, Save)
+		// drops focus to the page, where the browser's Escape would have put it back.
+		const opener = document.activeElement;
+		dialog.showModal();
+		// The browser starts on the first control, which in a set of choices
+		// may be one not chosen: start on the one that is, as Tab would.
+		const first = document.activeElement;
+		if (first instanceof HTMLInputElement && first.type === 'radio' && !first.checked && first.name)
+			dialog
+				.querySelector<HTMLInputElement>(
+					`input[type="radio"][name="${CSS.escape(first.name)}"]:checked`
+				)
+				?.focus();
+		return () => {
+			queueMicrotask(() => {
+				const now = document.activeElement;
+				if ((!now || now === document.body) && opener instanceof HTMLElement && opener.isConnected)
+					opener.focus();
+			});
+		};
 	});
 
 	function submit(e: SubmitEvent) {
