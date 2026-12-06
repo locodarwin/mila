@@ -31,10 +31,12 @@ export default defineConfig({
 	],
 	webServer: {
 		command: [
-			'cd .. && test -x bin/mila && rm -rf tmp/shots && mkdir -p tmp/shots/mail',
+			'cd .. && test -x bin/mila && rm -rf tmp/shots && mkdir -p tmp/shots/mail tmp/shots/inbox',
 			'&& python3 -I scripts/sample-data.py tmp/shots/sample --set business --seed 3 > /dev/null',
 			'&& ./bin/mila serve --update-check off --listen 127.0.0.1:4177 --base-url ' + SHOTS_SERVER,
 			'--data-dir tmp/shots/data --smtp-url file://$PWD/tmp/shots/mail --sign-in-rate 1000 --invite-rate 1000',
+			// A mailbox of .eml files, so email to task has one to read.
+			"--imap-url file://$PWD/tmp/shots/inbox --inbound-address 'mila+{token}@brightanvil.example' --imap-poll 1",
 			'--log-format text --log-level warn > tmp/shots/server.log 2>&1'
 		].join(' '),
 		url: SHOTS_SERVER + '/healthz',

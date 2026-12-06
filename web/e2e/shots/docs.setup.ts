@@ -1,8 +1,15 @@
-import { expect, test as setup, type Browser, type Page } from '@playwright/test';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import {
+	expect,
+	test as setup,
+	type APIRequestContext,
+	type Browser,
+	type Page
+} from '@playwright/test';
+import { readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
-import { api, DATA, SAMPLE, SEED, SHOTS_SERVER, STATE } from './shots';
+import { api, DATA, GUEST_STATE, SAMPLE, SEED, SHOTS_SERVER, STATE } from './shots';
 
 // The workspace the documentation's pictures show: scripts/sample-data.py's
 // small business, a coffee roaster, imported as its owner, Imani Reyes. An
@@ -89,7 +96,353 @@ function numbers(seed: number) {
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
-setup('make the workspace the documentation shows', async ({ page, browser }) => {
+/** Wholesale terms as a Word document, from scripts/sample_files.py. */
+const TERMS = `
+import sys
+sys.path.insert(0, 'scripts')
+import sample_files as sf
+sys.stdout.buffer.write(sf.docx('Wholesale terms', 'Imani Reyes', [
+    ('title', 'Wholesale terms'),
+    ('p', ['For cafes, hotels and grocers buying ', ('10 kg a month or more', 'b'), '.']),
+    ('h1', 'Prices'),
+    ('table', [['Blend', 'per kg', 'Over 100 kg'], ['Foundry House', '17.20', '16.40'],
+               ['Daybreak', '17.90', '17.10'], ['Night Shift', '18.10', '17.30'],
+               ['Ethiopia Guji', '24.50', '23.20']]),
+    ('h1', 'Paying'),
+    ('bullet', 'New accounts prepay for three months, then Net 15.'),
+    ('bullet', 'Hotels and grocers get Net 30 after a credit check.'),
+    ('bullet', 'Orders over 300 kg are invoiced half up front.'),
+    ('h1', 'Delivery'),
+    ('p', 'We roast on Tuesdays and Fridays and ship the same day. Orders in by noon Monday go out that week.'),
+]))
+`;
+
+interface Made {
+	w: string;
+	ws: string;
+	rows: (entity: string) => Row[];
+	projects: Map<string, string>;
+	pages: Map<string, Page>;
+	byName: Map<string, string>;
+	userOf: Map<string, string>;
+}
+
+/** Selects some words of the open wiki page, as a drag would. */
+async function selectWords(page: Page, words: string) {
+	await page.evaluate((w) => {
+		const root = document.querySelector('.wiki .doc-body')!;
+		const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+		for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+			const at = (n.textContent ?? '').indexOf(w);
+			if (at < 0) continue;
+			const range = document.createRange();
+			range.setStart(n, at);
+			range.setEnd(n, at + w.length);
+			getSelection()!.removeAllRanges();
+			getSelection()!.addRange(range);
+			return;
+		}
+		throw new Error(`no such words: ${w}`);
+	}, words);
+}
+
+/**
+ * The rest of what the pictures show that the sample has no room for: page
+ * history, comments on a page and a locked page, rules and their runs, a
+ * bot, tokens, a webhook, calendar feeds, email servers and email to task,
+ * a backup, and a second workspace whose notifications are off.
+ */
+async function more(owner: Page, request: APIRequestContext, m: Made) {
+	const { w, ws } = m;
+	const person = (name: string) => m.userOf.get(m.byName.get(name)!)!;
+	const pageOf = (name: string) => m.pages.get(m.byName.get(name)!)!;
+	const idOf = (entity: string, field: string, value: string) =>
+		m.rows(entity).find((r) => r.fields[field] === value && !r.fields.deleted_at)!.id;
+	const me = person('Imani Reyes');
+	const orders = m.projects.get('Orders')!;
+
+	// Roast profiles edited since the import, by Arjun and then Imani, so its
+	// history has versions to compare.
+	const roast = idOf('page', 'title', 'Roast profiles');
+	const edit = async (as: Page, changes: [string, string][]) => {
+		const now = await api(as, 'GET', `${w}/pages/${roast}`);
+		let body: string = now.body;
+		for (const [from, to] of changes) {
+			expect(body).toContain(from);
+			body = body.replace(from, to);
+		}
+		await api(as, 'PATCH', `${w}/pages/${roast}`, { body });
+	};
+	await edit(pageOf('Arjun Mehta'), [
+		[
+			'The 12 kg roaster runs full at 10 kg.',
+			'The 12 kg roaster runs full at 10 kg, and at 9 kg for the darker roasts.'
+		]
+	]);
+	await edit(owner, [
+		['is working from.', 'is planning around.'],
+		['| Decaf Swiss Water | 185 C', '| Decaf Swiss Water | 188 C']
+	]);
+
+	// Comments on the Price list: one on some of its words, answered by
+	// Tomasz, and one on the whole page from Beth.
+	const prices = idOf('page', 'title', 'Price list');
+	await owner.goto(`/wiki?ws=${ws}&page=${prices}`);
+	await expect(owner.locator('.wiki .doc-body')).toContainText('then Net 15');
+	const comment = owner
+		.getByRole('toolbar', { name: 'Formatting' })
+		.getByRole('button', { name: 'Comment' });
+	await expect(async () => {
+		await selectWords(owner, 'then Net 15');
+		await expect(comment).toBeVisible({ timeout: 1000 });
+	}).toPass({ timeout: 20_000 });
+	await comment.click();
+	await owner
+		.getByLabel('Your comment on the selected words')
+		.fill('Should hotels prepay too, or go straight to Net 30?');
+	await owner
+		.getByRole('form', { name: 'New comment' })
+		.getByRole('button', { name: 'Comment' })
+		.click();
+	await expect(owner.getByRole('article', { name: 'Comments on: then Net 15' })).toBeVisible();
+	let thread = '';
+	await expect
+		.poll(async () => {
+			const threads = (await api(owner, 'GET', `${w}/page-threads?page_id=${prices}`)).items as {
+				id: string;
+				quote: string;
+			}[];
+			thread = threads.find((t) => t.quote === 'then Net 15')?.id ?? '';
+			return thread;
+		})
+		.not.toBe('');
+	const tomasz = pageOf('Tomasz Wolny');
+	await api(tomasz, 'POST', `${w}/page-comments`, {
+		page_id: prices,
+		thread_id: thread,
+		author_id: person('Tomasz Wolny'),
+		body: 'Straight to Net 30 once the credit check clears.'
+	});
+	const beth = pageOf('Beth Alvarez');
+	const whole = await api(beth, 'POST', `${w}/page-threads`, {
+		page_id: prices,
+		created_by: person('Beth Alvarez'),
+		quote: '',
+		anchor: ''
+	});
+	await api(beth, 'POST', `${w}/page-comments`, {
+		page_id: prices,
+		thread_id: whole.id,
+		author_id: person('Beth Alvarez'),
+		body: 'Can we add the decaf prices here too?'
+	});
+
+	// Accounts owned by the people who look after Clients and the orders,
+	// not all by Imani, whom the import credited with them.
+	const ownerField = idOf('custom_field', 'name', 'Account owner');
+	const owned = m
+		.rows('custom_field_value')
+		.filter((v) => v.fields.field_id === ownerField && !v.fields.deleted_at);
+	for (const [i, v] of owned.entries())
+		if (i % 3)
+			await api(owner, 'PATCH', `${w}/custom-field-values/${v.id}`, {
+				value: person(i % 3 === 1 ? 'Tomasz Wolny' : 'Beth Alvarez')
+			});
+
+	// Food safety, locked against accidents.
+	await api(owner, 'PATCH', `${w}/pages/${idOf('page', 'title', 'Food safety')}`, {
+		locked_by: me
+	});
+
+	// A webhook, before the changes below, so its log has deliveries.
+	await api(owner, 'POST', `${w}/webhooks`, {
+		url: 'https://hooks.example.com/mila',
+		events: ['task']
+	});
+
+	// Two rules, and the label one started once.
+	const label = (name: string) => idOf('label', 'name', name);
+	await api(owner, 'POST', `${w}/automations`, {
+		name: 'Rush orders go to Beth',
+		project_id: orders,
+		enabled: true,
+		made_by: me,
+		rule: {
+			when: { on: 'label', value: label('rush') },
+			then: [
+				{ do: 'assign', value: person('Beth Alvarez') },
+				{ do: 'priority', value: 'urgent' }
+			]
+		}
+	});
+	await api(owner, 'POST', `${w}/automations`, {
+		name: 'Email gets a follow up',
+		enabled: true,
+		made_by: me,
+		rule: { when: { on: 'email' }, then: [{ do: 'add_label', value: label('follow up') }] }
+	});
+	const rushed = m
+		.rows('task')
+		.find(
+			(t) =>
+				t.fields.project_id === orders &&
+				!t.fields.completed_at &&
+				!t.fields.deleted_at &&
+				!t.fields.parent_id &&
+				!m
+					.rows('task_label')
+					.some((l) => l.fields.task_id === t.id && l.fields.label_id === label('rush'))
+		)!;
+	await api(owner, 'POST', `${w}/task-labels`, { task_id: rushed.id, label_id: label('rush') });
+
+	// Email to task: an address for Orders that takes mail from a shared
+	// address too, and a message that came to it.
+	const address = await api(owner, 'POST', `${w}/email-to-task/addresses`, {
+		projectId: orders,
+		assignToMe: false
+	});
+	await api(owner, 'PATCH', `${w}/email-to-task/addresses/${address.id}`, {
+		projectId: orders,
+		assignToMe: false,
+		senders: ['orders@brightanvil.example']
+	});
+	const mail = [
+		'From: Imani Reyes <imani@example.com>',
+		`To: ${address.address}`,
+		'Subject: Tidewater: 300 kg for March',
+		`Message-ID: <${Date.now()}@example.com>`,
+		`Date: ${new Date().toUTCString().replace('GMT', '+0000')}`,
+		'',
+		'Tidewater would like 300 kg of Foundry House in March, in 5 kg bags.',
+		''
+	].join('\r\n');
+	writeFileSync(join(DATA, 'inbox', 'tidewater.tmp'), mail);
+	renameSync(join(DATA, 'inbox', 'tidewater.tmp'), join(DATA, 'inbox', 'tidewater.eml'));
+	await expect
+		.poll(async () => (await api(owner, 'GET', `${w}/email-to-task`)).recent.length, {
+			timeout: 20_000
+		})
+		.toBeGreaterThan(0);
+
+	// A bot, with a task of its own and two tokens, the first used once.
+	const made = await api(owner, 'POST', '/bots', {
+		name: 'Roast planner',
+		workspaces: [{ workspaceId: ws, role: 'member' }],
+		token: { name: 'Planner', canWrite: true }
+	});
+	await api(owner, 'POST', `/bots/${made.bot.id}/tokens`, {
+		name: 'Laptop',
+		canWrite: false,
+		expiresInDays: 30
+	});
+	await api(owner, 'POST', `${w}/task-assignees`, {
+		task_id: idOf('task', 'title', "Clean the roaster's chaff collector"),
+		user_id: made.bot.id
+	});
+	const used = await request.get(`/api/v1${w}/projects`, {
+		headers: { Authorization: `Bearer ${made.token.secret}` }
+	});
+	expect(used.status(), await used.text()).toBe(200);
+
+	// Tokens of Imani's own.
+	await api(owner, 'POST', '/me/tokens', {
+		name: 'Roast log sync',
+		canWrite: true,
+		workspaceIds: [ws],
+		expiresInDays: 90
+	});
+	await api(owner, 'POST', '/me/tokens', {
+		name: 'Inventory sheet',
+		canWrite: false,
+		expiresInDays: 365
+	});
+
+	// Calendar feeds: her own tasks, and the Orders project's.
+	await api(owner, 'POST', `${w}/calendar-feeds`, { scope: 'me' });
+	await api(owner, 'POST', `${w}/calendar-feeds`, { scope: 'project', targetId: orders });
+
+	// Email servers beside the server's own: two to send through, one to read.
+	const from = 'Bright Anvil <hello@brightanvil.example>';
+	await api(owner, 'POST', '/admin/email-servers', {
+		kind: 'sending',
+		name: 'Postmark',
+		settings: {
+			transport: 'smtp',
+			host: 'smtp.postmarkapp.com',
+			port: 587,
+			security: 'starttls',
+			usernameSecret: true,
+			from
+		},
+		password: 'a-made-up-server-token'
+	});
+	await api(owner, 'POST', '/admin/email-servers', {
+		kind: 'sending',
+		name: 'Office relay',
+		settings: {
+			transport: 'smtp',
+			host: 'relay.brightanvil.example',
+			port: 25,
+			security: 'starttls',
+			from
+		}
+	});
+	await api(owner, 'POST', '/admin/email-servers', {
+		kind: 'receiving',
+		name: 'Tasks mailbox',
+		settings: {
+			transport: 'imap',
+			host: 'imap.brightanvil.example',
+			port: 993,
+			security: 'tls',
+			username: 'tasks@brightanvil.example',
+			auth: 'password',
+			mailbox: 'INBOX',
+			address: 'tasks+{token}@brightanvil.example',
+			poll: 60,
+			after: 'keep'
+		},
+		password: 'a made-up password'
+	});
+
+	// A Word document in Files, written by the sample's own file maker.
+	const terms = execFileSync('python3', ['-I', '-c', TERMS], { cwd: join(DATA, '../..') });
+	const uploaded = await owner.request.post(`/api/v1${w}/file-uploads`, {
+		headers: { Origin: SHOTS_SERVER },
+		multipart: {
+			path: 'Wholesale terms.docx',
+			file: {
+				name: 'Wholesale terms.docx',
+				mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+				buffer: terms
+			}
+		}
+	});
+	expect(uploaded.status(), await uploaded.text()).toBeLessThan(300);
+
+	// A backup, so Settings, Admin lists one.
+	await api(owner, 'POST', '/admin/backups');
+
+	// Imani's Personal workspace tells her nothing.
+	const workspaces = (await api(owner, 'GET', '/workspaces')) as { id: string; name: string }[];
+	const personal = workspaces.find((x) => x.id !== ws)!.id;
+	const settings = await api(owner, 'GET', '/me/settings/notifications');
+	await api(owner, 'PUT', '/me/settings/notifications', {
+		kinds: settings.kinds,
+		digest: settings.digest,
+		weekly: settings.weekly,
+		bots: settings.bots,
+		workspaces: { ...settings.workspaces, [personal]: 'off' }
+	});
+
+	// Some of her notifications read, some not.
+	const list = await api(owner, 'GET', '/me/notifications');
+	const items = (Array.isArray(list) ? list : list.items) as { id: string }[];
+	for (const n of items.filter((_, i) => i % 3 === 2))
+		await api(owner, 'POST', `/me/notifications/${n.id}/read`);
+}
+
+setup('make the workspace the documentation shows', async ({ page, browser, request }) => {
 	setup.setTimeout(240_000);
 	const sample = readSample();
 	const exporter = sample.people[0];
@@ -245,6 +598,18 @@ setup('make the workspace the documentation shows', async ({ page, browser }) =>
 			}
 		}
 	}
+
+	// What the sample can't hold, made here so that every picture finds it as
+	// the same run left it: things that need a sign-in from the last ten
+	// minutes, things other people write, and things on this server only.
+	await more(page, request, { w, ws, rows, projects, pages, byName, userOf });
+	// A guest's own browser, for the picture of what a guest sees.
+	const guest = sample.people.find((p) => p.role === 'guest')!;
+	const lena = pages.get(guest.id)!;
+	await lena.goto(`/projects?ws=${ws}`);
+	await lena.getByRole('button', { name: 'No thanks' }).click();
+	await expect(lena.getByRole('button', { name: 'No thanks' })).toBeHidden();
+	await lena.context().storageState({ path: GUEST_STATE });
 
 	// Where the pictures go, by name.
 	const named = (entity: string, field: string) =>

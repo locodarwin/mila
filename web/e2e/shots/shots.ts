@@ -2,7 +2,7 @@
 // workspace docs.setup.ts seeds there, and taking a picture in light and dark,
 // or in one of the themes Mila ships from Omarchy.
 // `make shots` runs them all, in the pinned Playwright image.
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -10,9 +10,18 @@ export const SHOTS_SERVER = 'http://localhost:4177';
 export const DATA = join(import.meta.dirname, '../../../tmp/shots');
 export const SEED = join(DATA, 'seed.json');
 export const STATE = join(DATA, 'state.json');
+/** A guest's browser: Lena Hart's, who has two projects shared with her. */
+export const GUEST_STATE = join(DATA, 'guest.json');
 /** The project the views show, and the task whose panel is shown. */
 export const PROJECT = 'Roastery';
 export const TASK = 'Service the afterburner';
+/**
+ * The theme the pictures show, help's and the guide's, a theme from Omarchy by
+ * its slug (presets/omarchy.json). Catppuccin comes in light and dark, so each
+ * picture is taken in both; a theme of one scheme is taken once and written
+ * under both names, and with none they are taken in Standard, light and dark.
+ */
+export const THEME: string | undefined = 'catppuccin';
 
 /** The sample workspace's JSON export, written by scripts/sample-data.py when the server starts. */
 export const SAMPLE = join(DATA, 'sample/mila-sample-small-business.zip');
@@ -20,7 +29,7 @@ export const SAMPLE = join(DATA, 'sample/mila-sample-small-business.zip');
 /** What the setup made, for the pictures to find their way. */
 export interface Seed {
 	ws: string;
-	/** When the pictures are taken: the app's clock stays here, so every picture tells the same day. */
+	/** When the setup finished: no picture's clock is earlier, so each tells the day the setup made. */
 	now: string;
 	/** Projects, tasks and pages by name. */
 	projects: Record<string, string>;
@@ -47,6 +56,92 @@ export async function api(page: Page, method: string, path: string, body?: unkno
 	);
 	expect(out.status, `${method} ${path}: ${JSON.stringify(out.body)}`).toBeLessThan(300);
 	return out.body;
+}
+
+/** Selects some words inside an element, as a drag would. */
+export async function selectWords(page: Page, root: string, words: string) {
+	await page.evaluate(
+		([root, words]) => {
+			const walk = document.createTreeWalker(document.querySelector(root)!, NodeFilter.SHOW_TEXT);
+			for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+				const at = (n.textContent ?? '').indexOf(words);
+				if (at < 0) continue;
+				const range = document.createRange();
+				range.setStart(n, at);
+				range.setEnd(n, at + words.length);
+				getSelection()!.removeAllRanges();
+				getSelection()!.addRange(range);
+				return;
+			}
+			throw new Error(`no such words: ${words}`);
+		},
+		[root, words] as const
+	);
+}
+
+/**
+ * A browser of its own beside the pictures' (closed by the picture's `after`): the
+ * person's, by default, or the one `storage` keeps, or signed out. It shows
+ * the theme the pictures are in: the person's own, as her device keeps it, or
+ * another's, set to match.
+ */
+export async function another(
+	page: Page,
+	s: Seed,
+	{ storage, signedOut = false }: { storage?: string; signedOut?: boolean } = {}
+) {
+	// The pictures' page, reloaded, says which scheme it is in now.
+	await page.goto('/settings/appearance');
+	await expect(page.getByRole('heading', { name: 'Appearance', exact: true })).toBeVisible();
+	const scheme = await page.locator('html').getAttribute('data-scheme');
+	const now = await page.context().storageState();
+	const use = test.info().project.use;
+	const context = await page
+		.context()
+		.browser()!
+		.newContext({
+			baseURL: use.baseURL,
+			userAgent: use.userAgent,
+			viewport: page.viewportSize(),
+			deviceScaleFactor: use.deviceScaleFactor,
+			reducedMotion: use.reducedMotion,
+			serviceWorkers: use.serviceWorkers,
+			timezoneId: use.timezoneId,
+			locale: use.locale,
+			storageState: signedOut
+				? { cookies: [], origins: now.origins }
+				: storage
+					? JSON.parse(readFileSync(storage, 'utf8'))
+					: now
+		});
+	const other = await context.newPage();
+	await other.clock.setFixedTime(new Date(Math.max(Date.now(), Date.parse(s.now))));
+	// Someone else wears the pictures' theme too.
+	if (storage) {
+		const look = THEME ? preset(THEME) : null;
+		await other.goto('/');
+		await api(other, 'PATCH', '/me/settings/preferences', {
+			theme: look?.theme ?? 'standard',
+			customTheme: look?.id ?? null,
+			scheme
+		});
+	}
+	return other;
+}
+
+/**
+ * Deletes a theme of the person's own that a picture made in the editor,
+ * once the editor has saved it, and lets the page hear of it.
+ */
+export async function dropTheme(page: Page, id: string) {
+	await expect
+		.poll(async () => (await page.request.get(`/api/v1/me/themes/${id}`)).status(), {
+			timeout: 15_000
+		})
+		.toBe(200);
+	await api(page, 'DELETE', `/me/themes/${id}`);
+	await page.goto('/settings/appearance');
+	await expect(page.getByRole('heading', { name: 'Appearance', exact: true })).toBeVisible();
 }
 
 export async function prefer(page: Page, preferences: Record<string, unknown>) {
@@ -85,6 +180,10 @@ export interface Shot {
 	height?: number;
 	/** CSS for the picture, to leave something out. */
 	style?: string;
+	/** False for a page that never goes quiet, as one the app's early fetch leaves unread. */
+	idle?: boolean;
+	/** Puts back what the picture changed, so the pictures after it are as they were. */
+	after?: (page: Page, s: Seed) => Promise<void>;
 }
 
 /** A PNG as WebP, by the browser, so the pictures need no other tool. */
@@ -127,47 +226,54 @@ export async function takeAll(
 	}: { viewport: { width: number; height: number }; quality?: number; theme?: string }
 ) {
 	const s = seed();
-	await page.clock.setFixedTime(new Date(s.now));
 	const sizes: Record<string, [number, number]> = {};
 	const look = theme ? preset(theme) : null;
-	for (const scheme of look?.schemes ?? (['light', 'dark'] as const)) {
-		await prefer(
-			page,
-			look
-				? { theme: look.theme, customTheme: look.id, scheme }
-				: { theme: 'standard', customTheme: null, scheme }
-		);
-		const names = look?.schemes.length === 1 ? ['light', 'dark'] : [scheme];
-		for (const shot of shots) {
-			await prefer(page, { taskPanel: 'boxes', ...shot.preferences });
+	// Each picture in every scheme before the next, so that what one changes
+	// and puts back after itself is the same for each of its schemes.
+	for (const shot of shots) {
+		for (const scheme of look?.schemes ?? (['light', 'dark'] as const)) {
+			await prefer(page, {
+				...(look
+					? { theme: look.theme, customTheme: look.id, scheme }
+					: { theme: 'standard', customTheme: null, scheme }),
+				taskPanel: 'boxes',
+				...shot.preferences
+			});
+			const names = look?.schemes.length === 1 ? ['light', 'dark'] : [scheme];
 			await page.setViewportSize(shot.viewport ?? viewport);
+			// The app's clock stands still for each picture, at the moment it is
+			// taken: what the setup made shows its day, and what a picture makes
+			// shows just now, never in the future.
+			await page.clock.setFixedTime(new Date(Math.max(Date.now(), Date.parse(s.now))));
 			const target = await shot.take(page, s);
 			await expect(page.locator('html')).toHaveAttribute('data-scheme', scheme);
 			if (look) await expect(page.locator('html')).toHaveAttribute('data-custom-theme', look.id);
-			await page.waitForLoadState('networkidle');
-			await page.evaluate(() => document.fonts.ready);
+			if (shot.idle !== false) await target.page().waitForLoadState('networkidle');
+			await target.page().evaluate(() => document.fonts.ready);
 			const options = { animations: 'disabled', caret: 'hide', style: shot.style } as const;
 			const box = await target.boundingBox();
 			if (!box) throw new Error(`${shot.name} has nothing to show`);
-			const top = shot.top ?? 0;
-			const png =
-				shot.top === undefined && shot.height === undefined
-					? await target.screenshot(options)
-					: await page.screenshot({
-							...options,
-							clip: {
-								x: box.x,
-								y: box.y + top,
-								width: box.width,
-								height: Math.min(shot.height ?? box.height - top, box.height - top)
-							}
-						});
+			// What of it the window shows: a page's scrolling part draws nothing past it.
+			const view = target.page().viewportSize()!;
+			const top = Math.max(box.y + (shot.top ?? 0), 0);
+			const bottom = Math.min(
+				box.y + box.height,
+				shot.height === undefined ? Infinity : top + shot.height,
+				view.height
+			);
+			const left = Math.max(box.x, 0);
+			const right = Math.min(box.x + box.width, view.width);
+			const png = await target.page().screenshot({
+				...options,
+				clip: { x: left, y: top, width: right - left, height: bottom - top }
+			});
 			const { bytes, size } = await webp(page, png, quality);
 			for (const name of names) writeFileSync(join(out, `${shot.name}-${name}.webp`), bytes);
 			sizes[shot.name] = size;
 			// Whatever a shot opened (a menu, a dialog) goes before the next.
 			await page.keyboard.press('Escape');
 			await page.mouse.move(0, 0);
+			await shot.after?.(page, s);
 		}
 	}
 	return sizes;
