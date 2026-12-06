@@ -60,7 +60,8 @@ func newServer(c *milaclient.Client, perCall bool) *mcp.Server {
 	}
 	// Doing one of these twice does nothing more than doing it once.
 	same := map[string]bool{"complete_task": true, "reopen_task": true, "set_status": true, "move_task": true, "assign_task": true,
-		"label_task": true, "check_item": true, "replace_section": true, "delete_task": true, "restore_task": true, "undo": true}
+		"label_task": true, "check_item": true, "replace_section": true, "delete_task": true, "restore_task": true, "undo": true,
+		"lock_page": true, "unlock_page": true}
 	write := func(name, title, desc string, destructive bool) *mcp.Tool {
 		return &mcp.Tool{Name: name, Description: desc, Annotations: &mcp.ToolAnnotations{Title: title, DestructiveHint: &destructive, IdempotentHint: same[name], OpenWorldHint: no()}}
 	}
@@ -77,8 +78,8 @@ func newServer(c *milaclient.Client, perCall bool) *mcp.Server {
 	mcp.AddTool(s, read("list_people", "List people", "The people you can see in the workspace, and whether each is a guest or a bot (with its owner). Not who owns it or is an admin: ask the person whom to assign."), t.listPeople)
 	mcp.AddTool(s, read("list_trash", "List the trash", "Projects, tasks, wiki pages and templates deleted in the last 30 days, newest first. restore_task brings a task back."), t.listTrash)
 	mcp.AddTool(s, read("list_projects", "List projects", "The projects you can see, each with its statuses in order."), t.listProjects)
-	mcp.AddTool(s, read("list_pages", "List wiki pages", "The wiki pages you can see: the workspace's wiki and each project's. Titles only; read one with read_page."), t.listPages)
-	mcp.AddTool(s, read("read_page", "Read a wiki page", "A wiki page's title and its body, in Markdown."), t.readPage)
+	mcp.AddTool(s, read("list_pages", "List wiki pages", "The wiki pages you can see: the workspace's wiki and each project's. Titles only, and for a locked page who locked it and since when; read one with read_page."), t.listPages)
+	mcp.AddTool(s, read("read_page", "Read a wiki page", "A wiki page's title and its body, in Markdown, and for a locked page who locked it and since when."), t.readPage)
 
 	mcp.AddTool(s, write("add_task", "Add a task",
 		"Adds a task as the app does: in a project, in its to-do status unless one is named; a subtask in its parent's project; then its labels, assignees and checklist. Leave project out for the Inbox. Nothing is made if a name doesn't match.", false), t.addTask)
@@ -92,6 +93,8 @@ func newServer(c *milaclient.Client, perCall bool) *mcp.Server {
 	mcp.AddTool(s, write("check_item", "Tick a checklist line", "Ticks a line of a task's checklist, or with done false unticks it. Lines and their IDs come from get_task.", false), t.checkItem)
 	mcp.AddTool(s, write("append_notes", "Add to notes or a page", "Adds Markdown at the end of a task's notes or a wiki page's body, without losing what anyone is typing.", false), t.appendNotes)
 	mcp.AddTool(s, write("replace_section", "Rewrite a section", "Replaces what is under a heading in a task's notes or a page's body, down to the next heading of the same or a higher level, or adds the section at the end. The rest is left as it is.", false), t.replaceSection)
+	mcp.AddTool(s, write("lock_page", "Lock a wiki page", "Locks a wiki page in your name, as the app's lock does: nobody changes its title, text or place, deletes it or comments on it until it is unlocked. A page locked already stays as it is.", false), t.lockPage)
+	mcp.AddTool(s, write("unlock_page", "Unlock a wiki page", "Unlocks a locked wiki page, whoever locked it, so it can be changed again.", false), t.unlockPage)
 	mcp.AddTool(s, write("create_project", "Make a project", "Makes a project with the usual five statuses (Backlog, To do, In progress, Done, Canceled), or with the ones given.", false), t.createProject)
 	mcp.AddTool(s, write("delete_task", "Delete a task", "Puts a task in the trash, where it stays for 30 days; restore_task brings it back.", true), t.deleteTask)
 	mcp.AddTool(s, write("restore_task", "Restore a task", "Brings a task back from the trash.", false), t.restoreTask)
@@ -152,6 +155,16 @@ func (t tools) action(ctx context.Context, name string, body any) (*mcp.CallTool
 	var out map[string]any
 	if err := t.c.Action(ctx, name, body, &out); err != nil {
 		return failed(err)
+	}
+	return answer(out)
+}
+
+// pageAction is an action that may write to a wiki page: a refusal for
+// its lock names who locked it.
+func (t tools) pageAction(ctx context.Context, name, pageID string, body any) (*mcp.CallToolResult, any, error) {
+	var out map[string]any
+	if err := t.c.Action(ctx, name, body, &out); err != nil {
+		return t.pageFailed(ctx, pageID, err)
 	}
 	return answer(out)
 }
@@ -341,19 +354,166 @@ func (t tools) listPages(ctx context.Context, _ *mcp.CallToolRequest, in pagesIn
 	if err != nil {
 		return failed(err)
 	}
-	return answer(map[string]any{"pages": keep(pages, "id", "title", "project_id", "parent_id")})
+	pages = slices.DeleteFunc(pages, func(p map[string]any) bool { return p["deleted_at"] != nil })
+	out := keep(pages, "id", "title", "project_id", "parent_id")
+	// Who locked what is looked up only when something is locked.
+	var locks *lockNames
+	for i, p := range pages {
+		if p["locked_by"] == nil {
+			continue
+		}
+		if locks == nil {
+			if locks, err = t.lockNames(ctx); err != nil {
+				return failed(err)
+			}
+		}
+		out[i]["locked"] = locks.line(p)
+	}
+	return answer(map[string]any{"pages": out})
 }
 
 type pageIn struct {
 	Page string `json:"page" jsonschema:"the page's ID"`
 }
 
-func (t tools) readPage(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, any, error) {
+// page reads a wiki page's row.
+func (t tools) page(ctx context.Context, id string) (map[string]any, error) {
 	var page map[string]any
-	if err := t.c.Get(ctx, t.c.In("/pages/"+url.PathEscape(strings.TrimSpace(in.Page))), &page); err != nil {
+	err := t.c.Get(ctx, t.c.In("/pages/"+url.PathEscape(strings.TrimSpace(id))), &page)
+	return page, err
+}
+
+func (t tools) readPage(ctx context.Context, _ *mcp.CallToolRequest, in pageIn) (*mcp.CallToolResult, any, error) {
+	page, err := t.page(ctx, in.Page)
+	if err != nil {
 		return failed(err)
 	}
-	return answer(map[string]any{"id": page["id"], "title": page["title"], "project_id": page["project_id"], "body": page["body"]})
+	out := map[string]any{"id": page["id"], "title": page["title"], "project_id": page["project_id"], "body": page["body"]}
+	if page["locked_by"] != nil {
+		locks, err := t.lockNames(ctx)
+		if err != nil {
+			return failed(err)
+		}
+		out["locked"] = locks.line(page)
+	}
+	return answer(out)
+}
+
+// lockNames says who locked a page and since when: the people of the
+// workspace by ID, and the person's time zone for the day.
+type lockNames struct {
+	names map[string]string
+	zone  *time.Location
+}
+
+func (t tools) lockNames(ctx context.Context) (*lockNames, error) {
+	me, err := t.c.Me(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var people []map[string]any
+	if err := t.c.Get(ctx, t.c.In("/people"), &people); err != nil {
+		return nil, err
+	}
+	l := &lockNames{names: map[string]string{}, zone: time.UTC}
+	for _, p := range people {
+		id, _ := p["userId"].(string)
+		name, _ := p["name"].(string)
+		l.names[id] = name
+	}
+	if zone, err := time.LoadLocation(me.Timezone); err == nil && me.Timezone != "" {
+		l.zone = zone
+	}
+	return l, nil
+}
+
+// who names the person who locked a page: someone who has left the
+// workspace is no longer among its people.
+func (l *lockNames) who(page map[string]any) string {
+	by, _ := page["locked_by"].(string)
+	if name := l.names[by]; name != "" {
+		return name
+	}
+	return "a former member"
+}
+
+// line is "Locked by <name> since <day>", the day in the person's time zone.
+func (l *lockNames) line(page map[string]any) string {
+	at, _ := page["locked_at"].(string)
+	when, err := time.Parse(time.RFC3339Nano, at)
+	if err != nil {
+		return "Locked by " + l.who(page)
+	}
+	return fmt.Sprintf("Locked by %s since %s", l.who(page), when.In(l.zone).Format(time.DateOnly))
+}
+
+// pageFailed says a refusal for a locked page plainly, naming who locked
+// it; any other error is passed on as it is.
+func (t tools) pageFailed(ctx context.Context, pageID string, err error) (*mcp.CallToolResult, any, error) {
+	var refused *milaclient.Error
+	if pageID == "" || !errors.As(err, &refused) || refused.Code != lockedCode {
+		return failed(err)
+	}
+	said := "That page is locked; unlock it first."
+	if page, err := t.page(ctx, pageID); err == nil && page["locked_by"] != nil {
+		if locks, err := t.lockNames(ctx); err == nil {
+			said = fmt.Sprintf("That page is locked by %s; unlock it first.", locks.who(page))
+		}
+	}
+	return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: said}}}, nil, nil
+}
+
+// lockedCode is the API's error for a change to a locked page
+// (syncer.LockedCode, which this package does not import).
+const lockedCode = "page_locked"
+
+type pageWriteIn struct {
+	batchIn
+	Page string `json:"page" jsonschema:"the page's ID"`
+}
+
+// pageAnswer is a page as the lock tools give it back.
+func pageAnswer(page map[string]any) map[string]any {
+	return map[string]any{"id": page["id"], "title": page["title"], "project_id": page["project_id"]}
+}
+
+func (t tools) lockPage(ctx context.Context, _ *mcp.CallToolRequest, in pageWriteIn) (*mcp.CallToolResult, any, error) {
+	t = t.into(in.Batch)
+	page, err := t.page(ctx, in.Page)
+	if err != nil {
+		return failed(err)
+	}
+	if page["locked_by"] == nil {
+		me, err := t.c.Me(ctx)
+		if err != nil {
+			return failed(err)
+		}
+		// The server sets locked_at, and refuses a lock in anyone else's name.
+		page = nil
+		if err := t.c.Write(ctx, http.MethodPatch, "/pages/"+url.PathEscape(strings.TrimSpace(in.Page)), map[string]any{"locked_by": me.ID}, &page); err != nil {
+			return failed(err)
+		}
+	}
+	locks, err := t.lockNames(ctx)
+	if err != nil {
+		return failed(err)
+	}
+	return answer(map[string]any{"page": pageAnswer(page), "locked": locks.line(page), "batch": t.c.Batch})
+}
+
+func (t tools) unlockPage(ctx context.Context, _ *mcp.CallToolRequest, in pageWriteIn) (*mcp.CallToolResult, any, error) {
+	t = t.into(in.Batch)
+	page, err := t.page(ctx, in.Page)
+	if err != nil {
+		return failed(err)
+	}
+	if page["locked_by"] != nil {
+		page = nil
+		if err := t.c.Write(ctx, http.MethodPatch, "/pages/"+url.PathEscape(strings.TrimSpace(in.Page)), map[string]any{"locked_by": nil}, &page); err != nil {
+			return failed(err)
+		}
+	}
+	return answer(map[string]any{"page": pageAnswer(page), "locked": false, "batch": t.c.Batch})
 }
 
 type addIn struct {
@@ -523,7 +683,7 @@ func (t tools) appendNotes(ctx context.Context, _ *mcp.CallToolRequest, in textI
 	t = t.into(in.Batch)
 	body := textBody(in.Task, in.Page)
 	body["text"] = in.Text
-	return t.action(ctx, "append-notes", body)
+	return t.pageAction(ctx, "append-notes", in.Page, body)
 }
 
 type sectionIn struct {
@@ -538,7 +698,7 @@ func (t tools) replaceSection(ctx context.Context, _ *mcp.CallToolRequest, in se
 	t = t.into(in.Batch)
 	body := textBody(in.Task, in.Page)
 	body["heading"], body["text"] = in.Heading, in.Text
-	return t.action(ctx, "replace-section", body)
+	return t.pageAction(ctx, "replace-section", in.Page, body)
 }
 
 type newStatus struct {
