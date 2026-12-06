@@ -22,7 +22,8 @@
 		onreadall?: () => void;
 		onclear?: (n: Notification) => void;
 		onclearall?: () => void;
-		onmore?: () => void;
+		/** Loads older ones; may answer how many of them show. */
+		onmore?: () => Promise<number | void> | void;
 		/** The popover opened. */
 		onshow?: () => void;
 		/** The popover closed, other than by opening a notification. */
@@ -51,6 +52,11 @@
 	let panel = $state<HTMLElement>();
 	let heading = $state<HTMLElement>();
 	let clearAllButton = $state<HTMLElement>();
+	let moreButton = $state<HTMLElement>();
+	/** Show older is loading. */
+	let loadingMore = $state(false);
+	/** Show older found nothing unread further back. */
+	let nothingFurther = $state(false);
 	/** Clear all asks once, in place: there is no taking it back. */
 	let confirming = $state(false);
 
@@ -83,6 +89,26 @@
 		heading?.focus();
 	}
 
+	async function more() {
+		if (loadingMore) return;
+		const focused = document.activeElement === moreButton;
+		loadingMore = true;
+		nothingFurther = false;
+		try {
+			const shown = await onmore?.();
+			if (hideRead && shown === 0) {
+				nothingFurther = true;
+				announce('No unread notifications further back');
+			}
+		} finally {
+			loadingMore = false;
+		}
+		// A disabled button loses focus: give it back, or the heading once the list has ended.
+		if (!focused) return;
+		await tick();
+		(moreButton ?? heading)?.focus();
+	}
+
 	async function keep() {
 		confirming = false;
 		await tick();
@@ -104,6 +130,7 @@
 			onshow?.();
 		} else {
 			confirming = false;
+			nothingFurther = false;
 			if (!opening) onhide?.();
 			opening = false;
 		}
@@ -201,14 +228,20 @@
 				</li>
 			{/each}
 		</ul>
-		{#if hasMore}
-			<button
-				title="Show older notifications"
-				type="button"
-				class="link more"
-				onclick={() => onmore?.()}>Show older</button
-			>
-		{/if}
+	{/if}
+	{#if hideRead && nothingFurther}
+		<p class="further">No unread notifications further back.</p>
+	{/if}
+	{#if hasMore}
+		<button
+			title="Show older notifications"
+			type="button"
+			class="link more"
+			disabled={loadingMore}
+			aria-busy={loadingMore}
+			bind:this={moreButton}
+			onclick={more}>Show older</button
+		>
 	{/if}
 </div>
 
@@ -303,6 +336,13 @@
 	.empty {
 		padding: var(--space-5) var(--space-4);
 		font-size: var(--text-sm);
+		color: var(--text-secondary);
+	}
+	.further {
+		margin: 0;
+		padding: var(--space-2) var(--space-4);
+		font-size: var(--text-sm);
+		text-align: center;
 		color: var(--text-secondary);
 	}
 	ul {

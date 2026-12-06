@@ -22,7 +22,7 @@ When a workspace, project or task is deleted, its notifications go too, read or 
 
 ## Hiding read notifications
 
-Turn on Hide read, at the top of the list (or Hide read notifications in Settings, Notifications), to see only what you have not read. A notification you open stays in the list while you are on its task or page, and leaves when you go somewhere else or close the list. After Mark all read, the list empties when you close it. Nothing is deleted: turn it off and the read ones show again.
+Turn on Hide read, at the top of the list (or Hide read notifications in Settings, Notifications), to see only what you have not read. A notification you open stays in the list while you are on its task or page, and leaves when you go somewhere else or close the list. After Mark all read, the list empties when you close it. Nothing is deleted: turn it off and the read ones show again. With Hide read on, Show older goes back until it finds an unread notification, or up to 150 older ones, and says so when there are none.
 
 ## What reaches you, and where
 

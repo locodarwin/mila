@@ -60,6 +60,10 @@
 	Nothing is deleted. Unread notifications always show, and turning Hide read off shows the read
 	ones again.
 </p>
+<p>
+	Show older, at the end of the list, goes back until it finds an unread notification, or up to 150
+	older ones. If there are none, the list says No unread notifications further back.
+</p>
 
 <h2 id="by-workspace" tabindex="-1">Notifications by workspace</h2>
 <p>

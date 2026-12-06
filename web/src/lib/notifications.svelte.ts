@@ -8,6 +8,8 @@ export type Notification = Schemas['Notification'];
 
 const CACHE_KEY = 'mila.notifications';
 const PAGE = 30;
+/** The most pages one Show older loads while read ones are hidden. */
+export const MORE_PAGES = 5;
 
 /**
  * Where an app address is, for hiding read notifications: the task open in
@@ -143,16 +145,24 @@ class Notifications {
 		return this.#loading;
 	}
 
-	/** Loads the next older page. */
-	async more() {
-		if (!this.next) return;
-		const page = await call(
-			api.GET('/me/notifications', { params: { query: { limit: PAGE, before: this.next } } })
-		);
-		const have = new Set(this.items.map((n) => n.id));
-		this.items = [...this.items, ...page.items.filter((n) => !have.has(n.id))];
-		this.unread = page.unread;
-		this.next = page.next ?? null;
+	/**
+	 * Loads the next older page. With `hideRead`, a page of only read ones
+	 * would show nothing new, so it goes on to older pages until one shows,
+	 * the list ends or MORE_PAGES have loaded. Says how many newly show.
+	 */
+	async more(hideRead = false): Promise<number> {
+		const before = this.visible(hideRead).length;
+		for (let pages = 0; this.next && pages < (hideRead ? MORE_PAGES : 1); pages++) {
+			const page = await call(
+				api.GET('/me/notifications', { params: { query: { limit: PAGE, before: this.next } } })
+			);
+			const have = new Set(this.items.map((n) => n.id));
+			this.items = [...this.items, ...page.items.filter((n) => !have.has(n.id))];
+			this.unread = page.unread;
+			this.next = page.next ?? null;
+			if (this.visible(hideRead).length > before) break;
+		}
+		return this.visible(hideRead).length - before;
 	}
 
 	/** Marks one read, at once here and then on the server. */
