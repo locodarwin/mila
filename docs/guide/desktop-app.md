@@ -37,6 +37,8 @@ Each place's menu, the dots beside Open, has:
 2. Choose Continue in my browser. The window says "Waiting for your browser".
 3. Your own browser opens at the server. Sign in there the way you usually do, with a passkey or an emailed link.
 4. The browser asks "Sign in to the Mila app?" and names the server and your account. Choose Sign in to the app.
+
+![The browser page that asks Sign in to the Mila app?, naming the server and the account, with Sign in to the app and Cancel.](images/desktop-sign-in-light.webp)
 5. When the browser says you can close its tab, the app's window opens your workspaces. A message at the bottom says which server it signed in to and as whom, such as "Signed in to mila.example.com as Ada Lovelace (ada@example.com)".
 
 If you did not just ask for this in the app, choose Cancel in the browser instead.

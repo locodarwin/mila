@@ -23,6 +23,8 @@ On the Projects page, choose From a template beside the new project's name, or s
 
 The task with the earliest date lands on the start date, and every other date moves with it.
 
+![New project from a template, with Seasonal blend launch picked: the new project's name, its start date, and where its dated tasks will land.](images/new-from-template-light.webp)
+
 The new project's saved views are yours alone at first. [Share them](saved-views.md#sharing-a-view) as you would any view. Labels the template uses that the workspace no longer has are made again.
 
 ## A task from a template
@@ -41,7 +43,7 @@ Write `{{today}}` in a page's title or text, and using the template puts in the 
 
 ## Managing templates
 
-Settings, Templates lists the workspace's templates and shows what each one holds, with its dates counted in days from its first. Rename a template there, start something from it (New page from it, for a page template), or delete it. A deleted template stays in the [trash](trash-and-archive.md) for 30 days.
+Settings, Templates lists the workspace's templates and shows what each one holds, with its dates counted in days from its first. Rename a template there, start something from it with New project from it, New task from it or New page from it, or delete it. A deleted template stays in the [trash](trash-and-archive.md) for 30 days.
 
 ![Settings, Templates: the workspace's project, task and page templates, each with what it holds.](images/templates-light.webp)
 

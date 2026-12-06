@@ -45,7 +45,7 @@ New folder makes a folder where you are. Each folder and file has a menu: right-
 
 Copy link gives an address that opens the file for anyone who can already see it. Mila has no public links to files. Upload a new version replaces the file from your computer, keeping its name; the tasks and pages that use it show the new version.
 
-Tick the boxes beside files and folders to act on several at once, from the bar above the list or the menu of any ticked one: Download, Move to, Attach to a task or page, Copy link and Delete.
+Tick the boxes beside files and folders to act on several at once, from the bar above the list or the menu of any ticked one: Download, Copy links, Attach to a task or page, Move to and Delete.
 
 Deleting a folder takes what it holds with it, and a message offers Undo. Deleted folders and files wait in the trash for 30 days, where Restore brings a folder back with what it held. A file that a task or page uses asks first, since they will show it as deleted. See [The trash and the archive](trash-and-archive.md).
 
@@ -90,6 +90,8 @@ Text and Markdown files can be changed in Mila. Choose Edit, change it, then Sav
 
 Every save, and every upload of a taken name made the new version, adds a version, which the file shows from then on. Versions, beside the file, lists them: Open shows an old one, and Delete removes one. Upload a new version there to replace the file from your computer. Old versions stay until you delete them.
 
+![A file open in Files with Versions beside it: each version with who added it, when and its size, and Open and Delete.](images/file-versions-light.webp)
+
 ## Attaching files to tasks and pages
 
 A task or a wiki page can link to files in Files. A linked file always shows its newest version, and the file's Used in list names every task and page that uses it.
@@ -97,6 +99,8 @@ A task or a wiki page can link to files in Files. A linked file always shows its
 - From a file: Attach to a task or page, in its menu or the bar, then find the task or page by words in its title.
 - From a task: From Files, in the task's Files section.
 - From a page: Attach from Files, in the page's menu.
+
+![Attach to a task or page, from a file's menu: a search for the task or page by words in its title, with the matches listed.](images/file-attach-light.webp)
 
 A task's own attachments, added with Add a file in its Files section, stay with the task. Save to Files, in an attachment's menu, puts a copy in the task's project's files, or Workspace Files for a task in the Inbox. The two share the stored file.
 
@@ -110,7 +114,7 @@ The folders and the lists of files are on your device, so they show offline. A f
 
 ## Room for files
 
-Whoever runs your Mila can limit how much each workspace's files may hold, and how large one file may be, in Settings, Admin, Files. Neither has a limit until they set one. Old versions count toward a workspace's room until they are deleted, and deleted files until the trash lets them go. Where there is a limit, the room used shows under the folders.
+Whoever runs your Mila can limit how much each workspace's files may hold, and how large one file may be, under Files in Settings, Admin, General. Neither has a limit until they set one. Old versions count toward a workspace's room until they are deleted, and deleted files until the trash lets them go. Where there is a limit, the room used shows under the folders.
 
 ## Exports and copies
 

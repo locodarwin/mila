@@ -1,3 +1,7 @@
+<script lang="ts">
+	import Shot from '../../components/help/Shot.svelte';
+</script>
+
 <h2 id="second-step" tabindex="-1">A second step after the email link</h2>
 <p>
 	An email link signs you in to Mila by proving you can read your email. A second step asks for one
@@ -10,6 +14,10 @@
 	Mila has a button to sign in with your organization, such as Sign in with Okta, that doesn't ask
 	either: your organization's own sign-in counts.
 </p>
+<Shot
+	name="second-step"
+	alt="Second step in Settings, Security: an authenticator app that is set up, with Rename and Remove, then Add an authenticator app, Add a security key and the recovery codes left."
+/>
 
 <h2 id="authenticator" tabindex="-1">Adding an authenticator app</h2>
 <p>

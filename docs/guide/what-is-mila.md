@@ -10,7 +10,11 @@ The desktop app can also keep your work on your computer alone, with no server a
 
 ### Workspaces
 
-A workspace holds everything: projects, tasks, wikis, labels, fields and the people who share them. You can belong to several, and the menu at the top of the sidebar switches between them. On a phone it sits in a bar above the page.
+A workspace holds everything: projects, tasks, wikis, files, labels, fields and the people who share them. You can belong to several, and the menu at the top of the sidebar switches between them. On a phone it sits in a bar above the page.
+
+![The workspace menu open at the top of the sidebar: the workspaces you belong to, the one open ticked, and New workspace at the foot.](images/workspace-menu-light.webp)
+
+A workspace whose notifications you turned off shows a crossed-out bell in that menu. See [Notifications](notifications.md).
 
 Each device remembers where you were in each workspace, and switching goes back there. A workspace not yet opened on the device starts at its first project, or its first saved view, or else its Inbox (Projects for a guest). Switching from Settings or Help stays on that page. A link to a project, view or task in another of your workspaces switches to it.
 
@@ -26,7 +30,7 @@ Each project has statuses that its tasks move through. A new project starts with
 
 ### Tasks
 
-A task is one thing to do. It has a title and can also hold notes, dates, a repeat, reminders, subtasks, a checklist, labels, people, custom fields, files and comments. See [Tasks](tasks.md).
+A task is one thing to do. It has a title and can also hold notes, dates, a repeat, reminders, subtasks, a checklist, labels, people, custom fields, files, comments, the tasks it waits for, and time. See [Tasks](tasks.md).
 
 A task does not need a project. A task with no project sits in the workspace's Inbox until you give it one. In a shared workspace, every member sees the same Inbox.
 
@@ -40,7 +44,15 @@ A saved view keeps a layout and a filter under a name in the sidebar, such as "E
 
 ### Wikis
 
-A wiki holds what is not a task: how things are done, decisions, plans. The workspace has one, and so does each project. People can comment on the words in a page. See [The wiki](wiki.md).
+A wiki holds what is not a task: how things are done, decisions, plans. The workspace has one, and so does each project. People can comment on the words in a page, or on the page as a whole. See [The wiki](wiki.md).
+
+### Files
+
+Files holds documents, spreadsheets and pictures, in folders, with every version kept. The workspace has Workspace Files, and each project has a Files tab. A file can be attached to tasks and pages. See [Files](files.md).
+
+### Time and reports
+
+You can give a task an estimate, log time on it, or run a timer. The Time page adds it up. Reports chart where the work stands, who has what, and how fast it gets done. See [Time tracking](time-tracking.md) and [Reports](reports.md).
 
 ### Members and guests
 
@@ -55,9 +67,11 @@ Everyone in a workspace has one of four roles.
 
 [People and roles](people-and-roles.md) has the full list. [If you are a guest](guests.md) is written for guests.
 
+A bot is an account you make for a script or an agent. It has no sign-in of its own, works through API tokens, and belongs to you. It shows with a Bot badge wherever its name does. See [Bots](api-and-webhooks.md#bots).
+
 ### Labels and custom fields
 
-Labels mark tasks across a whole workspace. Custom fields add your own details to tasks, such as a cost or a client, for every project or for one. Both are managed in Settings, Labels and fields. See [Tasks](tasks.md#labels).
+Labels mark tasks across a whole workspace. A label named as a group and a value, such as Area: Packing, belongs to a label group that views can sort, group and filter by. Custom fields add your own details to tasks, such as a cost or a client, for every project or for one. Both are managed in Settings, Labels and fields. See [Tasks](tasks.md#labels).
 
 ### Routine work
 
@@ -74,7 +88,7 @@ Three things in Mila belong to you alone, even in a shared workspace: the tasks 
 
 ## Finding your way around
 
-The sidebar holds Inbox, My Day, Upcoming, Workspace Wiki and Time, the bell for notifications, your saved views and your projects. You can hide or reorder these in [Preferences](preferences.md). At its foot are the sync dot, your name (which opens Settings), Help, Trash and Sign out.
+At the top of the sidebar are the workspace menu and New task. Below them are Inbox, My Day, Upcoming, Workspace Wiki, Workspace Files, Time and Reports, the bell for notifications, your saved views and your projects. You can hide or reorder these in [Preferences](preferences.md). At its foot are the sync dot, your name (which opens Settings), Help, Trash and Sign out. The button beside the workspace menu folds the sidebar down to its icons.
 
 ![Mila in a browser: the sidebar on the left with Inbox, My Day, Upcoming, the wiki, Time, Reports and saved views; a project's tasks in the middle, grouped by status; and an open task's panel on the right with its status, priority, assignee, labels and schedule.](images/app-light.webp)
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import HelpLink from '../../components/help/HelpLink.svelte';
+	import Shot from '../../components/help/Shot.svelte';
 	import Tip from '../../components/help/Tip.svelte';
 </script>
 
@@ -13,8 +14,8 @@
 <h2 id="making" tabindex="-1">Making a bot</h2>
 <p>
 	Make one in Settings, Bots, with New bot. Give it a name, and choose the workspaces it joins and
-	its role in each: member, or guest. You can add it only to workspaces where you may add people,
-	which means you are an owner or admin there; never to a Personal workspace.
+	its role in each: Member, Guest, or Not added. You can add it only to workspaces where you may add
+	people, which means you are an owner or admin there; never to a Personal workspace.
 </p>
 <p>
 	As a guest, a bot sees only the projects shared with it, as any guest does. Share one from the
@@ -24,6 +25,10 @@
 	The bot is yours: only you change its name, picture, workspaces and tokens, on its page in
 	Settings, Bots. You can have up to 25.
 </p>
+<Shot
+	name="bots"
+	alt="Settings, Bots: New bot, and your bots listed with their Bot badge, the workspaces each is in, its tokens and when it was last used."
+/>
 <p>
 	A bot never reaches further than you could put it. If you leave a workspace, or are no longer an
 	owner or admin there, your bots leave it too and their tokens stop reaching it. An admin signing
@@ -32,15 +37,20 @@
 
 <h2 id="tokens" tabindex="-1">A bot's tokens</h2>
 <p>
-	A bot acts only through its tokens. Make its first one as you make the bot, or later on its page
-	with New token. Mila shows a token once, so copy it then.
+	A bot acts only through its tokens. Tick Make a token now as you make the bot, and its first token
+	reaches all its workspaces and never expires; choose fewer on its page. Make more there with New
+	token. Mila shows a token once, so copy it then.
 </p>
 <p>
-	Each token is read only or read and write, and reaches all the bot's workspaces (and any it joins
-	later), or just the ones you choose. Change sets which, without a new token; reaching more than
-	before asks for a recent sign-in and emails you, as making one does. Revoke one and it stops at
-	once; the bot and everything it did stay.
+	On the bot's page, each token is read only or read and write, and reaches all the bot's workspaces
+	(and any it joins later), or just the ones you choose. Change sets which, without a new token;
+	reaching more than before asks for a recent sign-in and emails you, as making one does. Revoke one
+	and it stops at once; the bot and everything it did stay.
 </p>
+<Shot
+	name="bot-page"
+	alt="A bot's own page in Settings, Bots: its name and picture, the workspaces it is in with their roles, and its tokens with Change and Revoke."
+/>
 <p>
 	Making, changing and revoking a bot's tokens go in your security log, and making one emails you. A
 	bot's own token can never make or manage bots or tokens.

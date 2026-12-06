@@ -8,6 +8,8 @@ Most of Mila can be done from the keyboard. This page lists the keys as they com
 
 Settings, Keyboard lists every command. Find one by name or by key, such as `ctrl k`.
 
+![Settings, Keyboard: Single-key shortcuts at the top, the search, and the commands that work anywhere, each with its keys and a button to add another.](images/keyboard-light.webp)
+
 - Choose a key to replace it, or add another. A command can have up to four keys.
 - A key that conflicts with something says so, and offers to swap or move it. Mila will not take keys the browser needs, such as `Ctrl+W`, and it will not use `Escape`, `Tab` or `Enter`.
 - Reset beside a command puts its default keys back, and Reset all shortcuts does them all.
@@ -36,7 +38,9 @@ These work when you are not typing in a field. `Ctrl+K` and `Ctrl+.` also work w
 | `g` then `u` | Go to Upcoming |
 | `g` then `p` | Go to Projects |
 | `g` then `w` | Go to the Workspace Wiki |
+| `g` then `f` | Go to Workspace Files |
 | `g` then `l` | Go to Time |
+| `g` then `r` | Go to Reports |
 | `g` then `h` | Open help |
 | `Ctrl+.` | Show or hide the wiki's pages |
 | `f` | Expand the open task to the full page, or show it beside the list again. On a wide screen |
@@ -79,6 +83,7 @@ The keys for a task in a list also work on any cell of a row.
 | `Enter` | Edit the cell, sort by the heading, or choose the summary. On a heading, `Shift+Enter` adds it to the sort. `Escape` closes a picker |
 | `F2` | Rename the task |
 | `Alt+Left`, `Alt+Right` | On a heading, move the column. The title column stays first |
+| `Alt+Shift+Left`, `Alt+Shift+Right` | On a heading, make the column narrower or wider |
 
 ## On a board card
 
@@ -150,6 +155,14 @@ These are fixed and cannot be changed.
 | Left, Right, `Shift` with them, `Home`, `End` | On the edge between the sidebar and the task panel, resize. `Shift` takes bigger steps, `Home` and `End` go narrowest and widest |
 | Arrow keys, `Shift` with them | Move the picture you are cropping. `Shift` takes bigger steps |
 | `+`, `-` | Zoom the picture you are cropping |
+| Arrow keys, `Shift` with them | Move a diagram shown full screen. `Shift` takes bigger steps |
+| `+`, `-`, `0` | Zoom a diagram shown full screen in or out, or fit it to the window |
+| `Escape` | In a diagram's source, leave it. The diagram stays picked, and `Enter` goes back into its source |
+| Arrow keys, `Shift` with them | In the drawing editor, move the picked shapes by a step of the grid. `Shift` moves a single pixel |
+| `Enter` | In the drawing editor, write in the picked shape. `Enter` again, or `Escape`, finishes |
+| `Delete`, `Backspace` | In the drawing editor, delete the picked shapes and the lines joined to them |
+| `Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+Y` | In the drawing editor, undo or redo its own changes |
+| `Ctrl+D`, `Ctrl+A` | In the drawing editor, duplicate the picked shapes, or pick them all |
 | `Ctrl+Z` | Undo a change in the theme editor |
 | `Ctrl+Shift+Z`, `Ctrl+Y` | Redo a change in the theme editor |
 

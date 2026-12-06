@@ -15,6 +15,8 @@ The dot at the foot of the sidebar tells you how your changes are doing, in word
 
 On a phone the dot is in the top bar. A dot alone means everything is synced, and a short word shows otherwise.
 
+![The sidebar offline after three tasks were completed without a connection: the sync dot at its foot says Offline and how many changes are waiting to be sent.](images/sync-offline-light.webp)
+
 ## Working offline
 
 Add, edit, complete and move tasks as usual. The changes are saved on the device and sent when the connection comes back. Once Mila has been opened on a device, it starts there offline too.
@@ -26,7 +28,7 @@ Some things need the server, and wait for a connection:
 - the trash
 - workspace members and invitations
 - exports and JSON imports
-- the Security, Notifications, Calendar, Email to task, API tokens, Webhooks and Admin settings
+- the Security, Notifications, API tokens, Bots, Calendar feeds, Email to task, Webhooks and Admin settings
 - an automation's recent runs
 - a task's history and a wiki page's history
 - adding a file, uploading an image, or uploading to or saving in [Files](files.md)

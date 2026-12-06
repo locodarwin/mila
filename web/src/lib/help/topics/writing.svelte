@@ -1,6 +1,8 @@
 <script lang="ts">
-	import Tip from '../../components/help/Tip.svelte';
+	import HelpLink from '../../components/help/HelpLink.svelte';
 	import Keys from '../../components/help/Keys.svelte';
+	import Shot from '../../components/help/Shot.svelte';
+	import Tip from '../../components/help/Tip.svelte';
 </script>
 
 <h2 id="formatting" tabindex="-1">Formatting</h2>
@@ -24,6 +26,11 @@
 	work as well: <Keys id="doc.bold" /> for bold, <Keys id="doc.italic" /> for italic,
 	<Keys id="doc.strike" /> for strikethrough and <Keys id="doc.code" /> for code.
 </p>
+<p>
+	Comments, on a task or a wiki page, are written in the same editor with a smaller bar: no font,
+	size or highlight. See <HelpLink topic="task-panel" section="comments">Comments</HelpLink> in the task
+	panel and <HelpLink topic="wiki" section="comments">Comments on a page</HelpLink>.
+</p>
 
 <h2 id="toolbar" tabindex="-1">The toolbar in a page</h2>
 <p>
@@ -32,6 +39,10 @@
 	and quotes. It also puts in a table, a code block, a divider, an image or SVG file, a diagram or a
 	drawing. Insert holds everything the <code>/</code> menu has.
 </p>
+<Shot
+	name="page-toolbar"
+	alt="A wiki page with its toolbar above the text, beside the page's path: Text style, the marks, lists, pictures and Insert, then Comments, Markdown and the lock."
+/>
 <p>
 	The toolbar works where the cursor is, and leaves the cursor in the text. A heading, list or box
 	changes the line you are on; anything else goes on a line of its own, so the words around the
@@ -61,9 +72,9 @@
 <p>
 	Type <code>/</code> at the start of a line for a menu of what can go there: a heading, a bulleted
 	or numbered list, a checklist, a table, two or three columns, a foldable section, a saved view, a
-	diagram, a drawing (in a page), a code block, a quote, a note, tip or warning box, an image or a
-	divider. Keep typing to narrow it, choose with the arrow keys and Enter, or press Escape to keep
-	the <code>/</code> as it is.
+	report, a diagram, a drawing (in a page), a code block, a quote, a note, tip or warning box, an
+	image or a divider. Keep typing to narrow it, choose with the arrow keys and Enter, or press
+	Escape to keep the <code>/</code> as it is.
 </p>
 <p>
 	A checklist's boxes tick as you click them. They are part of the text: the task's own Checklist,
@@ -201,12 +212,16 @@
 
 <h2 id="images" tabindex="-1">Images</h2>
 <p>
-	Choose Image from the <code>/</code> menu to put a picture in the text. The images already attached
-	to the task or page show to pick from, or upload a new one, which is attached for you. You can also
-	drop image files from your computer on that window, several at once if you like, and they go in in the
-	order you picked them. Images can be PNG, JPEG, GIF, WebP or SVG, up to 25 MB, and adding one needs
-	a connection.
+	Choose Image from the <code>/</code> menu to open Insert an image. This task, or This page, shows the
+	images already attached to pick from, and Upload an image adds a new one, which is attached for you.
+	You can also drop image files from your computer on that window, several at once if you like, and they
+	go in in the order you picked them. Images can be PNG, JPEG, GIF, WebP or SVG, up to 25 MB, and adding
+	one needs a connection.
 </p>
+<Shot
+	name="insert-image"
+	alt="Insert an image, open on Files: a search, then the Brand folder of Workspace Files with a picture to pick, and From a link and Upload an image under them."
+/>
 <p>
 	Paste a picture, such as a screenshot, or drop image files straight into the text, and they are
 	attached and go in where the cursor is. Offline, Mila says so and leaves your text as it was.
@@ -224,9 +239,10 @@
 	site that is already in the text, from an import say, shows as a link with its words.
 </p>
 <p>
-	Click an image and the bar gives it a size, a place (the left or right, with the text beside it,
-	or the middle) and a caption under it. Image size has a quarter, half, three quarters and the full
-	width, and a Size field for any whole percent from 10 to 100.
+	Click an image and the bar gives it a size, a place (Where it sits: the left or right, with the
+	text beside it, or the middle) and a caption under it. Image size has a quarter, half, three
+	quarters, the full width and As it is, and a Size field for any whole percent from 10 to 100: type
+	it and choose Set.
 </p>
 <p>
 	A selected image also has handles on its corners and its outer edge. Drag one to make the image
@@ -240,8 +256,19 @@
 	/><Keys id="doc.image-shrink" lead=" and " trail=" 5 points smaller" otherwise="" />.
 </p>
 <p>
+	<Shot
+		name="image-resize"
+		alt="A picture selected in a wiki page: handles on its corners and edge, and the bar over it with Image size, Where it sits and Caption."
+	/>
+</p>
+<p>
 	A size is a share of the width the image sits in, a column or the page, so an image fits a phone
 	too. On a narrow screen an image on the left or right goes in the middle, with the text under it.
+</p>
+<p>
+	In a comment, paste or drop a picture, or paste an image's address, and it goes on the task's or
+	page's files and into the comment. A comment's bar sizes an image too. A comment shows only
+	pictures of its own task or page; any other stays as words.
 </p>
 
 <h2 id="type" tabindex="-1">A page's font and size</h2>

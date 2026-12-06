@@ -6,7 +6,7 @@ You are never told about your own changes, and you only hear about tasks you can
 
 ## The bell
 
-The bell in the sidebar shows how many notifications you have not read. On a phone it is in the top bar. Opening one takes you to its task and marks it read. Mark all read clears the count.
+The bell in the sidebar shows how many notifications you have not read. On a phone it is in the top bar. Opening one takes you to its task or page and marks it read. Mark all read clears the count.
 
 ![The notifications list open from the bell: teammates' comments, each with its task, what was said and when.](images/notifications-light.webp)
 
@@ -22,11 +22,11 @@ When a workspace, project or task is deleted, its notifications go too, read or 
 
 ## Hiding read notifications
 
-Turn on Hide read, at the top of the list (or Hide read notifications in Settings, Notifications), to see only what you have not read. A notification you open stays in the list while you are on its task or page, and leaves when you go somewhere else or close the list. After Mark all read, the list empties when you close it. Nothing is deleted: turn it off and the read ones show again. With Hide read on, Show older goes back until it finds an unread notification, or up to 150 older ones, and says so when there are none.
+Turn on Hide read, at the top of the list (or Hide read notifications, under The notification list in Settings, Notifications), to see only what you have not read. A notification you open stays in the list while you are on its task or page, and leaves when you go somewhere else or close the list. After Mark all read, the list empties when you close it. Nothing is deleted: turn it off and the read ones show again. With Hide read on, Show older goes back until it finds an unread notification, or up to 150 older ones, and says so when there are none.
 
 ## What reaches you, and where
 
-| Kind | When | App | Push | Email |
+| Kind | When | In the app | Push | Email |
 |---|---|---|---|---|
 | Mentions | Someone mentions you in a comment | Always | On | On |
 | Assigned to you | Someone gives you a task | On | On | Off |
@@ -39,9 +39,12 @@ Turn on Hide read, at the top of the list (or Hide read notifications in Setting
 | Automations | An [automation](automations.md) tells you something, or one of yours stops | On | On | Off |
 | Accepted invites | Someone joins through your invite | On | Off | On |
 
-The table shows how things start. Tick or untick any box in Settings, Notifications, and it saves as you go. Mentions and reminders always show in the app, where the list is their record.
+The table shows how things start. Tick or untick any box in Settings, Notifications, and it saves as you go.
 
-Exports and imports also tell you in the app when they finish.
+![Settings, Notifications: What reaches you, a row for each kind with boxes for In the app, Push and Email.](images/notification-settings-light.webp)
+ Mentions and reminders always show in the app, where the list is their record.
+
+A few things are told only in the app, whatever the table says: an export or import finishing, a webhook of yours that Mila stopped or paused, or that became someone else's, and, for owners and admins, an account in the workspace that was turned into a [bot](bots.md).
 
 ## By workspace
 
@@ -61,7 +64,7 @@ The choice is yours alone: nobody else in the workspace sees it. Security emails
 
 ## Your bots
 
-A [bot](api-and-webhooks.md#bots) gets no notifications, email or push. To hear when someone assigns one of your bots a task or mentions it, turn on Tell me about my bots' assignments and mentions. They then reach you as your own assignments and mentions do. It is off until you turn it on.
+A [bot](bots.md) gets no notifications, email or push. To hear when someone assigns one of your bots a task or mentions it, turn on Tell me about my bots' assignments and mentions. They then reach you as your own assignments and mentions do. It is off until you turn it on.
 
 ## Email
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Shot from '../../components/help/Shot.svelte';
 	import Tip from '../../components/help/Tip.svelte';
 	import Keys from '../../components/help/Keys.svelte';
 </script>
@@ -20,8 +21,9 @@
 <Tip>Once Mila has been opened on a device, it starts there offline too.</Tip>
 <p>
 	A few things need the server and wait for a connection: the trash, workspace members and invites,
-	exports and JSON imports, and the Security, Notifications, Calendar and Admin settings. Importing
-	a CSV file or a file from another app works offline, like any other edit.
+	exports and JSON imports, an automation's recent runs, and the Settings pages kept on the server:
+	Security, Notifications, API tokens, Bots, People, Webhooks, Calendar feeds, Email to task and
+	Admin. Importing a CSV file or a file from another app works offline, like any other edit.
 </p>
 <p>
 	Changing your picture needs a connection too. People's pictures that this device has shown before
@@ -46,6 +48,15 @@
 	you were in each one, and switching goes back there. A workspace you have not opened on this
 	device starts at its first project, or its first saved view, or else its Inbox (Projects for a
 	guest). Switching from Settings or Help stays on that page.
+</p>
+<Shot
+	name="workspace-menu"
+	alt="The workspace menu open at the top of the sidebar: each workspace you are in, the open one checked, and a bell crossed out beside one whose notifications are off."
+/>
+<p>
+	Settings starts on the workspace you have open each time you go there. Its Workspace picker
+	chooses which workspace the pages under it are about, and leaves the rest of the app where it was,
+	so you can change another workspace's settings without switching to it.
 </p>
 <p>
 	A link to a project, view or task in another of your workspaces switches to that workspace, and

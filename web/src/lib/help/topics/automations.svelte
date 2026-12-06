@@ -1,20 +1,27 @@
 <script lang="ts">
+	import Shot from '../../components/help/Shot.svelte';
 	import Tip from '../../components/help/Tip.svelte';
 </script>
 
 <h2 id="rules" tabindex="-1">Making a rule</h2>
 <p>
-	In Settings, Automations, New automation makes a rule. Say where it works, in one project or the
-	whole workspace, then what starts it and what it does. The sentence above the builder is how it
-	reads in the list.
+	In Settings, Automations, New automation makes a rule. Automations is under the workspace's name
+	in Settings, so pick the workspace there first. Give the rule a name and say where it works, in
+	one project or the whole workspace. Then choose what starts it under When, and what it does under
+	Then. The sentence above the builder is how it reads in the list.
 </p>
+<Shot
+	name="automations"
+	alt="A rule being made in Settings, Automations: its name, where it works, When, Only if and Then, with the test of what it would do below."
+/>
 <p>
 	Only if narrows it to some tasks, with the same conditions as a saved view's filter. With none, it
 	works on any task there.
 </p>
 <p>
-	Under the builder, a test shows what the rule would do to your tasks if the When happened to them
-	now. It changes nothing. A switch turns a rule off without losing it.
+	Under the builder, Test it on your tasks shows what the rule would do to a few open tasks if the
+	When happened to them now. It changes nothing. A switch beside each rule in the list turns it off
+	without losing it.
 </p>
 
 <h2 id="starts" tabindex="-1">What can start a rule</h2>
@@ -78,7 +85,8 @@
 	template and a repeating task coming back start no rules either.
 </p>
 <p>
-	A rule that runs 200 times in an hour stops and tells whoever saved it. Recent runs are listed on
-	the page for 30 days. A project template keeps its project's rules, switched off in each project
-	made from it.
+	A rule that runs 200 times in an hour stops and tells whoever saved it. A change to many selected
+	tasks at once counts as one toward that, up to 2,000 runs in the hour. Recent runs, at the foot of
+	the page, lists what each rule did for 30 days, and needs a connection. A project template keeps
+	its project's rules, switched off in each project made from it.
 </p>

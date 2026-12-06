@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Keys from '../../components/help/Keys.svelte';
+	import Shot from '../../components/help/Shot.svelte';
 </script>
 
 <h2 id="estimates" tabindex="-1">Estimates</h2>
@@ -24,6 +25,10 @@
 	gone, in red. Below are the entries, newest first. Change or delete your own with the pencil
 	beside each; admins can change anyone's. Every change shows in the task's history.
 </p>
+<Shot
+	name="time-section"
+	alt="A task's Time section: the estimate, the time logged and what is left, Start a timer and Log time, and the entries below, each with who logged it, the day and a pencil."
+/>
 <p>
 	Everyone who sees a task sees the time logged on it, guests too. Guests can log time on the tasks
 	they see.
@@ -48,8 +53,8 @@
 <h2 id="project-time" tabindex="-1">Time on a project itself</h2>
 <p>
 	Some work belongs to a project but to none of its tasks, such as a meeting, planning or travel.
-	Log it on the project's Time tab, beside Tasks and Project Wiki: Log time and Start a timer there
-	go to the project itself.
+	Log it on the project's Time tab, beside Tasks, Project Wiki and Files: Log time and Start a timer
+	there go to the project itself.
 </p>
 <p>
 	Log time on the Time page does the same for any project: choose the project, then the time, the
@@ -87,6 +92,10 @@
 	A week has a column for each day; anything longer has one for each week, starting on the day set in
 	your preferences.
 </p>
+<Shot
+	name="time-page"
+	alt="The Time page for the last 8 weeks by person: the totals at the top, the By week chart with a stacked bar for each week, and the table of hours under it."
+/>
 <p>
 	With a column for each week, By week charts the hours logged each week, stacked by the rows: the
 	five with the most each in a color of their own, and the rest together as Others. Each week's

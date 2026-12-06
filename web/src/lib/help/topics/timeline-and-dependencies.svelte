@@ -15,6 +15,10 @@
 	title, pick the task, and it is added. Under Blocking, a task lists the tasks that wait for it.
 	Remove either kind with the button at the end of its line.
 </p>
+<Shot
+	name="dependencies"
+	alt="A task's Dependencies: under Blocked by, the task it waits for with its status and due date, then Add a task it waits for, and under Blocking, the task that waits for it."
+/>
 <p>
 	A task can wait for tasks in other projects of the workspace. Mila refuses a dependency that would
 	go in a circle, such as a task waiting for one that already waits for it, and says which tasks are
@@ -24,8 +28,9 @@
 
 <h2 id="blocked" tabindex="-1">Blocked tasks</h2>
 <p>
-	A task that waits for one that is not done shows a Blocked mark in lists, on boards and in tables.
-	Point at the mark to see what it waits for. Once every task it waits for is done, the mark goes.
+	A task that waits for one that is not done shows a Blocked mark in lists, on boards, in tables and
+	on the timeline. Point at the mark to see what it waits for. Once every task it waits for is done,
+	the mark goes.
 </p>
 <p>
 	To find these tasks, filter a view by Dependencies: Is blocked shows tasks that are waiting, and
@@ -69,6 +74,11 @@
 	months or quarters; Today brings today, marked by a line, into view. Subtasks sit under their
 	task: fold them away with the arrow beside it, and a bracket shows the dates they span. A saved
 	view keeps its zoom; a project keeps it on the device.
+</p>
+<p>
+	A saved view's timeline can be sorted and grouped in Display, as a list can. A subtask in the same
+	group as its task stays under it; in another group it has a row of its own, with its task's name
+	beside it.
 </p>
 <p>
 	Drag the right edge of the Task heading to make the task names wider or narrower, or focus it and

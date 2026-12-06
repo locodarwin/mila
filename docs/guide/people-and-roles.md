@@ -14,6 +14,7 @@ Everyone in a workspace has one role.
 |---|---|---|---|---|
 | Sees every project and the Inbox | | Yes | Yes | Yes |
 | Sees the workspace's wiki | | Yes | Yes | Yes |
+| Sees Workspace Files beyond the projects' folders | | Yes | Yes | Yes |
 | Sees projects shared with them | Yes | Yes | Yes | Yes |
 | Works on tasks and wiki pages where they can see them | Yes | Yes | Yes | Yes |
 | Makes and changes projects, statuses, labels and fields | | Yes | Yes | Yes |
@@ -21,11 +22,14 @@ Everyone in a workspace has one role.
 | Uses templates | | Yes | Yes | Yes |
 | Makes automations for a project | | Yes | Yes | Yes |
 | Has email-to-task addresses | | Yes | Yes | Yes |
+| Makes [bots](bots.md) of their own | | Yes | Yes | Yes |
 | Sees everyone's email address | | Yes | Yes | Yes |
 | Makes calendar feeds and exports of what they can see | Yes | Yes | Yes | Yes |
 | Renames the workspace | | | Yes | Yes |
 | Invites people and changes members | | | Yes | Yes |
 | Shares projects with guests | | | Yes | Yes |
+| Adds their bots to the workspace | | | Yes | Yes |
+| Deletes other people's comments | | | Yes | Yes |
 | Publishes workspace themes | | | Yes | Yes |
 | Makes automations for the whole workspace | | | Yes | Yes |
 | Adds webhooks | | | Yes | Yes |
@@ -36,9 +40,16 @@ Admins manage members and guests. Only an owner can change or remove another adm
 
 A workspace always keeps at least one owner. To step down, make someone else an owner first.
 
-Separately, someone running the Mila server can be an instance admin. That role covers the server, whatever their workspace roles: it shows a Settings, Admin page with every account, open invitations, and the state of backups. See [Your account and backups](account-and-backups.md).
+Separately, someone running the Mila server can be an instance admin. That role covers the server, whatever their workspace roles. Instance admins have Settings, Admin, under This Mila, with four tabs:
 
-On Settings, Admin, the Admin switch beside an account makes that person an instance admin. Turning it on needs a sign-in from the last 10 minutes, with a passkey if you have one. See [Signing in again for sensitive changes](signing-in.md#signing-in-again-for-sensitive-changes).
+- General: this Mila's version, email and backups, the room for files, every account, and open invitations. See [Your account and backups](account-and-backups.md).
+- Sign-in: second steps, and signing in with your organization. See [For admins](signing-in.md#for-admins).
+- Email: the servers Mila sends email through and the mailbox email to task reads. See [Running Mila](running-mila.md#email).
+- Bots: every bot on this Mila. See [Bots](bots.md#for-instance-admins).
+
+![Settings, Admin, General: this Mila's state and backups, the room for files, and the accounts, each with its Admin switch and Sign out everywhere.](images/admin-general-light.webp)
+
+On Settings, Admin, General, the Admin switch beside an account makes that person an instance admin. Turning it on needs a sign-in from the last 10 minutes, with a passkey if you have one. See [Signing in again for sensitive changes](signing-in.md#signing-in-again-for-sensitive-changes).
 
 Sign out everywhere, beside an account, takes a second click to confirm. It ends that person's sessions on every device, their API tokens and their bots' tokens, calendar feeds and email-to-task addresses, and any change of address or sign-in link they had asked for, and it removes their passkeys. Each of their devices deletes its copy of their workspaces as soon as Mila there reaches the server. They are emailed, and sign in again with an email link. Use it when an account may be in someone else's hands.
 
@@ -83,6 +94,8 @@ Members and above see every project. Guests see only those shared with them.
 2. Open the project and choose Share with guests, the button with a person and a plus in its header.
 3. Tick their name.
 
+![A project's Share with guests dialog, listing the workspace's guests with a box to tick for each.](images/share-project-light.webp)
+
 Their devices load the project straight away. Untick their name to take the project away. It disappears from their devices, along with their notifications about it.
 
 The dialog lists all the workspace's guests, so you can share one project with several, and one guest can have several projects.
@@ -100,7 +113,7 @@ Everyone in a workspace can see names and pictures. Comments and mentions need t
 
 People's pictures can be seen only by those who share a live workspace with them, and by instance admins.
 
-A bot shows with a Bot badge beside its name everywhere people are shown, and Settings, People lists bots under their own heading with their owner. A bot has no email address, and is only ever a member or a guest. Its owner adds it to a workspace by that workspace's rules for adding people, and owners and admins can remove it as they remove anyone. When its owner leaves the workspace, or is no longer an owner or admin there, the bot leaves too. A bot's owner is named only where the owner is in the workspace too. See [Bots](api-and-webhooks.md#bots).
+A bot shows with a Bot badge beside its name everywhere people are shown, and Settings, People lists bots under their own heading with their owner. A bot has no email address, and is only ever a member or a guest. Only its owner adds it to a workspace, and only where they are an owner or admin; the workspace's owners and admins can remove it as they remove anyone. When its owner leaves the workspace, or is no longer an owner or admin there, the bot leaves too. A bot's owner is named only where the owner is in the workspace too. See [Bots](bots.md).
 
 ## Who is told what
 

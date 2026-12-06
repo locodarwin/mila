@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Shot from '../../components/help/Shot.svelte';
 	import Tip from '../../components/help/Tip.svelte';
 	import HelpLink from '../../components/help/HelpLink.svelte';
 </script>
@@ -10,6 +11,10 @@
 	days, weeks, months or years, on the weekdays you pick, or monthly on a day such as the second
 	Tuesday or the last day.
 </p>
+<Shot
+	name="repeat-schedule"
+	alt="A task's Schedule box: its due date, Repeat set to Custom, every 3 months, with Repeat after completion turned on, and a reminder."
+/>
 <p>
 	You can also type a repeat in quick add, such as <code>every mon and thu</code>.
 	<HelpLink topic="quick-add" section="repeats">Repeats in quick add</HelpLink>
@@ -32,8 +37,9 @@
 <p>
 	Completing a repeating task, or moving it to a Done or Canceled status, keeps it as done and makes
 	the next one just below it, with the new due date. The next one keeps the title, notes, project,
-	priority, due time, labels, people, custom fields and checklist, with the checklist unchecked.
-	Reminders tied to the due date come along too, moved to the new one.
+	priority, due time, labels, people, custom fields and checklist, with the checklist unchecked. A
+	start date moves with the due date, keeping the same gap. Reminders tied to the due date come
+	along too, moved to the new one.
 </p>
 <p>
 	Undo takes back the completion and the next task with it. If two devices complete the same task

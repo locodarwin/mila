@@ -49,14 +49,19 @@
 
 <h2 id="people" tabindex="-1">People</h2>
 <p>
-	<Token kind="person" text="@dana" /> assigns the task to a member of the workspace, found by the start
-	of their name. You can name more than one person.
+	<Token kind="person" text="@dana" /> assigns the task to someone who can reach it, found by the start
+	of their name: a member of the workspace, or a guest the task's project is shared with. You can name
+	more than one person.
 </p>
 
 <h2 id="labels" tabindex="-1">Labels</h2>
 <p>
 	<Token kind="label" text="+phone" /> adds a label that already exists, found by the start of its name.
 	You can add several. A label that does not exist yet stays in the title.
+</p>
+<p>
+	Write spaces as hyphens here too. A label in a group is named with its colon:
+	<code>+complexity:-high</code> finds Complexity: High.
 </p>
 
 <h2 id="dates" tabindex="-1">Dates and times</h2>

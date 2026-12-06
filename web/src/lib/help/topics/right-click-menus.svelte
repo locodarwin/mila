@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Keys from '../../components/help/Keys.svelte';
+	import Shot from '../../components/help/Shot.svelte';
 	import Tip from '../../components/help/Tip.svelte';
 </script>
 
@@ -12,8 +13,8 @@
 </p>
 <p>
 	The same goes for a wiki page in the tree, a board column's heading when the board is by status, a
-	comment, a file on a task, a label on a task's row, and files, folders and the space around them
-	in Files.
+	comment on a task, a file on a task, a label on a task's row, and files, folders and the space
+	around them in Files.
 </p>
 <Tip
 	>Everything in a menu is somewhere else too, so a menu is a shortcut and never the only way.</Tip
@@ -23,12 +24,16 @@
 <p>
 	Select it, to change it with others, then open, complete, schedule, put in My Day, set the
 	priority, status, labels and people, move to another project, start a timer, duplicate, copy a
-	link, save as a template, or delete. The keys beside an item are the ones that do the same from
-	the list, as Settings, Keyboard has them.
+	link, copy or move to another workspace, save as a template, or delete. The keys beside an item
+	are the ones that do the same from the list, as Settings, Keyboard has them.
 </p>
 <p>
 	A task that is selected with others has the selection's menu instead, which acts on all of them.
 </p>
+<Shot
+	name="task-menu"
+	alt="A task's right-click menu open over a project's list, with Open, Complete, Schedule, Priority, Move to, Duplicate and Delete."
+/>
 <p>
 	Duplicate makes a copy just under the task, with its notes, checklist, labels, people, fields and
 	open subtasks, on the same dates. Nothing that happened to the task comes along: not its comments,

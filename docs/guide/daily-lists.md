@@ -8,6 +8,8 @@ There is no separate Today page. Your plan for today is My Day, and its first se
 
 Press `g` then `i`.
 
+![The Inbox: the workspace's tasks with no project, with Add a task at the top and Show as, Filter and Display beside the heading.](images/inbox-light.webp)
+
 The Inbox holds the workspace's tasks with no project. Use it to catch something now and sort it later: anything added with [quick add](quick-add.md) and no project lands here. To give a task a project, open it and change the project at the top of its panel, use Move the task to a project in the [command palette](search-and-palette.md), or right-click it and choose Move to. To move several, [select them](selecting-tasks.md) and choose Move to in the bar.
 
 Each workspace has one Inbox. In a shared workspace, every member and owner sees the same tasks in it, and the empty page says so. For work only you should see, use your Personal workspace. Guests have no Inbox and no link to it: their work is in the projects shared with them.
@@ -53,6 +55,8 @@ Upcoming is not limited to tasks assigned to you. For only your own work, choose
 ## Other ways to see them
 
 Inbox, My Day and Upcoming can each show as a list, a board, a calendar, a table or a timeline. Choose with the List, Board, Calendar, Table and Timeline buttons at the top of the page. See [Layouts](layouts.md).
+
+![Upcoming as a board: columns for Overdue, Today, Tomorrow, the next five days by name and Later, each card showing its project.](images/upcoming-board-light.webp)
 
 A board here has a column for each priority, since each project has statuses of its own. Upcoming's starts with its own days instead: Overdue, Today, Tomorrow, the next five days by name, and Later. In My Day and Upcoming each card shows its project. In Display, Columns can be Priority, Due date, or a select or person field every project shares. Moving a card to another column gives its task that priority, day or choice; moving one to Later makes it due the day after the week. Nothing moves into Overdue. In My Day and Upcoming, cards stay in the list's own order, since they come from many projects; open a project to move one up or down.
 

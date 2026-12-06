@@ -44,9 +44,19 @@ A guest can change a shared view too, but only on their own screen. A note says 
 
 Display, at the top of a view, chooses how its tasks are laid out. A calendar has no Display: it always puts tasks on their due dates, in order of time. A dot on the button means the view differs from the defaults.
 
+The panel has up to three parts, each row's name on the left:
+
+- Sort, then Group by for a list, table or timeline, or Columns for a board.
+- Show, for a list, board or table. A timeline has no Show.
+- Columns, for a table: Reset order and widths, once you have dragged a heading or an edge.
+
+`Escape` closes the panel.
+
+![The Display panel open on a view: two sort rules, Group by set to Assignee, and the Show chips with those shown marked with a check.](images/display-panel-light.webp)
+
 ### Sort
 
-Sort orders tasks by up to three things in turn, such as due date and then priority. You can sort by title, priority, due date, start date, when a task was made, last changed or completed, status, project, estimate, time logged, time remaining, one of your custom fields, or a [label group](#label-groups). Multi-select fields cannot be sorted, since they hold no one value.
+Sort orders tasks by up to three things in turn, such as due date and then priority. Add a sort adds the next, the menu beside each says which way it runs, and the X removes it. With no sort, the row says Manual order. You can sort by title, priority, due date, start date, when a task was made, last changed or completed, status, project, estimate, time logged, time remaining, one of your custom fields, or a [label group](#label-groups). Multi-select fields cannot be sorted, since they hold no one value.
 
 Tasks with nothing to sort by, such as no due date, always come last. Without a sort, tasks keep the order you give them.
 
@@ -56,13 +66,17 @@ Each project keeps its own order, so in a view across projects you can move task
 
 ### Group by
 
-Group by puts a list or a table under headings: project, status, priority, assignee, label, due date (Overdue, Today, Tomorrow, This week, Later and No date), a select or person field, or a label group.
+Group by puts a list, a table or a timeline under headings: project, status, priority, assignee, label, due date (Overdue, Today, Tomorrow, This week, Later and No date), a select or person field, or a label group.
 
 A task with two labels or two assignees shows under each of them.
+
+Subtasks are grouped by their own values, not their parent's. A subtask sits under its parent where the parent is in the same group. Where it is not, the subtask is a row of its own, with its parent's name beside it in a table or timeline, or above it in a list.
 
 ### Columns
 
 Columns sets a board's columns: the project's statuses, the priorities, the due date, the choices of a select or person field, or the values of a label group. A board across projects has no Status choice, and only the fields every project shares. By due date, the columns are Earlier, Today, Tomorrow, the next five days by name, Later and No date; nothing moves into Earlier, and a card moved to Later is due the day after the week.
+
+![A saved board of the Clients project whose columns are the Account owner field: a column for each person who owns accounts, each card showing its account's details.](images/board-by-field-light.webp)
 
 Moving a card to another column gives it that status, priority or choice, and a task added in a column starts with it. On a sorted board, cards move between columns but not up or down within one.
 

@@ -6,7 +6,9 @@ This walk takes about ten minutes. It uses a made-up project, repainting a bedro
 
 Press `g` then `p` to go to Projects, or use the plus beside Projects in the sidebar. Type `Paint the bedroom` as the new project's name and press `Enter`.
 
-The project opens. It starts with five statuses (Backlog, To do, In progress, Done and Canceled) and three tabs: Tasks, Project Wiki and Time.
+The project opens. It starts with five statuses (Backlog, To do, In progress, Done and Canceled) and four tabs: Tasks, Project Wiki, Files and Time.
+
+![A new project open on its Tasks tab: the project's name at the top, the List, Board, Calendar, Table and Timeline buttons, the four tabs, and Add a task above an empty list.](images/new-project-light.webp)
 
 ## 2. Add tasks
 
@@ -16,7 +18,7 @@ Press `q` to open quick add, and type:
 Buy paint fri !high
 ```
 
-The chips under the field show what Mila understood: due Friday, high priority. Press `Enter`. Quick add puts the task in the project on screen, and the line under the field tells you so.
+The chips under the field show what Mila understood: due Friday, high priority. The Project list under them shows Paint the bedroom, the project on screen. Press `Enter`.
 
 Add two more, using the same key:
 
@@ -29,13 +31,13 @@ You can also type a title into Add a task at the top of the list. [Quick add](qu
 
 ## 3. Open a task
 
-Press `j` and `k` to move up and down the list, or click a row. Press `Enter` on Buy paint, or click its title. The task opens in a panel beside the list.
+Press `j` and `k` to move up and down the list, or click a row. Press `Enter` on Buy paint, or click its title. The task opens in a panel beside the list. Clicking the same task again closes it.
 
 Write `Eggshell finish, two gallons` in the notes. Changes save as you make them, so there is no Save button.
 
 Under Checklist, add `Rollers` and `Tape`. A checklist is for small steps. Subtasks are for steps that need their own dates or people.
 
-Press `Escape` to close the panel.
+Press `Escape` to close the panel. On a wide screen, `f` first lets the task fill the page, and `f` again puts it back beside the list.
 
 ## 4. Make one task wait for another
 
@@ -74,7 +76,7 @@ Your Personal workspace is just for you, so sharing starts with a shared workspa
 
 [People and roles](people-and-roles.md) explains the roles, and how to share a single project with a guest.
 
-A project stays in the workspace where you made it. To bring tasks across, [export them as CSV and import that file](exports-and-imports.md) into the new workspace, or start the shared work there.
+To bring the project across, open Settings, Import and export, and choose [Copy between your workspaces](exports-and-imports.md#copying-between-your-workspaces). Pick your Personal workspace and the project, then the new workspace, and choose Move them. For a single task, right-click it and choose Copy or move to workspace.
 
 ## 10. Clean up
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Shot from '../../components/help/Shot.svelte';
 	import Tip from '../../components/help/Tip.svelte';
 </script>
 
@@ -15,6 +16,10 @@
 	changes: how many tasks would come in and where, what would be made for them, what is left out and
 	why. Every source at a glance, at the end of the page, compares them.
 </p>
+<Shot
+	name="import-dry-run"
+	alt="A CSV file being imported: each column with what it goes to, and the dry run saying how many tasks would come in and where."
+/>
 <p>
 	An import takes up to 5,000 tasks at a time. Once you have chosen the file, it works offline, like
 	any other edit. Names are cut to the lengths Mila takes, so nothing in the file is refused for
@@ -29,9 +34,9 @@
 <h2 id="exports" tabindex="-1">Bringing back a Mila export</h2>
 <p>
 	Bring back a Mila export reads the zip first and says what it is. A JSON export, from this Mila or
-	another, comes in whole as a new workspace that you own, under the name you give it. Your own My
-	Day, reminders and views come with it; what others wrote is credited to you, and automations
-	arrive switched off.
+	another, comes in whole as a new workspace that you own, under the name you give it, with its
+	wikis, Files and their versions. Your own My Day, reminders and views come with it; what others
+	wrote is credited to you, and automations arrive switched off.
 </p>
 <p>
 	Mila chooses the IDs for you, and you can change them: Keep the original IDs when the workspace
@@ -272,8 +277,13 @@
 <p>
 	Choose what to copy: everything, the Inbox, any of the projects, the archived ones, or the
 	workspace wiki. Each project joins one of the same name in the other workspace, or comes new, with
-	its wiki. Statuses, labels, fields and their choices are matched by name and made where missing.
+	its wiki and its Files. Copying everything brings Workspace Files too. Statuses, labels, fields
+	and their choices are matched by name and made where missing.
 </p>
+<Shot
+	name="copy-between"
+	alt="Copy between your workspaces: the projects, Inbox and wiki to copy from one workspace, and where they go in the other."
+/>
 <p>
 	To copy single tasks or wiki pages, choose Copy or move to workspace in a task's or a page's menu,
 	or in the menu of several selected tasks. Each comes with its subtasks or subpages, to where it is
@@ -282,7 +292,8 @@
 </p>
 <p>
 	Tasks come with their subtasks, checklists, comments, files, dependencies, repeats, reminders,
-	dates and time logged, and pages with their comments, files and drawings. What someone wrote stays
+	dates and time logged, and pages with their comments, files and drawings. Single tasks and pages
+	bring their own attachments, but not the files from Files linked to them. What someone wrote stays
 	theirs if they are in both workspaces, and becomes yours if not; their assignments and time stay
 	behind. Each copy starts its history afresh, under a new ID, so links from elsewhere still go to
 	the original. Automations and saved views stay where they are.
@@ -291,4 +302,8 @@
 	Check the copy counts what would come and what wouldn't before anything changes. Keep the
 	originals makes a copy; Move them puts the originals in the trash once the copy is complete, where
 	they wait 30 days. The copy runs on the server, and a notification says when it's done.
+</p>
+<p>
+	A locked wiki page comes still locked. A move leaves a locked page where it is, with the pages
+	above it and its project, and says how many originals stayed.
 </p>

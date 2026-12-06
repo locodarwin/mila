@@ -141,6 +141,15 @@
 	A calendar has no Display: it always puts tasks on their due dates, in order of time.
 </p>
 <p>
+	The panel puts its rows in parts, each named on the left: Sort and Group by (Columns on a board)
+	first, then Show, then, in a table, Columns with Reset order and widths. A timeline has only Sort
+	and Group by.
+</p>
+<Shot
+	name="display-panel"
+	alt="The Display panel of a board: Sort with Add a sort, Columns set to a select field, and Show with a chip for each field, the shown ones checked."
+/>
+<p>
 	Sort orders tasks by up to three things in turn, such as due date and then priority: title,
 	priority, due date, start date, when a task was made, last changed or completed, status, project,
 	estimate, time logged, time remaining, one of your custom fields, except multi-select ones, which
@@ -159,9 +168,9 @@
 	when it is grouped by project.
 </p>
 <p>
-	Group by puts a list or a table under headings: project, status, priority, assignee, label, due
-	date (Overdue, Today, Tomorrow, This week, Later and No date), a select or person field, or a
-	label group. A task with two labels or two assignees shows under each of them.
+	Group by puts a list, a table or a timeline under headings: project, status, priority, assignee,
+	label, due date (Overdue, Today, Tomorrow, This week, Later and No date), a select or person
+	field, or a label group. A task with two labels or two assignees shows under each of them.
 </p>
 <p>
 	Subtasks are grouped by their own status, labels or other values, not their task's. A subtask in
@@ -228,8 +237,17 @@
 </p>
 <p>
 	The panel puts its rows in three parts: words, project, status and priority first, then Labels
-	with each label group, then People and time. Its top line says how many parts are set, and Clear
-	all takes every one of them away at once. In a saved view that is one step you can undo.
+	with each label group, then People and time, with Due and your field conditions. Its top line says
+	how many parts are set, and Clear all takes every one of them away at once. In a saved view that
+	is one step you can undo.
+</p>
+<Shot
+	name="filter-panel"
+	alt="The Filter panel of a saved view: Words, Status and Priority chips, Labels with three labels checked, then Assignee, Dependencies, Time and Due under People and time."
+/>
+<p>
+	Each choice is a chip you click to turn on or off. A chip that is on is filled in and marked with
+	a check, so you can tell without the color.
 </p>
 <p>
 	Status offers the five kinds of status first (Backlog, To do, In progress, Done and Canceled),

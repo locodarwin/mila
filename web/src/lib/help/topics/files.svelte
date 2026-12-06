@@ -54,6 +54,10 @@
 	inside it, uploads into it, renames, moves or deletes it. Right-click the empty space around the
 	list for New folder and Upload where you are.
 </p>
+<Shot
+	name="files-menu"
+	alt="A file's menu in Workspace Files: Open, Download, Copy link, Attach to a task or page, Upload a new version, Rename, Move to and Delete."
+/>
 <p>
 	Tick the boxes beside several files and folders to act on them together, from the bar above the
 	list or the menu of any of them: download, move, attach, copy links or delete.
@@ -91,8 +95,13 @@
 	A file opens in Mila, with its details, where it is used and its versions beside it (on a phone,
 	behind About this file). Mila shows PDFs page by page, Word documents and Excel workbooks as they
 	were last saved, pictures, Markdown, text and code with line numbers, spreadsheets saved as CSV as
-	a table, and audio and video in the browser's own player.
+	a table, and audio and video in the browser's own player. A picture has arrows to the previous and
+	next picture in its folder.
 </p>
+<Shot
+	name="file-viewer"
+	alt="A Word document open in Files, drawn as it was saved, with its details, where it is used and its versions beside it."
+/>
 <p>
 	Word and Excel files are read only, and drawn as closely as a browser can: fonts and some layouts
 	may differ from the app that made them. Mila doesn't show PowerPoint decks yet: download one to
@@ -138,9 +147,9 @@
 <h2 id="room" tabindex="-1">Room for files</h2>
 <p>
 	Whoever runs your Mila can limit how much each workspace's files hold and how large one file can
-	be, in Settings, Admin. Old versions count toward a workspace's room until they are deleted, and
-	deleted files until the trash lets them go. Where there is a limit, the room used shows under the
-	folders.
+	be, in Settings, Admin, General, under Files. Old versions count toward a workspace's room until
+	they are deleted, and deleted files until the trash lets them go. Where there is a limit, the room
+	used shows under the folders.
 </p>
 <p>
 	Exports in JSON keep every folder, file and version, and an import brings them back. Copying a

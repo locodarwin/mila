@@ -63,6 +63,10 @@
 	are editing in your theme; Whole app shows all of it. Choose Light, Dark or Side by side above it.
 	On a smaller screen the preview sits on top, and Hide preview folds it away.
 </p>
+<Shot
+	name="theme-editor"
+	alt="The theme editor: the parts of the theme on the left, the preview in the middle, and the accent's settings on the right, one row open with its color and contrast."
+/>
 <p>
 	The part's settings are on the right, a row each with its color or value and, for a color, its
 	contrast. Choose a row to open its editor in place, with what it is used for and Reset; Done or
@@ -100,7 +104,7 @@
 <p>
 	Reset puts one setting back as its built-in theme has it, in the scheme you are editing. The reset
 	beside a part's name puts back the whole part, in light and dark. More has Revert to when I opened
-	it, and Reset all.
+	it, and Reset all to the built-in theme it starts from.
 </p>
 
 <h2 id="contrast" tabindex="-1">Contrast and Fix</h2>
@@ -136,10 +140,16 @@
 	to make a copy of your own to change; a copy no longer follows the workspace. Your theme is yours
 	everywhere, so switching workspaces never changes it.
 </p>
+<Shot
+	name="workspace-themes"
+	alt="Settings, Workspace themes: the themes a workspace offers, each with Use or In use, and for an admin Suggest and More, with Publish one of my themes."
+/>
 <p>
 	Settings keeps its pages in three sections: You, for what follows you to every workspace;
-	Workspace, for what belongs to the workspace picked at its head; and This Mila, for its admins.
-	Picking a workspace there changes only what Settings shows, not the workspace you have open.
+	Workspace, for the workspace picked at its head, in two groups, For everyone in it and Just yours;
+	and This Mila, with Import and export, and Admin for its admins. Settings starts on the workspace
+	you have open, and picking another there changes only what Settings shows, not the workspace you
+	have open.
 </p>
 <p>
 	Owners and admins publish one of their own themes under a name of its own in the workspace, up to

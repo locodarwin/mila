@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HelpLink from '../../components/help/HelpLink.svelte';
 	import Shot from '../../components/help/Shot.svelte';
 	import Keys from '../../components/help/Keys.svelte';
 </script>
@@ -26,8 +27,17 @@
 <h2 id="pages" tabindex="-1">Pages and subpages</h2>
 <p>
 	The tree beside the page shows every page in the wiki. The add button at the top of the tree, or
-	New page in the page's menu, adds a page under the one you are on; type its title and press Enter
-	to start writing. The path above the title shows where the page sits.
+	New page under this one in the page's menu, adds a page under the one you are on; type its title
+	and press Enter to start writing. The path above the title shows where the page sits.
+</p>
+<p>
+	The button beside it, New page from a template, starts a page from one of the workspace's page
+	templates. An empty page offers them too, under Start from a template. See
+	<HelpLink topic="templates" section="pages">A wiki page from a template</HelpLink>.
+</p>
+<p>
+	Right-click a page in the tree for its menu: Open, Open in a new tab, New page under it, Rename,
+	Copy link, History, Lock page, Save as a template, Copy or move to workspace and Delete.
 </p>
 <p>
 	Drag a page in the tree to move it before, after or into another page<Keys
@@ -48,8 +58,17 @@
 <h2 id="writing" tabindex="-1">Writing</h2>
 <p>
 	Pages are written in the same editor as a task's notes, and saved as Markdown. Use the toolbar at
-	the top of the page, select text for the formatting bar, or type <code>/</code> at the start of a line
-	for lists, checklists, tables, boxes and images. Writing in notes and pages, under Help, has the details.
+	the top of the page, select text for the formatting bar, or type <code>/</code> at the start of a
+	line for lists, checklists, tables, boxes and images. <HelpLink topic="writing"
+		>Writing in notes and pages</HelpLink
+	> has the details.
+</p>
+<p>
+	Attach from Files, in the page's menu, links files from Files to the page. They are listed under
+	Files at the end of the page, always in their newest version, and the cross beside one takes it
+	off the page without deleting it. See <HelpLink topic="files" section="attaching"
+		>Attaching files to tasks and pages</HelpLink
+	>.
 </p>
 <p>
 	Several people can write in a page at once, and everything each of them types stays. Their
@@ -65,8 +84,9 @@
 <p>
 	When there is room to the right of the page, a panel there shows the page's contents, its
 	headings, so you can jump to one. Choose Pages at the top of the panel to see the wiki's pages
-	instead. The button beside them hides the panel, and the page then takes all the room there is
-	unless you drag it narrower. The same button at the top right of the page brings the panel back.
+	instead, or Comments for the page's comments. The button beside them hides the panel, and the page
+	then takes all the room there is unless you drag it narrower. The same button at the top right of
+	the page brings the panel back.
 </p>
 
 <h2 id="comments" tabindex="-1">Comments on a page</h2>
@@ -74,9 +94,9 @@
 	Select some words in a page and choose Comment in the formatting bar<Keys
 		id="doc.comment"
 		lead=", or press "
-	/>. Your comment goes in the Comments tab beside the page, and the words are highlighted.
-	Selecting a highlight, or moving the cursor into one, picks its thread. Anyone who can read the
-	page can comment.
+	/>. Write it in the box that opens and choose Comment. It goes in the Comments tab beside the
+	page, and the words are highlighted. Selecting a highlight, or moving the cursor into one, picks
+	its thread. Anyone who can read the page can comment.
 </p>
 <p>
 	To comment on the page as a whole, choose Comment on the page at the top of the Comments tab or in
@@ -86,7 +106,15 @@
 <p>
 	Comments take Markdown, as a task's comments do: bold, italic, lists, checklists, quotes, code
 	blocks, mentions, and /task and /wiki to refer to a task or page. You can tick the boxes in a
-	comment you wrote.
+	comment you wrote. Pictures pasted or dropped in go on the page's files and show in the comment.
+</p>
+<Shot
+	name="wiki-comments"
+	alt="A wiki page with highlighted words, and the Comments tab beside it: a thread on those words with a reply box, and Comment on the page at the top."
+/>
+<p>
+	Edit and Delete under a comment of yours change or remove it. The workspace's owners and admins
+	can delete other people's comments too.
 </p>
 <p>
 	The comments button above the page opens the tab. When there is no room beside the page it opens
@@ -109,11 +137,15 @@
 	menu, and in the menu you get by right-clicking a page in the tree.
 </p>
 <p>
-	While a page is locked, nobody can change its title, text, font or files, move it, delete it, or
-	comment on it. It shows as it is, with a line under its title saying who locked it and when, and a
-	lock beside it in the tree. You can still read its comments, whose words stay highlighted in the
-	page, open its history and add a subpage under it.
+	While a page is locked, nobody can change its title, text, font, files or drawings, move it,
+	delete it, or comment on it. It shows as it is, with a line under its title saying who locked it
+	and when, and a lock beside it in the tree. You can still read its comments, whose words stay
+	highlighted in the page, open its history and add a subpage under it.
 </p>
+<Shot
+	name="wiki-locked"
+	alt="A locked wiki page: the lock button pressed above it, Locked by and a date under its title, and a lock beside it in the tree."
+/>
 <p>
 	A page with a locked page anywhere under it cannot be moved or deleted either, since that would
 	take the locked page along. In the tree's menu, Rename and Delete stay listed and say why they

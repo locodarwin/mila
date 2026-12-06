@@ -26,6 +26,10 @@
 	<li>Open the command palette with a task focused or open, and choose Add the task to My Day.</li>
 	<li>Use quick add while you are on My Day.</li>
 </ul>
+<Shot
+	name="my-day"
+	alt="My Day: the tasks picked for today under Today, then Due today or overdue with Add all beside it."
+/>
 
 <h2 id="earlier" tabindex="-1">From earlier</h2>
 <p>

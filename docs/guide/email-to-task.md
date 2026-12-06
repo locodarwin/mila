@@ -8,6 +8,8 @@ It is in Settings, Email to task, for the workspace picked under Workspace in Se
 
 Choose New address to make one. It shows as a card with the address, and Copy beside it.
 
+![Settings, Email to task: an address card with Copy, where its tasks go, Assign them to me and Accept mail from, and Recent mail below.](images/email-to-task-light.webp)
+
 Each address has its own settings, saved as you change them:
 
 - Tasks go to: the Inbox, or one of the workspace's projects.

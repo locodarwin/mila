@@ -16,6 +16,8 @@ One entry holds up to 24 hours. Log the rest as another.
 
 The panel shows the time logged, then what is left of the estimate, or how far past it the task has gone, in red. Below are the entries, newest first. Change or delete your own with the pencil beside each. Admins and owners can change anyone's. Every change shows in the task's history.
 
+![A task's Time section: an estimate of 3 hours, the time logged against it and what is left, Log time, and the entries below, each with who logged it and when.](images/task-time-light.webp)
+
 Everyone who sees a task sees the time logged on it. Guests can log time on the tasks they see.
 
 ## The timer
@@ -30,7 +32,7 @@ A timer left running for 10 hours asks what to do the next time you open Mila: s
 
 ## Time on a project itself
 
-Some work belongs to a project but to none of its tasks: a meeting, planning, travel. Log it on the project's Time tab, beside Tasks and Project Wiki. Log time and Start a timer there go to the project itself, as they do on a task, and the timer is your one timer, as a task's is.
+Some work belongs to a project but to none of its tasks: a meeting, planning, travel. Log it on the project's Time tab, beside Tasks, Project Wiki and Files. Log time and Start a timer there go to the project itself, as they do on a task, and the timer is your one timer, as a task's is.
 
 Log time on the [Time page](#the-time-page) does the same for any project: choose the project, then the time, the day and a note. While the page shows one project, the form starts on it.
 

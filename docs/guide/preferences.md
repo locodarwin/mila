@@ -10,13 +10,15 @@ These are on Settings, Appearance, above your own themes.
 - Scheme: System, Light or Dark. System follows your device.
 - Density: Comfortable or Dense. Dense fits more rows on the screen.
 - Font size: S, M, L, XL or XXL. Each step is about 12% larger, and rows and controls grow with the text.
-- Accent: a hue for the app's accent color. A hue you pick here wins over a theme's hue. A theme whose accent was set by hand ignores it.
+- Accent: a hue for the app's accent color. A hue you pick here wins over a theme's hue, and Theme default goes back to the theme's. A theme whose accent was set by hand ignores it, and says so.
 
 Your density and font size apply on top of any theme.
 
 The [command palette](search-and-palette.md) also has Theme, Density and Font size commands, and Switch to light, Switch to dark and Follow the system light or dark.
 
 ## Dates and times
+
+![Settings, Preferences: Dates and times, Lists, the two task panel layouts and the sidebar's items.](images/preferences-light.webp)
 
 - Weeks start on: as this device does, Sunday, Monday or Saturday.
 - Dates: as this device does, month first, day first, or ISO such as 2026-11-03.
@@ -38,13 +40,20 @@ Labeled boxes or Summary lines. See [The two layouts](tasks.md#the-two-layouts).
 
 ## Sidebar
 
-Hide what you do not use, and put the rest in your order. The items are Inbox, My Day, Upcoming, Wiki, Time, Views and Projects. The arrow buttons move an item, as do `Alt+Up` and `Alt+Down`.
+Hide what you do not use, and put the rest in your order. The items are Inbox, My Day, Upcoming, Workspace Wiki, Workspace Files, Time, Reports, Views and Projects. The arrow buttons move an item, as do `Alt+Up` and `Alt+Down`.
 
-Guests do not see Wiki in the sidebar whichever way this is set.
+Guests do not see Inbox or Workspace Wiki in the sidebar whichever way this is set.
 
 ## Keyboard
 
 Shortcuts have a page of their own, Settings, Keyboard. See [Keyboard shortcuts](keyboard.md).
+
+## Set elsewhere
+
+A few more choices follow you to every device in the same way, though you make them where they apply:
+
+- Hide read, in the bell's list, or Hide read notifications in Settings, Notifications. See [Hiding read notifications](notifications.md#hiding-read-notifications).
+- Show the formatting toolbar, in a wiki page's More menu. See [The toolbar in a page](writing.md#the-toolbar-in-a-page).
 
 ## What stays with each device
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import HelpLink from '../../components/help/HelpLink.svelte';
+	import Shot from '../../components/help/Shot.svelte';
 	import Tip from '../../components/help/Tip.svelte';
 </script>
 
@@ -15,6 +16,10 @@
 	Swipe a task to the left to schedule it: today, tomorrow, next week, a date you pick, no date, or
 	into My Day.
 </p>
+<Shot
+	name="phone-schedule"
+	alt="On a phone, a task's schedule choices come up from the bottom of the screen: Today, Tomorrow, Next week, No date, Pick a date and Add to My Day."
+/>
 <Tip>The date button on every row opens the same choices, so nothing needs a swipe.</Tip>
 <p>
 	Swipes start from a finger or a pen, away from the sides of the screen, which belong to your
@@ -22,8 +27,11 @@
 </p>
 
 <p>
-	Hold a finger still on a task, view or project instead, and its menu comes up from the bottom of
-	the screen: see <HelpLink topic="right-click-menus" section="phones">Right-click menus</HelpLink>.
+	Hold a finger still on a task, view or project instead, or on a file or folder in Files, and its
+	menu comes up from the bottom of the screen: see <HelpLink
+		topic="right-click-menus"
+		section="phones">Right-click menus</HelpLink
+	>.
 </p>
 
 <h2 id="sheet" tabindex="-1">Closing a task</h2>
@@ -34,7 +42,7 @@
 
 <h2 id="search" tabindex="-1">Search and quick add</h2>
 <p>
-	The Search tab finds tasks, projects, saved views and help, and runs any command, such as
-	switching to dark mode. The round add button opens quick add. Help is the question mark in the top
-	bar, beside Settings.
+	The Search tab finds tasks, projects, saved views, wiki pages and help, and runs any command, such
+	as switching to dark mode. The round add button opens quick add. Help is the question mark in the
+	top bar, beside Settings.
 </p>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Shot from '../../components/help/Shot.svelte';
 	import Keys from '../../components/help/Keys.svelte';
 	import Tip from '../../components/help/Tip.svelte';
 </script>
@@ -6,7 +7,7 @@
 <h2 id="select" tabindex="-1">Selecting tasks</h2>
 <p>
 	Select tasks in a list, a board or a table, then change them all at once. It works in a project, a
-	saved view, My Day, Upcoming, Today and the Inbox.
+	saved view, the Inbox, My Day and Upcoming.
 </p>
 <p>
 	Hold Ctrl as you click a task to add it to the selection, or to take it out; on a Mac, hold
@@ -56,11 +57,16 @@
 
 <h2 id="bar" tabindex="-1">The bar</h2>
 <p>
-	A bar comes up at the bottom of the page with the count and what you can do: Complete, Schedule,
-	Priority, Status, Labels, Assign, Move to, and More, which holds My Day, Copy links and Delete.
-	Right-click a selected task for the same, as a menu. Each change is one step, and the message
-	after it has Undo for all of it.
+	A bar comes up at the bottom of the page with the count and what you can do: Complete (Reopen when
+	every selected task is done), Schedule, Priority, Status, Labels, Assign, Move to, and More. More
+	holds Add to My Day, Copy links, Copy or move to workspace when you are in another workspace you
+	can copy to, and Delete. Right-click a selected task for the same, as a menu. Each change is one
+	step, and the message after it has Undo for all of it.
 </p>
+<Shot
+	name="selection-bar"
+	alt="Three tasks in a project's list selected, each with a filled circle, and the bar under them: 3 selected, Complete, Schedule, Priority, Status, Labels, Assign, Move to and More."
+/>
 <p>
 	When the tasks differ, the menus say so. A check beside a priority or status means they all have
 	it. In Labels and Assign, a dash means some have it: choose it to put it on all of them, and

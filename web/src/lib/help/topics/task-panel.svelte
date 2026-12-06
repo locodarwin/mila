@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HelpLink from '../../components/help/HelpLink.svelte';
 	import Keys from '../../components/help/Keys.svelte';
 	import Shot from '../../components/help/Shot.svelte';
 </script>
@@ -63,16 +64,21 @@
 	<li>Notes, Subtasks and Checklist: what the work is.</li>
 	<li>Dependencies: the tasks it waits for, and the tasks waiting for it.</li>
 	<li>Time: its estimate, the time logged on it, and the timer.</li>
-	<li>Files, Comments and History: what has been added to it, said about it and changed on it.</li>
+	<li>Linked from: the pages and tasks that link to it, when any do.</li>
+	<li>
+		Files: what is attached to it, and the files from Files linked to it, which From Files adds.
+		<HelpLink topic="files" section="attaching">More about files on tasks</HelpLink>
+	</li>
+	<li>Comments and History: what has been said about it and changed on it.</li>
 </ul>
 
 <h2 id="comments" tabindex="-1">Comments</h2>
 <p>
-	Comments take Markdown, as notes do. Select some words for the bar with bold, italic, a link, a
-	heading, lists, a checklist, a quote and a code block, or type the Markdown as you write: two
-	asterisks around bold words, a hyphen and a space for a list, brackets with a space between and
-	then a space for a checklist. A line break stays a line break, and older comments show as they
-	did.
+	Comments come near the end of the panel, oldest first, with a box under them for yours. They take
+	Markdown, as notes do. Select some words for the bar with bold, italic, a link, a heading, lists,
+	a checklist, a quote and a code block, or type the Markdown as you write: two asterisks around
+	bold words, a hyphen and a space for a list, brackets with a space between and then a space for a
+	checklist. A line break stays a line break, and older comments show as they did.
 </p>
 <p>
 	You can tick the checklist boxes in a comment you wrote, right where it shows. Other people see
@@ -100,9 +106,19 @@
 </p>
 <p>
 	Click a picture in the comment box to give it a size, as in notes: drag its handles, or choose
-	Image size in the bar for a quarter, half, three quarters, the full width or any whole percent
-	from 10 to 100. The height follows the width.
+	Image size in the bar for a quarter, half, three quarters or the full width, or type any whole
+	percent from 10 to 100 in its Size field<Keys
+		id={['doc.image-grow', 'doc.image-shrink']}
+		lead=". With the picture selected, "
+		trail=" make it 5 points bigger or smaller"
+		otherwise=""
+	/>. The height follows the width.
 </p>
+
+<Shot
+	name="task-comments"
+	alt="A task's Comments: two comments, one naming a person with an at sign, and the comment box under them with its formatting bar."
+/>
 
 <h2 id="help" tabindex="-1">The question marks</h2>
 <p>

@@ -53,7 +53,9 @@ On a phone the calendar is a list of the days that have something on them.
 
 ## Table
 
-A task on each row and a field in each column, with each task's subtasks indented under it. The arrow beside a task folds its subtasks away. In a saved view, a subtask the filter finds shows under its task, even when the task itself does not match. The other layouts filter only top-level tasks, except Timeline, which works the same way.
+A task on each row and a field in each column, with each task's subtasks indented under it. The arrow beside a task folds its subtasks away. In a saved view, a subtask the filter finds shows under its task, even when the task itself does not match. A timeline works the same way. A list or board in a saved view filters only top-level tasks, unless the list is grouped.
+
+In a grouped table, a subtask goes in its own group, under its parent only where the parent is in that group too. See [Group by](saved-views.md#group-by).
 
 ![A project as a table: a row for each task, grouped by status, with columns for status, priority, assignees, due date and estimate.](images/table-light.webp)
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Keys from '../../components/help/Keys.svelte';
+	import Shot from '../../components/help/Shot.svelte';
 </script>
 
 <h2 id="page" tabindex="-1">The Reports page</h2>
@@ -9,6 +10,10 @@
 	it holds, so they work offline, and they count only the tasks you can see. A guest's reports cover the
 	projects shared with them.
 </p>
+<Shot
+	name="reports-status"
+	alt="Reports on the Project status tab for all projects: Project, Period, Filter and Save as view at the top, the tiles for open, done, overdue and due soon, and the burnup chart."
+/>
 <p>
 	Reports count every task, subtasks too, in the inbox and the projects in use. Tasks in the trash,
 	tasks in archived projects and canceled tasks are left out. A task you reopen counts as open until
@@ -41,6 +46,10 @@
 	year, or dates you pick, from 2000 on and five years at most. Rest the pointer on a choice to see
 	what it counts and the days it covers today.
 </p>
+<Shot
+	name="reports-period"
+	alt="The Period menu open on Reports, from This work week, Last week, Last 7 days and Last 30 days to Last 6 weeks, Last 3 months, This year and Pick dates, with a check by the one chosen."
+/>
 <p>
 	Weeks start on the first day of the week set in your preferences. A period of two weeks or less
 	counts by the day rather than by the week, so the burnup and Made and done show a point for each
@@ -125,6 +134,10 @@
 	was done, up the side how many days it took from start to done, with dashed lines at the median
 	and at 8 in 10. Dots far above the lines are the tasks that took much longer than most.
 </p>
+<Shot
+	name="reports-flow"
+	alt="The Throughput and cycle time tab: the tiles for tasks done and the typical time, then Made and done each week and How long tasks took, each chart in a panel of its own."
+/>
 
 <h2 id="saved" tabindex="-1">Saved reports</h2>
 <p>
@@ -142,12 +155,14 @@
 </p>
 
 <h2 id="charts" tabindex="-1">Charts, tables and CSV</h2>
+<p>Each chart sits in a panel of its own, its name at the top with Show as table beside it.</p>
 <p>
 	Point at a chart, or tap it, to see the numbers at that spot. From the keyboard, move to a chart,
 	and Left and Right (or Up and Down) step through its weeks, bars or parts, Home and End go to the
 	first and last, and each one is read out as you reach it.
 </p>
 <p>
-	Show as table puts a chart's numbers in a table in its place. Download CSV saves the tables of the
-	tab you are on as one file, with dates written as year, month and day, for a spreadsheet.
+	Show as table puts a chart's numbers in a table in its place, and choosing it again brings the
+	chart back. Download CSV saves the tables of the tab you are on as one file, with dates written as
+	year, month and day, for a spreadsheet.
 </p>

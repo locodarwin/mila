@@ -1,5 +1,6 @@
 <script lang="ts">
 	import HelpLink from '../../components/help/HelpLink.svelte';
+	import Shot from '../../components/help/Shot.svelte';
 	import Tip from '../../components/help/Tip.svelte';
 	import { resolve } from '$app/paths';
 </script>
@@ -11,16 +12,22 @@
 
 <h2 id="tokens" tabindex="-1">API tokens</h2>
 <p>
-	Make one in Settings, API tokens. Mila shows it once, so copy it then. Send it with each request,
-	in a header: <code>Authorization: Bearer</code>, then the token. The
+	Make one in Settings, API tokens: give it a name, choose what it can do, where it reaches and when
+	it expires (in 30 days, 90 days, a year, or never), and choose Make a token. Mila shows it once,
+	so copy it then. Send it with each request, in a header: <code>Authorization: Bearer</code>, then
+	the token. The
 	<a href={resolve('/api/docs')}>API reference</a> lists every endpoint.
 </p>
 <Tip>A token acts as you, and can never do more than you can.</Tip>
 <p>
 	Each one is read only or read and write, and reaches all your workspaces (and any you join later),
-	or just the ones you choose. Each change it makes is yours in a task's history, marked with its
-	name.
+	or just the ones you choose under These workspaces only. Each change it makes is yours in a task's
+	history, marked with its name.
 </p>
+<Shot
+	name="api-tokens"
+	alt="Settings, API tokens: the form to make a token, with its name, what it can do, where it reaches and when it expires, and your tokens listed below with Change and Revoke."
+/>
 <p>
 	To change which workspaces a token reaches, choose Change beside it in the list. The token stays
 	the same, so whatever uses it goes on working, and read only or read and write stays as it was.
@@ -84,9 +91,9 @@
 
 <h2 id="webhooks" tabindex="-1">Webhooks</h2>
 <p>
-	Owners and admins add them in Settings, Webhooks, for the workspace picked under Workspace in
-	Settings. Choose an address, what it hears about, and every project or just one. Mila then sends a
-	POST with JSON each time one of those things happens: its event, such as <code
+	Owners and admins add them in Settings, Webhooks, a page of the workspace picked under Workspace
+	in Settings. Choose an address, what it hears about, and every project or just one. Mila then
+	sends a POST with JSON each time one of those things happens: its event, such as <code
 		>task.completed</code
 	>, its time, who did it, the row as it stands now, and which fields changed.
 </p>
@@ -114,9 +121,9 @@
 	all over about a day. Redirects are not followed.
 </p>
 <p>
-	Open a webhook in Settings to see its log, kept for 30 days, and resend what failed. A webhook
-	stops after 3 days of nothing but failures, and whoever it belongs to is told. Turn it back on
-	once it is fixed.
+	Open a webhook in Settings to see its log, kept for 30 days, and Resend what failed. Send a test
+	sends it a ping, and Pause stops it for now. A webhook stops after 3 days of nothing but failures,
+	and whoever it belongs to is told. Turn it back on once it is fixed.
 </p>
 <p>
 	A webhook belongs to whoever made it, until someone else changes its address, makes it a new

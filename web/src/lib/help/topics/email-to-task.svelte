@@ -1,5 +1,6 @@
 <script lang="ts">
 	import HelpLink from '../../components/help/HelpLink.svelte';
+	import Shot from '../../components/help/Shot.svelte';
 	import Tip from '../../components/help/Tip.svelte';
 </script>
 
@@ -11,10 +12,18 @@
 	<HelpLink topic="email-servers" section="in-use">Email</HelpLink>.
 </p>
 <p>
-	You can have up to 10 addresses in each workspace, each going to the Inbox or a project. Tasks are
-	assigned to you unless you turn that off for the address. An address per project is an easy way to
-	send mail straight to the right place.
+	Email to task is under Just yours, for the workspace picked under Workspace in Settings. Its
+	addresses make tasks in that workspace, so pick another workspace there to make addresses for it.
 </p>
+<p>
+	New address makes one. You can have up to 10 in each workspace, each going to the Inbox or a
+	project, under Tasks go to. Tasks are assigned to you while Assign them to me is ticked. An
+	address per project is an easy way to send mail straight to the right place.
+</p>
+<Shot
+	name="email-to-task"
+	alt="Settings, Email to task: an address going to a project, with Copy, Make a new one and Delete, the senders it accepts mail from, and Recent mail below."
+/>
 <p>
 	Guests don't have addresses. Your addresses end if you leave the workspace or become a guest in
 	it.
@@ -43,7 +52,8 @@
 <h2 id="senders" tabindex="-1">Who can send</h2>
 <p>
 	Mail has to come to your address and from an address you've listed. Your sign-in address is always
-	listed, and you can add up to 10 more for each address, such as a work address you forward from.
+	listed, and you can add up to 10 more for each address under Accept mail from, such as a work
+	address you forward from.
 </p>
 <Tip>The address of a sender can be forged, so treat your address like a password.</Tip>
 <p>
@@ -63,7 +73,7 @@
 	<li>its sender isn't listed for that address</li>
 	<li>it was sent automatically, such as an out-of-office reply or a mailing list</li>
 	<li>the mail server called it spam, or said it failed its sender checks</li>
-	<li>the address has already made 50 tasks in a day</li>
+	<li>the address has already made 50 tasks, or taken 500 MB of mail, in a day</li>
 	<li>the address goes to a project that has been archived or deleted</li>
 </ul>
 <p>

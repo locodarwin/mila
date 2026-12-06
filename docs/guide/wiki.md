@@ -18,9 +18,25 @@ The tree beside the page shows every page in the wiki. To add a page, use the pl
 
 The path above the title shows where the page sits.
 
-The page's menu is More, the button above the page. It holds New page under this one, Copy link, Save as a template, Font and size, History, Lock page and Delete.
+The page's menu is More, the button above the page. It holds:
 
-Right-click a page in the tree for its own menu: Open, Open in a new tab, New page under it, Rename, Copy link, History, Lock page, Save as a template and Delete. A main page has no Rename or Delete. See [Right-click menus](menus.md).
+- New page under this one
+- Comment on the page
+- Copy link
+- Show the formatting toolbar, a box to tick or clear
+- Save as a template
+- Copy or move to workspace
+- Font and size
+- History
+- Attach from Files
+- Lock page, or Unlock page
+- Delete
+
+![A wiki page's More menu open above the page, from New page under this one down to Lock page and Delete.](images/wiki-page-menu-light.webp)
+
+On a locked page, Comment on the page, Font and size and Attach from Files are left out, and a line in place of Delete says why it can't be done. A main page has no Delete either: the line says it goes with its project or workspace.
+
+Right-click a page in the tree for its own menu: Open, Open in a new tab, New page under it, Rename, Copy link, History, Lock page, Save as a template, Copy or move to workspace and Delete. A main page has no Rename or Delete. See [Right-click menus](menus.md).
 
 To move a page, drag it in the tree before, after or into another page. With the keyboard, focus it in the tree:
 
@@ -50,7 +66,7 @@ The button at the top of the panel hides it, and the page then takes all the roo
 
 ## Writing
 
-Pages are written in the same editor as a task's notes, and saved as Markdown. Use the [toolbar](writing.md#the-toolbar-in-a-page) at the top of the page, select text for the formatting bar, or type `/` at the start of a line for lists, checklists, tables, columns, foldable sections, a saved view, boxes and images. [Writing in notes and pages](writing.md) has the details, and [A page's font and size](writing.md#a-pages-font-and-size) shows how to give one page its own look.
+Pages are written in the same editor as a task's notes, and saved as Markdown. Use the [toolbar](writing.md#the-toolbar-in-a-page) at the top of the page, select text for the formatting bar, or type `/` at the start of a line for lists, checklists, tables, columns, foldable sections, a saved view, a report, a diagram, a drawing, boxes and images. [Writing in notes and pages](writing.md) has the details, and [A page's font and size](writing.md#a-pages-font-and-size) shows how to give one page its own look.
 
 Several people can write in a page at once, and everything each of them types stays. Their pictures and names show above the page while they have it open, and their cursors show in it as they type. See [Offline and sync](offline-and-sync.md#when-two-people-edit).
 
@@ -61,6 +77,8 @@ The Markdown button above a page shows it as Markdown, to read or edit. Press it
 Lock a page when it is finished and should stay as it is. The lock button, right after Markdown above the page, locks it, and pressing it again unlocks it. Lock page and Unlock page are also in the page's menu and in its right-click menu in the tree.
 
 While a page is locked, nobody can change its title, text, font, files or drawings, move it, delete it, or comment on it, through the app, the API or an agent. The page shows as it is, read-only, with a line under its title saying who locked it and when, and a lock beside it in the tree. Its comments can still be read, with their words highlighted in the page, its history opened, and a subpage added under it.
+
+![A locked wiki page: the line under its title says who locked it and when, the toolbar is gone, and the tree shows a lock beside the page.](images/wiki-locked-light.webp)
 
 A page with a locked page anywhere under it cannot be moved or deleted either, since that would take the locked page along. In the tree's menu, Rename and Delete stay listed and say why they can't be done.
 
@@ -77,6 +95,8 @@ Exports, imports and copies to another workspace keep a page's lock. A template 
 Select some words in a page and choose Comment in the formatting bar, or press `Ctrl+Shift+M` (`Ctrl+Alt+M` works too, where the browser and keyboard let it through). Write your comment and choose Comment, or press `Ctrl+Enter`. `Escape` or Cancel drops it.
 
 Your comment goes in the Comments tab beside the page, and the words are highlighted. Selecting a highlight, or moving the cursor into one, picks its thread. Anyone who can read the page can comment, guests included.
+
+![The Comments tab beside a wiki page: a thread on highlighted words with a reply, and a thread on the whole page above it.](images/wiki-comments-light.webp)
 
 To comment on the page as a whole, choose Comment on the page at the top of the Comments tab or in the page's menu, or press the same key with no words selected. Those threads come first in the tab, marked On the whole page, and highlight nothing.
 
@@ -105,6 +125,8 @@ Templates belong to the workspace, and guests do not see them. See [Templates](t
 ## History
 
 History, in a page's menu, lists a version of the page for each time someone wrote in it. The same person's writing counts as one version until they stop for five minutes or leave the page. Each version shows who wrote it and when, with the words it added underlined and those it removed struck through.
+
+![A page's History: the versions listed by who and when, one open with its added words underlined and its removed words struck through.](images/wiki-history-light.webp)
 
 Locking and unlocking the page are listed among the versions too, with who did it and when. They are kept apart from the versions, the newest 100 of them, so they never push a version out.
 

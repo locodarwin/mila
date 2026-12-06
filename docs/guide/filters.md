@@ -8,19 +8,27 @@ A project's own page always shows all its tasks. To filter a project, save it as
 
 ## What you can filter by
 
-The panel puts its rows in three parts: words, project, status and priority first, then Labels with each label group, then People and time. Its top line says how many parts are set, and Clear all takes every one of them away at once. In a saved view that is one step you can undo.
+The panel puts its rows in three parts, with each row's name on the left:
+
+- Words, Project, Status and Priority.
+- Labels: Label, then a row for each label group.
+- People and time: Assignee, Dependencies, Time, Due (with In my My Day and Show finished tasks beside it), and Fields, for conditions on custom fields.
+
+Its top line says how many parts are set, such as 3 active, and Clear all takes every one of them away at once. In a saved view that is one step you can undo. `Escape` closes the panel.
+
+![The Filter panel open on a view across projects: Words, Project, Status and Priority, then Labels, then People and time, with Urgent and High picked under Priority, Has an estimate under Time, and 2 active beside Clear all.](images/filter-panel-light.webp)
 
 | Part | Finds |
 |---|---|
 | Words | Words in the title or notes, matched as one phrase |
 | Status | The kind of status (Backlog, To do, In progress, Done or Canceled), each covering every project's statuses of that kind, then the projects' own statuses by name, such as Waiting on review. A status several projects have is one choice. A task matches a kind or a status picked |
-| Priority | The priorities you pick |
+| Priority | The priorities you pick, or No priority |
 | Label | Tasks with the labels you pick |
 | A label group | Each [label group](saved-views.md#label-groups), such as Complexity, has a row: tasks with any of the values you pick, Any Complexity for tasks with one of its values, or No Complexity for tasks with none |
 | Assignee | Tasks assigned to the people you pick |
 | Due | Any time, Overdue, Due today or before, Due within a week, Has a due date, or No due date |
 | Dependencies | Is blocked: tasks waiting for one not done. Is blocking: unfinished tasks that hold others up |
-| Time | Tasks with an estimate or none, over their estimate, with time logged lately, or with time logged by you |
+| Time | Has an estimate, No estimate, Over the estimate, Logged in the last 7 days, or Logged by me |
 | Project | In a view across every project, the projects you pick. Inbox stands for the tasks with no project |
 | In my My Day | The tasks you picked for [My Day](daily-lists.md#my-day), today or on an earlier day. Each person sees their own picks |
 
@@ -36,13 +44,13 @@ Finished tasks stay out unless you turn on Show finished tasks, or pick the Done
 
 ## Custom fields
 
-Add a field condition to filter on a custom field. What you can ask depends on its type:
+Choose Add a field condition, in the Fields row, to filter on a custom field. What you can ask depends on its type:
 
 | Type | Conditions |
 |---|---|
 | Text, Link | Contains words, or does not |
-| Number | Equal to, less than or more than a number |
-| Date | On, before, after or between days, given as a date or as today, tomorrow or a week away |
+| Number | Is, is less than, is at most, is more than, or is at least a number |
+| Date | Is on, before, after or between days, each given as a date or as today, tomorrow, a week from now or a week ago |
 | Select, Person | Any or none of those you pick |
 | Multi-select | Any, none, or all of those you pick |
 | Checkbox | Checked or not |

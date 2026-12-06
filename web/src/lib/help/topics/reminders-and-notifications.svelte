@@ -1,5 +1,6 @@
 <script lang="ts">
 	import HelpLink from '../../components/help/HelpLink.svelte';
+	import Shot from '../../components/help/Shot.svelte';
 	import Tip from '../../components/help/Tip.svelte';
 	import { ALL_DAY_AT, formatTime } from '../../dates';
 
@@ -25,16 +26,23 @@
 	In Settings, Notifications you choose where each kind goes: in the app (the bell), as a push, or
 	by email. The kinds are mentions, tasks assigned to you, comments on tasks you made or are
 	assigned to, comments in threads you wrote in on wiki pages, a task of yours that was waiting
-	being ready to start, your tasks reaching their due time, reminders, someone joining through your
-	invite, and mail you sent to one of your addresses becoming a task.
+	being ready to start, your tasks reaching their due time, reminders, mail you sent to one of your
+	addresses becoming a task, an automation telling you something or one of yours stopping, and
+	someone joining through your invite.
 </p>
+<Shot
+	name="notification-settings"
+	alt="Settings, Notifications: each kind of notification in a row, with In the app, Push and Email to tick for each."
+/>
 <p>
 	When a workspace, project or task is deleted, its notifications go too, read or not. If it is
 	restored from the trash, they come back.
 </p>
 <p>
-	The X on a notification clears it, and Clear all clears the whole list. Any email or push still
-	waiting to go out for what you clear goes with it.
+	The bell in the sidebar, or in the top bar on a phone, opens the list, newest first, with the
+	unread ones marked. The X on a notification clears it. Clear all asks once, Clear them all?, and
+	then clears the whole list. Any email or push still waiting to go out for what you clear goes with
+	it.
 </p>
 <Tip
 	>Clearing is for good, on all your devices, and it takes away only the notification, not what it
@@ -46,10 +54,14 @@
 </p>
 
 <h2 id="hide-read" tabindex="-1">Hiding read notifications</h2>
+<Shot
+	name="notifications"
+	alt="The notification list open from the bell: Mark all read, Clear all and Hide read at the top, then notifications with their senders' pictures, the unread ones marked."
+/>
 <p>
 	Hide read, at the top of the list, leaves out the notifications you have read, so the list holds
-	only what is new. The same switch is in Settings, Notifications. It is off until you turn it on,
-	and it follows you to your other devices.
+	only what is new. The same switch is Hide read notifications in Settings, Notifications, under The
+	notification list. It is off until you turn it on, and it follows you to your other devices.
 </p>
 <p>
 	A notification you open stays in the list while you are on its task or page. It leaves as soon as
@@ -61,8 +73,9 @@
 	ones again.
 </p>
 <p>
-	Show older, at the end of the list, goes back until it finds an unread notification, or up to 150
-	older ones. If there are none, the list says No unread notifications further back.
+	With Hide read on, Show older, at the end of the list, goes back until it finds an unread
+	notification, or up to 150 older ones. If there are none, the list says No unread notifications
+	further back.
 </p>
 
 <h2 id="by-workspace" tabindex="-1">Notifications by workspace</h2>
@@ -82,6 +95,10 @@
 	finishing. Due tasks are not reminders, so they stay quiet too. The workspace menu shows a bell
 	crossed out beside a workspace set to Nothing.
 </p>
+<Shot
+	name="notifications-by-workspace"
+	alt="By workspace in Settings, Notifications: each workspace with its choice of Everything, In the app only or Nothing."
+/>
 <Tip>The choice is yours alone: nobody else in the workspace sees it.</Tip>
 <p>
 	Security emails about your account, such as a sign-in on a new device, always come, whatever you
@@ -127,8 +144,8 @@
 
 <h2 id="mentions" tabindex="-1">Mentions</h2>
 <p>
-	In a comment, type @ and choose a person from the list. They get a notification that links to the
-	task.
+	In a comment on a task or a wiki page, type @ and choose a person from the list. They get a
+	notification that links to the task, or to the comment on the page.
 </p>
 
 <h2 id="bots" tabindex="-1">Your bots' notifications</h2>
@@ -142,8 +159,8 @@
 
 <h2 id="calendar" tabindex="-1">Calendar feeds</h2>
 <p>
-	Settings, Calendar feeds makes a feed you can subscribe to in Google Calendar, Apple Calendar or
-	Outlook: your own tasks (assigned to you, and My Day), one project, or a saved view. Tasks with a
-	due date show as events that link back to the task. A feed only reads; it never changes anything
-	in Mila.
+	Settings, Calendar feeds, under Just yours for the workspace picked in Settings, makes a feed you
+	can subscribe to in Google Calendar, Apple Calendar or Outlook: your own tasks (assigned to you,
+	and My Day), one project, or a saved view. Tasks with a due date show as events that link back to
+	the task. A feed only reads; it never changes anything in Mila.
 </p>

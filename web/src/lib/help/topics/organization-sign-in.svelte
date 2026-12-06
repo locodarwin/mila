@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Shot from '../../components/help/Shot.svelte';
 	import Tip from '../../components/help/Tip.svelte';
 </script>
 
@@ -88,6 +89,10 @@
 	</li>
 	<li>Once the try works, choose Save.</li>
 </ol>
+<Shot
+	name="org-sign-in"
+	alt="Sign in with your organization in Settings, Admin, Sign-in: the sign-in address to copy, the provider, the button's words, issuer, client ID, client secret and the domains, with Try signing in and Save."
+/>
 <p>
 	Save asks for a try of the same provider, issuer, client ID, secret and domains that worked within
 	the hour; only the button's words change without one. If your own address is at one of the

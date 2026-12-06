@@ -29,8 +29,8 @@ export const HELP: Topic[] = [
 		sections: [
 			{ id: 'project', title: 'Projects', keywords: ['#', 'hash', 'tag'] },
 			{ id: 'priority', title: 'Priority', keywords: ['!', 'urgent', 'high', 'low'] },
-			{ id: 'people', title: 'People', keywords: ['@', 'assign', 'assignee'] },
-			{ id: 'labels', title: 'Labels', keywords: ['+', 'label', 'tag'] },
+			{ id: 'people', title: 'People', keywords: ['@', 'assign', 'assignee', 'guest'] },
+			{ id: 'labels', title: 'Labels', keywords: ['+', 'label', 'tag', 'label group'] },
 			{ id: 'dates', title: 'Dates and times', keywords: ['due', 'tomorrow', 'today', 'time'] },
 			{ id: 'repeats', title: 'Repeats', keywords: ['every', 'repeat', 'recurring', 'daily'] },
 			{ id: 'reminders', title: 'Reminders', keywords: ['remind', 'alert', 'before'] },
@@ -91,7 +91,9 @@ export const HELP: Topic[] = [
 					'fields',
 					'display',
 					'show',
-					'hide'
+					'hide',
+					'chip',
+					'timeline'
 				]
 			},
 			{
@@ -111,7 +113,16 @@ export const HELP: Topic[] = [
 			{
 				id: 'filters',
 				title: 'Filters',
-				keywords: ['filter', 'due', 'assignee', 'find', 'custom field', 'condition']
+				keywords: [
+					'filter',
+					'due',
+					'assignee',
+					'find',
+					'custom field',
+					'condition',
+					'clear all',
+					'chip'
+				]
 			}
 		],
 		related: ['my-day-and-upcoming']
@@ -223,7 +234,11 @@ export const HELP: Topic[] = [
 					'paste',
 					'screenshot',
 					'link',
-					'files'
+					'files',
+					'handles',
+					'drag',
+					'as it is',
+					'comment'
 				]
 			},
 			{
@@ -247,11 +262,15 @@ export const HELP: Topic[] = [
 		summary: 'Save a project, a task or a wiki page as a template, and start new ones from it.',
 		keywords: ['template', 'templates', 'copy', 'duplicate', 'reuse', 'checklist', 'onboarding'],
 		sections: [
-			{ id: 'saving', title: 'Saving a template', keywords: ['save', 'replace', 'assignees'] },
+			{
+				id: 'saving',
+				title: 'Saving a template',
+				keywords: ['save', 'replace', 'assignees', 'automations']
+			},
 			{
 				id: 'projects',
 				title: 'A project from a template',
-				keywords: ['new project', 'start date', 'dates']
+				keywords: ['new project', 'start date', 'dates', 'automations', 'switched off']
 			},
 			{ id: 'tasks', title: 'A task from a template', keywords: ['new task', 'menu', 'palette'] },
 			{
@@ -347,7 +366,11 @@ export const HELP: Topic[] = [
 				title: 'Saved reports',
 				keywords: ['save as view', 'saved report', 'share', 'view']
 			},
-			{ id: 'charts', title: 'Charts, tables and CSV', keywords: ['table', 'csv', 'download'] }
+			{
+				id: 'charts',
+				title: 'Charts, tables and CSV',
+				keywords: ['table', 'csv', 'download', 'show as table', 'keyboard']
+			}
 		],
 		related: ['views-and-filters', 'time-tracking']
 	},
@@ -383,7 +406,11 @@ export const HELP: Topic[] = [
 				title: 'When a task can start',
 				keywords: ['notification', 'done', 'finished', 'ready']
 			},
-			{ id: 'timeline', title: 'The timeline', keywords: ['gantt', 'bar', 'zoom', 'today'] },
+			{
+				id: 'timeline',
+				title: 'The timeline',
+				keywords: ['gantt', 'bar', 'zoom', 'today', 'group', 'sort']
+			},
 			{
 				id: 'moving',
 				title: 'Moving tasks on the timeline',
@@ -497,7 +524,7 @@ export const HELP: Topic[] = [
 			{
 				id: 'addresses',
 				title: 'Your addresses',
-				keywords: ['address', 'copy', 'project', 'inbox']
+				keywords: ['address', 'copy', 'project', 'inbox', 'new address', 'assign', 'workspace']
 			},
 			{
 				id: 'the-task',
@@ -552,12 +579,12 @@ export const HELP: Topic[] = [
 			{
 				id: 'in-use',
 				title: 'Choosing the one in use',
-				keywords: ['use', 'switch', 'restart', 'off', 'delete']
+				keywords: ['use', 'switch', 'restart', 'off', 'delete', 'turn off email to task']
 			},
 			{
 				id: 'server-settings',
 				title: "The server's own settings",
-				keywords: ['server settings', 'environment', 'startup', 'log']
+				keywords: ['server settings', 'environment', 'startup', 'log', 'server log', 'use the log']
 			},
 			{
 				id: 'passwords',
@@ -655,7 +682,7 @@ export const HELP: Topic[] = [
 			{
 				id: 'limits',
 				title: 'What to expect',
-				keywords: ['offline', 'undo', 'history', 'paused', 'loop']
+				keywords: ['offline', 'undo', 'history', 'paused', 'loop', 'recent runs', 'selected']
 			}
 		],
 		related: ['views-and-filters', 'reminders-and-notifications', 'templates']
@@ -680,14 +707,27 @@ export const HELP: Topic[] = [
 			{
 				id: 'tokens',
 				title: 'API tokens',
-				keywords: ['bearer', 'revoke', 'expire', 'read only', 'workspaces', 'reach', 'change']
+				keywords: [
+					'bearer',
+					'revoke',
+					'expire',
+					'expires',
+					'read only',
+					'workspaces',
+					'reach',
+					'change'
+				]
 			},
 			{
 				id: 'actions',
 				title: 'Actions for scripts and agents',
 				keywords: ['agent', 'batch', 'undo', 'find', 'names']
 			},
-			{ id: 'webhooks', title: 'Webhooks', keywords: ['events', 'post', 'json', 'project'] },
+			{
+				id: 'webhooks',
+				title: 'Webhooks',
+				keywords: ['events', 'post', 'json', 'project', 'pause', 'send a test']
+			},
 			{
 				id: 'signatures',
 				title: 'Checking a delivery came from Mila',
@@ -735,8 +775,16 @@ export const HELP: Topic[] = [
 		keywords: ['wiki', 'page', 'pages', 'docs', 'documents', 'notes', 'knowledge', 'markdown'],
 		sections: [
 			{ id: 'wikis', title: "The workspace's wiki and each project's", keywords: ['tab', 'guest'] },
-			{ id: 'pages', title: 'Pages and subpages', keywords: ['new page', 'tree', 'move', 'fold'] },
-			{ id: 'writing', title: 'Writing', keywords: ['markdown', 'together', 'live', 'format'] },
+			{
+				id: 'pages',
+				title: 'Pages and subpages',
+				keywords: ['new page', 'tree', 'move', 'fold', 'template', 'right-click', 'menu']
+			},
+			{
+				id: 'writing',
+				title: 'Writing',
+				keywords: ['markdown', 'together', 'live', 'format', 'files', 'attach', 'width']
+			},
 			{
 				id: 'comments',
 				title: 'Comments on a page',
@@ -872,7 +920,17 @@ export const HELP: Topic[] = [
 			{
 				id: 'sections',
 				title: 'What each section holds',
-				keywords: ['schedule', 'status', 'priority', 'assignees', 'labels', 'dependencies', 'time']
+				keywords: [
+					'schedule',
+					'status',
+					'priority',
+					'assignees',
+					'labels',
+					'dependencies',
+					'time',
+					'linked from',
+					'files'
+				]
 			},
 			{
 				id: 'comments',
@@ -889,7 +947,9 @@ export const HELP: Topic[] = [
 					'markdown',
 					'bold',
 					'checklist',
-					'formatting'
+					'formatting',
+					'picture',
+					'image size'
 				]
 			},
 			{ id: 'help', title: 'The question marks', keywords: ['help', 'question mark'] }
@@ -908,7 +968,11 @@ export const HELP: Topic[] = [
 				title: 'On a schedule or after completion',
 				keywords: ['after completion', 'schedule']
 			},
-			{ id: 'completing', title: 'Completing a repeating task', keywords: ['next', 'complete'] },
+			{
+				id: 'completing',
+				title: 'Completing a repeating task',
+				keywords: ['next', 'complete', 'start date']
+			},
 			{ id: 'ending', title: 'Ending a repeat', keywords: ['until', 'stop', 'end'] }
 		],
 		related: ['quick-add', 'reminders-and-notifications']
@@ -920,7 +984,11 @@ export const HELP: Topic[] = [
 		keywords: ['remind', 'notification', 'alert', 'push', 'email', 'bell'],
 		sections: [
 			{ id: 'reminders', title: 'Reminders', keywords: ['remind', 'before', 'due time'] },
-			{ id: 'channels', title: 'Where notifications go', keywords: ['bell', 'email', 'app'] },
+			{
+				id: 'channels',
+				title: 'Where notifications go',
+				keywords: ['bell', 'email', 'app', 'clear', 'clear all', 'automations', 'kinds']
+			},
 			{
 				id: 'hide-read',
 				title: 'Hiding read notifications',
@@ -938,7 +1006,7 @@ export const HELP: Topic[] = [
 				title: 'The weekly report',
 				keywords: ['email', 'summary', 'week', 'report']
 			},
-			{ id: 'mentions', title: 'Mentions', keywords: ['@', 'comment', 'mention'] },
+			{ id: 'mentions', title: 'Mentions', keywords: ['@', 'comment', 'mention', 'wiki page'] },
 			{ id: 'bots', title: "Your bots' notifications", keywords: ['bot', 'agent', 'owner'] },
 			{ id: 'calendar', title: 'Calendar feeds', keywords: ['google', 'outlook', 'ical'] }
 		],
@@ -959,7 +1027,7 @@ export const HELP: Topic[] = [
 			{
 				id: 'workspaces',
 				title: 'Switching workspaces',
-				keywords: ['workspace', 'switch', 'menu', 'link']
+				keywords: ['workspace', 'switch', 'menu', 'link', 'settings', 'picker']
 			},
 			{
 				id: 'conflicts',
@@ -1083,7 +1151,17 @@ export const HELP: Topic[] = [
 			{
 				id: 'bar',
 				title: 'The bar',
-				keywords: ['complete', 'schedule', 'labels', 'assign', 'move', 'delete', 'undo']
+				keywords: [
+					'complete',
+					'schedule',
+					'labels',
+					'assign',
+					'move',
+					'delete',
+					'undo',
+					'copy links',
+					'workspace'
+				]
 			},
 			{ id: 'stays', title: 'What stays selected', keywords: ['board', 'drag', 'clear'] },
 			{

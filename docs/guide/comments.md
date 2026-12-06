@@ -14,7 +14,11 @@ Wiki pages have comments too, pinned to the words they are about. See [Comments 
 
 ## Formatting
 
-Select some words and the same bar as in notes shows over them, with bold, italic, strikethrough, code, link and heading, then a bulleted list, numbered list, checklist, quote and code block. From the keyboard, `Alt+F10` goes to the bar, the arrow keys move along it, and `Escape` goes back to the text.
+Select some words and the same bar as in notes shows over them, with bold, italic, strikethrough, code, link and heading, then a bulleted list, numbered list, checklist, quote and code block.
+
+![A comment being written, with words selected and the formatting bar over them, ending in the lists, checklist, quote and code block.](images/comment-formatting-light.webp)
+
+From the keyboard, `Alt+F10` goes to the bar, the arrow keys move along it, and `Escape` goes back to the text.
 
 Markdown typed as you write works too: `**bold**`, `*italic*`, `#` and a space for a heading, `-` or `1.` and a space for a list, `[ ]` and a space for a checklist, `>` and a space for a quote, and three backticks and a space for a code block. At the start of an empty line, `/` also offers a heading, the lists, the quote and a code block.
 
@@ -25,6 +29,8 @@ Whoever wrote a comment can tick its checklist boxes right where it shows, witho
 ## Mentioning someone
 
 Type `@` and choose from the list, which narrows as you type. Use the arrow keys, then `Enter` or `Tab` to pick. A long list scrolls, keeping your choice in view. `Escape` closes the list.
+
+![The comment box with @ typed and the list of people who can reach the task open under it.](images/comment-mention-light.webp)
 
 The list shows who can reach this task: the workspace's members, and any guests the project is shared with. For a task in the Inbox, that means members only. You are not in the list. A guest the project is not shared with does not appear.
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Shot from '../../components/help/Shot.svelte';
 	import Tip from '../../components/help/Tip.svelte';
 </script>
 
@@ -9,10 +10,11 @@
 	one you saved before.
 </p>
 <p>
-	A project template keeps the project's statuses, fields, saved views, wiki pages, description,
-	icon and color, and its open tasks with their subtasks, checklists, notes, priorities, labels,
-	field values, repeats and dependencies. A task template keeps the task and its open subtasks the
-	same way. Comments, files, history and finished tasks stay behind.
+	A project template keeps the project's statuses, fields, saved views, wiki pages, automations,
+	description, icon and color, and its open tasks with their subtasks, checklists, notes,
+	priorities, labels, field values, estimates, repeats and dependencies. A task template keeps the
+	task and its open subtasks the same way. Comments, files, time logged, history and finished tasks
+	stay behind.
 </p>
 <p>
 	Assignees stay behind too, unless you choose Keep assignees. Someone who has left the workspace by
@@ -32,7 +34,8 @@
 </p>
 <p>
 	The new project's saved views are yours alone at first; share them as you would any view. Labels
-	the template uses that the workspace no longer has are made again.
+	the template uses that the workspace no longer has are made again. Its automations are made
+	switched off, and yours: turn on the ones you want in Settings, Automations.
 </p>
 
 <h2 id="tasks" tabindex="-1">A task from a template</h2>
@@ -66,6 +69,10 @@
 	counted in days from its first. Rename a template there, start something from it, or delete it. A
 	deleted template stays in the trash for 30 days.
 </p>
+<Shot
+	name="template-manager"
+	alt="Settings, Templates: the workspace's templates by kind on the left, and the chosen project template's preview on the right, with its tasks, dates and actions."
+/>
 <p>
 	To change a template, start a project or a task from it, change that, and save it as a template
 	again, replacing the old one.

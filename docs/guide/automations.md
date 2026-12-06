@@ -16,6 +16,8 @@ Automations are in Settings, Automations, for the workspace picked under Workspa
 
 The sentence above the builder says how the rule reads. It is how the rule shows in the list.
 
+![The automation builder: a rule for Orders that, when a task moves to Done, unassigns everyone, with the sentence it reads as above it and Test it on your tasks below.](images/automation-builder-light.webp)
+
 Only if uses the same conditions as a saved view's [filter](filters.md). With none, the rule works on any task where it applies.
 
 Where a rule works cannot change once it is saved. To move a rule to another project, make a new one there.
@@ -25,6 +27,8 @@ Where a rule works cannot change once it is saved. To move a rule to another pro
 Under the builder, Test it on your tasks shows what the rule would do to a few open tasks if its When happened to them now. Each says what it would do, or "Doesn't fit, so nothing." The test changes nothing.
 
 ### Turning a rule off
+
+![Settings, Automations: the workspace's rules, each with its sentence, who it runs as and its switch, and Recent runs below.](images/automations-light.webp)
 
 The switch beside a rule in the list turns it off without losing it. Turn it on again when you want it back. Edit and Delete are beside it too.
 

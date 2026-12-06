@@ -4,7 +4,11 @@ A task's notes and a wiki page are written in the same editor.
 
 ## Formatting
 
-Select some text and a small bar shows over it, with bold, italic, strikethrough, code, link and heading. From the keyboard, `Alt+F10` goes to the bar, the arrow keys move along it, and `Escape` goes back to the text.
+Select some text and a small bar shows over it, with bold, italic, strikethrough, code, link and heading.
+
+![Words selected in a wiki page, with the formatting bar over them: bold, italic, strikethrough, code, link, heading, Font, Size, Highlight and Comment.](images/formatting-bar-light.webp)
+
+From the keyboard, `Alt+F10` goes to the bar, the arrow keys move along it, and `Escape` goes back to the text.
 
 The bar also has Font, Size and Highlight for the selected words:
 
@@ -32,7 +36,10 @@ These keys are always available, and cannot be changed:
 
 ## The toolbar in a page
 
-A wiki page has a toolbar at the top, beside the page's path. It sets the line's style (text or a heading), makes words bold, italic, struck through, code or a link, and starts lists, checklists and quotes. It also puts in a table, a code block, a divider, an image or SVG file, a diagram or a drawing. Insert holds everything the `/` menu has.
+A wiki page has a toolbar at the top, beside the page's path.
+
+![The toolbar at the top of a wiki page, beside its path: the line's style, the marks, lists, Insert and More formatting, then the page's Comments, Markdown, lock and More.](images/wiki-toolbar-light.webp)
+ It sets the line's style (text or a heading), makes words bold, italic, struck through, code or a link, and starts lists, checklists and quotes. It also puts in a table, a code block, a divider, an image or SVG file, a diagram or a drawing. Insert holds everything the `/` menu has.
 
 The toolbar works where the cursor is, and leaves the cursor in the text. A heading, list or box changes the line you are on; anything else goes on a line of its own, so the words around the cursor stay whole. Link asks for an address: with words selected they become the link, and without, the address goes in as one.
 
@@ -57,9 +64,14 @@ Type `/` at the start of a line for a menu of what can go there:
 - two or three columns
 - a foldable section
 - a saved view
+- a report's chart
+- a diagram
+- a drawing, in a wiki page
 - a note, tip or warning box
 - an image
 - a divider
+
+![The / menu open at the start of a line in a wiki page, listing headings, lists, a checklist, a table and the rest.](images/slash-menu-light.webp)
 
 Keep typing to narrow it, choose with the arrow keys and `Enter`, or press `Escape` to keep the `/` as it is. The list scrolls to keep your choice in view.
 
@@ -136,6 +148,8 @@ Click an image and the bar has three more choices:
 - Image size: a quarter, half, three quarters or the full width, or As it is, and a Size field for any whole percent from 10 to 100.
 - Where it sits: on the left or the right, with the text beside it, or in the middle.
 - Caption: a line under the picture.
+
+![An image selected in a wiki page, with handles on its corners and edge, and the Image size menu open over it: a quarter, half, three quarters, the full width, As it is, and the Size field.](images/image-resize-light.webp)
 
 A selected image also has handles on its corners and its outer edge. Drag one to make the image any size, with a mouse, a pen or a finger. The height follows the width, and the size shows beside the picture as you drag. Within 2 points of a quarter, half, three quarters or the full width, it settles on that size. One drag is one step to undo. From the keyboard, `Ctrl+>` makes the selected image 5 points bigger and `Ctrl+<` 5 points smaller; Settings, Keyboard can change them.
 

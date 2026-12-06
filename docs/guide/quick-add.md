@@ -22,6 +22,8 @@ The Project list under the field shows where the task goes, and the line at the 
 
 Choosing in the list takes a `#` project out of the text, so the two never disagree, and naming one with `#` afterwards moves the list to it. Each time quick add opens, the list starts again from the project on screen.
 
+![Quick add with Syntax open under the field: a reminder of how to write a project, a priority, people and labels, dates and times, repeats and reminders, and the Project list above it.](images/quick-add-syntax-light.webp)
+
 Guests cannot add to the Inbox, so they should name a project, choose one in the list, or start from one. See [If you are a guest](guests.md#what-you-cannot-change).
 
 ## Everything it reads

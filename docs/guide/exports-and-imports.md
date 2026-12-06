@@ -13,7 +13,10 @@ Each page has its own choice of workspace; the one picked under Workspace in Set
 
 ## Exporting
 
-Choose Export a workspace, then the workspace and a format; each format says what it holds, whether it comes back into Mila, and what it is for. Choose Export, followed by the workspace's name. The export is made in the background on the server, so it needs a connection. You get a notification when it is ready, and you can download it for 7 days from Recent, where you can also delete it.
+Choose Export a workspace, then the workspace and a format; each format says what it holds, whether it comes back into Mila, and what it is for. Choose Export, followed by the workspace's name.
+
+![Export a workspace: the workspace under From, and under To a file, as, the three formats, each with what it holds, whether it comes back into Mila and what it is for.](images/export-light.webp)
+ The export is made in the background on the server, so it needs a connection. You get a notification when it is ready, and you can download it for 7 days from Recent, where you can also delete it.
 
 There are limits, each with its own message:
 
@@ -70,6 +73,24 @@ A CSV export can't become a workspace, but its spreadsheets can come in as proje
 
 Each spreadsheet becomes a project of its name, or joins one you have of that name, and `Inbox.csv` goes to the Inbox. Tasks come with their status, dates, priority, labels, subtasks, dependencies, estimates, notes and fields. Comments, checklists, attachments and wiki pages are not in a CSV export, and repeats and time logged stay out: export as JSON to keep them.
 
+## From a spreadsheet or another app
+
+From a spreadsheet or another app brings in work from somewhere else, into a workspace you are a member of. Pick where your work is now, and Mila says what to export there, what file it wants, what comes in and what stays behind. It runs in your browser, with a dry run before anything changes, and takes up to 5,000 tasks at a time. Guests cannot use it.
+
+| From | The file | Comes in as |
+|---|---|---|
+| A CSV file | A `.csv` from any spreadsheet or app | Tasks, with columns you match (below) |
+| A Mila CSV export | The `.zip` of a CSV export | Projects, [as above](#bringing-back-a-csv-export) |
+| GitHub Issues | `issues.json`, written by GitHub's `gh` tool | A project named after the repository: issues as tasks, labels and milestones as labels, and comments |
+| ClickUp | A `.csv` of the Workspace or of one List's view | Each List as a project, with statuses, subtasks, tags as labels, checklists, estimates and comments |
+| Asana | A `.csv` per project | A project per file, sections as statuses, with subtasks, dependencies and tags as labels |
+| Todoist | A `.csv` per project, exported as a template | A project per file, sections as statuses, with subtasks, labels, due dates, repeats and comments |
+| monday.com | An Excel `.xlsx` per board | A project per board, with items and subitems, groups and tags as labels, statuses, files as links and updates as comments |
+| Notion | The `.zip` Notion makes, up to 500 MB | Pages in the wiki, under a page called Notion, as the same tree with their images and files, and each database as tasks or pages |
+| Confluence | A Markdown file per page | Pages in the wiki, under a page called Confluence, side by side |
+
+Each app's own steps are on the page once you pick it. What stays behind differs from app to app: Asana's file has no comments, Notion's no comments or history, and Confluence's no pictures or files, for instance.
+
 ## Importing a CSV file
 
 A CSV import brings in tasks from a spreadsheet or another app, into a workspace you choose. It runs on your device, so it works offline. Choose From a spreadsheet or another app, then A CSV file. Guests cannot use it.
@@ -82,7 +103,10 @@ The file can be up to 20 MB and 5,000 rows, and must have headings in its first 
 4. Choose Check the import.
 5. Read the result, then choose Import.
 
-A column can be Title, Notes, Project, Status, Priority, Start date, Due date, Due time, Completed, Labels, Assignees, one of your custom fields, or Leave out. One column must be the title.
+A column can be Title, Notes, Project, Status, Priority, Start date, Due date, Due time, Completed, Labels, Assignees, Estimate, Checklist, Comments, Files, as links, Link back, Made on, Type, one of your custom fields, or Leave out. ID, for subtasks and Parent's ID make subtasks, and Blocked by and Blocking make dependencies, naming rows by their ID. One column must be the title.
+
+![A CSV import's Columns: each heading in the file with sample values and what it means in Mila, then where rows with no project go.](images/csv-import-light.webp)
+
 
 Check the import changes nothing. It says how many tasks would come in and where, which projects, statuses, labels and field choices it would make, which rows it would leave out and why, and anything else to warn you about, row by row. A row with no title is left out.
 
@@ -93,6 +117,8 @@ If it was not what you wanted, Move them to the trash appears once it finishes, 
 ## Copying between your workspaces
 
 Copy between your workspaces copies work from one workspace you're in to another on the same Mila, without a file in between: for moving a project into Personal, say. You need to be a member of both, not a guest, and a connection, since the server does the copying.
+
+![Copy between your workspaces: what to copy from one workspace, where it goes, Keep the originals or Move them, and the check of what would come.](images/copy-workspaces-light.webp)
 
 1. Choose the workspace to copy from, and what: everything, the Inbox, any of the projects, the archived ones, or the workspace wiki.
 2. Choose the workspace to copy into.

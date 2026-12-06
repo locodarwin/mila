@@ -10,7 +10,9 @@ Your account also comes with a Personal workspace, yours alone. The menu at the 
 
 ## What you can see
 
-- The projects shared with you, with their tasks, statuses, and wikis.
+![Mila as a guest sees it: the sidebar with no Inbox or Workspace Wiki, and Projects listing only the projects shared with them.](images/guest-projects-light.webp)
+
+- The projects shared with you, with their tasks, statuses, wikis and files.
 - The workspace's labels, custom fields and shared saved views, as far as they apply to those projects.
 - Names and pictures of the workspace's members and admins and owners.
 - Other guests, only when you share a project with them.
@@ -18,6 +20,7 @@ Your account also comes with a Personal workspace, yours alone. The menu at the 
 ## What you cannot see
 
 - Other projects, the workspace's Inbox, or the workspace's own wiki.
+- The workspace's own files. Workspace Files opens for you on Projects, with a folder for each project shared with you.
 - Anyone's email address. Other people's addresses are not sent to your device at all.
 - The workspace's templates and automations.
 - Guests who share no project with you.
@@ -53,6 +56,8 @@ The app leaves out what a guest cannot do, so you will not find these:
 - Adding a task to the Inbox. Guests have no Inbox, and going there takes you to Projects. Quick add asks you to name a project, such as `#alpha`, to choose one in its Project list, or to open one first.
 - Adding a label, or a custom field.
 - Email to task. Guests have no addresses for turning email into tasks.
+- Templates and automations, which guests never see.
+- Making a bot. That takes being a member of a shared workspace, though a bot can be a guest beside you. See [Bots](bots.md).
 
 If an edit is refused all the same, perhaps because a project was taken away from you while you were offline, Mila takes it back and says so in a message.
 

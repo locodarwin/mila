@@ -47,7 +47,7 @@ To complete several at once, [select them](selecting-tasks.md) and choose Comple
 
 ## The task's menu
 
-Right-click a task, wherever it shows, for what you can do to it without opening it: complete, schedule, put in My Day, set the priority, status, labels and people, move it, start a timer, duplicate it, copy a link, save it as a template, or delete it. On a phone, hold your finger still on the task. See [Right-click menus](menus.md).
+Right-click a task, wherever it shows, for what you can do to it without opening it: select it, complete it, schedule it, put it in My Day, set the priority, status, labels and people, move it, start a timer, duplicate it, copy a link, copy or move it to another workspace, save it as a template, or delete it. On a phone, hold your finger still on the task. See [Right-click menus](menus.md).
 
 ## Deleting a task
 
@@ -55,7 +55,7 @@ Choose the trash button in the task's panel, press `Delete` on its row, or choos
 
 ## The task panel
 
-Click a task to open it in a panel beside the list. Its address changes too, so you can copy the link to it. Click the same task again to close the panel, or another task to open that one instead. This works in every view: lists, boards, tables, timelines and calendars.
+Click a task to open it in a panel beside the list. Its address changes too, so you can copy the link to it. Click the same task again to close the panel, or another task to open that one instead. This works in every view: lists, boards, tables, timelines and calendars. A double click leaves the panel open, and a click with `Ctrl` or `Shift` selects instead (see [Selecting tasks](selecting-tasks.md)).
 
 ![A project's tasks with one task's panel open on the right, showing its details and schedule.](images/app-light.webp)
 
@@ -64,7 +64,7 @@ Click a task to open it in a panel beside the list. Its address changes too, so 
 - `Escape` closes it, after closing any menu or picker that is open inside it.
 - On a phone it opens as a sheet over the page. Pull it down by its top bar, or tap Close.
 
-Across the top of the panel are the project, and buttons to expand, save as a [template](templates.md), delete and close. Changing the project moves the task, with its subtasks, to that project or back to the Inbox. Each moved task takes a status of the same kind in its new project.
+Across the top of the panel are the Project list, and buttons to expand, save as a [template](templates.md), delete and close. Changing the project moves the task, with its subtasks, to that project or back to the Inbox. Each moved task takes a status of the same kind in its new project.
 
 A subtask shows its parent at the top instead of a project. Choose it to go up to the parent.
 
@@ -80,20 +80,22 @@ Labeled boxes is the default. Everything shows at once, grouped under clear name
 
 Summary lines puts Status, Priority, Assignees and Labels on top, then gives every other section one line that says what is inside, such as `2 of 5 done` or `Due Nov 14 · Weekly on Friday`. Select a line to open it in place. Each device remembers which lines you left open. To begin with, Schedule and Notes are open.
 
+![The task panel in the summary lines layout: Status, Priority, Assignees and Labels on top, Schedule and Notes open, and one line each for Subtasks, Checklist, Dependencies, Time, Files, Comments and History.](images/task-summary-light.webp)
+
 ### What each section holds
 
 | Section | Holds |
 |---|---|
 | Details | Status, priority, assignees and labels. A task in the Inbox has no status |
 | Schedule | Start and due dates, the repeat and your reminders. See [Dates, repeats and reminders](schedule.md) |
-| Fields | The custom fields of its project and workspace, when there are any |
-| Notes | Formatted text. See [Writing in notes and pages](writing.md) |
+| Fields for the project | The custom fields of its project and workspace, when there are any. In the Inbox it is called Custom fields |
+| Notes | Formatted text. The Markdown button beside it shows the notes as Markdown to edit. See [Writing in notes and pages](writing.md) |
 | Subtasks | Smaller tasks under this one |
 | Checklist | Small steps with a tick box |
 | Dependencies | What it waits for and what waits for it. See [Dependencies](dependencies.md) |
 | Time | Its estimate, time logged and the timer. See [Time tracking](time-tracking.md) |
 | Linked from | Pages and notes that link here, when there are any |
-| Files | Attachments |
+| Files | Files attached to the task, and files from [Files](files.md) linked to it |
 | Comments | See [Comments](comments.md) |
 | History | What has changed on it |
 
@@ -102,6 +104,8 @@ A question mark after a name opens the help for that part. Rest the pointer on i
 ## Subtasks
 
 Type in Add a subtask and press `Enter`. A subtask is a full task with its own panel, dates, people and estimate. It always stays in its parent's project.
+
+![The task panel of Food safety audit, showing its three subtasks with their due dates, one of them done, and its checklist of four steps.](images/task-subtasks-light.webp)
 
 Subtasks go one level deep: a subtask has no Subtasks section of its own.
 
@@ -127,7 +131,7 @@ Name labels as a group and a value, such as Complexity: Low and Complexity: High
 
 ## Assignees
 
-In the panel, choose the plus beside Assignees and tick people. A task can have several.
+In the panel, choose the plus beside Assignees and tick people. A task can have several. Bots are listed apart, under Bots, each with its Bot badge. See [Bots](api-and-webhooks.md#bots).
 
 The list shows who can reach the task: the workspace's members, and the guests its project is shared with. To give a task to another guest, first share the project with them in the [Share dialog](people-and-roles.md#sharing-a-project-with-a-guest). Mila will not assign a task to someone who cannot reach it. Someone given the task before they lost access stays in the list, so you can take them off.
 
@@ -156,11 +160,13 @@ Fill fields in the task's panel, or in the cells of a [table](layouts.md#table).
 
 Choose Add a file, and pick one file. A file can be up to 25 MB, and adding one needs a connection.
 
-Images in PNG, JPEG, GIF, WebP or SVG open in the browser. Other files download. The X beside a file removes it.
+Images in PNG, JPEG, GIF, WebP or SVG open in the browser. Other files download. The X beside a file removes it. Right-click a file for Open, Download, Copy link, Save to Files and Delete.
+
+Offline, a file you have opened on this device before still opens. Any other says Needs a connection.
 
 An image in the notes is a file attached to the task. See [Images](writing.md#images).
 
-From Files links a file from [Files](files.md) to the task: it shows the file's newest version, and the X takes it off the task without deleting it. Save to Files, in a task's own file's menu, puts a copy of it in the project's files.
+From Files links a file from [Files](files.md) to the task: it shows the file's newest version, and the X takes it off the task without deleting it. Save to Files, in a task's own file's menu, puts a copy of it in the project's files, or in Workspace Files for a task in the Inbox.
 
 ## History
 

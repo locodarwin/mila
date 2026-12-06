@@ -20,6 +20,8 @@ An invitation stops working if it is canceled, or if the person who sent it can 
 1. On the sign-in page, type your address and choose Email me a sign-in link.
 2. Open the link in the email.
 
+![The sign-in page: Sign in with a passkey at the top, then the email address field, Email me a sign-in link and Use my authenticator app.](images/sign-in-light.webp)
+
 The link works once and expires after 15 minutes. You can ask for five links an hour. Past that, the page looks the same but no email goes out, so wait a while before trying again.
 
 The page gives the same answer whether or not the address has an account. If no email arrives, check that you typed the address you were invited with, and look in your spam folder.
@@ -145,12 +147,16 @@ Some actions need a sign-in from the last 10 minutes:
 - adding or removing a passkey, an authenticator app, a security key or recovery codes
 - changing your email address
 - deleting your account
-- making a calendar feed or an API token
+- making a calendar feed or an API token, or letting a token reach more workspaces
+- making a token for one of your [bots](bots.md), a bot with its first token, or letting a bot's token reach more workspaces
 - adding a webhook, giving it a new signing secret, or turning it back on
 - making an email-to-task address, giving it a new one, or adding senders to it
 - signing in the [desktop app](desktop-app.md)
-- making someone an instance admin
+- making someone an instance admin, or signing someone out everywhere
+- changing the second step rule, or resetting someone's second step
 - unlinking someone from their account at your organization
+- changing the email servers in Settings, Admin, Email
+- giving a bot to another owner, or turning an account into a bot
 
 If your account has a passkey, that sign-in must have been with a passkey, your organization's button, or an email link and your second step. A sign-in with only your authenticator app's code never counts here, passkey or not: sign in again with the email link or a passkey.
 
@@ -170,11 +176,13 @@ If your session ends, from another device, by an admin signing you out everywher
 
 Settings, Security lists your signed-in devices, with when each was last active and from what address. Sign out beside a device ends its session at once, and that device deletes its copy as soon as Mila there hears of it.
 
+![Settings, Security: your signed-in devices with Sign out beside each, and Recent activity below them.](images/security-devices-light.webp)
+
 Recent activity on the same page lists sign-ins and changes to how you sign in, for the past year. A sign-in from a browser you have not used before is also emailed to you. If something there was not you, sign that device out.
 
 The [desktop app](desktop-app.md) shows in the list like any other device.
 
-If an instance admin signs you out everywhere, every session ends at once. So do your API tokens, calendar feeds and email-to-task addresses, any change of address or sign-in link you had asked for, your passkeys and your second step. Mila emails you to say so. Sign in again with an email link, then add your passkeys and second step again.
+If an instance admin signs you out everywhere, every session ends at once. So do your API tokens and your [bots](bots.md)' tokens, calendar feeds and email-to-task addresses, any change of address or sign-in link you had asked for, your passkeys and your second step. Mila emails you to say so. Sign in again with an email link, then add your passkeys and second step again.
 
 ## Your name, picture and address
 

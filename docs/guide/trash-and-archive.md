@@ -6,7 +6,9 @@ The trash is for things you meant to delete. The archive is for finished project
 
 Open it with Trash at the foot of the sidebar. The trash needs a connection.
 
-Deleted projects, tasks, wiki pages and templates stay here for 30 days, then are gone for good. Each shows when it was deleted, with a Restore button.
+Deleted projects, tasks, wiki pages, templates, and folders and files from [Files](files.md) stay here for 30 days, then are gone for good. Each shows when it was deleted, with a Restore button.
+
+![The trash: a deleted project, task, wiki page, template and file, each with when it was deleted and Restore.](images/trash-light.webp)
 
 - A deleted task or project takes what hangs off it along, and Restore brings that back.
 - A wiki page deleted with the page above it comes back with that page, so only the page you deleted is listed.
@@ -23,7 +25,10 @@ Comments, checklist items, a task's or page's own files, labels, fields and save
 
 Archive, in a project's header or its right-click menu, takes the project out of the sidebar and lists, and keeps everything in it. A toast offers Undo.
 
-Archived projects are listed under Archived on the Projects page. Open one to see it as usual, with a note at the top saying it is archived. Unarchive, in its header or its right-click menu, brings it back.
+Archived projects are listed under Archived on the Projects page. Open one to see it as usual, with a note at the top saying it is archived.
+
+![An archived project open, with the note at the top saying it is archived and Unarchive in its header.](images/archived-project-light.webp)
+ Unarchive, in its header or its right-click menu, brings it back.
 
 An archived project's tasks and wiki pages stay out of the palette, Upcoming, My Day's suggestions and saved views across projects. Open the project to reach them.
 
