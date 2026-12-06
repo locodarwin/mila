@@ -90,8 +90,8 @@
 			</div>
 		{:else}
 			<span class="note"
-				>You may add people to none of your workspaces, so it joins none yet. A workspace's owner or
-				admin can add it later.</span
+				>You may add people to none of your workspaces, so it joins none yet. You can add it to a
+				workspace later, where you're an owner or admin.</span
 			>
 		{/each}
 		{#if guests.length}
