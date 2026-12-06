@@ -127,12 +127,17 @@ budgets: build budgets-size budgets-go budgets-memory budgets-browser lighthouse
 budgets-size:
 	cd web && npm run budget:size
 
+# Postgres shares the host's network here: rootless podman's port
+# forwarding (pasta) adds tens of milliseconds to some round trips, up to
+# 200 ms, which the budgets would count as Mila's. It listens only on
+# 127.0.0.1, at PG_PORT.
 budgets-go:
 	$(CONTAINER) rm -f $(PG_NAME) >/dev/null 2>&1 || true
-	$(CONTAINER) run -d --rm --name $(PG_NAME) -p 127.0.0.1:$(PG_PORT):5432 \
+	$(CONTAINER) run -d --rm --name $(PG_NAME) --network host \
 		-e POSTGRES_USER=mila -e POSTGRES_PASSWORD=mila -e POSTGRES_DB=mila \
-		docker.io/library/postgres:17-alpine -c max_locks_per_transaction=256 >/dev/null
-	@until $(CONTAINER) exec $(PG_NAME) pg_isready -U mila >/dev/null 2>&1; do sleep 0.5; done
+		docker.io/library/postgres:17-alpine -c max_locks_per_transaction=256 \
+		-c listen_addresses=127.0.0.1 -c port=$(PG_PORT) >/dev/null
+	@until $(CONTAINER) exec $(PG_NAME) pg_isready -U mila -h 127.0.0.1 -p $(PG_PORT) >/dev/null 2>&1; do sleep 0.5; done
 	cd server && MILA_BUDGETS=1 MILA_TEST_REQUIRE_POSTGRES=1 MILA_TEST_POSTGRES_URL='$(PG_URL)' \
 		go test -count=1 -run TestBudgets -v ./internal/httpapi/; \
 		status=$$?; $(CONTAINER) rm -f $(PG_NAME) >/dev/null; exit $$status
