@@ -314,7 +314,12 @@ test('switching accounts by link leaves nothing of the first on the device', asy
 		context,
 		page: dana,
 		workspace
-	} = await newPerson(() => browser.newContext(SIGNED_OUT), 'Dana');
+	} = await newPerson(
+		// No service worker: a page it has come to control sends past Playwright's routes,
+		// and the change below would reach the server.
+		() => browser.newContext({ ...SIGNED_OUT, serviceWorkers: 'block' }),
+		'Dana'
+	);
 	const eli = await newPerson(() => browser.newContext(SIGNED_OUT), 'Eli');
 	await eli.context.close();
 	await dana.goto('/');

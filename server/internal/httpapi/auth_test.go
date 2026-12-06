@@ -220,11 +220,24 @@ func TestSetupAndSession(t *testing.T) {
 		t.Fatalf("sessions = %v", list)
 	}
 
+	// Clearing up after a session believed over leaves one that works: a
+	// tab that found its session over must not end one signed in since.
+	resp, _ := c.do("POST", "/auth/sign-out?ended=true", nil)
+	if resp.StatusCode != 204 || resp.Header.Get("Clear-Site-Data") != `"cache"` {
+		t.Fatalf("sign out of an ended session = %d %v", resp.StatusCode, resp.Header)
+	}
+	if resp, _ := c.do("GET", "/me", nil); resp.StatusCode != 200 {
+		t.Fatalf("/me after clearing up = %d", resp.StatusCode)
+	}
+
 	if resp, _ := c.do("POST", "/auth/sign-out", nil); resp.StatusCode != 204 {
 		t.Fatalf("sign out = %d", resp.StatusCode)
 	}
 	if resp, _ := c.do("GET", "/me", nil); resp.StatusCode != 401 {
 		t.Fatalf("/me after sign-out = %d", resp.StatusCode)
+	}
+	if resp, _ := c.do("POST", "/auth/sign-out?ended=true", nil); resp.StatusCode != 204 {
+		t.Fatalf("clearing up with no session = %d", resp.StatusCode)
 	}
 }
 

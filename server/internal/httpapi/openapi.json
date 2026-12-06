@@ -763,6 +763,18 @@
           "auth"
         ],
         "operationId": "signOut",
+        "description": "Ends this browser's session and empties its HTTP cache. With ended true the app is clearing up after a session it found over, and only the cache is emptied while the browser holds a session that still works: another tab may have signed in meanwhile.",
+        "parameters": [
+          {
+            "name": "ended",
+            "in": "query",
+            "required": false,
+            "description": "True when the session is believed over already, so that one signed in since stays.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "Signed out."

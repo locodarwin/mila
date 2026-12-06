@@ -333,6 +333,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
+		/** @description Ends this browser's session and empties its HTTP cache. With ended true the app is clearing up after a session it found over, and only the cache is emptied while the browser holds a session that still works: another tab may have signed in meanwhile. */
 		post: operations['signOut'];
 		delete?: never;
 		options?: never;
@@ -8908,7 +8909,10 @@ export interface operations {
 	};
 	signOut: {
 		parameters: {
-			query?: never;
+			query?: {
+				/** @description True when the session is believed over already, so that one signed in since stays. */
+				ended?: boolean;
+			};
 			header?: never;
 			path?: never;
 			cookie?: never;

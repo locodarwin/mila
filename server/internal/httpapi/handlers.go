@@ -605,7 +605,14 @@ func (h *handlers) FinishPasskeySignIn(w http.ResponseWriter, r *http.Request) {
 	h.signedIn(w, r, in)
 }
 
-func (h *handlers) SignOut(w http.ResponseWriter, r *http.Request) {
+func (h *handlers) SignOut(w http.ResponseWriter, r *http.Request, params api.SignOutParams) {
+	// Clearing up after a session found over: a session signed in since,
+	// in another tab, is not this one's to end.
+	if params.Ended != nil && *params.Ended && authOf(r) != nil {
+		clearSiteCache(w)
+		noContent(w)
+		return
+	}
 	if token, ok := h.sessionCookie(r); ok {
 		if err := h.acc.SignOut(r.Context(), token); err != nil {
 			h.fail(w, r, err)

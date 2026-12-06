@@ -702,7 +702,10 @@
 			onreadall={() => void notifications.readAll()}
 			onclear={(n) => void notifications.clear(n.id).catch((err) => toasts.error(messageOf(err)))}
 			onclearall={() => void notifications.clearAll().catch((err) => toasts.error(messageOf(err)))}
-			onmore={() => void notifications.more().catch((err) => toasts.error(messageOf(err)))}
+			onmore={() =>
+				notifications
+					.more(preferences.current.hideRead)
+					.catch((err) => void toasts.error(messageOf(err)))}
 		/>
 	{/if}
 

@@ -79,7 +79,9 @@ export const load: LayoutLoad = async ({ url }) => {
 			started = false;
 			// The session is gone already; the server's answer still tells
 			// the browser to empty its HTTP cache (pictures, attachments).
-			await fetch('/api/v1/auth/sign-out', { method: 'POST' }).catch(() => {});
+			// With ended, a session signed in since (another tab, as someone
+			// else) stays: the browser may hold it by the time this is sent.
+			await fetch('/api/v1/auth/sign-out?ended=true', { method: 'POST' }).catch(() => {});
 			await sessionEnded();
 			await goto(resolve('/(auth)/login'), { replaceState: true });
 			ending = false;

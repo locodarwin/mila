@@ -7875,6 +7875,12 @@ type BeginSecondStepKeyParams struct {
 // BeginSecondStepKeyParamsKind defines parameters for BeginSecondStepKey.
 type BeginSecondStepKeyParamsKind string
 
+// SignOutParams defines parameters for SignOut.
+type SignOutParams struct {
+	// Ended True when the session is believed over already, so that one signed in since stays.
+	Ended *bool `form:"ended,omitempty" json:"ended,omitempty"`
+}
+
 // SetBotAvatarMultipartBody defines parameters for SetBotAvatar.
 type SetBotAvatarMultipartBody struct {
 	File openapi_types.File `json:"file"`
@@ -10874,7 +10880,7 @@ type ServerInterface interface {
 	CompleteSetup(w http.ResponseWriter, r *http.Request)
 
 	// (POST /auth/sign-out)
-	SignOut(w http.ResponseWriter, r *http.Request)
+	SignOut(w http.ResponseWriter, r *http.Request, params SignOutParams)
 
 	// (GET /auth/state)
 	GetAuthState(w http.ResponseWriter, r *http.Request)
@@ -12797,8 +12803,27 @@ func (siw *ServerInterfaceWrapper) CompleteSetup(w http.ResponseWriter, r *http.
 // SignOut operation middleware
 func (siw *ServerInterfaceWrapper) SignOut(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SignOutParams
+
+	// ------------- Optional query parameter "ended" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ended", r.URL.Query(), &params.Ended, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ended"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ended", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SignOut(w, r)
+		siw.Handler.SignOut(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

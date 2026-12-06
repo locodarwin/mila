@@ -121,7 +121,9 @@ export async function forgetEnded(): Promise<boolean> {
 	if (!user || !outlived(session.noSession, user)) return false;
 	// The session is gone already; the server's answer still tells the
 	// browser to empty its HTTP cache (pictures, attachments).
-	await fetch('/api/v1/auth/sign-out', { method: 'POST' }).catch(() => {});
+	// With ended, a session signed in since (another tab, as someone
+	// else) stays: the browser may hold it by the time this is sent.
+	await fetch('/api/v1/auth/sign-out?ended=true', { method: 'POST' }).catch(() => {});
 	await oneTab(async () => {
 		// Another tab got there first, or someone else signed in since and
 		// claimed the device (claimDevice), which forgot the copy itself.
