@@ -193,45 +193,65 @@ const some = (list: Part<string[]>): list is string[] => Array.isArray(list) && 
 
 /** Whether a task passes a filter. Within a part any choice matches; every part must. */
 export function matches(task: Task, f: ViewFilter, ctx: FilterContext): boolean {
+	return matcher(f)(task, ctx);
+}
+
+const nothing = () => false;
+
+/**
+ * A filter read once, to test many tasks with: what `matches` answers for
+ * each, without reading the filter's parts again for every task.
+ */
+export function matcher(f: ViewFilter): (task: Task, ctx: FilterContext) => boolean {
 	const p = partsOf(f);
-	if (!p || Object.values(p).includes(BAD)) return false;
-	const category = ctx.category(task);
-	const done = category === 'done' || category === 'canceled';
+	if (!p || Object.values(p).includes(BAD)) return nothing;
 	const statuses = p.statuses as string[] | undefined;
-	// A finished task shows when asked for: by showDone, by a finished
-	// category, or by its own status picked (only a finished status picked
-	// can reach one; the status part then decides).
-	const picked = task.statusId !== null && some(p.statusIds) && p.statusIds.includes(task.statusId);
-	if (done && !p.showDone && !picked && !statuses?.some((s) => s === 'done' || s === 'canceled'))
-		return false;
-	if ((some(p.statuses) || some(p.statusIds)) && !picked && !statuses?.includes(category))
-		return false;
-	if (some(p.projects) && !p.projects.includes(task.projectId ?? 'inbox')) return false;
-	if (some(p.priorities) && !p.priorities.includes(task.priority as Priority)) return false;
-	if (some(p.labels)) {
-		const on = ctx.labels(task.id);
-		if (!p.labels.some((l) => on.includes(l))) return false;
-	}
-	if (some(p.assignees)) {
-		const on = ctx.assignees(task.id);
-		const want = p.assignees.map((a) => (a === 'me' ? ctx.me : a));
-		if (!want.some((a) => on.includes(a))) return false;
-	}
-	if (p.due && !dueMatches(p.due as DueFilter, task, ctx.today)) return false;
-	if (p.myDay === true && !ctx.inMyDay?.(task.id)) return false;
-	if (some(p.dependencies)) {
-		const blocked = p.dependencies.includes('blocked') && Boolean(ctx.blocked?.(task.id));
-		const blocking = p.dependencies.includes('blocking') && Boolean(ctx.blocking?.(task.id));
-		if (!blocked && !blocking) return false;
-	}
-	if (some(p.time) && !p.time.every((c) => timeMatches(c, task, ctx))) return false;
+	const statusIds = some(p.statusIds) ? p.statusIds : undefined;
+	const finished = !!statuses?.some((s) => s === 'done' || s === 'canceled');
+	const byStatus = some(p.statuses) || !!statusIds;
+	const projects = some(p.projects) ? p.projects : undefined;
+	const priorities = some(p.priorities) ? p.priorities : undefined;
+	const labels = some(p.labels) ? p.labels : undefined;
+	const assignees = some(p.assignees) ? p.assignees : undefined;
+	const due = p.due as DueFilter | undefined;
+	const dependencies = some(p.dependencies) ? p.dependencies : undefined;
+	const time = some(p.time) ? p.time : undefined;
 	const text = (p.text as string | undefined)?.trim().toLowerCase();
-	if (text && !`${task.title}\n${task.notes}`.toLowerCase().includes(text)) return false;
 	const fields = p.fields as unknown[] | undefined;
-	if (fields && !fields.every((c) => matchesField(c, task, ctx))) return false;
 	const groups = p.labelGroups as unknown[] | undefined;
-	if (groups && !groups.every((c) => matchesGroup(c, task, ctx))) return false;
-	return true;
+	return (task, ctx) => {
+		const category = ctx.category(task);
+		const done = category === 'done' || category === 'canceled';
+		// A finished task shows when asked for: by showDone, by a finished
+		// category, or by its own status picked (only a finished status picked
+		// can reach one; the status part then decides).
+		const picked = task.statusId !== null && !!statusIds && statusIds.includes(task.statusId);
+		if (done && !p.showDone && !picked && !finished) return false;
+		if (byStatus && !picked && !statuses?.includes(category)) return false;
+		if (projects && !projects.includes(task.projectId ?? 'inbox')) return false;
+		if (priorities && !priorities.includes(task.priority as Priority)) return false;
+		if (labels) {
+			const on = ctx.labels(task.id);
+			if (!labels.some((l) => on.includes(l))) return false;
+		}
+		if (assignees) {
+			const on = ctx.assignees(task.id);
+			const want = assignees.map((a) => (a === 'me' ? ctx.me : a));
+			if (!want.some((a) => on.includes(a))) return false;
+		}
+		if (due && !dueMatches(due, task, ctx.today)) return false;
+		if (p.myDay === true && !ctx.inMyDay?.(task.id)) return false;
+		if (dependencies) {
+			const blocked = dependencies.includes('blocked') && Boolean(ctx.blocked?.(task.id));
+			const blocking = dependencies.includes('blocking') && Boolean(ctx.blocking?.(task.id));
+			if (!blocked && !blocking) return false;
+		}
+		if (time && !time.every((c) => timeMatches(c, task, ctx))) return false;
+		if (text && !`${task.title}\n${task.notes}`.toLowerCase().includes(text)) return false;
+		if (fields && !fields.every((c) => matchesField(c, task, ctx))) return false;
+		if (groups && !groups.every((c) => matchesGroup(c, task, ctx))) return false;
+		return true;
+	};
 }
 
 // Label group conditions, which the server's copy follows the same way:

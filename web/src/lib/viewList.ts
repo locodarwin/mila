@@ -1,7 +1,7 @@
 // The tasks a saved view shows, in its order, for its page (routes/(app)/views/[id])
 // and a view in a wiki page or task's notes (components/doc/ViewEmbed.svelte), so
 // the two never disagree.
-import { matches, type FilterContext } from './filter';
+import { matcher, type FilterContext } from './filter';
 import { session } from './session.svelte';
 import { localToday } from './sync/data';
 import type { FieldType, SavedView, Status, Task } from './sync/entities';
@@ -50,7 +50,8 @@ export function tasksOfView(replica: Replica, view: SavedView, ctx: FilterContex
 	const scope = view.projectId
 		? replica.tasks(view.projectId)
 		: replica.allTasks().filter((t) => !t.parentId && (!t.projectId || live.has(t.projectId)));
-	return scope.filter((t) => matches(t, view.filter, ctx));
+	const hit = matcher(view.filter);
+	return scope.filter((t) => hit(t, ctx));
 }
 
 /** A view's tasks in its own order, as its page lists them. */

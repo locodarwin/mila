@@ -7,7 +7,7 @@
 	import TaskSections from '../TaskSections.svelte';
 	import { announce } from '../../announce.svelte';
 	import { formatDate } from '../../dates';
-	import { matches } from '../../filter';
+	import { matcher } from '../../filter';
 	import { filterContextOf } from '../../viewList';
 	import { labelSplit } from '../../labelGroupKey';
 	import type { FixedList, ListSetup } from '../../listViews.svelte';
@@ -87,7 +87,8 @@
 	const keep = $derived.by(() => {
 		const f = setup.filter;
 		const c = ctx;
-		return (t: Task) => !!c && matches(t, f, c);
+		const hit = matcher(f);
+		return (t: Task) => !!c && hit(t, c);
 	});
 	const kept = $derived(scope.filter(keep));
 

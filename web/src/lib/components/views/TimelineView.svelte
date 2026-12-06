@@ -2,7 +2,7 @@
 	// A timeline of tasks with a display: what the filter leaves, sorted and
 	// grouped as the display says, each task's subtasks under it, at the
 	// zoom the display keeps. Loaded only when a timeline is shown.
-	import { keepsMatches, matches, type FilterContext } from '../../filter';
+	import { keepsMatches, matcher, type FilterContext } from '../../filter';
 	import { groupKeyLookup } from '../../labelGroupKey';
 	import { session } from '../../session.svelte';
 	import { localToday, type ViewEdit } from '../../sync/data';
@@ -102,9 +102,9 @@
 	// The filter and context are read here, not only when a task is asked about, so a
 	// change to either makes a new matcher, and keepsMatches a fresh memory of answers.
 	const hit = $derived.by(() => {
-		const f = filter;
+		const f = matcher(filter);
 		const c = ctx;
-		return (t: Task) => matches(t, f, c);
+		return (t: Task) => f(t, c);
 	});
 	const keeps = $derived(keepsMatches(hit, (id) => replica?.subtasks(id) ?? []));
 	const tasks = $derived.by(() => {

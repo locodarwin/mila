@@ -179,14 +179,18 @@
 		}
 	}}
 >
-	<div class="reveal" aria-hidden="true">
-		<span class="complete">
-			{#if task.completedAt !== null}<RotateCcw size={18} />Reopen{:else}<Check
-					size={18}
-				/>Complete{/if}
-		</span>
-		<span class="later">Schedule<CalendarClock size={18} /></span>
-	</div>
+	<!-- Drawn only while the row is swiped: a list filtered anew draws every
+	     row at once, and this is two more icons in each. -->
+	{#if offset !== 0}
+		<div class="reveal" aria-hidden="true">
+			<span class="complete">
+				{#if task.completedAt !== null}<RotateCcw size={18} />Reopen{:else}<Check
+						size={18}
+					/>Complete{/if}
+			</span>
+			<span class="later">Schedule<CalendarClock size={18} /></span>
+		</div>
+	{/if}
 	<div
 		class="row"
 		class:done

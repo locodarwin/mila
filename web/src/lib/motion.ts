@@ -169,15 +169,19 @@ function crossfade(node: Element): TransitionConfig {
 
 /** A row or section opening or closing: slides its height, or fades. */
 export function collapse(node: Element): () => TransitionConfig {
-	const config = reducedMotion()
-		? crossfade(node)
-		: slide(node, { duration: duration('panel'), easing: easing() });
 	const batch = (crowd ??= { n: 0 });
 	batch.n++;
 	queueMicrotask(() => (crowd = null));
 	// Svelte asks for the config a microtask later, once every row in the
-	// same change has been counted.
-	return () => (batch.n > CROWD ? { duration: 0 } : config);
+	// same change has been counted. Only then is the row measured: slide
+	// reads its computed style, which lays out the page again after each row
+	// a crowd puts in or takes out.
+	return () => {
+		if (batch.n > CROWD) return { duration: 0 };
+		return reducedMotion()
+			? crossfade(node)
+			: slide(node, { duration: duration('panel'), easing: easing() });
+	};
 }
 
 // Rows that come or go together in numbers (a filter, a long list filling

@@ -111,4 +111,11 @@ describe('collapse', () => {
 		// The next change counts afresh.
 		expect(await rows(1)).toEqual([200]);
 	});
+
+	it('never measures a crowd, which would lay the page out once a row', async () => {
+		const measure = vi.fn();
+		vi.stubGlobal('getComputedStyle', measure);
+		expect(await rows(9)).toEqual(Array(9).fill(0));
+		expect(measure).not.toHaveBeenCalled();
+	});
 });

@@ -21,7 +21,7 @@
 	import { announce } from '../../announce.svelte';
 	import { formatDate, weekStart } from '../../dates';
 	import { formatDuration } from '../../duration';
-	import { filterCount, matches } from '../../filter';
+	import { filterCount, matcher } from '../../filter';
 	import { Growing } from '../../growing.svelte';
 	import { anchored } from '../../popover';
 	import {
@@ -176,12 +176,13 @@
 		const filter: ViewFilter = { ...setup.filter, showDone: true };
 		const live = new Set(replica.projects().map((p) => p.id));
 		const one = projectId;
+		const hit = matcher(filter);
 		return inScope({
 			tasks: all,
 			task: (id) => replica.task(id),
 			projectInUse: (id) => live.has(id),
 			category: ctx.category,
-			keep: (t) => (!one || t.projectId === one) && matches(t, filter, ctx)
+			keep: (t) => (!one || t.projectId === one) && hit(t, ctx)
 		});
 	});
 	const filtered = $derived(filterCount(setup.filter) > 0);

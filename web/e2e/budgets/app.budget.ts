@@ -140,7 +140,11 @@ const quantile = (xs: number[], q: number) =>
 	[...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * q))];
 const fmt = (xs: number[]) => xs.map((x) => x.toFixed(0)).join(', ');
 
-test.describe.serial('budgets', () => {
+// Each budget is a test of its own, so one missed never keeps the others
+// from being measured: they run in order in one worker, and after a failure
+// Playwright starts a fresh one (a new device, synced again in beforeAll's
+// page by whichever test comes next).
+test.describe('budgets', () => {
 	test.setTimeout(120_000);
 	let context: BrowserContext;
 	let page: Page;
@@ -163,6 +167,56 @@ test.describe.serial('budgets', () => {
 		await context.close();
 	});
 
+	/** Opens a path of the app and waits until it is drawn with its data. */
+	async function open(path: string) {
+		await page.goto(path);
+		await markTime(page, 'mila:ready');
+	}
+
+	/**
+	 * Times an interaction five times (or as many as `tries` asks), each try
+	 * reported, and holds each named measurement's median to the budget.
+	 */
+	async function interaction(
+		tries: number,
+		run: (record: (name: string, ms: number) => void) => Promise<void>
+	) {
+		const measured: Record<string, number[]> = {};
+		for (let i = 0; i < tries; i++)
+			await run((name, ms) => {
+				(measured[name] ??= []).push(ms);
+				if (process.env.BUDGET_VERBOSE) console.log(name, ms.toFixed(0));
+			});
+		const over: string[] = [];
+		for (const [name, times] of Object.entries(measured)) {
+			results.push(`${name}: ${fmt(times)} ms (median ${median(times).toFixed(0)})`);
+			if (median(times) >= INTERACTION) over.push(`${name} ${median(times).toFixed(0)} ms`);
+		}
+		expect(over, `interactions over ${INTERACTION} ms`).toEqual([]);
+	}
+
+	const nav = () => page.locator('#sidebar');
+	const rows = { selector: '#main [data-task-id]', changed: true };
+
+	/** The generated Open work view, from the sidebar, with its filter panel open or not. */
+	async function openWork({ filter }: { filter: boolean }) {
+		await open('/');
+		await nav().getByRole('link', { name: 'Open work' }).click();
+		await expect(page.getByLabel('View name')).toHaveValue('Open work');
+		if (filter) await page.getByRole('button', { name: /Filter/ }).click();
+	}
+
+	/** Opens Display on Open work and sorts by priority, as sorting and grouping are timed. */
+	async function sortByPriority() {
+		await openWork({ filter: false });
+		await page.getByRole('button', { name: 'Display' }).click();
+		const display = page.getByRole('group', { name: 'Display' });
+		await display.getByRole('button', { name: 'Add a sort' }).click();
+		const sortBy = display.getByLabel('Sort by', { exact: true });
+		await sortBy.selectOption('priority');
+		return { display, sortBy };
+	}
+
 	test('first sync of 5,000 tasks', async () => {
 		await page.goto('/');
 		const ready = await markTime(page, 'mila:ready');
@@ -180,6 +234,8 @@ test.describe.serial('budgets', () => {
 	});
 
 	test('warm start', async () => {
+		// After a failure this is a new device: synced first, untimed.
+		if (page.url() === 'about:blank') await open('/');
 		// The service worker holds the shell once it has taken over.
 		await page.evaluate(() => navigator.serviceWorker.ready);
 		const times: number[] = [];
@@ -191,35 +247,31 @@ test.describe.serial('budgets', () => {
 		expect(median(times), 'warm start ready (ms)').toBeLessThan(WARM_START);
 	});
 
-	test('switching views, filtering and opening a task', async () => {
-		const nav = page.locator('#sidebar');
-		const measured: Record<string, number[]> = {};
-		const record = (name: string, ms: number) => {
-			(measured[name] ??= []).push(ms);
-			if (process.env.BUDGET_VERBOSE) console.log(name, ms.toFixed(0));
-		};
-
-		await page.goto('/');
-		await markTime(page, 'mila:ready');
-		for (let i = 0; i < 5; i++) {
+	test('switching between Inbox and Upcoming', async () => {
+		await open('/');
+		await interaction(5, async (record) => {
 			record(
 				'inbox to upcoming',
-				await timeTo(page, () => nav.getByRole('link', { name: 'Upcoming' }).click(), {
+				await timeTo(page, () => nav().getByRole('link', { name: 'Upcoming' }).click(), {
 					selector: 'h1',
 					text: 'Upcoming'
 				})
 			);
 			record(
 				'upcoming to inbox',
-				await timeTo(page, () => nav.getByRole('link', { name: 'Inbox' }).click(), {
+				await timeTo(page, () => nav().getByRole('link', { name: 'Inbox' }).click(), {
 					selector: 'h1',
 					text: 'Inbox'
 				})
 			);
-		}
+		});
+	});
 
-		for (let i = 0; i < 5; i++) {
-			const row = page.locator('#main [data-task-id]').nth(i * 3);
+	test('opening a task', async () => {
+		await open('/');
+		let i = 0;
+		await interaction(5, async (record) => {
+			const row = page.locator('#main [data-task-id]').nth(i++ * 3);
 			const title = (await row.locator('.title').first().textContent())?.trim() ?? '';
 			record(
 				'opening a task',
@@ -230,12 +282,13 @@ test.describe.serial('budgets', () => {
 			);
 			await page.keyboard.press('Escape');
 			await expect(page.locator('aside[aria-label="Task details"] h2')).toHaveCount(0);
-		}
+		});
+	});
 
-		await page.goto(`/projects/${boardProject}`);
-		await markTime(page, 'mila:ready');
+	test('switching a project between list and a 500-card board', async () => {
+		await open(`/projects/${boardProject}`);
 		const views = page.getByRole('group', { name: 'View' });
-		for (let i = 0; i < 5; i++) {
+		await interaction(5, async (record) => {
 			record(
 				'list to 500-card board',
 				await timeTo(page, () => views.getByRole('button', { name: 'Board' }).click(), {
@@ -250,53 +303,54 @@ test.describe.serial('budgets', () => {
 					changed: true
 				})
 			);
-		}
+		});
+	});
 
-		await page.goto('/');
-		await markTime(page, 'mila:ready');
-		await nav.getByRole('link', { name: 'Open work' }).click();
-		await page.getByRole('button', { name: /Filter/ }).click();
+	test('filtering', async () => {
+		await openWork({ filter: true });
 		const priority = page.getByRole('group', { name: 'Priority' });
-		for (let i = 0; i < 5; i++) {
-			for (const name of ['High', 'High']) {
+		// On and off again, so the view is left as it was.
+		await interaction(5, async (record) => {
+			for (const name of ['High', 'High'])
 				record(
 					'filtering',
-					await timeTo(page, () => priority.getByRole('button', { name }).click(), {
-						selector: '#main [data-task-id]',
-						changed: true
-					})
+					await timeTo(page, () => priority.getByRole('button', { name }).click(), rows)
 				);
-			}
-		}
+		});
+	});
 
-		// Sorting, grouping and a field condition on the same view. A native
-		// select is driven by its arrow keys: timeTo starts on a key or a
-		// pointer, and selectOption sends neither.
-		await page.getByRole('button', { name: /Filter/ }).click();
-		await page.getByRole('button', { name: 'Display' }).click();
-		const display = page.getByRole('group', { name: 'Display' });
-		await display.getByRole('button', { name: 'Add a sort' }).click();
-		const sortBy = display.getByLabel('Sort by', { exact: true });
-		await sortBy.selectOption('priority');
-		const groupBy = display.getByLabel('Group by');
-		const rows = { selector: '#main [data-task-id]', changed: true };
-		for (let i = 0; i < 5; i++) {
+	// Sorting, grouping and a field condition on the same view. A native
+	// select is driven by its arrow keys: timeTo starts on a key or a
+	// pointer, and selectOption sends neither.
+	test('sorting', async () => {
+		const { display, sortBy } = await sortByPriority();
+		await interaction(5, async (record) => {
 			await sortBy.focus();
 			record('sorting', await timeTo(page, () => page.keyboard.press('ArrowDown'), rows));
 			record('sorting', await timeTo(page, () => page.keyboard.press('ArrowUp'), rows));
+		});
+		await display.getByRole('button', { name: 'Remove sort by Priority' }).click();
+	});
+
+	test('grouping', async () => {
+		const { display } = await sortByPriority();
+		const groupBy = display.getByLabel('Group by');
+		await interaction(5, async (record) => {
 			await groupBy.focus();
 			record('grouping', await timeTo(page, () => page.keyboard.press('ArrowDown'), rows));
 			record('grouping', await timeTo(page, () => page.keyboard.press('ArrowUp'), rows));
-		}
+		});
 		await display.getByRole('button', { name: 'Remove sort by Priority' }).click();
-		await page.getByRole('button', { name: 'Display' }).click();
-		await page.getByRole('button', { name: /Filter/ }).click();
+	});
+
+	test('filtering on a field', async () => {
+		await openWork({ filter: true });
 		const filter = page.getByRole('group', { name: 'Filter' });
 		await filter.getByRole('button', { name: 'Add a field condition' }).click();
 		await filter.getByLabel('Condition 1 field').selectOption({ label: 'Estimate' });
 		const comparison = filter.getByLabel('Estimate comparison');
 		await comparison.selectOption('not_empty');
-		for (let i = 0; i < 5; i++) {
+		await interaction(5, async (record) => {
 			await comparison.focus();
 			record(
 				'filtering on a field',
@@ -306,14 +360,8 @@ test.describe.serial('budgets', () => {
 				'filtering on a field',
 				await timeTo(page, () => page.keyboard.press('ArrowDown'), rows)
 			);
-		}
-
-		const over: string[] = [];
-		for (const [name, times] of Object.entries(measured)) {
-			results.push(`${name}: ${fmt(times)} ms (median ${median(times).toFixed(0)})`);
-			if (median(times) >= INTERACTION) over.push(`${name} ${median(times).toFixed(0)} ms`);
-		}
-		expect(over, `interactions over ${INTERACTION} ms`).toEqual([]);
+		});
+		await filter.getByRole('button', { name: 'Remove Estimate condition' }).click();
 	});
 
 	test('a long list draws more as it is scrolled, and counts all of it', async () => {
