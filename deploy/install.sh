@@ -20,7 +20,12 @@
 #      HTTPS certificate (ports 80 and 443) or runs behind a proxy you have
 #      (on 127.0.0.1:8080); the answers go in a drop-in beside the unit,
 #      /etc/systemd/system/mila.service.d/, which upgrades leave alone.
-#   4. Starts Mila and prints the link that makes the first account.
+#   4. Asks whether Word and Excel files are edited in the browser, and
+#      with which editor (none by default). WordCraft and GridCraft are
+#      downloaded into Mila's data and served by Mila on an address of their
+#      own. Collabora Online runs beside Mila in Podman or Docker, as a
+#      systemd service, mila-collabora, if you like.
+#   5. Starts Mila and prints the link that makes the first account.
 # The data, everything Mila keeps, is in /var/lib/mila.
 #
 # Options:
@@ -36,6 +41,19 @@
 #                    'mila_*_linux_*.tar.gz' --pattern SHA256SUMS --pattern
 #                    mila.intoto.jsonl)
 #   --yes            ask nothing: --domain is then needed on a first install
+#   --editor KIND    Word and Excel editing in the browser: none (the
+#                    default), wordcraft (WordCraft and GridCraft) or
+#                    collabora. On an upgrade, only given to change it.
+#   --office-domain NAME  with wordcraft, the editors' second name for this
+#                    server, such as office.mila.example.com
+#   --office-port PORT    with wordcraft, a second port instead, such as 8081
+#   --collabora-url URL   with collabora, its address as browsers and Mila
+#                    reach it, such as https://collabora.mila.example.com
+#   --collabora-image IMAGE  with collabora, the image to run, such as one
+#                    built from Collabora's source; docker.io/collabora/code
+#                    by default
+#   --collabora-print     with collabora, print the command that runs it,
+#                    rather than setting it up as a systemd service
 #   --uninstall      stop and remove Mila; --purge also deletes its data and user
 set -eu
 
@@ -49,6 +67,13 @@ DATA=/var/lib/mila
 CONF=/etc/mila/mila.toml
 
 domain='' email='' proxy='' version='' from='' yes='' uninstall='' purge=''
+editor='' office_domain='' office_port='' collabora_url='' collabora_print=''
+collabora_image=docker.io/collabora/code:latest
+# Collabora as a systemd service: a Quadlet file for Podman, or a unit that
+# runs it with Docker; and its proof key.
+QUADLET=/etc/containers/systemd/mila-collabora.container
+COLLABORA_UNIT=/etc/systemd/system/mila-collabora.service
+COLLABORA_DIR=/etc/mila/collabora
 
 say() { printf '%s\n' "$*"; }
 fail() {
@@ -64,6 +89,12 @@ while [ $# -gt 0 ]; do
 	--version) version=${2-}; shift ;;
 	--from) from=${2-}; shift ;;
 	--yes) yes=yes ;;
+	--editor) editor=${2-}; shift ;;
+	--office-domain) office_domain=${2-}; shift ;;
+	--office-port) office_port=${2-}; shift ;;
+	--collabora-url) collabora_url=${2-}; shift ;;
+	--collabora-image) collabora_image=${2-}; shift ;;
+	--collabora-print) collabora_print=yes ;;
 	--uninstall) uninstall=yes ;;
 	--purge) purge=yes ;;
 	-h | --help)
@@ -80,6 +111,17 @@ if ! [ -d /run/systemd/system ] || ! command -v systemctl >/dev/null; then
 	fail "this computer does not run systemd; the guide has the other ways to run Mila"
 fi
 [ -z "$purge" ] || [ -n "$uninstall" ] || fail "--purge goes with --uninstall"
+case $editor in
+'' | none | wordcraft | collabora) ;;
+*) fail "--editor $editor is not none, wordcraft or collabora" ;;
+esac
+[ -z "$office_domain" ] || [ -z "$office_port" ] || fail "--office-domain and --office-port are two ways to give the editors an address: give one"
+case $office_port in
+'') ;;
+*[!0-9]* | 0*) fail "--office-port $office_port is not a port, such as 8081" ;;
+*) [ "$office_port" -le 65535 ] || fail "--office-port $office_port is not a port, such as 8081" ;;
+esac
+case $collabora_image in '' | *[!A-Za-z0-9./:@_-]*) fail "--collabora-image $collabora_image is not an image name" ;; esac
 
 # Whether there is a terminal to ask on. /dev/tty is there even without one,
 # so it has to be opened to tell.
@@ -118,10 +160,17 @@ if [ -n "$uninstall" ]; then
 	systemctl disable --now mila 2>/dev/null || true
 	rm -f "$UNIT" "$BIN"
 	rm -rf "$DROPINS"
+	# Collabora's service, if this script set it up; its image stays.
+	if [ -f "$QUADLET" ] || [ -f "$COLLABORA_UNIT" ]; then
+		systemctl disable --now mila-collabora 2>/dev/null || systemctl stop mila-collabora 2>/dev/null || true
+		rm -f "$QUADLET" "$COLLABORA_UNIT"
+		say "Collabora's service, mila-collabora, is removed too."
+	fi
 	systemctl daemon-reload
 	if [ -n "$purge" ]; then
 		rm -rf "$DATA"
 		rm -f "$CONF"
+		rm -rf "$COLLABORA_DIR"
 		rmdir /etc/mila 2>/dev/null || true
 		if system_mila; then userdel mila; else say "The user mila is not a system account, so it is kept."; fi
 		say "Mila and its data are removed."
@@ -353,6 +402,112 @@ if [ -z "$upgrade" ]; then
 	fi
 fi
 
+# Word and Excel editing in the browser: asked on a first install, and on an
+# upgrade changed only by --editor. Mila's own address says what the
+# editor's can be: https:// beside https://, and with Mila's own HTTPS, a
+# name Mila gets a certificate for too.
+site='' own_https=''
+if [ -z "$upgrade" ]; then
+	site=https://$domain
+	[ -n "$proxy" ] || own_https=yes
+elif [ -n "$editor" ]; then
+	tls=$(sed -n 's/^Environment=MILA_TLS_DOMAIN=//p' "$DROPINS/https.conf" 2>/dev/null | tail -n 1)
+	if [ -n "$tls" ]; then
+		site=https://$tls own_https=yes
+	elif [ -f "$CONF" ]; then
+		site=$(sed -n 's/^[[:space:]]*base_url[[:space:]]*=[[:space:]]*//p' "$CONF" | tail -n 1 |
+			sed 's/[[:space:]]*#.*$//; s/^["'"'"']//; s/["'"'"'][[:space:]]*$//' |
+			tr '[:upper:]' '[:lower:]' | sed 's|^\([a-z]*://[^/]*\).*$|\1|')
+	fi
+	case $site in
+	http://?* | https://?*) ;;
+	*) fail "Mila's address is not in $CONF (base_url), nor is its own HTTPS set up, so the editor's address can't be worked out: set base_url there, then run this again" ;;
+	esac
+fi
+if [ -z "$upgrade" ] && [ -z "$editor" ]; then
+	a=$(ask "Word and Excel editing in the browser: none, WordCraft and GridCraft, or Collabora? [none/wordcraft/collabora]" none)
+	case $a in
+	[nN]*) editor=none ;;
+	[wW]*) editor=wordcraft ;;
+	[cC]*) editor=collabora ;;
+	*) fail "$a is not none, wordcraft or collabora" ;;
+	esac
+fi
+scheme=${site%%://*}
+host=${site#*://}
+site_port=''
+case $host in *:*) site_port=${host##*:} host=${host%:*} ;; esac
+
+office_origin='' office_listen=''
+if [ "$editor" = wordcraft ]; then
+	if [ -z "$office_domain" ] && [ -z "$office_port" ]; then
+		if [ -n "$own_https" ]; then
+			a=$(ask "WordCraft and GridCraft need a second name for this server, pointed here like $host, and Mila gets its certificate too. Which? [office.$host]" "office.$host")
+		elif [ "$scheme" = https ]; then
+			a=$(ask "WordCraft and GridCraft need an address of their own: a second name for this server, sent to Mila by your proxy like $host, or a second port on the proxy. Which name or port? [office.$host]" "office.$host")
+		else
+			a=$(ask "WordCraft and GridCraft need an address of their own: a second port, or a second name for this computer. Which port or name? [8081]" 8081)
+		fi
+		case $a in
+		'' | *[!0-9]*) office_domain=$a ;;
+		*) office_port=$a ;;
+		esac
+	fi
+	if [ -n "$office_domain" ]; then
+		office_domain=$(printf '%s' "$office_domain" | tr '[:upper:]' '[:lower:]' | sed 's|^https\{0,1\}://||; s|/.*$||')
+		case $office_domain in
+		*[!a-z0-9.-]* | .* | *. | *..* | '') fail "$office_domain is not a name, such as office.$host" ;;
+		esac
+		[ "$office_domain" != "$host" ] || fail "the editors' name must be another than Mila's, such as office.$host"
+		office_origin=$scheme://$office_domain${site_port:+:$site_port}
+	else
+		case $office_port in
+		'' | *[!0-9]* | 0*) fail "$office_port is not a port, such as 8081" ;;
+		esac
+		[ "$office_port" -le 65535 ] || fail "$office_port is not a port, such as 8081"
+		[ -z "$own_https" ] || fail "with Mila's own HTTPS, the editors need a second name (--office-domain), not a port"
+		[ "$office_port" != "${site_port:-443}" ] && [ "$office_port" != 8080 ] ||
+			fail "port $office_port is Mila's own: choose another, such as 8081"
+		office_origin=$scheme://$host:$office_port
+		# On plain HTTP, Mila listens on the port itself; behind a proxy with
+		# HTTPS, the proxy answers on it and sends it to Mila's one port.
+		[ "$scheme" = https ] || office_listen=:$office_port
+	fi
+fi
+
+collabora_scheme='' publish='' engine=''
+if [ "$editor" = collabora ]; then
+	[ -z "$own_https" ] ||
+		fail "Collabora needs a proxy in front of it for its own HTTPS name, and with Mila's own HTTPS there is none: install Mila behind a proxy (--proxy), or choose wordcraft"
+	if [ -z "$collabora_url" ]; then
+		if [ "$scheme" = https ]; then def=https://collabora.$host; else def=http://$host:9980; fi
+		collabora_url=$(ask "Collabora's address, as browsers and Mila reach it: [$def]" "$def")
+	fi
+	collabora_url=$(printf '%s' "$collabora_url" | tr '[:upper:]' '[:lower:]' | sed 's|/*$||')
+	printf '%s\n' "$collabora_url" | grep -Eqx 'https?://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?' ||
+		fail "$collabora_url is not an address of its own, such as https://collabora.$host, with no path"
+	collabora_scheme=${collabora_url%%://*}
+	[ "$collabora_scheme" = "$scheme" ] ||
+		fail "Collabora's address must be $scheme:// like Mila's, since Mila's pages show it inside them"
+	if [ "$collabora_scheme" = https ]; then
+		# The proxy holds the certificate and sends Collabora's name here.
+		publish=127.0.0.1:9980:9980
+	else
+		cport=${collabora_url##*:}
+		case $cport in *[!0-9]*) cport=80 ;; esac
+		publish=$cport:9980
+	fi
+	if command -v podman >/dev/null; then
+		engine=podman
+	elif command -v docker >/dev/null; then
+		engine=docker
+	fi
+	if [ -z "$collabora_print" ] && [ -n "$engine" ]; then
+		a=$(ask "Run Collabora ($collabora_image) in $engine as a service that systemd starts, mila-collabora? Its first start downloads over 1 GB. [Y/n]" y)
+		case $a in [nN]*) collabora_print=yes ;; esac
+	fi
+fi
+
 # The settings file, with lines given; one already there is left as it is.
 write_conf() { # lines
 	[ -f "$CONF" ] && return 0
@@ -409,6 +564,133 @@ trusted_proxies = \"127.0.0.1/32,::1/128\"
 
 # A TOML string of a value.
 toml_string() { printf '"%s"' "$(printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"; }
+
+# The editor's lines in the settings file, in place of any it had (before
+# the first table, should someone have added one).
+set_editor_conf() { # lines
+	[ -f "$CONF" ] || write_conf ''
+	printf '%s' "$1" >"$work/editor.toml"
+	rm -f "$CONF.new"
+	(
+		umask 077
+		awk -v lines="$work/editor.toml" '
+			function put(l) { while ((getline l < lines) > 0) print l; done = 1 }
+			/^[ \t]*(editor|office_origin|office_listen|collabora_url)[ \t]*=/ { next }
+			/^[ \t]*\[/ && !done { put() }
+			{ print }
+			END { if (!done) put() }
+		' "$CONF" >"$CONF.new"
+	)
+	chown root:mila "$CONF.new"
+	chmod 640 "$CONF.new"
+	mv -f "$CONF.new" "$CONF"
+}
+
+# Collabora's proof key, which lets Mila check that each call comes from it:
+# readable by the image's user (1001) alone, in a folder nobody else may
+# enter. Made once; false when there is nothing here to make one with.
+proof_key() {
+	[ -s "$COLLABORA_DIR/proof_key" ] && return 0
+	mkdir -p "$COLLABORA_DIR"
+	chmod 700 "$COLLABORA_DIR"
+	key=$COLLABORA_DIR/proof_key.new
+	rm -f "$key" "$key.pub"
+	(
+		umask 077
+		if command -v ssh-keygen >/dev/null; then
+			ssh-keygen -q -t rsa -N '' -m PEM -f "$key" >/dev/null && rm -f "$key.pub"
+		elif command -v openssl >/dev/null; then
+			openssl genrsa -traditional -out "$key" 3072 2>/dev/null || openssl genrsa -out "$key" 3072 2>/dev/null
+		else
+			exit 1
+		fi
+	) || return 1
+	chown 1001:1001 "$key"
+	chmod 400 "$key"
+	mv -f "$key" "$COLLABORA_DIR/proof_key"
+}
+
+# Collabora's settings: Mila's address (with its port), which alone may use
+# it and show it in its pages, and whether HTTPS ends at a proxy.
+collabora_settings() {
+	alias=$scheme://$host:${site_port:-443}
+	[ "$scheme" = https ] || alias=$scheme://$host:${site_port:-80}
+	termination=false
+	[ "$collabora_scheme" = https ] && termination=true
+	params="--o:ssl.enable=false --o:ssl.termination=$termination --o:net.frame_ancestors=$site"
+}
+
+# The one command that runs Collabora, for whoever runs it themselves.
+collabora_command() { # engine
+	key_arg=''
+	[ -s "$COLLABORA_DIR/proof_key" ] && key_arg=" -v $COLLABORA_DIR/proof_key:/etc/coolwsd/proof_key:ro,Z"
+	printf '%s run -d --name mila-collabora --restart unless-stopped -p %s -e aliasgroup1=%s -e "extra_params=%s"%s %s\n' \
+		"$1" "$publish" "$alias" "$params" "$key_arg" "$collabora_image"
+}
+
+# Collabora as a systemd service: a Quadlet file for Podman 4.4 or later,
+# or a unit that runs the container with Docker (or an older Podman).
+write_collabora_service() {
+	rm -f "$QUADLET" "$COLLABORA_UNIT"
+	v=$(podman --version 2>/dev/null | sed -n 's/^.* \([0-9]\{1,\}\)\.\([0-9]\{1,\}\).*$/\1 \2/p')
+	if [ "$engine" = podman ] && [ -n "$v" ] && { [ "${v% *}" -gt 4 ] || { [ "${v% *}" -eq 4 ] && [ "${v#* }" -ge 4 ]; }; }; then
+		mkdir -p "${QUADLET%/*}"
+		{
+			say "# Collabora Online for Mila, written by Mila's install.sh (run it again with"
+			say "# --editor to change it). After a change by hand:"
+			say "#   sudo systemctl daemon-reload && sudo systemctl restart mila-collabora"
+			say "[Unit]"
+			say "Description=Collabora Online for Mila"
+			say "Wants=network-online.target"
+			say "After=network-online.target"
+			say ""
+			say "[Container]"
+			say "ContainerName=mila-collabora"
+			say "Image=$collabora_image"
+			say "PublishPort=$publish"
+			say "Environment=aliasgroup1=$alias"
+			say "Environment=\"extra_params=$params\""
+			[ -s "$COLLABORA_DIR/proof_key" ] && say "Volume=$COLLABORA_DIR/proof_key:/etc/coolwsd/proof_key:ro,Z"
+			say ""
+			say "[Service]"
+			say "Restart=always"
+			say "# The first start downloads the image, over 1 GB."
+			say "TimeoutStartSec=900"
+			say ""
+			say "[Install]"
+			say "WantedBy=multi-user.target"
+		} >"$QUADLET"
+		chmod 644 "$QUADLET"
+		collabora_service=quadlet
+	else
+		bin=$(command -v "$engine")
+		{
+			say "# Collabora Online for Mila, written by Mila's install.sh (run it again with"
+			say "# --editor to change it). After a change by hand:"
+			say "#   sudo systemctl daemon-reload && sudo systemctl restart mila-collabora"
+			say "[Unit]"
+			say "Description=Collabora Online for Mila"
+			say "Wants=network-online.target"
+			if [ "$engine" = docker ]; then
+				say "After=network-online.target docker.service"
+				say "Wants=docker.service"
+			else
+				say "After=network-online.target"
+			fi
+			say ""
+			say "[Service]"
+			say "ExecStartPre=-$bin rm -f mila-collabora"
+			say "ExecStart=$(collabora_command "$bin" | sed 's/ run -d / run --rm /; s/ --restart unless-stopped//')"
+			say "ExecStop=$bin stop mila-collabora"
+			say "Restart=always"
+			say ""
+			say "[Install]"
+			say "WantedBy=multi-user.target"
+		} >"$COLLABORA_UNIT"
+		chmod 644 "$COLLABORA_UNIT"
+		collabora_service=unit
+	fi
+}
 
 # Installing.
 
@@ -474,7 +756,61 @@ else
 	write_settings
 fi
 
+# The editor's settings, and Collabora's service.
+collabora_service=''
+case $editor in
+none)
+	# Said outright, so that an editor's address left behind chooses nothing.
+	[ -z "$upgrade" ] || set_editor_conf 'editor = "none"
+'
+	;;
+wordcraft)
+	set_editor_conf "editor = \"wordcraft\"
+office_origin = $(toml_string "$office_origin")
+${office_listen:+office_listen = $(toml_string "$office_listen")
+}"
+	;;
+collabora)
+	set_editor_conf "editor = \"collabora\"
+collabora_url = $(toml_string "$collabora_url")
+"
+	collabora_settings
+	proof_key || say "Neither ssh-keygen nor openssl is here to make Collabora's proof key, so Mila relies on its access tokens alone."
+	if [ -z "$collabora_print" ] && [ -n "$engine" ]; then
+		write_collabora_service
+	fi
+	;;
+esac
+
 systemctl daemon-reload
+
+# WordCraft and GridCraft, into Mila's data, as Mila's user and with its
+# settings, before Mila starts so that it serves them.
+office_installed=''
+if [ "$editor" = wordcraft ]; then
+	[ -d "$DATA" ] || install -d -o mila -g mila -m 700 "$DATA"
+	# A folder given with --from may hold the editors' zips too.
+	office_from=''
+	if [ -n "$from" ]; then
+		for z in "$from"/wordcraft-web-*.zip; do [ -f "$z" ] && office_from=$from; done
+	fi
+	say "Installing WordCraft and GridCraft (about 100 MB from GitHub)..."
+	# shellcheck disable=SC2046 # the unit's settings, one word each
+	if runuser -u mila -- env $(systemctl show mila -p Environment --value) \
+		"$BIN" office install ${office_from:+--from "$office_from"}; then
+		office_installed=yes
+	else
+		say "Installing WordCraft and GridCraft did not work (above). Install them later"
+		say "with Install in Settings, Admin, Editing."
+	fi
+fi
+collabora_started=''
+if [ "$collabora_service" = quadlet ]; then
+	systemctl start --no-block mila-collabora && collabora_started=yes
+elif [ "$collabora_service" = unit ]; then
+	systemctl enable --now --no-block mila-collabora >/dev/null 2>&1 && collabora_started=yes
+fi
+
 since=$(date '+%Y-%m-%d %H:%M:%S')
 systemctl enable mila >/dev/null 2>&1
 systemctl restart mila
@@ -519,5 +855,65 @@ elif [ -z "$upgrade" ]; then
 	say "Mila is getting its certificate for $domain. If the page does not open over"
 	say "HTTPS in a minute: journalctl -u mila says why."
 fi
+
+# What the editor still needs.
+case $editor in
+wordcraft)
+	say ""
+	if [ -n "$office_installed" ]; then
+		say "WordCraft and GridCraft are installed, at $office_origin."
+	fi
+	if [ -n "$office_domain" ] && [ -n "$own_https" ]; then
+		say "Point $office_domain at this machine, as $host is: Mila gets its certificate too."
+	elif [ -n "$office_domain" ] && [ "$scheme" = https ]; then
+		say "Point your proxy for $office_domain at http://127.0.0.1:8080 too, as for $host,"
+		say "passing the Host header on."
+	elif [ -n "$office_domain" ]; then
+		say "Point $office_domain at this computer, as $host is."
+	elif [ "$scheme" = https ]; then
+		say "Have your proxy answer $host on port $office_port with HTTPS too, and send it to"
+		say "http://127.0.0.1:8080, passing the Host header on with the port."
+	else
+		say "Open port $office_port in the firewall, as for Mila's."
+	fi
+	say "Settings, Admin, Editing shows how they are doing."
+	;;
+collabora)
+	say ""
+	if [ -n "$collabora_service" ]; then
+		where=$COLLABORA_UNIT
+		[ "$collabora_service" = quadlet ] && where=$QUADLET
+		say "Collabora runs as the service mila-collabora, set up in"
+		say "  $where"
+		if [ -n "$collabora_started" ]; then
+			say "It is starting. Its first start downloads the image, over 1 GB:"
+			say "journalctl -u mila-collabora shows how it goes."
+		else
+			say "It did not start: systemctl status mila-collabora says why."
+		fi
+	else
+		if [ -n "$engine" ]; then
+			say "Run Collabora with:"
+		else
+			say "Collabora runs in Podman or Docker, and neither is here. With one installed, run:"
+			engine=docker
+		fi
+		say "  $(collabora_command "$engine")"
+	fi
+	if [ "$collabora_scheme" = https ]; then
+		say "Point your proxy for ${collabora_url#https://} at http://127.0.0.1:9980, with WebSockets on."
+	fi
+	say "Settings, Admin, Editing's Test says when Mila reaches it."
+	;;
+esac
+if [ -n "$upgrade" ] && [ "$editor" = none ]; then
+	for f in "$QUADLET" "$COLLABORA_UNIT"; do
+		[ -f "$f" ] || continue
+		say ""
+		say "Collabora's service, mila-collabora, is still set up. To remove it:"
+		say "  sudo systemctl stop mila-collabora && sudo rm $f && sudo systemctl daemon-reload"
+	done
+fi
+
 say ""
 say "Settings: $CONF   Data: $DATA   Log: journalctl -u mila"
