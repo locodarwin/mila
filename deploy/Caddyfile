@@ -1,4 +1,17 @@
-{$MILA_DOMAIN} {
-	encode zstd gzip
-	reverse_proxy mila:8080
+# Mila's site, with the editors' names when .env sets them
+# (docs/self-hosting.md, Editing Word and Excel files): Caddy gets a
+# certificate for each, and an empty one adds no name.
+#   MILA_OFFICE_DOMAIN     WordCraft and GridCraft, served by Mila, which
+#                          tells them apart by the Host Caddy passes on.
+#   MILA_COLLABORA_DOMAIN  the collabora profile's server, WebSockets
+#                          included.
+{$MILA_DOMAIN} {$MILA_OFFICE_DOMAIN} {$MILA_COLLABORA_DOMAIN} {
+	@collabora host {$MILA_COLLABORA_DOMAIN:collabora.invalid}
+	handle @collabora {
+		reverse_proxy collabora:9980
+	}
+	handle {
+		encode zstd gzip
+		reverse_proxy mila:8080
+	}
 }

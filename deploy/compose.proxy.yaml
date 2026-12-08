@@ -7,6 +7,12 @@
 #
 # Mila answers on 127.0.0.1:8080 of this machine; MILA_BIND and MILA_PORT
 # in .env change that. Point the proxy at it with WebSockets on.
+#
+# Editing Word and Excel files in the browser is optional, and set in .env
+# alone (docs/self-hosting.md, Editing Word and Excel files): WordCraft and
+# GridCraft with MILA_OFFICE_DOMAIN, a second name the proxy sends to Mila
+# too, or Collabora Online with MILA_COLLABORA_DOMAIN and the collabora
+# profile, on 127.0.0.1:9980 for the proxy.
 
 services:
   mila:
@@ -36,11 +42,14 @@ services:
       # on lets apps such as hosted assistants connect by OAuth to the
       # agents' tools, once a person says yes (docs/agents.md).
       MILA_OAUTH: ${MILA_OAUTH:-off}
-      # The in-browser editor for Word and Excel files: none, wordcraft or
-      # collabora, with the editor's own address (docs/self-hosting.md).
+      # The in-browser editor for Word and Excel files, from the editor's
+      # address in .env: WordCraft and GridCraft on MILA_OFFICE_DOMAIN (or
+      # MILA_OFFICE_ORIGIN, for a second port on the proxy), or the
+      # collabora profile's server on MILA_COLLABORA_DOMAIN (MILA_COLLABORA_URL
+      # for one elsewhere). With both, MILA_EDITOR says which.
       MILA_EDITOR: ${MILA_EDITOR:-}
-      MILA_OFFICE_ORIGIN: ${MILA_OFFICE_ORIGIN:-}
-      MILA_COLLABORA_URL: ${MILA_COLLABORA_URL:-}
+      MILA_OFFICE_ORIGIN: ${MILA_OFFICE_ORIGIN:-${MILA_OFFICE_DOMAIN:+https://${MILA_OFFICE_DOMAIN}}}
+      MILA_COLLABORA_URL: ${MILA_COLLABORA_URL:-${MILA_COLLABORA_DOMAIN:+https://${MILA_COLLABORA_DOMAIN}}}
       MILA_BACKUP_HOUR: ${MILA_BACKUP_HOUR:-3}
       # Requests through the published port come from this network's
       # gateway, which is this machine: so a proxy on this machine is
@@ -51,6 +60,32 @@ services:
       MILA_TRUSTED_PROXIES: ${MILA_TRUSTED_PROXIES:-172.30.80.1/32}
     volumes:
       - mila-data:/data
+
+  # Collabora Online, for editing Word and Excel files together in the
+  # browser: docker compose -f compose.proxy.yaml --profile collabora up -d,
+  # or COMPOSE_PROFILES=collabora in .env. It answers on 127.0.0.1:9980
+  # (MILA_BIND and COLLABORA_PORT change that) for the proxy to send
+  # MILA_COLLABORA_DOMAIN to, WebSockets on, and only for this Mila and
+  # inside its pages. It needs 2 to 4 GB of memory. COLLABORA_IMAGE names
+  # another image, such as one built from Collabora's source, and
+  # COLLABORA_EXTRA_PARAMS adds settings.
+  collabora:
+    image: ${COLLABORA_IMAGE:-docker.io/collabora/code:latest}
+    profiles: [collabora]
+    restart: unless-stopped
+    ports:
+      - "${MILA_BIND:-127.0.0.1}:${COLLABORA_PORT:-9980}:9980"
+    environment:
+      aliasgroup1: https://${MILA_DOMAIN}:443
+      # The proxy holds the certificate, so Collabora speaks plain HTTP to it.
+      extra_params: >-
+        --o:ssl.enable=false --o:ssl.termination=true
+        --o:net.frame_ancestors=https://${MILA_DOMAIN}
+        ${COLLABORA_EXTRA_PARAMS:-}
+    # A proof key lets Mila check that each call comes from this Collabora.
+    # Make one beside this file (docs/self-hosting.md), then uncomment:
+    # volumes:
+    #   - ./collabora/proof_key:/etc/coolwsd/proof_key:ro,Z
 
 # A network of Mila's own, at a fixed address, so the gateway trusted above
 # is this machine and no other container's network. MILA_SUBNET and

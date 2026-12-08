@@ -6,6 +6,11 @@
 # To use Postgres instead of SQLite, set MILA_DATABASE_URL in .env to
 # postgres://mila:${POSTGRES_PASSWORD}@postgres:5432/mila?sslmode=disable
 # and start with: docker compose --profile postgres up -d
+#
+# Editing Word and Excel files in the browser is optional, and set in .env
+# alone (docs/self-hosting.md, Editing Word and Excel files): WordCraft and
+# GridCraft with MILA_OFFICE_DOMAIN, or Collabora Online with
+# MILA_COLLABORA_DOMAIN and the collabora profile.
 
 services:
   mila:
@@ -35,11 +40,13 @@ services:
       # on lets apps such as hosted assistants connect by OAuth to the
       # agents' tools, once a person says yes (docs/agents.md).
       MILA_OAUTH: ${MILA_OAUTH:-off}
-      # The in-browser editor for Word and Excel files: none, wordcraft or
-      # collabora, with the editor's own address (docs/self-hosting.md).
+      # The in-browser editor for Word and Excel files, from the editor's
+      # name in .env: WordCraft and GridCraft on MILA_OFFICE_DOMAIN, or the
+      # collabora profile's server on MILA_COLLABORA_DOMAIN (MILA_COLLABORA_URL
+      # for one elsewhere). With both, MILA_EDITOR says which.
       MILA_EDITOR: ${MILA_EDITOR:-}
-      MILA_OFFICE_ORIGIN: ${MILA_OFFICE_ORIGIN:-}
-      MILA_COLLABORA_URL: ${MILA_COLLABORA_URL:-}
+      MILA_OFFICE_ORIGIN: ${MILA_OFFICE_ORIGIN:-${MILA_OFFICE_DOMAIN:+https://${MILA_OFFICE_DOMAIN}}}
+      MILA_COLLABORA_URL: ${MILA_COLLABORA_URL:-${MILA_COLLABORA_DOMAIN:+https://${MILA_COLLABORA_DOMAIN}}}
       # Nightly backups go to /data/backups at 03:00 UTC; the data volume
       # holds them, so copy it somewhere else as well.
       MILA_BACKUP_HOUR: ${MILA_BACKUP_HOUR:-3}
@@ -61,11 +68,42 @@ services:
       - "443:443/udp"
     environment:
       MILA_DOMAIN: ${MILA_DOMAIN}
+      MILA_OFFICE_DOMAIN: ${MILA_OFFICE_DOMAIN:-}
+      MILA_COLLABORA_DOMAIN: ${MILA_COLLABORA_DOMAIN:-}
     volumes:
       # Z relabels it for SELinux (Fedora, RHEL); elsewhere it is ignored.
       - ./Caddyfile:/etc/caddy/Caddyfile:ro,Z
       - caddy-data:/data
       - caddy-config:/config
+    networks:
+      default:
+        # Mila and Collabora call each other by these names: through Caddy
+        # on this network, not out to the internet and back.
+        aliases:
+          - ${MILA_DOMAIN}
+          - ${MILA_COLLABORA_DOMAIN:-collabora.invalid}
+
+  # Collabora Online, for editing Word and Excel files together in the
+  # browser: docker compose --profile collabora up -d, or
+  # COMPOSE_PROFILES=collabora in .env. It answers on MILA_COLLABORA_DOMAIN
+  # through Caddy, only for this Mila, and only inside its pages. It needs
+  # 2 to 4 GB of memory. COLLABORA_IMAGE names another image, such as one
+  # built from Collabora's source, and COLLABORA_EXTRA_PARAMS adds settings.
+  collabora:
+    image: ${COLLABORA_IMAGE:-docker.io/collabora/code:latest}
+    profiles: [collabora]
+    restart: unless-stopped
+    environment:
+      aliasgroup1: https://${MILA_DOMAIN}:443
+      # Caddy holds the certificate, so Collabora speaks plain HTTP to it.
+      extra_params: >-
+        --o:ssl.enable=false --o:ssl.termination=true
+        --o:net.frame_ancestors=https://${MILA_DOMAIN}
+        ${COLLABORA_EXTRA_PARAMS:-}
+    # A proof key lets Mila check that each call comes from this Collabora.
+    # Make one beside this file (docs/self-hosting.md), then uncomment:
+    # volumes:
+    #   - ./collabora/proof_key:/etc/coolwsd/proof_key:ro,Z
 
   postgres:
     image: docker.io/library/postgres:17-alpine

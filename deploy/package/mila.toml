@@ -28,3 +28,12 @@ trusted_proxies = "127.0.0.1/32,::1/128"
 # links are written to the log (journalctl -u mila).
 # smtp_url = "smtps://user:password@smtp.example.com:465"
 # mail_from = "Mila <mila@example.com>"
+
+# Editing Word and Excel files in the browser, optional (docs/self-hosting.md,
+# Editing Word and Excel files). WordCraft and GridCraft, on a second name the
+# proxy sends to Mila too, then Install in Settings, Admin, Editing:
+# editor = "wordcraft"
+# office_origin = "https://office.mila.example.com"
+# Or a Collabora Online server you run beside Mila:
+# editor = "collabora"
+# collabora_url = "https://collabora.mila.example.com"

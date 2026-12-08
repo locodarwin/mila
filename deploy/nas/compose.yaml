@@ -20,6 +20,9 @@ services:
       # Behind a reverse proxy on the NAS itself, "127.0.0.1:8080:8080", so
       # Mila is reached only through it.
       - "8080:8080"
+      # WordCraft and GridCraft on a port of their own, with the editor's
+      # settings below.
+      # - "8081:8081"
     environment:
       # The address people use: the NAS's reverse proxy, with HTTPS, for a
       # domain; or http://<the NAS's address>:8080 on your network alone,
@@ -31,6 +34,19 @@ services:
       # time a visitor comes through it (the guide, option 4). Left empty,
       # Mila believes no one about where visitors come from.
       MILA_TRUSTED_PROXIES: ""
+      # Editing Word and Excel files in the browser, optional
+      # (docs/self-hosting.md, Editing Word and Excel files). WordCraft and
+      # GridCraft on a second port: uncomment these and the port above, put
+      # MILA_BASE_URL's address with 8081 in MILA_OFFICE_ORIGIN, then choose
+      # Install in Settings, Admin, Editing. Behind the NAS's reverse proxy,
+      # give them a second name sent to port 8080 instead, such as
+      # https://office.mila.example.com, and leave out MILA_OFFICE_LISTEN.
+      # MILA_EDITOR: wordcraft
+      # MILA_OFFICE_ORIGIN: http://192.168.1.37:8081
+      # MILA_OFFICE_LISTEN: ":8081"
+      # Or Collabora Online, from compose.collabora.yaml, at its address:
+      # MILA_EDITOR: collabora
+      # MILA_COLLABORA_URL: https://collabora.mila.example.com
     volumes:
       # The data folder, which holds everything: back it up with the NAS.
       - /volume1/docker/mila:/data

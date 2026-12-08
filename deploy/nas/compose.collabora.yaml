@@ -1,0 +1,26 @@
+# Collabora Online beside Mila on a NAS, for editing Word and Excel files
+# together in the browser (docs/self-hosting.md, Editing Word and Excel
+# files). Paste it as a project of its own, or add it to Mila's
+# (docker compose -f compose.yaml -f compose.collabora.yaml up -d). It needs
+# 2 to 4 GB of memory, and answers on port 9980. Then set MILA_EDITOR and
+# MILA_COLLABORA_URL in compose.yaml.
+
+services:
+  collabora:
+    # Another image, such as one built from Collabora's source, goes here.
+    image: docker.io/collabora/code:latest
+    restart: unless-stopped
+    ports:
+      # Behind a reverse proxy on the NAS itself, "127.0.0.1:9980:9980".
+      - "9980:9980"
+    environment:
+      # Only this Mila may use it, and only Mila's pages may show it: both
+      # are MILA_BASE_URL. Behind the NAS's reverse proxy, which holds the
+      # certificate, under a name of its own sent to port 9980 with
+      # WebSockets on (MILA_COLLABORA_URL https://collabora.mila.example.com):
+      aliasgroup1: https://mila.example.com:443
+      extra_params: --o:ssl.enable=false --o:ssl.termination=true --o:net.frame_ancestors=https://mila.example.com
+      # On your network alone, over plain HTTP (MILA_COLLABORA_URL
+      # http://192.168.1.37:9980), these instead:
+      # aliasgroup1: http://192.168.1.37:8080
+      # extra_params: --o:ssl.enable=false --o:ssl.termination=false --o:net.frame_ancestors=http://192.168.1.37:8080
