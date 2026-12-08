@@ -15,6 +15,8 @@
 	Editing shows which editor is on (none, WordCraft and GridCraft, or Collabora Online) and the
 	setting that chose it. The choice lives with the server's other settings, in its environment, so
 	the page gives the exact line to set, such as MILA_EDITOR=wordcraft. Set it, then restart Mila.
+	With Mila's compose files, the editor's name in .env sets it instead, and the install script asks
+	which editor you want.
 </p>
 <p>
 	WordCraft and GridCraft are light: Mila serves them itself, and one person edits a file at a time,

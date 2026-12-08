@@ -31,7 +31,7 @@ An instance admin can set both up in Settings, Admin, Email, as profiles: sendin
 
 ## Word and Excel editing
 
-An editor for Word and Excel files in the browser is optional, one per Mila: WordCraft and GridCraft, light and served by Mila itself, or a Collabora Online server of its own, for several people editing at once. `MILA_EDITOR` chooses, and is `none` by default. Settings, Admin, Editing shows which is on and the line to change it; with WordCraft it installs and updates the editors and checks their address, and with Collabora, Test fetches its discovery and reports its version and proof key. The self-hosting guide's [Editing Word and Excel files](../self-hosting.md#editing-word-and-excel-files-optional) has the steps.
+An editor for Word and Excel files in the browser is optional, one per Mila: WordCraft and GridCraft, light and served by Mila itself, or a Collabora Online server of its own, for several people editing at once. `MILA_EDITOR` chooses, and is `none` by default. Settings, Admin, Editing shows which is on and the line to change it; with WordCraft it installs and updates the editors and checks their address, and with Collabora, Test fetches its discovery and reports its version and proof key. The compose files take the editor's name in `.env`, the install script asks which you want, and a NAS or a Raspberry Pi has a line or two to add: the self-hosting guide's [Editing Word and Excel files](../self-hosting.md#editing-word-and-excel-files-optional) has the steps for each.
 
 ## More
 

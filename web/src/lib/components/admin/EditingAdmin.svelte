@@ -271,7 +271,9 @@
 		<h2 id="change-heading">To change it</h2>
 		<p class="hint">
 			Settings stay in the server's environment, like Mila's others. Set the lines for the editor
-			you want, then restart Mila.
+			you want, then restart Mila. With Mila's compose files, the editor's name in .env sets them
+			instead, and the install script asks which editor you want; the self-hosting guide has the
+			steps.
 		</p>
 		<dl class="lines">
 			{#each lines as l (l.id)}

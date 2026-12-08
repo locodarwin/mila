@@ -34,6 +34,8 @@ Caddy comes along and gets the HTTPS certificate. Ports 80 and 443 must be free 
 
 4. Open the setup link from Mila's log (see [The first account](#the-first-account)).
 
+Editing Word and Excel files in the browser is optional and off by default; to add an editor, see [Compose with Caddy](#compose-with-caddy-option-1).
+
 ## Option 2: behind a proxy you already run
 
 If the machine already runs Nginx Proxy Manager, Traefik, nginx or a Caddy of its own, Mila goes behind it and brings no Caddy.
@@ -59,6 +61,8 @@ If the machine already runs Nginx Proxy Manager, Traefik, nginx or a Caddy of it
 Mila believes `X-Forwarded-For` only from the addresses in `MILA_TRUSTED_PROXIES`. That is how it knows each visitor's address for its sign-in limits and the security log. If Mila's log says a request came through a proxy that `MILA_TRUSTED_PROXIES` does not name, add the address it gives to `MILA_TRUSTED_PROXIES` in `.env` and start Mila again. Until then, every visitor counts as one, so one of them could use up the sign-in limit for all.
 
 `compose.proxy.yaml` puts Mila on a network of its own, `172.30.80.0/24` (`MILA_SUBNET` and `MILA_GATEWAY` change it), and trusts only its gateway, `172.30.80.1`, which is this machine: a proxy running here works as it is, and so does anything else running here, so give the machine to nobody you would not trust to say where visitors come from. A proxy in a container has an address of its own; name that instead.
+
+Editing Word and Excel files in the browser is optional and off by default; to add an editor, with the proxy sites it needs, see [Your own proxy](#your-own-proxy-option-2).
 
 ## Option 3: the program on its own
 
@@ -101,6 +105,8 @@ On Linux with systemd (Debian, Ubuntu, Fedora, Raspberry Pi OS and most others, 
    It asks for the domain, then whether Mila should get its own HTTPS certificate (the domain must point at the machine, with ports 80 and 443 open) or run behind a proxy you have, on `127.0.0.1:8080` as in option 2. `--help` lists its options; with `--domain`, `--proxy` and `--yes` it asks nothing.
 3. Open the link it prints.
 
+It also asks whether Word and Excel files are edited in the browser, none by default; see [The install script](#the-install-script-option-3).
+
 The answers go in `/etc/mila/mila.toml`, with any other settings you add (each is the setting's name in lower case without `MILA_`, so `MILA_SMTP_URL` is `smtp_url`). Only root and Mila can read that file, so passwords belong there; apply a change with `sudo systemctl restart mila`. The data is in `/var/lib/mila`. Behind a proxy on the same computer, the script also trusts that proxy alone to say who is asking, so each visitor has a sign-in limit of their own. To upgrade, run the script again: it replaces the program and the unit, keeps the settings and the data, and restarts Mila, which backs up the database before changing it. `sudo sh install.sh --uninstall` removes Mila and keeps the data and `/etc/mila/mila.toml`; installing again uses that file as it is, and stops first if it says otherwise than Mila's own HTTPS needs (another address, or a proxy to trust). `--uninstall --purge` deletes them too.
 
 ### On a Raspberry Pi
@@ -128,6 +134,7 @@ A Raspberry Pi 4, 5, 400 or 500 runs Mila well, with the install script above or
      Then change the settings in `/etc/mila/mila.toml` for how people reach it, and apply them with `sudo systemctl restart mila`:
      - **Behind a proxy you already run elsewhere,** such as on a NAS: trust the proxy's address, as `trusted_proxies = "192.168.1.50"`, and point the proxy at `http://<the Pi's address>:8080`, with WebSockets on.
      - **On your home network only:** take out `trusted_proxies`, and set `base_url = "http://<the Pi's address>:8080"`. Only email links and authenticator app codes sign in there, since passkeys need a domain and HTTPS. Until you set up [email](#email), Mila writes its emails, sign-in links among them, to its log: `sudo journalctl -u mila`.
+4. Optionally, edit Word and Excel files in the browser with WordCraft and GridCraft, on a second port: see [A Raspberry Pi](#a-raspberry-pi).
 
 ### With a package
 
@@ -153,6 +160,8 @@ Each release has a `.deb` (Debian, Ubuntu, Raspberry Pi OS) and an `.rpm` (Fedor
    ```
 
 An upgrade keeps the settings file as you left it and restarts Mila. Removing the package stops Mila and keeps its data in `/var/lib/mila`, and the user.
+
+For editing Word and Excel files in the browser, uncomment the editor's lines at the end of `/etc/mila/mila.toml` (`editor`, with `office_origin` or `collabora_url`; see [Editing Word and Excel files](#editing-word-and-excel-files-optional)), and restart Mila.
 
 ### By hand
 
@@ -185,6 +194,8 @@ Mila runs in the container app of a NAS, with its data in a folder of the NAS's,
 
 Behind a reverse proxy, Mila needs to know the proxy's address, as in option 2, to tell visitors apart for its sign-in limits and the security log. The NAS files trust no one until told, since every container on the NAS, and on some networks other computers too, would otherwise be believed. Once the proxy works, open Mila through it once; Mila's log then says "a request came through a proxy that MILA_TRUSTED_PROXIES does not name", with the address after `proxy=`. Set `MILA_TRUSTED_PROXIES` to that address and start Mila again. Until then nothing breaks, but everyone coming through the proxy shares one sign-in limit. If the proxy's address ever changes, the log says so again.
 
+Editing Word and Excel files in the browser is optional and off by default; each NAS's steps below end with how to add an editor, and [A NAS](#a-nas-option-4) has the rest.
+
 ### Synology (DSM 7.2, Container Manager)
 
 1. In File Station, make a folder for Mila's data, such as `docker/mila` (`/volume1/docker/mila`).
@@ -194,6 +205,8 @@ Behind a reverse proxy, Mila needs to know the proxy's address, as in option 2, 
 5. The setup link is in the project's log, under the container's Log tab.
 6. Behind the reverse proxy, open Mila through it once and set `MILA_TRUSTED_PROXIES` to the address the log gives, as above, then build the project again.
 
+To edit Word and Excel files in the browser, uncomment the editor's lines in the compose text ([A NAS](#a-nas-option-4)) and build the project again; for Collabora, make a second project, `collabora`, from `deploy/nas/compose.collabora.yaml`. Behind the reverse proxy, add a rule for the editor's name as in step 4: to `http://localhost:8080` for WordCraft and GridCraft, or `http://localhost:9980`, with WebSocket, for Collabora.
+
 ### TrueNAS SCALE (24.10 or later)
 
 1. Make a dataset for Mila's data, such as `tank/apps/mila`, with the Apps permissions preset, which lets TrueNAS's apps user (568) write to it.
@@ -201,6 +214,8 @@ Behind a reverse proxy, Mila needs to know the proxy's address, as in option 2, 
 3. TrueNAS has no reverse proxy of its own: for a domain with HTTPS, put one in front (such as Nginx Proxy Manager from its apps), as in option 2.
 4. The setup link is in the app's logs.
 5. Behind the reverse proxy, open Mila through it once and set `MILA_TRUSTED_PROXIES` to the address the log gives, as above, then update the app.
+
+To edit Word and Excel files in the browser, edit the app's YAML to uncomment the editor's lines ([A NAS](#a-nas-option-4)) and update the app; for Collabora, install a second app, `collabora`, from `deploy/nas/compose.collabora.yaml` the same way. Your proxy gets the editor's name as in option 2.
 
 ### Unraid (6.12 or later)
 
@@ -211,6 +226,8 @@ Behind a reverse proxy, Mila needs to know the proxy's address, as in option 2, 
 3. For a domain with HTTPS, a reverse proxy container such as SWAG or Nginx Proxy Manager goes in front, as in option 2.
 4. The setup link is in the container's log.
 5. Behind the reverse proxy, open Mila through it once and put the address the log gives in the template's Trusted proxies, as above, then apply.
+
+To edit Word and Excel files in the browser with WordCraft and GridCraft, edit the container and add a Port (container port 8081, host port 8081) and three Variables, `MILA_EDITOR` `wordcraft`, `MILA_OFFICE_ORIGIN` `http://<the server's address>:8081` and `MILA_OFFICE_LISTEN` `:8081`, then choose Install in Settings, Admin, Editing. For Collabora, add the `collabora/code` image from Community Applications or Add Container, with port 9980 and the variables `aliasgroup1` and `extra_params` as in `deploy/nas/compose.collabora.yaml`, and give Mila `MILA_EDITOR` `collabora` and `MILA_COLLABORA_URL`. [A NAS](#a-nas-option-4) has the rest.
 
 ### UGREEN (UGOS Pro, the Docker app)
 
@@ -241,6 +258,8 @@ This follows the usual way of running apps on a UGREEN NAS: each app is a Projec
    - Advanced: `client_max_body_size 260m;`, so a workspace import of up to 256 MB gets through. Files uploaded to Files get through up to the same size; raise it if you want larger ones.
 5. The setup link is in the project's log: the Docker app, Project, `mila`, the container's log.
 6. If you didn't set `MILA_TRUSTED_PROXIES` in step 3, open Mila through `https://mila.example.com` once. The log then names Nginx Proxy Manager's address on the `proxy` network (`proxy=172.20.0.2`, say): set `MILA_TRUSTED_PROXIES` to it in the compose text, as above, and deploy again. Without published ports, Mila is reached only over that network. Should Nginx Proxy Manager be made again and get another address, the log names the new one.
+
+To edit Word and Excel files in the browser, uncomment the editor's lines in the compose text ([A NAS](#a-nas-option-4)) and deploy again. Behind Nginx Proxy Manager, give the editors a second name, such as `office.mila.example.com`, as a proxy host like Mila's (Forward Hostname `mila`, port `8080`). For Collabora, make a second project, `collabora`, from `deploy/nas/compose.collabora.yaml`, with `networks: [proxy]` as in step 3 and its `ports` taken out, and a proxy host for its name to `collabora` on port `9980` with Websockets Support on.
 
 For use only at home and over a private network such as Tailscale, an internal name such as `mila.int.example.com` works the same way, as long as the certificate covers it and your own DNS answers for it: passkeys need the domain and HTTPS, not a public address. If your router forwards a port to Nginx Proxy Manager for some other app, anyone who sends Mila's name to your public address reaches Mila too, even with no public record for the name; an access list keeps it home-only. In Nginx Proxy Manager, Access Lists, add one that allows your network (such as `192.168.1.0/24`) and your tailnet (`100.64.0.0/10`), and choose it in the proxy host's Details; Nginx Proxy Manager denies everyone else. Settings, Security, Recent activity then shows your own addresses, never a Docker one, when the proxy is trusted. Everything Mila keeps, its nightly backups included, is in `appdata/mila`: back that folder up with the NAS.
 
@@ -424,6 +443,137 @@ Without `MILA_EDITOR`, Mila works the choice out from the editors' own settings:
 
 Settings, Admin, Editing shows which editor is on and the setting that chose it, and the line to change it. With WordCraft, it shows the versions installed against the ones this Mila pins, installs or updates them, and checks that their address answers. With Collabora, Test fetches its discovery and reports its version, whether it publishes a proof key, and whether it has called Mila back yet. The setting itself stays in the environment, like every other; change it and restart Mila. Taking an editor away is setting `none`, restarting, and deleting its files or container. Versions made by an editor are ordinary versions, and stay.
 
+### Turning one on
+
+Each way of running Mila has its own few steps. Nothing else changes, and taking the editor away again is the same steps undone.
+
+#### Compose with Caddy (option 1)
+
+The editor's name goes in `.env`, and the `Caddyfile` takes it from there: Caddy gets its certificate and sends it on, with nothing to edit by hand.
+
+- **WordCraft and GridCraft:** point a second name at the machine, as you did Mila's, and set it in `.env` as `MILA_OFFICE_DOMAIN=office.mila.example.com`. Run `docker compose up -d`, then choose Install in Settings, Admin, Editing.
+- **Collabora:** point a name of its own at the machine, and set in `.env`:
+
+  ```sh
+  MILA_COLLABORA_DOMAIN=collabora.mila.example.com
+  COMPOSE_PROFILES=collabora
+  ```
+
+  Run `docker compose up -d`. The `collabora` profile starts Collabora's CODE image beside Mila, set from `.env`: only this Mila may use it (`aliasgroup1`) and show it in its pages (`frame_ancestors`), and Caddy holds the certificate (`ssl.termination`). Mila and Collabora call each other through Caddy on the compose network. Collabora's first start downloads its image, over 1 GB. `COMPOSE_PROFILES` lets a plain `docker compose up -d` start it; `docker compose --profile collabora up -d` does the same without it (with Postgres too, `COMPOSE_PROFILES=postgres,collabora`).
+
+For a proof key (see [Collabora Online](#collabora-online) below), make one in a folder `collabora` beside the compose file, readable by the image's user, then uncomment the two `volumes` lines under `collabora` in the compose file and run `docker compose up -d` again (with `compose.proxy.yaml` too):
+
+```sh
+mkdir -p collabora
+docker run --rm -v "$PWD/collabora:/out:Z" docker.io/library/alpine:3 sh -c \
+  'apk add -q --no-cache openssl && openssl genrsa -traditional -out /out/proof_key 3072 && chown 1001 /out/proof_key && chmod 400 /out/proof_key'
+```
+
+#### Your own proxy (option 2)
+
+`compose.proxy.yaml` takes the same lines in `.env`, `MILA_OFFICE_DOMAIN`, or `MILA_COLLABORA_DOMAIN` with `COMPOSE_PROFILES=collabora`. Collabora then answers on `127.0.0.1:9980` (`MILA_BIND` and `COLLABORA_PORT` change that), and your proxy gets a site for each name:
+
+- the editors' name goes to Mila, where Mila's own does, with the `Host` header passed on, since that is how Mila tells the two apart;
+- Collabora's name goes to Collabora, with WebSockets on, since each open document keeps one.
+
+With Caddy:
+
+```
+office.mila.example.com {
+	reverse_proxy 127.0.0.1:8080
+}
+
+collabora.mila.example.com {
+	reverse_proxy 127.0.0.1:9980
+}
+```
+
+With nginx, beside Mila's own `server` block, and with the same certificate lines:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name office.mila.example.com;
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+
+server {
+    listen 443 ssl;
+    server_name collabora.mila.example.com;
+    client_max_body_size 0;
+    location / {
+        proxy_pass http://127.0.0.1:9980;
+        proxy_set_header Host $host;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 36000s;
+    }
+}
+```
+
+With Traefik, in its file provider, using the certificate resolver Mila's router uses (Traefik passes `Host` on and carries WebSockets by itself):
+
+```yaml
+http:
+  routers:
+    mila-office:
+      rule: Host(`office.mila.example.com`)
+      service: mila
+      tls:
+        certResolver: letsencrypt
+    collabora:
+      rule: Host(`collabora.mila.example.com`)
+      service: collabora
+      tls:
+        certResolver: letsencrypt
+  services:
+    mila:
+      loadBalancer:
+        servers:
+          - url: http://127.0.0.1:8080
+    collabora:
+      loadBalancer:
+        servers:
+          - url: http://127.0.0.1:9980
+```
+
+Without a second name, the proxy can give the editors a second port instead: set `MILA_OFFICE_ORIGIN=https://mila.example.com:8443` in `.env`, and have the proxy answer Mila's name on that port too, sending it to Mila with the port kept in `Host` (nginx: `listen 8443 ssl;` and `proxy_set_header Host $http_host;`, since `$host` drops the port).
+
+#### The install script (option 3)
+
+`install.sh` asks "Word and Excel editing in the browser: none, WordCraft and GridCraft, or Collabora?", none by default, and writes the answers in `/etc/mila/mila.toml`:
+
+- **WordCraft and GridCraft:** it asks for a second name or a second port, then installs them as Mila's user. With Mila's own HTTPS, a second name, which gets its certificate too; behind a proxy, a name or port your proxy sends to Mila, as in option 2; on plain HTTP, a port Mila listens on itself. If the install fails (no way out to GitHub, say), choose Install in Settings, Admin, Editing later.
+- **Collabora:** it needs Podman or Docker. It asks for Collabora's address, then sets it up as a systemd service, `mila-collabora` (a Quadlet file in `/etc/containers/systemd` for Podman, or a unit running `docker run`), with a proof key it makes in `/etc/mila/collabora`. Or it prints the one command to run it yourself. Behind a proxy, point Collabora's name at `127.0.0.1:9980`, WebSockets on, as in option 2. With Mila's own HTTPS there is no proxy to give Collabora a certificate, so install Mila behind a proxy instead.
+
+Without questions: `--editor none|wordcraft|collabora`, with `--office-domain <name>` or `--office-port <port>` for WordCraft, and `--collabora-url <address>`, `--collabora-image <image>` and `--collabora-print` (the command, not the service) for Collabora. On an upgrade, the script changes the editor only when given `--editor`, so running it again with those options turns one on, changes it, or, with `--editor none`, turns it off. `--from` a folder that also holds `wordcraft-web-*.zip` and `gridcraft-web-*.zip` installs the editors from there.
+
+#### A Raspberry Pi
+
+WordCraft and GridCraft, on a second port. Once the Pi is set up for your home network (step 3 of [On a Raspberry Pi](#on-a-raspberry-pi), with `base_url = "http://<the Pi's address>:8080"`), run the install script again, as for an upgrade, with:
+
+```sh
+sudo sh install.sh --from . --version v3.0.0 --editor wordcraft --office-port 8081
+```
+
+It serves them on `http://<the Pi's address>:8081`, installs them, and restarts Mila. Open port 8081 as you did 8080. The editors are files the browser runs, so the Pi only serves them.
+
+Collabora isn't offered on a Pi: it needs 2 to 4 GB of memory for itself, more than a Pi has to spare beside Mila, and its arm64 image is slow there. Run it on another machine and give Mila its address, or use WordCraft and GridCraft.
+
+#### A NAS (option 4)
+
+- **WordCraft and GridCraft:** in `deploy/nas/compose.yaml`, uncomment the `"8081:8081"` port and the three `MILA_EDITOR`, `MILA_OFFICE_ORIGIN` and `MILA_OFFICE_LISTEN` lines, with the NAS's address in `MILA_OFFICE_ORIGIN`, and deploy again. Behind the NAS's reverse proxy, give the editors a second name instead, sent to port 8080 like Mila's, and leave the port and `MILA_OFFICE_LISTEN` out. Then choose Install in Settings, Admin, Editing: no shell needed.
+- **Collabora:** `deploy/nas/compose.collabora.yaml` runs it on port 9980, as a project of its own or added to Mila's. Set its two lines to Mila's address, then uncomment `MILA_EDITOR` and `MILA_COLLABORA_URL` in Mila's compose file, with Collabora's address. Behind the NAS's reverse proxy, Collabora's name goes to port 9980 with WebSockets on. It needs 2 to 4 GB of memory for itself.
+
+#### A Collabora image of your own
+
+An image built from Collabora's source (with your own name in it, say) takes the place of CODE: `COLLABORA_IMAGE=registry.example.com/office:26.04` in `.env` for both compose files, `--collabora-image` for the install script, or the `image` line in `compose.collabora.yaml`. `COLLABORA_EXTRA_PARAMS` in `.env` adds settings after the ones the compose files make, such as `--o:user_interface.brandProductName=Office` for the name it shows. Pull or build the new image when you choose; nothing in Mila changes with it.
+
 ### WordCraft and GridCraft
 
 The editors run on an address of their own, never Mila's, so nothing they run can reach Mila's pages, its data in the browser or its sign-in. Mila frames a small relay page there, and passes the file in and each save out through it.
@@ -439,7 +589,7 @@ The editors run on an address of their own, never Mila's, so nothing they run ca
      }
      ```
 
-     With the compose files, set both in `.env`, and with `compose.yaml` add that site to the `Caddyfile`. Any proxy must pass the `Host` header on, as Caddy does (nginx: `proxy_set_header Host $host;`), since that is how Mila tells the two apart. With Mila's own HTTPS (`MILA_TLS_DOMAIN`), it gets the certificate for this name too.
+     With the compose files, `MILA_OFFICE_DOMAIN` in `.env` does both (see [Turning one on](#turning-one-on)). Any proxy must pass the `Host` header on, as Caddy does (nginx: `proxy_set_header Host $host;`), since that is how Mila tells the two apart. With Mila's own HTTPS (`MILA_TLS_DOMAIN`), it gets the certificate for this name too.
    - A second port: `MILA_EDITOR=wordcraft`, `MILA_OFFICE_ORIGIN=http://192.168.1.37:8081` and `MILA_OFFICE_LISTEN=:8081`. Mila listens there too and serves only the editors on it. Open that port in the firewall as you did Mila's.
 3. **Install the editors:** Install in Settings, Admin, Editing, which serves them as soon as it's done. Or, at the server, as the user Mila runs as and with its settings, so they land in its data directory, and restart Mila after:
 
@@ -460,7 +610,7 @@ A second port shares Mila's cookies, since browsers send cookies to every port o
 
 ### Collabora Online
 
-Set `MILA_EDITOR=collabora` and `MILA_COLLABORA_URL` to the Collabora server's address alone, with no path, as both people's browsers and Mila reach it (`http://` is fine on a home network). Files then has Edit on `.docx`, `.doc`, `.odt`, `.xlsx`, `.xls` and `.ods` files, which opens Collabora inside Mila. Several people can edit at once, and every save becomes a new version of the file. Collabora's saves on a timer fold into one recent version, so a long session doesn't leave dozens; saves people make themselves, and the save as the last person closes it, always stay.
+The compose files and the install script set Collabora up for you ([Turning one on](#turning-one-on)); this is what they do, for running it any other way. Set `MILA_EDITOR=collabora` and `MILA_COLLABORA_URL` to the Collabora server's address alone, with no path, as both people's browsers and Mila reach it (`http://` is fine on a home network). Files then has Edit on `.docx`, `.doc`, `.odt`, `.xlsx`, `.xls` and `.ods` files, which opens Collabora inside Mila. Several people can edit at once, and every save becomes a new version of the file. Collabora's saves on a timer fold into one recent version, so a long session doesn't leave dozens; saves people make themselves, and the save as the last person closes it, always stay.
 
 Collabora calls Mila back at `MILA_BASE_URL`, so that address must reach Mila from the Collabora server too. Tell Collabora which Mila may use it, and that Mila may frame it:
 
