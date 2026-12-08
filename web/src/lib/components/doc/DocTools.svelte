@@ -548,17 +548,19 @@
 		return null;
 	}
 
-	// The formatting bar: over selected text, in a table, or brought by
-	// Alt+F10, and while it has focus.
+	// The formatting bar: over selected text, or brought by Alt+F10, and while
+	// it has focus. Escape puts it away until the selection changes.
 	let bar = $state<HTMLElement>();
 	let barFocus = $state(false);
 	let summoned = $state(false);
+	let putAway = $state<{ from: number; to: number } | null>(null);
 	const sel = $derived.by(() => {
 		void version;
 		const s = editor.state.selection;
 		return {
 			empty: s.empty,
 			from: s.from,
+			to: s.to,
 			inCode: editor.isActive('codeBlock'),
 			inTable: editor.isActive('table'),
 			image: editor.isActive('image'),
@@ -570,17 +572,47 @@
 			inFoldTitle: editor.isActive('foldTitle')
 		};
 	});
+	const away = $derived(putAway !== null && putAway.from === sel.from && putAway.to === sel.to);
+	$effect(() => {
+		// Another selection, and the bar may come back.
+		if (putAway && !away) untrack(() => (putAway = null));
+	});
 	const barShown = $derived(
 		!menuOpen &&
+			!away &&
 			!picking &&
 			!pickingView &&
 			!pickingReport &&
 			!pickingDiagram &&
 			!pickingDrawing &&
-			(barFocus ||
-				summoned ||
-				(focused && !sel.inCode && (!sel.empty || sel.inTable || sel.inFoldTitle)))
+			(barFocus || summoned || (focused && !sel.inCode && !sel.empty))
 	);
+	$effect(() => {
+		// The bar gone, by a click elsewhere or Escape: so are its short lists and fields.
+		if (!barShown) untrack(() => ((choosing = null), (linking = false), (captioning = false)));
+	});
+	// Back in the text from the bar, by a click: what the bar had open goes,
+	// so the bar follows the selection again.
+	let wasFocused = false;
+	$effect(() => {
+		const now = focused;
+		untrack(() => {
+			if (now && !wasFocused && !barFocus) {
+				summoned = false;
+				choosing = null;
+				linking = false;
+				captioning = false;
+			}
+			wasFocused = now;
+		});
+	});
+
+	/** Escape from the bar or the text: the bar goes until the selection changes. */
+	function putBarAway() {
+		const { from, to } = editor.state.selection;
+		putAway = { from, to };
+		closeBar();
+	}
 
 	/** Where something goes under or over the caret, inside the frame. */
 	function placeAt(pos: number, above: boolean, height = 0, width = 280) {
@@ -1197,7 +1229,7 @@
 				bar?.focus();
 				choosing = null;
 				void focusBar();
-			} else closeBar();
+			} else putBarAway();
 			return;
 		}
 		// Select all on a button would select the whole page; a field keeps its own.
@@ -1247,6 +1279,11 @@
 					return true;
 			}
 		}
+		if (e.key === 'Escape' && barShown && !e.ctrlKey && !e.metaKey && !e.altKey) {
+			e.preventDefault();
+			putBarAway();
+			return true;
+		}
 		const command = keymap.match('elsewhere', e, { field: true, handled: false });
 		if (oncomment && command === 'doc.comment') {
 			e.preventDefault();
@@ -1266,8 +1303,10 @@
 		}
 		if (e.key === 'F10' && e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
 			e.preventDefault();
-			// The bar over selected words (or a table's), else the page's toolbar.
-			if (barShown || !ontoolbar?.()) void focusBar();
+			// The bar over selected words, or in a table or a fold's title, where
+			// it holds their tools; else the page's toolbar.
+			putAway = null;
+			if (barShown || sel.inTable || sel.inFoldTitle || !ontoolbar?.()) void focusBar();
 			return true;
 		}
 		return false;

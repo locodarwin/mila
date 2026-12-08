@@ -100,6 +100,24 @@ test.describe('the editor', () => {
 		await page.keyboard.press('Escape');
 		await expect(notes(page)).toBeFocused();
 		await expect(panel(page)).toBeVisible();
+		// Escape put the bar away, words still selected; other words bring it back.
+		await expect(bar).toBeHidden();
+		const header = (name: string) => notes(page).getByRole('columnheader', { name });
+		await header('Bed').dblclick();
+		await expect(bar).toBeVisible();
+		// Escape in the text puts it away too, and leaves the task open.
+		await page.keyboard.press('Escape');
+		await expect(bar).toBeHidden();
+		await expect(panel(page)).toBeVisible();
+		// A short list goes with the bar when nothing is selected, even in a table.
+		await header('Size').dblclick();
+		await bar.getByRole('button', { name: 'Size' }).click();
+		await expect(bar.getByRole('button', { name: 'Small' })).toBeVisible();
+		await header('Bed').click();
+		await expect(bar).toBeHidden();
+		await header('Bed').dblclick();
+		await expect(bar.getByRole('button', { name: 'Bold' })).toBeVisible();
+		await expect(bar.getByRole('button', { name: 'Small' })).toHaveCount(0);
 
 		// The server keeps it all as Markdown.
 		await expect.poll(() => notesMarkdown(page, ws, task)).toContain('- [x] Buy seeds');

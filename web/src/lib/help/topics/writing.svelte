@@ -16,6 +16,10 @@
 	/>.
 </p>
 <p>
+	The bar goes when nothing is selected any more, or when you press Escape, in the text or in the
+	bar; its lists of fonts, sizes and colors go with it. Select something else and it comes back.
+</p>
+<p>
 	The bar also changes the selected words' font and size, from the fonts themes use, and highlights
 	them in one of five colors. A highlight's colors come from your theme, so words stay readable in
 	every one.
@@ -81,9 +85,13 @@
 	further down the task, is still the one counted on rows and cards.
 </p>
 <p>
-	In a table, Tab goes to the next cell, and from the last cell makes a new row. While the cursor is
-	in a table, the bar adds rows and columns and deletes them, or the whole table. Code blocks are
-	highlighted in the language named after the opening backticks, such as
+	In a table, Tab goes to the next cell, and from the last cell makes a new row. Select words in a
+	table and the bar also adds rows and columns and deletes them, or the whole table<Keys
+		id="doc.toolbar"
+		lead="; with the cursor in a table, "
+		trail=" brings the bar too"
+		otherwise=""
+	/>. Code blocks are highlighted in the language named after the opening backticks, such as
 	<code>```python</code>.
 </p>
 
@@ -96,8 +104,12 @@
 <p>
 	A foldable section is a title with anything under it. The arrow beside the title opens and closes
 	it for you alone: nobody else's page changes. Whoever writes it chooses how it starts, with Starts
-	open in the bar while the cursor is in its title. A link to a heading inside one, or a comment in
-	it, opens it.
+	open in the bar over words selected in its title<Keys
+		id="doc.toolbar"
+		lead=" (or "
+		trail=" with the cursor there)"
+		otherwise=""
+	/>. A link to a heading inside one, or a comment in it, opens it.
 </p>
 
 <h2 id="views" tabindex="-1">A view in a page</h2>
