@@ -192,6 +192,59 @@ test('a long list of versions scrolls inside the panel, ten rows tall', async ({
 	await page.close();
 });
 
+test('several old versions are picked and deleted at once, with one undo', async ({
+	browser,
+	isMobile
+}) => {
+	test.skip(isMobile, 'the panel is a sheet on a phone');
+	const { page, workspace } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Ivy');
+	const ws = workspace.id;
+	await page.goto(`/files?ws=${ws}`);
+	const id = await put(page, ws, 'notes.txt', Buffer.from('save 1'));
+	for (let n = 2; n <= 8; n++) {
+		await page.evaluate(
+			async ({ ws, id, n }) => {
+				const form = new FormData();
+				form.append('file', new Blob([`save ${n}`]), 'notes.txt');
+				await fetch(`/api/v1/workspaces/${ws}/files/${id}/versions`, {
+					method: 'POST',
+					body: form
+				});
+			},
+			{ ws, id, n }
+		);
+	}
+	await page.goto(`/files?ws=${ws}&file=${id}`);
+	const about = page.getByRole('complementary', { name: 'About this file' });
+	await expect(about.getByRole('listitem')).toHaveCount(8);
+	await about.getByRole('button', { name: 'Select…' }).click();
+	// The current version can't be picked.
+	await expect(about.getByRole('checkbox')).toHaveCount(7);
+	await expect(about.getByText('current, stays')).toBeVisible();
+	const drop = about.getByRole('button', { name: /^Delete \d* ?versions?$/ });
+	await expect(drop).toBeDisabled();
+
+	await about.getByRole('button', { name: 'all but the newest 5' }).click();
+	await expect(drop).toHaveText('Delete 3 versions');
+	await about.getByRole('checkbox', { name: /^Version 2 / }).uncheck();
+	await expect(drop).toHaveText('Delete 2 versions');
+	await expect(about.getByText(/^2 selected · /)).toBeVisible();
+	await axe(page);
+
+	await drop.click();
+	await expect(page.getByText('Deleted 2 versions')).toBeVisible();
+	await expect(about.getByRole('listitem')).toHaveCount(6);
+	// The rest keep their numbers.
+	await expect(about.getByRole('button', { name: 'Open version 2', exact: true })).toBeVisible();
+	await expect(about.getByRole('button', { name: 'Open version 3', exact: true })).toHaveCount(0);
+	await expect(about.getByRole('button', { name: 'Select…' })).toBeVisible();
+
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(about.getByRole('listitem')).toHaveCount(8);
+	await expect(about.getByRole('button', { name: 'Open version 1', exact: true })).toBeVisible();
+	await page.close();
+});
+
 test('each kind of file opens in its viewer', async ({ browser, isMobile }) => {
 	test.skip(isMobile, 'the viewers are the same on a phone');
 	test.slow();

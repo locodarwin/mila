@@ -10,6 +10,8 @@
 	import Info from '@lucide/svelte/icons/info';
 	import Link from '@lucide/svelte/icons/link';
 	import { resolve } from '$app/paths';
+	import { untrack } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { formatDate } from '../../dates';
 	import { Growing } from '../../growing.svelte';
 	import {
@@ -146,6 +148,56 @@
 		await done;
 		if (picked === id) picked = null;
 		toasts.show(`Deleted version ${n}`, { onundo: () => void undo() });
+	}
+
+	/**
+	 * Picking old versions to delete several at once. Every old version can
+	 * be picked, drawn yet or not; the current one stays.
+	 */
+	let choosing = $state(false);
+	const chosen = new SvelteSet<string>();
+	const old = $derived(versions.slice(1));
+	const chosenOld = $derived(old.filter((v) => chosen.has(v.id)));
+	const chosenSize = $derived(chosenOld.reduce((n, v) => n + v.size, 0));
+	const mine = $derived(old.filter((v) => v.uploadedBy === session.user?.id));
+	const dropWords = $derived(
+		chosenOld.length === 0
+			? 'Delete versions'
+			: chosenOld.length === 1
+				? 'Delete 1 version'
+				: `Delete ${chosenOld.length} versions`
+	);
+	/** Keeps the newest five, the current one among them. */
+	const KEEP = 5;
+
+	function choose(list: { id: string }[]) {
+		chosen.clear();
+		for (const v of list) chosen.add(v.id);
+	}
+	function stopChoosing() {
+		choosing = false;
+		chosen.clear();
+	}
+	const fileId = $derived(file.id);
+	$effect(() => {
+		// Another file, nothing picked.
+		void fileId;
+		untrack(stopChoosing);
+	});
+
+	async function dropChosen() {
+		const gone = chosenOld;
+		if (!gone.length) return;
+		const { done, undo } = engine.batch(ws, async () => {
+			for (const v of gone) await deleteVersion(ws, v.id);
+		});
+		await done;
+		if (gone.some((v) => v.id === picked)) picked = null;
+		stopChoosing();
+		toasts.show(
+			gone.length === 1 ? `Deleted version ${gone[0].number}` : `Deleted ${gone.length} versions`,
+			{ onundo: () => void undo() }
+		);
 	}
 
 	const Heading = $derived(heading);
@@ -337,51 +389,127 @@
 				<p class="muted">No task or page uses it yet.</p>
 			{/if}
 
-			<h2 class="label">
-				Versions{#if versions.length > ROWS}<span class="count">{` · ${versions.length}`}</span
-					>{/if}
-			</h2>
+			<div class="versions-head">
+				<h2 class="label">
+					Versions{#if versions.length > ROWS}<span class="count">{` · ${versions.length}`}</span
+						>{/if}
+				</h2>
+				{#if choosing}
+					<button type="button" class="link" title="Stop picking versions" onclick={stopChoosing}
+						>Cancel</button
+					>
+				{:else if old.length > 1}
+					<button
+						type="button"
+						class="link"
+						title="Pick several old versions to delete at once"
+						onclick={() => (choosing = true)}>Select…</button
+					>
+				{/if}
+			</div>
 			<div class="versions-box" class:long={versions.length > ROWS} use:tenRows>
 				<ol class="versions">
 					{#each versions.slice(0, growing.limit) as v, i (v.id)}
 						<li class:shown={v.id === version?.id}>
-							<span class="v">
-								<strong>{v.number}</strong>
-								{[when(v.at), who(v.uploadedBy)].filter(Boolean).join(', ')}
-							</span>
-							<span class="ops">
-								{#if i === 0}
-									<span class="muted">current</span>
-								{/if}
-								{#if v.id !== version?.id}
-									<button type="button" class="link" onclick={() => (picked = v.id)}
-										>Open<span class="visually-hidden"> version {v.number}</span></button
+							{#if choosing && i > 0}
+								<label class="v pick">
+									<input
+										type="checkbox"
+										checked={chosen.has(v.id)}
+										onchange={(e) =>
+											e.currentTarget.checked ? chosen.add(v.id) : chosen.delete(v.id)}
+									/>
+									<span
+										><span class="visually-hidden">Version </span><strong>{v.number}</strong>
+										{[when(v.at), who(v.uploadedBy)].filter(Boolean).join(', ')}</span
 									>
-								{/if}
-								{#if i > 0}
-									<button
-										type="button"
-										class="link danger"
-										onclick={() => void dropVersion(v.id, v.number)}
-										>Delete<span class="visually-hidden"> version {v.number}</span></button
-									>
-								{/if}
-							</span>
+								</label>
+								<span class="ops muted">{sizeWords(v.size)}</span>
+							{:else}
+								<span class="v">
+									<strong>{v.number}</strong>
+									{[when(v.at), who(v.uploadedBy)].filter(Boolean).join(', ')}
+								</span>
+								<span class="ops">
+									{#if choosing}
+										<span class="muted">current, stays</span>
+									{:else}
+										{#if i === 0}
+											<span class="muted">current</span>
+										{/if}
+										{#if v.id !== version?.id}
+											<button type="button" class="link" onclick={() => (picked = v.id)}
+												>Open<span class="visually-hidden"> version {v.number}</span></button
+											>
+										{/if}
+										{#if i > 0}
+											<button
+												type="button"
+												class="link danger"
+												onclick={() => void dropVersion(v.id, v.number)}
+												>Delete<span class="visually-hidden"> version {v.number}</span></button
+											>
+										{/if}
+									{/if}
+								</span>
+							{/if}
 						</li>
 					{/each}
 				</ol>
 				<div use:growing.more aria-hidden="true"></div>
 			</div>
-			<label class="new-version" class:busy={sending}>
-				<input
-					bind:this={versionInput}
-					type="file"
-					class="visually-hidden"
-					onchange={newVersion}
-					disabled={sending}
-				/>
-				{sending ? 'Uploading…' : 'Upload a new version'}
-			</label>
+			{#if choosing}
+				<div class="prune">
+					<p class="picks">
+						Pick:
+						{#if versions.length > KEEP}
+							<button
+								type="button"
+								class="link"
+								title="Pick every version but the newest {KEEP}"
+								onclick={() => choose(versions.slice(KEEP))}>all but the newest {KEEP}</button
+							>
+							·
+						{/if}
+						{#if mine.length}
+							<button
+								type="button"
+								class="link"
+								title="Pick the old versions you uploaded"
+								onclick={() => choose(mine)}>mine</button
+							>
+							·
+						{/if}
+						<button type="button" class="link" title="Pick nothing" onclick={() => chosen.clear()}
+							>none</button
+						>
+					</p>
+					<div class="prune-go">
+						<span class="muted"
+							>{chosenOld.length} selected{chosenOld.length
+								? ` · ${sizeWords(chosenSize)}`
+								: ''}</span
+						>
+						<Button
+							variant="danger"
+							size="sm"
+							disabled={!chosenOld.length}
+							onclick={() => void dropChosen()}>{dropWords}</Button
+						>
+					</div>
+				</div>
+			{:else}
+				<label class="new-version" class:busy={sending}>
+					<input
+						bind:this={versionInput}
+						type="file"
+						class="visually-hidden"
+						onchange={newVersion}
+						disabled={sending}
+					/>
+					{sending ? 'Uploading…' : 'Upload a new version'}
+				</label>
+			{/if}
 			<p class="muted">
 				Old versions stay until deleted, and count toward the workspace's room for files.
 			</p>
@@ -530,6 +658,48 @@
 	}
 	.count {
 		letter-spacing: normal;
+	}
+	.versions-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--space-2);
+		margin: var(--space-4) 0 var(--space-2);
+	}
+	.versions-head .label {
+		margin: 0;
+	}
+	.versions-head .link {
+		font-size: var(--text-xs);
+	}
+	.pick {
+		display: flex;
+		flex: 1 1 0;
+		align-items: baseline;
+		gap: var(--space-2);
+		min-width: 0;
+		cursor: pointer;
+	}
+	.pick input {
+		flex: none;
+		align-self: center;
+	}
+	.prune {
+		display: grid;
+		gap: var(--space-2);
+		margin-top: var(--space-2);
+		font-size: var(--text-sm);
+	}
+	.prune .picks {
+		margin: 0;
+		color: var(--text-secondary);
+	}
+	.prune-go {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
 	}
 	.versions li {
 		display: flex;
