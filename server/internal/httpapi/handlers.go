@@ -19,6 +19,8 @@ import (
 	"github.com/locodarwin/mila/server/internal/authz"
 	"github.com/locodarwin/mila/server/internal/automations"
 	"github.com/locodarwin/mila/server/internal/backup"
+	"github.com/locodarwin/mila/server/internal/collabora"
+	"github.com/locodarwin/mila/server/internal/config"
 	"github.com/locodarwin/mila/server/internal/files"
 	"github.com/locodarwin/mila/server/internal/httpapi/api"
 	"github.com/locodarwin/mila/server/internal/ical"
@@ -45,9 +47,16 @@ const (
 
 // handlers implements api.ServerInterface.
 type handlers struct {
+	// collabora is Mila's side of Collabora Online; nil unless it is the
+	// editor.
+	collabora *collaboraHost
 	// root is the whole server, for requests made inside it (the MCP
 	// endpoint's tools); set once New has built it.
 	root http.Handler
+	// officeOrigin is the WordCraft and GridCraft editors' address, and
+	// officeSite their side; "" and nil unless they are the editor.
+	officeOrigin string
+	officeSite   *OfficeSite
 	// origin is the public scheme and host, OAuth's issuer.
 	origin string
 	// oauth lets apps connect to the MCP endpoint by OAuth, and
@@ -429,7 +438,20 @@ func (h *handlers) signedIn(w http.ResponseWriter, r *http.Request, in *accounts
 // Instance and auth
 
 func (h *handlers) GetInstance(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, api.Instance{Name: "Mila", Version: version.Version})
+	out := api.Instance{Name: "Mila", Version: version.Version}
+	// The app learns the editor from this: WordCraft's origin and the
+	// editors installed there, or the files Collabora edits.
+	switch {
+	case h.collabora != nil:
+		exts := collabora.Extensions
+		out.Office = &api.InstanceOffice{Editor: api.InstanceOfficeEditor(config.EditorCollabora), Extensions: &exts}
+	case h.officeSite != nil:
+		if apps := h.officeSite.Versions(); len(apps) > 0 {
+			origin := h.officeOrigin
+			out.Office = &api.InstanceOffice{Editor: api.InstanceOfficeEditor(config.EditorWordCraft), Origin: &origin, Apps: &apps}
+		}
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (h *handlers) GetAuthState(w http.ResponseWriter, r *http.Request) {

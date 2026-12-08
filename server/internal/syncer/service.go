@@ -168,7 +168,10 @@ type Service struct {
 	log    *slog.Logger
 	notify Notifier
 	watch  Watcher
-	now    func() time.Time
+	// editors says who has a file open in an editor that saves as they
+	// work (Collabora), when the server has one.
+	editors OpenEditors
+	now     func() time.Time
 	// epoch caches the sync epoch, which changes only while the server is
 	// stopped (a restore).
 	epochMu sync.Mutex
@@ -959,6 +962,9 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		return err
 	}
 	if err := checkCheckout(ctx, q, tx, d.Dialect, v, e, r, previous, accepted, op, now); err != nil {
+		return err
+	}
+	if err := s.checkOpenInEditor(ctx, q, v, e, r, previous, accepted, op); err != nil {
 		return err
 	}
 	if err := s.checkRefs(ctx, q, tx, v, e, r, accepted, workspaceID); err != nil {

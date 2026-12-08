@@ -35,6 +35,11 @@ services:
       # on lets apps such as hosted assistants connect by OAuth to the
       # agents' tools, once a person says yes (docs/agents.md).
       MILA_OAUTH: ${MILA_OAUTH:-off}
+      # The in-browser editor for Word and Excel files: none, wordcraft or
+      # collabora, with the editor's own address (docs/self-hosting.md).
+      MILA_EDITOR: ${MILA_EDITOR:-}
+      MILA_OFFICE_ORIGIN: ${MILA_OFFICE_ORIGIN:-}
+      MILA_COLLABORA_URL: ${MILA_COLLABORA_URL:-}
       # Nightly backups go to /data/backups at 03:00 UTC; the data volume
       # holds them, so copy it somewhere else as well.
       MILA_BACKUP_HOUR: ${MILA_BACKUP_HOUR:-3}

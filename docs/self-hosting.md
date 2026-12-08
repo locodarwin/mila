@@ -410,6 +410,78 @@ The server's own settings (`MILA_SMTP_URL` and `MILA_MAIL_FROM`; `MILA_IMAP_URL`
 
 Profiles are kept in the database, so backups and `mila migrate-db` take them along.
 
+## Editing Word and Excel files (optional)
+
+Mila shows Word and Excel files by itself, and needs nothing more for people to change them in Word and Excel on their own computers: they check a file out, download it, and check it in with the new version (see [Files checked out](#files-checked-out)). To let them edit in the browser too, each save a new version of the file, choose one editor for the whole server with `MILA_EDITOR`:
+
+| `MILA_EDITOR` | What it is | Choose it when |
+|---|---|---|
+| `none` (the default) | No editor in the browser. | People edit on their own computers, or you'd rather add nothing. |
+| `wordcraft` | [WordCraft](https://github.com/storytold/wordcraft) for Word and [GridCraft](https://github.com/storytold/gridcraft) for Excel, open-source editors that run in the browser, served by Mila from its data directory. | You want something light, with nothing else to run. One person edits a file at a time. The editors are young (version 0.20): expect files they don't draw or save quite as Word and Excel do. |
+| `collabora` | A [Collabora Online](https://www.collaboraonline.com/) server you run beside Mila, such as its free CODE image. | Several people edit the same file at once, and you can give Collabora a server of its own (2 to 4 GB of memory; not a Raspberry Pi). It is mature, and heavier. |
+
+Without `MILA_EDITOR`, Mila works the choice out from the editors' own settings: `MILA_OFFICE_ORIGIN` alone means `wordcraft`, and `MILA_COLLABORA_URL` alone means `collabora`. Both set without `MILA_EDITOR` stops Mila at start with an error saying so. With `MILA_EDITOR` set, the other editor's settings are ignored, and the log says so once. One editor per server keeps a file from passing between the two, which save it differently.
+
+Settings, Admin, Editing shows which editor is on and the setting that chose it, and the line to change it. With WordCraft, it shows the versions installed against the ones this Mila pins, installs or updates them, and checks that their address answers. With Collabora, Test fetches its discovery and reports its version, whether it publishes a proof key, and whether it has called Mila back yet. The setting itself stays in the environment, like every other; change it and restart Mila. Taking an editor away is setting `none`, restarting, and deleting its files or container. Versions made by an editor are ordinary versions, and stay.
+
+### WordCraft and GridCraft
+
+The editors run on an address of their own, never Mila's, so nothing they run can reach Mila's pages, its data in the browser or its sign-in. Mila frames a small relay page there, and passes the file in and each save out through it.
+
+1. **Choose the editors' address.** Best is a second name for the same machine, such as `office.mila.example.com`, pointed at it in DNS like Mila's. On a home network without names, a second port on Mila's address works too, such as `http://192.168.1.37:8081` beside `http://192.168.1.37:8080`. It is the same scheme as Mila's: `https://` beside an `https://` Mila.
+2. **Set the editor and its address,** and restart Mila:
+   - A second name: `MILA_EDITOR=wordcraft` and `MILA_OFFICE_ORIGIN=https://office.mila.example.com`. Mila answers that name on the same port with the editors alone: no app, no API, no cookies. Point the name at Mila as you did Mila's. With Caddy, add a site beside Mila's:
+
+     ```
+     office.mila.example.com {
+     	encode zstd gzip
+     	reverse_proxy mila:8080
+     }
+     ```
+
+     With the compose files, set both in `.env`, and with `compose.yaml` add that site to the `Caddyfile`. Any proxy must pass the `Host` header on, as Caddy does (nginx: `proxy_set_header Host $host;`), since that is how Mila tells the two apart. With Mila's own HTTPS (`MILA_TLS_DOMAIN`), it gets the certificate for this name too.
+   - A second port: `MILA_EDITOR=wordcraft`, `MILA_OFFICE_ORIGIN=http://192.168.1.37:8081` and `MILA_OFFICE_LISTEN=:8081`. Mila listens there too and serves only the editors on it. Open that port in the firewall as you did Mila's.
+3. **Install the editors:** Install in Settings, Admin, Editing, which serves them as soon as it's done. Or, at the server, as the user Mila runs as and with its settings, so they land in its data directory, and restart Mila after:
+
+   ```sh
+   docker compose exec mila mila office install     # with Docker
+   sudo -u mila env $(systemctl show mila -p Environment --value) mila office install   # with systemd
+   ```
+
+   Either way, Mila downloads the pinned releases from GitHub and checks each against the sha256 Mila pins and the release's `SHA256SUMS.txt`, then keeps them in `office` in the data directory: about 97 MB, each large file compressed twice (gzip for every browser, and brotli, a third smaller, for browsers over HTTPS). Without a connection on the server, download `wordcraft-web-0.20.2.zip` and `gridcraft-web-0.20.0.zip` from the editors' releases into a folder and run `mila office install --from <folder>`; they are checked the same way. They are not in Mila's program or image, and a Mila upgrade never downloads them by itself. A new Mila may pin newer releases: Settings, Admin, Editing and `mila office status` say so, and Update (or `mila office install` again) installs them.
+
+A Word or Excel file open in Files then has Edit, for whoever may change it. The editors' files load the first time each is used, about 42 MB for Word and 14 MB for Excel, and the browser keeps them after that.
+
+Editing goes through check-outs: Edit checks the file out to the person first, each Save is a new version made by them while they keep it, and Done checks it in. While someone has a file checked out, by Edit or by Check out and download, nobody else gets Edit on it, and their uploads wait. Closing the tab without Done leaves the file checked out, and its holder is reminded after three days; opening it again carries on, and a workspace owner or admin can release it.
+
+The editors draw with WebGPU, or WebGL2 where there is none. On plain HTTP away from `localhost`, browsers give a page neither WebGPU nor the clipboard, so the editors fall back to WebGL2, and copying and pasting with other apps may not work in them. HTTPS gives both, and Settings, Admin, Editing warns when the editors are on plain HTTP.
+
+A second port shares Mila's cookies, since browsers send cookies to every port of an address. Mila's side never trusts a request from the editors' address, and the editors' side never reads a cookie, but a second name keeps them apart in the browser too, and is the better choice when Mila is on the internet.
+
+### Collabora Online
+
+Set `MILA_EDITOR=collabora` and `MILA_COLLABORA_URL` to the Collabora server's address alone, with no path, as both people's browsers and Mila reach it (`http://` is fine on a home network). Files then has Edit on `.docx`, `.doc`, `.odt`, `.xlsx`, `.xls` and `.ods` files, which opens Collabora inside Mila. Several people can edit at once, and every save becomes a new version of the file. Collabora's saves on a timer fold into one recent version, so a long session doesn't leave dozens; saves people make themselves, and the save as the last person closes it, always stay.
+
+Collabora calls Mila back at `MILA_BASE_URL`, so that address must reach Mila from the Collabora server too. Tell Collabora which Mila may use it, and that Mila may frame it:
+
+```sh
+docker run -d --name collabora -p 9980:9980 \
+  -e "aliasgroup1=https://mila.example.com:443" \
+  -e "extra_params=--o:ssl.enable=false --o:ssl.termination=true --o:net.frame_ancestors=https://mila.example.com" \
+  collabora/code
+```
+
+Use `--o:ssl.termination=false` when Collabora is reached over plain http. Test in Settings, Admin, Editing can't see Collabora's allowed hosts; once someone has opened a file, it says whether Collabora has called Mila back, which it does only when `aliasgroup1` lets it.
+
+Each editor session gets an access token that lasts 10 hours at most and ends when the person signs out; Mila checks the person's access again on every call, so someone who loses access to a file can no longer read or save it. When Collabora has a proof key, its discovery publishes it, and Mila then refuses any call to `/wopi/` not signed with it, so a token that leaks is no use to anyone but Collabora. The `collabora/code` image has none until you give it one: make it with `ssh-keygen -t rsa -N "" -m PEM -f proof_key` and mount it read-only at `/etc/coolwsd/proof_key`, readable by the container's user. Without one, Mila relies on the token alone.
+
+Collabora sends that token in the address of each call to `/wopi/`, as WOPI requires. Mila never logs it, but a reverse proxy in front of Mila may log whole addresses: leave the query string out of its access log for `/wopi/`, or leave `/wopi/` out of the log.
+
+Editing in Collabora needs no check-out, since everyone with the file open edits it together. The two go together this way:
+
+- A file someone has checked out to change on their computer opens read only in Collabora, for them too, until it's checked in, and Mila refuses any save of it from Collabora (`409`). The copy on their computer is the one being changed.
+- A file open in Collabora by someone who may save can't be checked out while it's open there, since the check-out would refuse their saves. Mila knows from the access tokens it gave: the app tells it every minute while the editor is open and again when it closes, and Collabora's own calls count too. An editor not heard from for five minutes (a browser that crashed, say) counts as closed. This is kept in Mila's memory: after a restart, editors still open count again within a minute.
+
 ## Settings
 
 Each setting is an environment variable, a flag of the same name to `mila serve`, or a line in a TOML file named by `MILA_CONFIG` or `--config`. Flags win over the environment, which wins over the file. `mila config check` prints the settings in effect, with secrets hidden, and connects to the database. Then it tries what else must work, without changing anything: it signs in to the email server as sending would, and sends nothing; signs in to email to task's mailbox and opens it to read only; and asks `MILA_BASE_URL` for Mila's health, to see that the address reaches this Mila and not another, or a proxy with nothing behind it. Run it with the same settings as the server, while the server runs, which for a systemd install is the unit's: `sudo -u mila env $(systemctl show mila -p Environment --value) mila config check`. It ends with OK, or with the problems to fix. Settings, Admin lists what is not set up yet: email, HTTPS, a domain for passkeys, nightly backups, and a Microsoft mailbox Mila is not signed in to.
@@ -434,6 +506,10 @@ Each setting is an environment variable, a flag of the same name to `mila serve`
 | `MILA_TLS_CA` | `--tls-ca` | Let's Encrypt | The ACME directory certificates come from. |
 | `MILA_TLS_LISTEN` | `--tls-listen` | `:443` | Where HTTPS is served, with `MILA_TLS_DOMAIN` set. |
 | `MILA_TLS_HTTP_LISTEN` | `--tls-http-listen` | `:80` | Where plain HTTP answers the certificate's checks and sends people to HTTPS. Let's Encrypt checks port 80, so change it only behind a forward to it. |
+| `MILA_EDITOR` | `--editor` | `none`, unless one of the next settings is set | The in-browser editor for Word and Excel files: `none`, `wordcraft` or `collabora`. See [Editing Word and Excel files](#editing-word-and-excel-files-optional). Not in the desktop app. |
+| `MILA_OFFICE_ORIGIN` | `--office-origin` | none | With `wordcraft`, the address WordCraft and GridCraft are served on, another name or port than Mila's, such as `https://office.mila.example.com`. |
+| `MILA_OFFICE_LISTEN` | `--office-listen` | none | A second address to listen on that serves only WordCraft and GridCraft, for a `MILA_OFFICE_ORIGIN` on a port of its own, such as `:8081`. |
+| `MILA_COLLABORA_URL` | `--collabora-url` | none | With `collabora`, the Collabora Online server, such as `https://office.example.com`, as both browsers and Mila reach it. |
 | `MILA_UPDATE_CHECK` | `--update-check` | `on` | Ask GitHub once a day whether a newer Mila is out, for Settings, Admin, sending nothing else. Always off in the desktop app. |
 | `MILA_TRUSTED_PROXIES` | `--trusted-proxies` | none (`compose.proxy.yaml` sets its network's gateway, `172.30.80.1`) | Comma-separated addresses or networks, such as `172.18.0.5` or `10.0.0.0/24`, whose `X-Forwarded-For` Mila believes. An address alone is that one machine. |
 | `MILA_SIGN_IN_RATE` | `--sign-in-rate` | `10` | Sign-in attempts a minute from one address, after a burst of twice as many. |
@@ -485,6 +561,8 @@ docker compose start mila
 ## Files checked out
 
 People can check a file in Files out while they change it on their computer, so nobody else's new version overwrites their work. There is nothing to set up. A check-out never ends by itself, so that nobody's work is overwritten without their knowing: its holder gets one reminder in Mila after three days, and a workspace's owners and admins can release it from the file. Deleting someone's account ends their check-outs. Backups, exports and imports keep check-outs as they are; a project copied to another workspace arrives with none.
+
+With an editor in the browser, check-outs work with it: with WordCraft and GridCraft, Edit checks a file out and Done checks it in; with Collabora, a checked-out file opens read only there, and a file open there can't be checked out until it's closed. See [Editing Word and Excel files](#editing-word-and-excel-files-optional).
 
 Apps opened before an upgrade that brought check-outs reload before they send changes again, as with any upgrade that changes what syncs, so an old app can't write a new version over someone's check-out.
 

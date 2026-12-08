@@ -1721,7 +1721,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Checks a file in Files out in your name, as the app's Check out does: until you check it in, nobody else adds a version of it, deletes it or deletes its versions; anyone may still read, download, rename, move and link it. A file you have checked out already stays as it is. One someone else has is refused with a 409 and the code file_checked_out, naming them. Answers with the file and the version it shows, whose bytes are at /workspaces/{workspaceId}/file-versions/{fileVersionId}/file. */
+		/** @description Checks a file in Files out in your name, as the app's Check out does: until you check it in, nobody else adds a version of it, deletes it or deletes its versions; anyone may still read, download, rename, move and link it. A file you have checked out already stays as it is. One someone else has is refused with a 409 and the code file_checked_out, naming them; one open in the Word and Excel editor (Collabora) by someone who may save is refused with a 409 and the code file_open_in_editor until it is closed there. Answers with the file and the version it shows, whose bytes are at /workspaces/{workspaceId}/file-versions/{fileVersionId}/file. */
 		post: operations['checkOutFileAction'];
 		delete?: never;
 		options?: never;
@@ -1945,6 +1945,25 @@ export interface paths {
 		/** @description Uploads a new version of a file in Files, which becomes the one it shows; the old ones stay until deleted. Refused past this Mila's limits (413), and while someone else has the file checked out (409, the code file_checked_out). An upload by the person who has it checked out keeps it so, unless check_in is true. The new row also arrives by sync. */
 		post: operations['uploadFileVersion'];
 		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/workspaces/{workspaceId}/files/{fileId}/office': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		/** @description Says that the editor opened with this access token is still open, every minute or so while it is. A file open in the editor where its person may save can't be checked out, since the check-out would refuse the editor's saves; an editor not heard from (here, or by Collabora's own calls) for five minutes counts as closed. */
+		put: operations['keepOfficeOpen'];
+		/** @description Opens a Word or Excel file (docx, doc, odt, xlsx, xls, ods) in the Collabora Online editor this Mila is set up with (collabora_url; GET /instance says when). The answer is the editor's address and an access token to post to it in a form, as fields access_token and access_token_ttl, into a frame. The token lasts 10 hours and lets Collabora read the file, and save each change as a new version when the person may add versions (can_write); every use checks their access again. A file someone has checked out opens read only, for its holder too, until it is checked in. */
+		post: operations['openInOffice'];
+		/** @description Says that the editor opened with this access token has closed, so the file can be checked out again at once. */
+		delete: operations['closeOffice'];
 		options?: never;
 		head?: never;
 		patch?: never;
@@ -4558,6 +4577,44 @@ export interface components {
 		Instance: {
 			name: string;
 			version: string;
+			office?: components['schemas']['InstanceOffice'];
+		};
+		/** @description The in-browser editor for Word and Excel files this server offers (its editor setting, MILA_EDITOR); missing when it offers none, or when WordCraft and GridCraft are its editor but aren't installed yet. */
+		InstanceOffice: {
+			/**
+			 * @description WordCraft and GridCraft, served by Mila on an origin of their own, or a Collabora Online server.
+			 * @enum {string}
+			 */
+			editor: 'wordcraft' | 'collabora';
+			/** @description With wordcraft, the editors' own origin, where the app frames their relay page (/relay.html). */
+			origin?: string;
+			/** @description With wordcraft, each installed editor's version, by its name (wordcraft for Word, gridcraft for Excel). */
+			apps?: {
+				[key: string]: string;
+			};
+			/** @description With collabora, the extensions of the files it edits, in lower case without the dot. */
+			extensions?: string[];
+		};
+		OfficeLaunchRequest: {
+			/** @description The language of the editor's menus, such as en-US. */
+			lang?: string;
+		};
+		OfficeLaunch: {
+			/** @description The editor's address, to post the token to in a form. */
+			action_url: string;
+			/** @description The token Collabora carries back to Mila for this file and person. */
+			access_token: string;
+			/**
+			 * Format: int64
+			 * @description When the token expires, in milliseconds since 1970 UTC.
+			 */
+			access_token_ttl: number;
+			/** @description Whether the person may save, each save a new version; when false the editor only shows the file. */
+			can_write: boolean;
+		};
+		OfficeSessionRequest: {
+			/** @description The access token the editor was opened with (openInOffice). */
+			access_token: string;
 		};
 		AuthState: {
 			/** @description The desktop app's mode: one person on this computer, with no sign-in and nobody else. */
@@ -11549,6 +11606,86 @@ export interface operations {
 				content: {
 					'application/json': components['schemas']['FileUpload'];
 				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	keepOfficeOpen: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				fileId: components['parameters']['FileId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['OfficeSessionRequest'];
+			};
+		};
+		responses: {
+			/** @description Noted. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	openInOffice: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				fileId: components['parameters']['FileId'];
+			};
+			cookie?: never;
+		};
+		requestBody?: {
+			content: {
+				'application/json': components['schemas']['OfficeLaunchRequest'];
+			};
+		};
+		responses: {
+			/** @description Where to open the editor, and its access token. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['OfficeLaunch'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	closeOffice: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+				fileId: components['parameters']['FileId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['OfficeSessionRequest'];
+			};
+		};
+		responses: {
+			/** @description Noted. */
+			204: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content?: never;
 			};
 			default: components['responses']['Error'];
 		};

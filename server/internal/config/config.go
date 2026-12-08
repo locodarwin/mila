@@ -100,6 +100,21 @@ type Config struct {
 	// UpdateCheck asks GitHub once a day for the latest release, so Settings,
 	// Admin can say when a newer Mila is out: on or off.
 	UpdateCheck string `toml:"update_check"`
+	// Editor is the in-browser editor for Word and Excel files: none,
+	// wordcraft or collabora. Empty works it out from the editors' own
+	// settings (EditorChoice).
+	Editor string `toml:"editor"`
+	// OfficeOrigin is the second address, on a host name of its own, that
+	// serves the Word and Excel editors (mila office install), with editor
+	// wordcraft.
+	OfficeOrigin string `toml:"office_origin"`
+	// OfficeListen is a second address Mila listens on that serves only the
+	// editors, for an office_origin on a port of its own; empty serves them
+	// on listen, to requests for office_origin's host.
+	OfficeListen string `toml:"office_listen"`
+	// CollaboraURL is the Collabora Online server Word and Excel files are
+	// edited in, as browsers and Mila both reach it, with editor collabora.
+	CollaboraURL string `toml:"collabora_url"`
 }
 
 // setting ties one field to its flag, environment variable and help text.
@@ -144,6 +159,10 @@ var settings = []setting{
 	{"tls-listen", "MILA_TLS_LISTEN", "where HTTPS is served, with tls_domain set", func(c *Config) *string { return &c.TLSListen }},
 	{"tls-http-listen", "MILA_TLS_HTTP_LISTEN", "where plain HTTP answers the certificate's checks and sends people to HTTPS, with tls_domain set", func(c *Config) *string { return &c.TLSHTTPListen }},
 	{"update-check", "MILA_UPDATE_CHECK", "ask GitHub once a day whether a newer Mila is out, sending nothing else: on or off", func(c *Config) *string { return &c.UpdateCheck }},
+	{"editor", "MILA_EDITOR", "the in-browser editor for Word and Excel files: none, wordcraft (with office_origin) or collabora (with collabora_url); empty picks whichever of those two is set", func(c *Config) *string { return &c.Editor }},
+	{"office-origin", "MILA_OFFICE_ORIGIN", "with editor wordcraft, a second address, on a host name or port of its own, that serves the Word and Excel editors installed by mila office install, such as https://office.mila.example.com", func(c *Config) *string { return &c.OfficeOrigin }},
+	{"office-listen", "MILA_OFFICE_LISTEN", "a second address to listen on that serves only the Word and Excel editors, for an office_origin on a port of its own, such as :8081; empty serves them on listen", func(c *Config) *string { return &c.OfficeListen }},
+	{"collabora-url", "MILA_COLLABORA_URL", "with editor collabora, the Collabora Online server to edit Word and Excel files in, such as https://office.example.com, as both browsers and Mila reach it", func(c *Config) *string { return &c.CollaboraURL }},
 	{"trusted-proxies", "MILA_TRUSTED_PROXIES", "comma-separated addresses or CIDRs of reverse proxies whose X-Forwarded-For is trusted", func(c *Config) *string { return &c.TrustedProxies }},
 }
 
@@ -294,7 +313,160 @@ func (c Config) validateLocal() error {
 	if c.WebhookAllowPrivate == "on" {
 		return errors.New("local: there are no webhooks on this computer, so webhook_allow_private must be off")
 	}
+	if c.OfficeOrigin != "" || c.OfficeListen != "" {
+		return errors.New("local: the Word and Excel editors are not offered on this computer, so office_origin and office_listen must be empty")
+	}
 	return nil
+}
+
+// The in-browser editors for Word and Excel files, one per server
+// (editor): WordCraft and GridCraft, served by Mila on an origin of their
+// own (office_origin), or a Collabora Online server (collabora_url).
+const (
+	EditorNone      = "none"
+	EditorWordCraft = "wordcraft"
+	EditorCollabora = "collabora"
+)
+
+// EditorChoice is the editor this server offers: editor when set, else the
+// one whose setting is there (office_origin for wordcraft, collabora_url
+// for collabora), else none. Never one in the desktop app's mode.
+func (c Config) EditorChoice() string {
+	if c.Local == "on" {
+		return EditorNone
+	}
+	switch c.Editor {
+	case EditorNone, EditorWordCraft, EditorCollabora:
+		return c.Editor
+	case "":
+		switch {
+		case c.OfficeOrigin != "" && c.CollaboraURL == "":
+			return EditorWordCraft
+		case c.CollaboraURL != "" && c.OfficeOrigin == "":
+			return EditorCollabora
+		}
+	}
+	return EditorNone
+}
+
+// EditorSource is the setting that chose the editor, by its environment
+// variable: MILA_EDITOR, MILA_OFFICE_ORIGIN or MILA_COLLABORA_URL; "" when
+// it is none by default.
+func (c Config) EditorSource() string {
+	switch {
+	case c.Local == "on":
+		return ""
+	case c.Editor != "":
+		return "MILA_EDITOR"
+	case c.EditorChoice() == EditorWordCraft:
+		return "MILA_OFFICE_ORIGIN"
+	case c.EditorChoice() == EditorCollabora:
+		return "MILA_COLLABORA_URL"
+	}
+	return ""
+}
+
+// IgnoredEditorSettings are the other editors' settings left set while
+// editor names one, by their environment variables: Mila doesn't use them.
+func (c Config) IgnoredEditorSettings() []string {
+	if c.Editor == "" {
+		return nil
+	}
+	var out []string
+	if c.Editor != EditorWordCraft {
+		if c.OfficeOrigin != "" {
+			out = append(out, "MILA_OFFICE_ORIGIN")
+		}
+		if c.OfficeListen != "" {
+			out = append(out, "MILA_OFFICE_LISTEN")
+		}
+	}
+	if c.Editor != EditorCollabora && c.CollaboraURL != "" {
+		out = append(out, "MILA_COLLABORA_URL")
+	}
+	return out
+}
+
+// validateEditor holds editor to the three choices, each with the setting
+// it needs, and refuses both editors' settings with nothing to choose
+// between them.
+func (c Config) validateEditor() error {
+	switch c.Editor {
+	case "":
+		if c.OfficeOrigin != "" && c.CollaboraURL != "" {
+			return errors.New("editor: office_origin (MILA_OFFICE_ORIGIN) and collabora_url (MILA_COLLABORA_URL) are both set, and Mila offers one editor at a time; set editor (MILA_EDITOR) to wordcraft or collabora, or remove the other one's setting")
+		}
+	case EditorNone:
+	case EditorWordCraft:
+		if c.OfficeOrigin == "" {
+			return errors.New("editor: wordcraft needs office_origin (MILA_OFFICE_ORIGIN), the editors' own address, such as https://office.mila.example.com")
+		}
+	case EditorCollabora:
+		if c.CollaboraURL == "" {
+			return errors.New("editor: collabora needs collabora_url (MILA_COLLABORA_URL), the Collabora Online server's address, such as https://collabora.example.com")
+		}
+	default:
+		return fmt.Errorf("editor: %q is not none, wordcraft or collabora", c.Editor)
+	}
+	if c.Local == "on" && c.Editor != "" && c.Editor != EditorNone {
+		return errors.New("local: the Word and Excel editors are not offered on this computer, so editor must be none")
+	}
+	return nil
+}
+
+// validateOffice holds the editors' address apart from Mila's, another
+// origin, so that nothing the editors run can reach Mila's pages or storage:
+// a host name of its own, or a port of its own on Mila's (the browser then
+// sends Mila's cookies there too, which the editors' side never reads); and
+// the same scheme, so the page can frame it. Left alone while editor names
+// another.
+func (c Config) validateOffice() error {
+	if c.Editor != "" && c.Editor != EditorWordCraft {
+		return nil
+	}
+	if c.OfficeOrigin == "" {
+		if c.OfficeListen != "" {
+			return errors.New("office_listen: needs office_origin")
+		}
+		return nil
+	}
+	u, err := url.Parse(c.OfficeOrigin)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil ||
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		return fmt.Errorf("office_origin: %q is not an address of its own, such as https://office.mila.example.com, with no path", c.OfficeOrigin)
+	}
+	base, _ := url.Parse(c.BaseURL) // checked by Validate
+	if u.Scheme != base.Scheme {
+		return fmt.Errorf("office_origin: must be %s:// like base_url, not %q", base.Scheme, c.OfficeOrigin)
+	}
+	if originOf(u) == originOf(base) {
+		return fmt.Errorf("office_origin: must differ from base_url: another host name, such as office.%s, or another port", base.Hostname())
+	}
+	if c.TLSDomain != "" && (!domainName.MatchString(u.Hostname()) || (u.Port() != "" && u.Port() != "443")) {
+		return fmt.Errorf("office_origin: with tls_domain set, Mila gets its certificate too, so it must be https:// and a domain name in lower case with no port, not %q", c.OfficeOrigin)
+	}
+	if c.OfficeListen != "" {
+		if c.TLSDomain != "" {
+			return errors.New("office_listen: with tls_domain set, the editors are served on tls_listen, under office_origin's name")
+		}
+		if _, port, err := net.SplitHostPort(c.OfficeListen); err != nil || port == "" {
+			return fmt.Errorf("office_listen: %q is not an address to listen on, such as :8081", c.OfficeListen)
+		}
+		if c.OfficeListen == c.Listen {
+			return errors.New("office_listen: must not be the same as listen")
+		}
+	}
+	return nil
+}
+
+// originOf is a URL's scheme and host as browsers compare them: lower case,
+// without the scheme's default port.
+func originOf(u *url.URL) string {
+	host := strings.ToLower(u.Host)
+	if (u.Scheme == "https" && u.Port() == "443") || (u.Scheme == "http" && u.Port() == "80") {
+		host = strings.ToLower(u.Hostname())
+	}
+	return u.Scheme + "://" + host
 }
 
 // domainName is a name a certificate can be had for: labels of letters,
@@ -437,6 +609,12 @@ func (c Config) Validate() error {
 	if err := c.validateTLS(); err != nil {
 		return err
 	}
+	if err := c.validateEditor(); err != nil {
+		return err
+	}
+	if err := c.validateOffice(); err != nil {
+		return err
+	}
 	switch c.WebhookAllowPrivate {
 	case "on", "off":
 	default:
@@ -466,6 +644,9 @@ func (c Config) Validate() error {
 	if _, err := c.ProxyNets(); err != nil {
 		return err
 	}
+	if err := c.validateCollabora(); err != nil {
+		return err
+	}
 	switch c.LogFormat {
 	case "json", "text":
 	default:
@@ -477,6 +658,36 @@ func (c Config) Validate() error {
 		return fmt.Errorf("log_level: %q is not debug, info, warn or error", c.LogLevel)
 	}
 	return nil
+}
+
+// validateCollabora holds collabora_url to an address of a server alone:
+// http or https, a host, and no path, query or user. Left alone while
+// editor names another.
+func (c Config) validateCollabora() error {
+	if c.CollaboraURL == "" || (c.Editor != "" && c.Editor != EditorCollabora) {
+		return nil
+	}
+	u, err := url.Parse(c.CollaboraURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Hostname() == "" {
+		return fmt.Errorf("collabora_url: %q is not an absolute http or https URL", c.CollaboraURL)
+	}
+	if (u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+		return fmt.Errorf("collabora_url: %q must be the server's address alone, such as https://office.example.com, with no path", c.CollaboraURL)
+	}
+	if c.Local == "on" {
+		return errors.New("local: nothing leaves this computer, so collabora_url must be empty")
+	}
+	return nil
+}
+
+// CollaboraOrigin is the scheme and host of CollaboraURL, or "" when this
+// server's editor isn't Collabora.
+func (c Config) CollaboraOrigin() string {
+	if c.CollaboraURL == "" || c.EditorChoice() != EditorCollabora {
+		return ""
+	}
+	u, _ := url.Parse(c.CollaboraURL)
+	return u.Scheme + "://" + u.Host
 }
 
 // IMAPPollEvery is how often to check the mailbox.
@@ -541,6 +752,30 @@ func (c Config) BackupAt() int {
 func (c Config) Origin() string {
 	u, _ := url.Parse(c.BaseURL)
 	return u.Scheme + "://" + u.Host
+}
+
+// OfficeOriginURL is the editors' scheme and host, as browsers name it
+// (without a default port), or "" when this server's editor isn't
+// WordCraft and GridCraft.
+func (c Config) OfficeOriginURL() string {
+	if c.OfficeOrigin == "" || c.EditorChoice() != EditorWordCraft {
+		return ""
+	}
+	u, err := url.Parse(c.OfficeOrigin)
+	if err != nil {
+		return ""
+	}
+	return originOf(u)
+}
+
+// OfficeDomain is the editors' host name when Mila gets its own certificate
+// for it too, else "".
+func (c Config) OfficeDomain() string {
+	if c.TLSDomain == "" || c.OfficeOriginURL() == "" {
+		return ""
+	}
+	u, _ := url.Parse(c.OfficeOrigin)
+	return u.Hostname()
 }
 
 // ChecksForUpdates reports whether Mila asks for the latest release: never in

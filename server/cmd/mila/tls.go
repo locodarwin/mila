@@ -22,7 +22,7 @@ import (
 func certManager(cfg config.Config) *autocert.Manager {
 	m := &autocert.Manager{
 		Prompt:     autocert.AcceptTOS,
-		HostPolicy: autocert.HostWhitelist(cfg.TLSDomain),
+		HostPolicy: autocert.HostWhitelist(certDomains(cfg)...),
 		Cache:      autocert.DirCache(filepath.Join(cfg.DataDir, "certs")),
 		Email:      cfg.TLSEmail,
 	}
@@ -30,6 +30,15 @@ func certManager(cfg config.Config) *autocert.Manager {
 		m.Client = &acme.Client{DirectoryURL: cfg.TLSCA}
 	}
 	return m
+}
+
+// certDomains are the names the certificate is for: Mila's, and the Word
+// and Excel editors' when they are on.
+func certDomains(cfg config.Config) []string {
+	if d := cfg.OfficeDomain(); d != "" && cfg.OfficeOriginURL() != "" {
+		return []string{cfg.TLSDomain, d}
+	}
+	return []string{cfg.TLSDomain}
 }
 
 // tlsConfig is the manager's, which also answers the TLS-ALPN check, held

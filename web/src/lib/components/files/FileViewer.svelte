@@ -3,20 +3,35 @@
 	// the file drawn by the viewer for its kind, which loads only when a
 	// file of that kind opens; and beside it (on a phone, behind About) its
 	// details, where it is used, and its versions. Text and Markdown can be
-	// edited here, each save a new version; anything Mila can't draw gets
-	// its details and Download. A file someone has checked out says so
-	// under its header, with Check in for its holder; while someone else
-	// has it, its new versions and deletes wait.
+	// edited here, each save a new version, and so can Word and Excel files
+	// when the server has an editor for them (MILA_EDITOR), which then fills
+	// the viewer: WordCraft and GridCraft (OfficeEditor), where Edit checks
+	// the file out and Done checks it in, or Collabora Online
+	// (CollaboraEditor), where people edit together and a file checked out
+	// opens read only, for its holder too. Anything Mila can't draw gets its
+	// details and Download. A file someone has checked out says so under its
+	// header, with Check in for its holder; while someone else has it, its
+	// new versions and deletes wait. A file open in Collabora isn't checked
+	// out meanwhile.
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Download from '@lucide/svelte/icons/download';
+	import Eye from '@lucide/svelte/icons/eye';
 	import Info from '@lucide/svelte/icons/info';
 	import Link from '@lucide/svelte/icons/link';
 	import Lock from '@lucide/svelte/icons/lock';
+	import Pencil from '@lucide/svelte/icons/pencil';
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { formatDate } from '../../dates';
 	import { Growing } from '../../growing.svelte';
+	import {
+		OFFICE_NAMES,
+		officeAppOf,
+		officeEditors,
+		type OfficeApp,
+		type OfficeEditors
+	} from '../../office';
 	import {
 		checkedOutSince,
 		downloadUrl,
@@ -28,9 +43,11 @@
 		versionUrl,
 		type FileKind
 	} from '../../files';
+	import { officeExtensions, opensInOffice } from '../../collabora';
 	import { session } from '../../session.svelte';
 	import { engine } from '../../sync/engine.svelte';
 	import type { StoredFile } from '../../sync/entities';
+	import { checkIn, CheckoutError, checkOut } from '../../sync/checkout';
 	import { deleteVersion, FilesError, uploadVersion } from '../../sync/files';
 	import { openTask } from '../../taskLink';
 	import { toasts } from '../../toasts.svelte';
@@ -113,6 +130,32 @@
 	let online = $state(navigator.onLine);
 	const away = $derived(!online || engine.state === 'offline');
 
+	/** The extensions Collabora opens, when it is the server's editor; none otherwise. */
+	let collaboraExts = $state<string[]>([]);
+	$effect(() => {
+		void officeExtensions().then((list) => (collaboraExts = list));
+	});
+	const canCollabora = $derived(
+		opensInOffice(file.name, collaboraExts) && versions.length > 0 && !away
+	);
+	/**
+	 * The file open in Collabora, which then fills the viewer. Kept by ID:
+	 * the file's row comes anew with each version saved, and the editor
+	 * stays open through them; another file is another start.
+	 */
+	let collaboraId = $state<string | null>(null);
+	const inCollabora = $derived(collaboraId !== null && collaboraId === file.id);
+	function openCollabora() {
+		about = false;
+		picked = null;
+		collaboraId = file.id;
+	}
+	function closeCollabora() {
+		collaboraId = null;
+		// The editor's last save arrives by sync; the newest version is the one shown.
+		picked = null;
+	}
+
 	const who = (id: string | undefined) => (id ? session.nameOf(ws, id) : '');
 	const when = (at: string | undefined) => (at ? formatDate(new Date(at)) : '');
 
@@ -135,6 +178,125 @@
 		// A copy kept on this device holds nothing back from anyone else.
 		if (away && held !== 'me')
 			toasts.show(`${file.name} isn't checked out: checking out needs a connection.`);
+	}
+
+	/** WordCraft or GridCraft for this kind of file, when they are the server's editor. */
+	let editors = $state<OfficeEditors | null>(null);
+	const officeApp = $derived(officeAppOf(kind));
+	$effect(() => {
+		if (officeApp) void officeEditors().then((offered) => (editors = offered));
+	});
+	const canOffice = $derived(
+		officeApp !== null && editors?.apps[officeApp] !== undefined && current && !away
+	);
+	/**
+	 * The editor, while open: the version its next save is made over (the one
+	 * opened, then its own last save), and every version it opened or made.
+	 */
+	let editing = $state<{
+		origin: string;
+		app: OfficeApp;
+		base: string;
+		src: string;
+		own: string[];
+	} | null>(null);
+	let unsaved = $state(false);
+	// The file's ID alone: a save gives the file a new row, the same file,
+	// and the editor stays open through it.
+	const fileId = $derived(file.id);
+	$effect(() => {
+		// Another file, another start.
+		void fileId;
+		editing = null;
+		unsaved = false;
+	});
+	/** Either editor fills the viewer while it is open. */
+	const open = $derived(editing !== null || inCollabora);
+	/** A version saved by someone else since the one being edited. */
+	const newer = $derived(
+		editing && versions[0] && !editing.own.includes(versions[0].id) ? versions[0] : null
+	);
+
+	/**
+	 * Edit checks the file out first, so nobody else's version lands while
+	 * it is open; a file this person has checked out already (a tab closed
+	 * without Done) carries on. A check-out refused, since someone got there
+	 * first, says so and opens nothing.
+	 */
+	let starting = $state(false);
+	async function startEditing() {
+		if (!version || !officeApp || !editors || starting || held === 'other') return;
+		if (held !== 'me') {
+			starting = true;
+			try {
+				await checkOut(ws, file.id);
+			} catch (err) {
+				toasts.error(err instanceof CheckoutError ? err.message : 'Checking out failed.');
+				return;
+			} finally {
+				starting = false;
+			}
+			// The pull after it may have brought a newer version.
+			if (!version || !officeApp || !editors) return;
+		}
+		about = false;
+		editing = { origin: editors.origin, app: officeApp, base: version.id, src, own: [version.id] };
+	}
+
+	/** Done: the editor closes and the file is checked in, while this person still has it. */
+	async function stopEditing() {
+		if (unsaved && !confirm('Leave the editor? Changes not saved to Mila will be lost.')) return;
+		editing = null;
+		unsaved = false;
+		if (heldBy(file, session.user?.id) !== 'me') return;
+		try {
+			await checkIn(ws, file.id);
+		} catch (err) {
+			toasts.error(
+				`${file.name} is still checked out to you. ${err instanceof CheckoutError ? err.message : 'Checking in failed.'}`
+			);
+		}
+	}
+
+	/**
+	 * Saves the editor's file as a new version. A version saved by someone
+	 * else meanwhile is not overwritten: the save is a version after it, and
+	 * the person is told that theirs leaves its changes out.
+	 */
+	async function saveOffice(blob: Blob) {
+		const base = editing?.base;
+		if (!base) return;
+		sending = true;
+		try {
+			try {
+				await engine.pull(ws);
+			} catch {
+				// Offline: the upload says so.
+			}
+			const latest = replica?.fileVersions(file.id)[0];
+			const passed = latest && latest.id !== base ? latest : null;
+			const up = await uploadVersion(ws, file.id, blob, file.name);
+			if (editing?.base === base) {
+				editing.base = up.versionId;
+				editing.own.push(up.versionId);
+			}
+			await engine.pull(ws);
+			picked = null;
+			if (passed) {
+				const by = who(passed.uploadedBy);
+				toasts.show(
+					`Saved ${file.name} as a new version. Version ${passed.number}${by ? `, saved by ${by},` : ''} came in while you were editing, and yours doesn't have its changes. Open it under Versions to compare.`,
+					{ sticky: true, closable: true }
+				);
+			} else {
+				toasts.show(`Saved ${file.name} as a new version`);
+			}
+		} catch (err) {
+			toasts.error(err instanceof FilesError ? err.message : 'Saving failed.');
+			throw err;
+		} finally {
+			sending = false;
+		}
 	}
 
 	let sending = $state(false);
@@ -213,7 +375,6 @@
 		choosing = false;
 		chosen.clear();
 	}
-	const fileId = $derived(file.id);
 	$effect(() => {
 		// Another file, nothing picked.
 		void fileId;
@@ -254,7 +415,7 @@
 
 <svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
 
-<div class="viewer" class:about>
+<div class="viewer" class:about class:editing={open}>
 	<header class="bar">
 		<Button variant="ghost" aria-label={backLabel} title={backLabel} onclick={back}
 			><ArrowLeft size={18} /></Button
@@ -267,22 +428,73 @@
 					where,
 					version ? sizeWords(version.size) : '',
 					version ? `version ${version.number}${current ? '' : ' (an old one)'}` : '',
-					held === 'me' ? 'checked out by you' : held ? `checked out by ${holder}` : ''
+					held === 'me' ? 'checked out by you' : held ? `checked out by ${holder}` : '',
+					editing
+						? `editing in ${OFFICE_NAMES[editing.app]}`
+						: inCollabora
+							? 'open in the editor'
+							: ''
 				]
 					.filter(Boolean)
 					.join(' · ')}
 			</div>
 		</div>
 		<div class="actions">
-			{#if held === 'me'}
-				<Button onclick={() => oncheckin(file)}>Check in</Button>
-			{:else if !held}
-				<Button
-					onclick={() => oncheckout(file)}
-					disabled={!version}
-					title="Check it out and download it, so nobody else adds a version until you check it in"
-					><Lock size={16} />Check out and download</Button
-				>
+			<!-- Kept on a phone, where the other buttons move under About. -->
+			<span class="keep">
+				{#if editing}
+					<Button
+						variant="primary"
+						title="Close the editor and check the file in"
+						onclick={stopEditing}>Done</Button
+					>
+				{:else if inCollabora}
+					<Button
+						variant="primary"
+						title="Close the editor and go back to the file"
+						onclick={closeCollabora}>Done</Button
+					>
+				{:else if canOffice && held === 'other'}
+					<span class="held-by" title="Editing waits until it's checked in"
+						><Lock size={14} aria-hidden="true" />Checked out by {holder}{since
+							? ` since ${since}`
+							: ''}</span
+					>
+				{:else if canOffice && officeApp}
+					<Button
+						variant="primary"
+						aria-disabled={starting}
+						title={held === 'me'
+							? `Carry on editing in ${OFFICE_NAMES[officeApp]}: you have this checked out, and Done checks it in`
+							: `Check it out and edit in ${OFFICE_NAMES[officeApp]}, each save a new version; Done checks it in`}
+						onclick={startEditing}><Pencil size={16} />Edit</Button
+					>
+				{:else if canCollabora && held}
+					<Button
+						title={held === 'me'
+							? 'You have this checked out, so the editor opens it read only until you check it in'
+							: `${holder} has this checked out, so the editor opens it read only until it's checked in`}
+						onclick={openCollabora}><Eye size={16} />Open read only</Button
+					>
+				{:else if canCollabora}
+					<Button
+						variant="primary"
+						title="Edit in the browser with anyone else who has it open; each save becomes a new version"
+						onclick={openCollabora}><Pencil size={16} />Edit</Button
+					>
+				{/if}
+			</span>
+			{#if !open}
+				{#if held === 'me'}
+					<Button onclick={() => oncheckin(file)}>Check in</Button>
+				{:else if !held}
+					<Button
+						onclick={() => oncheckout(file)}
+						disabled={!version}
+						title="Check it out and download it, so nobody else adds a version until you check it in"
+						><Lock size={16} />Check out and download</Button
+					>
+				{/if}
 			{/if}
 			<Button onclick={download} disabled={!version}><Download size={16} />Download</Button>
 			<Button onclick={() => onattach(file)}><Link size={16} />Attach to a task or page…</Button>
@@ -295,7 +507,7 @@
 			>
 		</div>
 	</header>
-	{#if held}
+	{#if held && !open}
 		<div class="held" class:mine={held === 'me'} role="status">
 			<Lock size={18} aria-hidden="true" />
 			<span class="held-text">
@@ -322,7 +534,42 @@
 
 	<div class="body">
 		<section class="shown" aria-label={file.name}>
-			{#if !version}
+			{#if editing}
+				{#if newer}
+					<p class="newer" role="status">
+						Version {newer.number} was saved{who(newer.uploadedBy)
+							? ` by ${who(newer.uploadedBy)}`
+							: ''} while you were editing. Your next save becomes a version after it, without its changes.
+					</p>
+				{/if}
+				{#await import('./OfficeEditor.svelte') then { default: Editor }}
+					<Editor
+						origin={editing.origin}
+						app={editing.app}
+						name={file.name}
+						src={editing.src}
+						onsave={saveOffice}
+						onunsaved={(u) => (unsaved = u)}
+						ondownload={download}
+						onclose={stopEditing}
+					/>
+				{/await}
+			{:else if inCollabora}
+				{#await import('./CollaboraEditor.svelte') then { default: Editor }}
+					<Editor
+						{ws}
+						fileId={file.id}
+						name={file.name}
+						heldWords={held === 'me'
+							? 'You have this checked out, so it opens read only here: the copy you took is the one being changed. Check it in to edit it here.'
+							: held
+								? `${holder} has this checked out, so you can read it here but not change it until it's checked in.`
+								: ''}
+						onclose={closeCollabora}
+						ondownload={download}
+					/>
+				{/await}
+			{:else if !version}
 				<div class="none">
 					<strong>This file has no version to show</strong>
 					<p>Its bytes didn't come in. Upload it again as a new version.</p>
@@ -873,15 +1120,37 @@
 		flex: 1 1 280px;
 		line-height: 1.45;
 	}
+	.keep {
+		display: contents;
+	}
 	.held-note {
 		color: var(--text-secondary);
 		font-size: var(--text-xs);
+	}
+	/* In Edit's place while someone else has it checked out. */
+	.held-by {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		color: var(--text-secondary);
+		font-size: var(--text-sm);
 	}
 	.danger-zone {
 		margin-top: var(--space-4);
 	}
 	.phone-actions {
 		display: none;
+	}
+	.editing .side,
+	.editing .actions :global(.about-button) {
+		display: none;
+	}
+	.newer {
+		margin: 0;
+		padding: var(--space-2) var(--space-4);
+		border-bottom: var(--border-width) solid var(--border);
+		background: var(--accent-soft);
+		font-size: var(--text-sm);
 	}
 	@media (max-width: 900px) {
 		.actions :global(.about-button) {
@@ -910,7 +1179,7 @@
 			gap: var(--space-2);
 			padding: var(--space-2) var(--space-3);
 		}
-		.actions :global(.button:not(.about-button)) {
+		.actions > :global(.button:not(.about-button)) {
 			display: none;
 		}
 		.phone-actions {

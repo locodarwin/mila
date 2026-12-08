@@ -1219,6 +1219,24 @@ func (e ExportFormat) Valid() bool {
 	}
 }
 
+// Defines values for InstanceOfficeEditor.
+const (
+	Collabora InstanceOfficeEditor = "collabora"
+	Wordcraft InstanceOfficeEditor = "wordcraft"
+)
+
+// Valid indicates whether the value is a known member of the InstanceOfficeEditor enum.
+func (e InstanceOfficeEditor) Valid() bool {
+	switch e {
+	case Collabora:
+		return true
+	case Wordcraft:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for JobStatus.
 const (
 	JobStatusFailed  JobStatus = "failed"
@@ -5067,9 +5085,30 @@ type ImportReport struct {
 
 // Instance defines model for Instance.
 type Instance struct {
-	Name    string `json:"name"`
-	Version string `json:"version"`
+	Name string `json:"name"`
+
+	// Office The in-browser editor for Word and Excel files this server offers (its editor setting, MILA_EDITOR); missing when it offers none, or when WordCraft and GridCraft are its editor but aren't installed yet.
+	Office  *InstanceOffice `json:"office,omitempty"`
+	Version string          `json:"version"`
 }
+
+// InstanceOffice The in-browser editor for Word and Excel files this server offers (its editor setting, MILA_EDITOR); missing when it offers none, or when WordCraft and GridCraft are its editor but aren't installed yet.
+type InstanceOffice struct {
+	// Apps With wordcraft, each installed editor's version, by its name (wordcraft for Word, gridcraft for Excel).
+	Apps *map[string]string `json:"apps,omitempty"`
+
+	// Editor WordCraft and GridCraft, served by Mila on an origin of their own, or a Collabora Online server.
+	Editor InstanceOfficeEditor `json:"editor"`
+
+	// Extensions With collabora, the extensions of the files it edits, in lower case without the dot.
+	Extensions *[]string `json:"extensions,omitempty"`
+
+	// Origin With wordcraft, the editors' own origin, where the app frames their relay page (/relay.html).
+	Origin *string `json:"origin,omitempty"`
+}
+
+// InstanceOfficeEditor WordCraft and GridCraft, served by Mila on an origin of their own, or a Collabora Online server.
+type InstanceOfficeEditor string
 
 // Invite defines model for Invite.
 type Invite struct {
@@ -5476,6 +5515,33 @@ type OAuthRequest struct {
 
 	// Workspace The workspace the app's address named (?workspace=), by name or ID, as given.
 	Workspace *string `json:"workspace,omitempty"`
+}
+
+// OfficeLaunch defines model for OfficeLaunch.
+type OfficeLaunch struct {
+	// AccessToken The token Collabora carries back to Mila for this file and person.
+	AccessToken string `json:"access_token"`
+
+	// AccessTokenTtl When the token expires, in milliseconds since 1970 UTC.
+	AccessTokenTtl int64 `json:"access_token_ttl"`
+
+	// ActionUrl The editor's address, to post the token to in a form.
+	ActionUrl string `json:"action_url"`
+
+	// CanWrite Whether the person may save, each save a new version; when false the editor only shows the file.
+	CanWrite bool `json:"can_write"`
+}
+
+// OfficeLaunchRequest defines model for OfficeLaunchRequest.
+type OfficeLaunchRequest struct {
+	// Lang The language of the editor's menus, such as en-US.
+	Lang *string `json:"lang,omitempty"`
+}
+
+// OfficeSessionRequest defines model for OfficeSessionRequest.
+type OfficeSessionRequest struct {
+	// AccessToken The access token the editor was opened with (openInOffice).
+	AccessToken string `json:"access_token"`
 }
 
 // OrgSignIn defines model for OrgSignIn.
@@ -10018,6 +10084,15 @@ type UpdateFileVersionJSONRequestBody = FileVersionPatch
 // UpdateFileJSONRequestBody defines body for UpdateFile for application/json ContentType.
 type UpdateFileJSONRequestBody = FilePatch
 
+// CloseOfficeJSONRequestBody defines body for CloseOffice for application/json ContentType.
+type CloseOfficeJSONRequestBody = OfficeSessionRequest
+
+// OpenInOfficeJSONRequestBody defines body for OpenInOffice for application/json ContentType.
+type OpenInOfficeJSONRequestBody = OfficeLaunchRequest
+
+// KeepOfficeOpenJSONRequestBody defines body for KeepOfficeOpen for application/json ContentType.
+type KeepOfficeOpenJSONRequestBody = OfficeSessionRequest
+
 // UploadFileVersionMultipartRequestBody defines body for UploadFileVersion for multipart/form-data ContentType.
 type UploadFileVersionMultipartRequestBody UploadFileVersionMultipartBody
 
@@ -11400,6 +11475,15 @@ type ServerInterface interface {
 	// UpdateFile Change a file
 	// (PATCH /workspaces/{workspaceId}/files/{fileId})
 	UpdateFile(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, fileId FileId, params UpdateFileParams)
+
+	// (DELETE /workspaces/{workspaceId}/files/{fileId}/office)
+	CloseOffice(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, fileId FileId)
+
+	// (POST /workspaces/{workspaceId}/files/{fileId}/office)
+	OpenInOffice(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, fileId FileId)
+
+	// (PUT /workspaces/{workspaceId}/files/{fileId}/office)
+	KeepOfficeOpen(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, fileId FileId)
 
 	// (POST /workspaces/{workspaceId}/files/{fileId}/versions)
 	UploadFileVersion(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, fileId FileId)
@@ -18970,6 +19054,111 @@ func (siw *ServerInterfaceWrapper) UpdateFile(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateFile(w, r, workspaceId, fileId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CloseOffice operation middleware
+func (siw *ServerInterfaceWrapper) CloseOffice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CloseOffice(w, r, workspaceId, fileId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OpenInOffice operation middleware
+func (siw *ServerInterfaceWrapper) OpenInOffice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OpenInOffice(w, r, workspaceId, fileId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// KeepOfficeOpen operation middleware
+func (siw *ServerInterfaceWrapper) KeepOfficeOpen(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId FileId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.KeepOfficeOpen(w, r, workspaceId, fileId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -27204,6 +27393,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/attachments/{attachmentId}/file", wrapper.DownloadAttachment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/file-uploads", wrapper.UploadFile)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/files/{fileId}/versions", wrapper.UploadFileVersion)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/files/{fileId}/office", wrapper.CloseOffice)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/files/{fileId}/office", wrapper.OpenInOffice)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/files/{fileId}/office", wrapper.KeepOfficeOpen)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/file-versions/{fileVersionId}/file", wrapper.DownloadFileVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/file-saves", wrapper.SaveToFiles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/files-usage", wrapper.GetFilesUsage)

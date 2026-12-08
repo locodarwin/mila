@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A trimmed copy of the discovery of Collabora Online 26.04 (CODE). -->
+<wopi-discovery>
+    <net-zone name="external-http">
+        <app favIconUrl="http://192.168.1.35:9980/browser/38e5d6ebeb/images/x-office-document.svg" name="writer">
+            <action default="true" ext="odt" name="edit" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="odt" name="view" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="odt" name="editnew" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="odt" name="interactivepreview" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool-preview.html?"/>
+            <action default="true" ext="doc" name="edit" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="doc" name="view" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="doc" name="interactivepreview" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool-preview.html?"/>
+            <action default="true" ext="docx" name="edit" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="docx" name="view" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="docx" name="editnew" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="docx" name="interactivepreview" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool-preview.html?"/>
+        </app>
+        <app favIconUrl="http://192.168.1.35:9980/browser/38e5d6ebeb/images/x-office-spreadsheet.svg" name="calc">
+            <action default="true" ext="ods" name="edit" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="ods" name="view" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="ods" name="editnew" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="ods" name="interactivepreview" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool-preview.html?"/>
+            <action default="true" ext="xls" name="edit" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="xls" name="view" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="xls" name="interactivepreview" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool-preview.html?"/>
+            <action default="true" ext="xlsx" name="edit" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="xlsx" name="view" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="xlsx" name="editnew" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="xlsx" name="interactivepreview" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool-preview.html?"/>
+        </app>
+        <app favIconUrl="http://192.168.1.35:9980/browser/38e5d6ebeb/images/x-office-presentation.svg" name="impress">
+            <action default="true" ext="pptx" name="edit" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="pptx" name="view" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="pptx" name="editnew" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action ext="pptx" name="interactivepreview" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool-preview.html?"/>
+        </app>
+        <app name="application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+            <action default="true" ext="" name="edit" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+            <action default="true" ext="" name="view" urlsrc="http://192.168.1.35:9980/browser/38e5d6ebeb/cool.html?"/>
+        </app>
+        <app name="Capabilities">
+            <action ext="" name="getinfo" urlsrc="http://192.168.1.35:9980/hosting/capabilities"/>
+        </app>
+    </net-zone>
+</wopi-discovery>

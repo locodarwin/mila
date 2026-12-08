@@ -2141,7 +2141,7 @@ paths:
       tags: [actions]
       operationId: checkOutFileAction
       description: >-
-        Checks a file in Files out in your name, as the app's Check out does: until you check it in, nobody else adds a version of it, deletes it or deletes its versions; anyone may still read, download, rename, move and link it. A file you have checked out already stays as it is. One someone else has is refused with a 409 and the code file_checked_out, naming them. Answers with the file and the version it shows, whose bytes are at /workspaces/{workspaceId}/file-versions/{fileVersionId}/file.
+        Checks a file in Files out in your name, as the app's Check out does: until you check it in, nobody else adds a version of it, deletes it or deletes its versions; anyone may still read, download, rename, move and link it. A file you have checked out already stays as it is. One someone else has is refused with a 409 and the code file_checked_out, naming them; one open in the Word and Excel editor (Collabora) by someone who may save is refused with a 409 and the code file_open_in_editor until it is closed there. Answers with the file and the version it shows, whose bytes are at /workspaces/{workspaceId}/file-versions/{fileVersionId}/file.
       parameters:
         - { $ref: "#/components/parameters/WorkspaceId" }
         - { $ref: "#/components/parameters/MilaBatch" }
@@ -2502,6 +2502,69 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/FileUpload" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /workspaces/{workspaceId}/files/{fileId}/office:
+    post:
+      tags: [sync]
+      operationId: openInOffice
+      description: >-
+        Opens a Word or Excel file (docx, doc, odt, xlsx, xls, ods) in the Collabora Online editor this
+        Mila is set up with (collabora_url; GET /instance says when). The answer is the editor's address
+        and an access token to post to it in a form, as fields access_token and access_token_ttl, into a
+        frame. The token lasts 10 hours and lets Collabora read the file, and save each change as a new
+        version when the person may add versions (can_write); every use checks their access again. A
+        file someone has checked out opens read only, for its holder too, until it is checked in.
+      parameters:
+        - { $ref: "#/components/parameters/WorkspaceId" }
+        - { $ref: "#/components/parameters/FileId" }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OfficeLaunchRequest" }
+      responses:
+        "200":
+          description: Where to open the editor, and its access token.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OfficeLaunch" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      tags: [sync]
+      operationId: keepOfficeOpen
+      description: >-
+        Says that the editor opened with this access token is still open, every minute or so while it
+        is. A file open in the editor where its person may save can't be checked out, since the
+        check-out would refuse the editor's saves; an editor not heard from (here, or by Collabora's
+        own calls) for five minutes counts as closed.
+      parameters:
+        - { $ref: "#/components/parameters/WorkspaceId" }
+        - { $ref: "#/components/parameters/FileId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OfficeSessionRequest" }
+      responses:
+        "204": { description: Noted. }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [sync]
+      operationId: closeOffice
+      description: >-
+        Says that the editor opened with this access token has closed, so the file can be checked out
+        again at once.
+      parameters:
+        - { $ref: "#/components/parameters/WorkspaceId" }
+        - { $ref: "#/components/parameters/FileId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OfficeSessionRequest" }
+      responses:
+        "204": { description: Noted. }
         default: { $ref: "#/components/responses/Error" }
 
   /workspaces/{workspaceId}/file-versions/{fileVersionId}/file:
@@ -7516,6 +7579,47 @@ components:
       properties:
         name: { type: string }
         version: { type: string }
+        office: { $ref: "#/components/schemas/InstanceOffice" }
+    InstanceOffice:
+      type: object
+      description: >-
+        The in-browser editor for Word and Excel files this server offers (its editor setting,
+        MILA_EDITOR); missing when it offers none, or when WordCraft and GridCraft are its editor but
+        aren't installed yet.
+      required: [editor]
+      properties:
+        editor:
+          type: string
+          enum: [wordcraft, collabora]
+          description: WordCraft and GridCraft, served by Mila on an origin of their own, or a Collabora Online server.
+        origin:
+          type: string
+          description: With wordcraft, the editors' own origin, where the app frames their relay page (/relay.html).
+        apps:
+          type: object
+          description: With wordcraft, each installed editor's version, by its name (wordcraft for Word, gridcraft for Excel).
+          additionalProperties: { type: string }
+        extensions:
+          type: array
+          items: { type: string }
+          description: With collabora, the extensions of the files it edits, in lower case without the dot.
+    OfficeLaunchRequest:
+      type: object
+      properties:
+        lang: { type: string, maxLength: 35, description: "The language of the editor's menus, such as en-US." }
+    OfficeLaunch:
+      type: object
+      required: [action_url, access_token, access_token_ttl, can_write]
+      properties:
+        action_url: { type: string, description: "The editor's address, to post the token to in a form." }
+        access_token: { type: string, description: "The token Collabora carries back to Mila for this file and person." }
+        access_token_ttl: { type: integer, format: int64, description: "When the token expires, in milliseconds since 1970 UTC." }
+        can_write: { type: boolean, description: "Whether the person may save, each save a new version; when false the editor only shows the file." }
+    OfficeSessionRequest:
+      type: object
+      required: [access_token]
+      properties:
+        access_token: { type: string, maxLength: 4096, description: "The access token the editor was opened with (openInOffice)." }
 
     AuthState:
       type: object

@@ -233,3 +233,40 @@ func TestCopyBringsFiles(t *testing.T) {
 		}
 	})
 }
+
+// A save made over a version is kept only while that version is still the
+// file's current one, checked in its own transaction; and it says when the
+// new version was made, as CurrentFile reads it.
+func TestAddFileVersionOver(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := fill(t, d)
+		owner := f.users["owner"]
+		none := syncer.Limits{}
+		file, v1 := fileOf(t)(f.svc.CreateFile(ctx, owner, f.ws, syncer.NewFile{Name: "Plan.docx", Mime: "application/octet-stream", StorageKey: "o1", Size: 10}, none))
+
+		up, err := f.svc.AddFileVersionOver(ctx, owner, f.ws, file, "application/octet-stream", "o2", 10, none, v1, false)
+		must(t, err)
+		cur, err := f.svc.CurrentFile(ctx, owner, f.ws, file)
+		must(t, err)
+		if cur.VersionID != up.Version.ID || !cur.At.Equal(up.At) || up.At.IsZero() {
+			t.Fatalf("new version %s at %v, current %s at %v", up.Version.ID, up.At, cur.VersionID, cur.At)
+		}
+
+		// Over the version before: another came in since.
+		if _, err := f.svc.AddFileVersionOver(ctx, owner, f.ws, file, "application/octet-stream", "o3", 10, none, v1, false); !errors.Is(err, syncer.ErrVersionChanged) {
+			t.Fatalf("over an old version: %v", err)
+		}
+		// Over a version deleted since.
+		_, _, err = f.svc.Write(ctx, owner, f.ws, syncer.Write{Entity: "file_version", ID: up.Version.ID, Mode: syncer.Delete})
+		must(t, err)
+		if _, err := f.svc.AddFileVersionOver(ctx, owner, f.ws, file, "application/octet-stream", "o4", 10, none, up.Version.ID, false); !errors.Is(err, syncer.ErrVersionChanged) {
+			t.Fatalf("over a deleted version: %v", err)
+		}
+		cur, err = f.svc.CurrentFile(ctx, owner, f.ws, file)
+		must(t, err)
+		if cur.VersionID != v1 {
+			t.Fatalf("a refused save was kept: current %s", cur.VersionID)
+		}
+	})
+}

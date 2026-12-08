@@ -28,7 +28,7 @@ PW_IMAGE   := mcr.microsoft.com/playwright:v1.64.1-noble
 AIR        := github.com/air-verse/air@v1.67.4
 SQLC       := github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 
-.PHONY: build web server dev test test-go test-pg test-web test-e2e lint generate clean \
+.PHONY: build web server dev test test-go test-pg test-web test-e2e test-editors lint generate clean \
 	budgets budgets-size budgets-go budgets-memory budgets-browser lighthouse visual visual-update release-check shots help-shots \
 	release-bins release-packages
 
@@ -117,6 +117,14 @@ test-web: web/node_modules
 
 test-e2e: web/node_modules
 	cd web && npx playwright test
+
+# The browser tests that change with the server's editor for Word and Excel
+# files, under the two editors test-e2e doesn't run with (it runs a
+# stand-in Collabora): none, and stand-ins for WordCraft and GridCraft.
+test-editors: web/node_modules
+	cd web && for e in none wordcraft; do \
+		MILA_E2E_EDITOR=$$e npx playwright test editing.e2e.ts files.e2e.ts checkout.e2e.ts --project=setup --project=desktop || exit 1; \
+	done
 
 # The performance budgets, every one, on this machine: initial JavaScript,
 # the server's API p95 and bootstrap on SQLite and Postgres, idle memory,

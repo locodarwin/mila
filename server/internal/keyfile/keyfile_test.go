@@ -186,3 +186,25 @@ func TestNoKeyForAnotherUser(t *testing.T) {
 		t.Fatalf("opened %q %v", got, err)
 	}
 }
+
+// A derived key is made from the data directory's key, the same each time
+// for one purpose and another for each purpose and each directory.
+func TestDerive(t *testing.T) {
+	dir := t.TempDir()
+	a, err := keyfile.At(dir).Derive("one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, keyfile.Name)); err != nil {
+		t.Fatalf("no key made: %v", err)
+	}
+	again, _ := keyfile.At(dir).Derive("one")
+	other, _ := keyfile.At(dir).Derive("two")
+	elsewhere, _ := keyfile.At(t.TempDir()).Derive("one")
+	if len(a) != 32 || string(a) != string(again) {
+		t.Fatal("one purpose gave two keys")
+	}
+	if string(a) == string(other) || string(a) == string(elsewhere) {
+		t.Fatal("another purpose or directory gave the same key")
+	}
+}

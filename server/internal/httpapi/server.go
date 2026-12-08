@@ -8,6 +8,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net"
@@ -15,18 +17,22 @@ import (
 	"net/netip"
 	"net/url"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/locodarwin/mila/server/internal/accounts"
 	"github.com/locodarwin/mila/server/internal/actions"
 	"github.com/locodarwin/mila/server/internal/automations"
 	"github.com/locodarwin/mila/server/internal/backup"
+	"github.com/locodarwin/mila/server/internal/config"
 	"github.com/locodarwin/mila/server/internal/files"
 	"github.com/locodarwin/mila/server/internal/httpapi/api"
 	"github.com/locodarwin/mila/server/internal/ical"
+	"github.com/locodarwin/mila/server/internal/keyfile"
 	"github.com/locodarwin/mila/server/internal/linkimage"
 	"github.com/locodarwin/mila/server/internal/mailservers"
 	"github.com/locodarwin/mila/server/internal/notify"
+	"github.com/locodarwin/mila/server/internal/office"
 	"github.com/locodarwin/mila/server/internal/ownership"
 	"github.com/locodarwin/mila/server/internal/push"
 	"github.com/locodarwin/mila/server/internal/ratelimit"
@@ -112,6 +118,25 @@ type Deps struct {
 	// HTTPS means the public URL is https: cookies are Secure and browsers
 	// get HSTS.
 	HTTPS bool
+	// Editor is the in-browser editor for Word and Excel files, as
+	// config.EditorChoice gives it: none, wordcraft or collabora; empty
+	// works it out from OfficeOrigin and CollaboraURL. EditorFrom is the
+	// setting it came from (MILA_EDITOR, MILA_OFFICE_ORIGIN or
+	// MILA_COLLABORA_URL; empty for the default), and EditorIgnored the other
+	// editor's settings left set, both for Settings, Admin, Editing.
+	Editor, EditorFrom string
+	EditorIgnored      []string
+	// OfficeOrigin is the editors' own scheme and host (MILA_OFFICE_ORIGIN),
+	// with editor wordcraft; OfficeDir is where mila office install put
+	// them; OfficeListen is their port of their own, if any.
+	OfficeOrigin, OfficeDir, OfficeListen string
+	// OfficeSite is the editors' side, when the caller has made it to share
+	// with their listener of their own (Office); New makes it when nil.
+	OfficeSite *OfficeSite
+	// OfficeInstall runs Settings, Admin, Editing's Install with in, which
+	// is set to install in OfficeDir and say how it goes; nil installs the
+	// pinned releases from GitHub, as mila office install does.
+	OfficeInstall func(ctx context.Context, in office.Installer) error
 	// TrustedProxies are reverse proxies whose X-Forwarded-For is believed.
 	TrustedProxies []*net.IPNet
 	// SignInPerMinute limits sign-in attempts per client address, after a
@@ -126,6 +151,11 @@ type Deps struct {
 	// OAuth lets apps connect to the MCP endpoint by OAuth, once a person
 	// says yes.
 	OAuth bool
+	// CollaboraURL is the Collabora Online server Word and Excel files are
+	// edited in, with editor collabora. Secrets is the data directory's key,
+	// which signs its access tokens.
+	CollaboraURL string
+	Secrets      *keyfile.Key
 	// APIReadsPerMinute and APIWritesPerMinute limit each user's calls to
 	// the REST entity endpoints, after a burst of twice as many. Zero means
 	// the defaults of 1,200 and 300.
@@ -137,6 +167,19 @@ func New(d Deps) (http.Handler, error) {
 	spa, err := newSPA(d.Web)
 	if err != nil {
 		return nil, err
+	}
+	editor, err := editorOf(d)
+	if err != nil {
+		return nil, err
+	}
+	editors := d.OfficeSite
+	if editor == config.EditorWordCraft && editors == nil {
+		if editors, err = NewOfficeSite(d.OfficeDir, d.OfficeOrigin, d.Origin); err != nil {
+			return nil, err
+		}
+	}
+	if editor != config.EditorWordCraft {
+		editors = nil
 	}
 	rate := d.SignInPerMinute
 	if rate == 0 {
@@ -231,6 +274,17 @@ func New(d Deps) (http.Handler, error) {
 		// A minute's sixty, after a hundred and twenty at once.
 		oauthTokens: ratelimit.New(60, 120),
 	}
+	collabora := ""
+	if editor == config.EditorCollabora {
+		if h.collabora, err = newCollaboraHost(d.CollaboraURL, d.BaseURL, d.Origin, d.Secrets); err != nil {
+			return nil, err
+		}
+	}
+	if h.collabora != nil {
+		collabora = h.collabora.origin
+		// A file open in the editor is not checked out from under it.
+		h.sync.SetOpenEditors(h.collabora.sessions)
+	}
 	if u, err := url.Parse(d.Origin); err == nil && d.LocalKey != "" && u.Port() != "" {
 		h.cookie = cookieName + "_" + u.Port()
 	}
@@ -240,6 +294,10 @@ func New(d Deps) (http.Handler, error) {
 	}
 	if u, err := url.Parse(d.Origin); err == nil && u.Host != "" {
 		h.originHosts = []string{u.Host}
+	}
+
+	if editors != nil {
+		h.officeOrigin, h.officeSite = d.OfficeOrigin, editors
 	}
 
 	mux := http.NewServeMux()
@@ -265,6 +323,7 @@ func New(d Deps) (http.Handler, error) {
 	mux.HandleFunc("GET /ical/{file}", h.calendarFeed)
 	mux.Handle(mcpPath, h.mcpEndpoint())
 	h.oauthRoutes(mux)
+	h.wopiRoutes(mux)
 	api.HandlerWithOptions(h, api.StdHTTPServerOptions{
 		BaseURL:    "/api/v1",
 		BaseRouter: mux,
@@ -287,13 +346,71 @@ func New(d Deps) (http.Handler, error) {
 	}
 	root = checkOrigin(root, d.Origin)
 	root = withClientIP(root, d.TrustedProxies, d.Log)
-	root = securityHeaders(root, spa.scriptHashes, d.HTTPS)
+	relay := ""
+	if editors != nil {
+		relay = d.OfficeOrigin
+	}
+	root = securityHeaders(root, spa.scriptHashes, d.HTTPS, relay, collabora)
 	root = compressJSON(root)
 	root = logRequests(root, d.Log)
 	root = readDeadlines(root)
 	root = recoverPanics(root, d.Log)
 	h.root = root
+	if editors != nil {
+		https := strings.HasPrefix(d.OfficeOrigin, "https:")
+		return byHost(root, officeSide(editors, d), officeHost(d.OfficeOrigin), https), nil
+	}
 	return root, nil
+}
+
+// editorOf is the editor Deps name, worked out as config does when
+// Editor is empty: none in the desktop app's mode.
+func editorOf(d Deps) (string, error) {
+	if d.LocalKey != "" {
+		return config.EditorNone, nil
+	}
+	switch d.Editor {
+	case config.EditorNone, config.EditorWordCraft, config.EditorCollabora:
+		return d.Editor, nil
+	case "":
+		switch {
+		case d.OfficeOrigin != "" && d.CollaboraURL != "":
+			return "", errors.New("office_origin and collabora_url are both set: choose one with editor")
+		case d.OfficeOrigin != "":
+			return config.EditorWordCraft, nil
+		case d.CollaboraURL != "":
+			return config.EditorCollabora, nil
+		}
+		return config.EditorNone, nil
+	}
+	return "", fmt.Errorf("editor %q is not none, wordcraft or collabora", d.Editor)
+}
+
+// Office is the editors' side alone, for a listener of its own
+// (MILA_OFFICE_LISTEN): whatever the Host, it serves nothing of Mila's.
+func Office(d Deps) (http.Handler, error) {
+	if d.Log == nil {
+		d.Log = slog.New(slog.DiscardHandler)
+	}
+	editors := d.OfficeSite
+	if editors == nil {
+		var err error
+		if editors, err = NewOfficeSite(d.OfficeDir, d.OfficeOrigin, d.Origin); err != nil {
+			return nil, err
+		}
+	}
+	return officeSide(editors, d), nil
+}
+
+// officeSide is the editors' site with the middleware it needs: addresses
+// for the log, the log, and no crash on a panic. Nothing that reads a
+// session.
+func officeSide(site *OfficeSite, d Deps) http.Handler {
+	var side http.Handler = site
+	side = withClientIP(side, d.TrustedProxies, d.Log)
+	side = logRequests(side, d.Log)
+	side = recoverPanics(side, d.Log)
+	return side
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

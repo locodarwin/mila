@@ -20,6 +20,10 @@ podman run -p 8080:8080 -v mila-data:/data mila
 
 `make desktop` builds the Linux desktop app, in a container.
 
+To try editing Word and Excel files, run `./bin/mila office install` once (it downloads the pinned editors into `data/office`, about 56 MB), then `./bin/mila serve --editor wordcraft --office-origin http://127.0.0.1:8080`: Mila is then `http://localhost:8080` and the editors are served on `127.0.0.1`, another name for the same port. With `make dev`, install them with `go run ./cmd/mila office install --data-dir ../tmp/dev-data` in `server/`, set `MILA_EDITOR=wordcraft` and `MILA_OFFICE_ORIGIN=http://127.0.0.1:8790` for the Go side, and open Mila at `http://localhost:5173`. `python stage/run.py --office` does the same for a staged build.
+
+The browser tests run Mila with a stand-in Collabora as its editor for Word and Excel files. `MILA_E2E_EDITOR=wordcraft` runs them with stand-ins for WordCraft and GridCraft instead, and `MILA_E2E_EDITOR=none` with no editor; `make test-editors` runs the tests that differ under both.
+
 ## Working on it
 
 ```sh

@@ -16,6 +16,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -145,6 +146,8 @@ type NewFile struct {
 type Upload struct {
 	File    Row `json:"file"`
 	Version Row `json:"version"`
+	// At is when the version was made, for the Word and Excel editor.
+	At time.Time `json:"-"`
 }
 
 // ErrOverLimit is an upload past a workspace's Files limit, and
@@ -282,6 +285,20 @@ func (s *Service) CreateFile(ctx context.Context, userID, workspaceID string, f 
 // which becomes its current one. With checkIn, the holder's check-out of
 // it ends with the upload, in the same transaction.
 func (s *Service) AddFileVersion(ctx context.Context, userID, workspaceID, fileID, mime, storageKey string, size int64, limits Limits, checkIn bool) (*Upload, error) {
+	return s.AddFileVersionOver(ctx, userID, workspaceID, fileID, mime, storageKey, size, limits, "", checkIn)
+}
+
+// ErrVersionChanged is a new version made over one that is no longer the
+// file's current: another came in, or it was deleted.
+var ErrVersionChanged = errors.New("the file's current version has changed")
+
+// AddFileVersionOver is AddFileVersion for a save made over the version
+// over (any, when empty): when that is not the file's current version as
+// the transaction finds it, nothing is kept and the answer is
+// ErrVersionChanged. The Upload's At is when the new version was made.
+// When only reading the new version back fails, the error comes with an
+// Upload naming the version made.
+func (s *Service) AddFileVersionOver(ctx context.Context, userID, workspaceID, fileID, mime, storageKey string, size int64, limits Limits, over string, checkIn bool) (*Upload, error) {
 	v, err := s.viewer(ctx, s.st, userID, workspaceID)
 	if err != nil {
 		return nil, err
@@ -290,19 +307,41 @@ func (s *Service) AddFileVersion(ctx context.Context, userID, workspaceID, fileI
 		return nil, err
 	}
 	versionID := uuid.NewString()
+	var at time.Time
 	err = s.applyTogether(ctx, v, workspaceID, func(q store.Queries, tx *sql.Tx, add func(Op) error) error {
+		d := s.st.DB()
+		// On Postgres, saves of one file take turns from here, so each
+		// sees the one before it; SQLite's write transactions do already.
+		if d.Dialect == db.Postgres {
+			var id string
+			if err := tx.QueryRowContext(ctx, rebind(d.Dialect, "SELECT id FROM files WHERE id = ? FOR UPDATE"), fileID).Scan(&id); err != nil {
+				return err
+			}
+		}
 		if err := s.withinLimit(ctx, tx, workspaceID, size, limits); err != nil {
 			return err
 		}
+		if over != "" {
+			var current string
+			err := tx.QueryRowContext(ctx, rebind(d.Dialect, currentVersionQuery), fileID).Scan(&current)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+			if current != over {
+				return ErrVersionChanged
+			}
+		}
 		var last sql.NullInt64
-		d := s.st.DB()
 		if err := tx.QueryRowContext(ctx, rebind(d.Dialect, "SELECT MAX(number) FROM file_versions WHERE file_id = ?"), fileID).Scan(&last); err != nil {
 			return err
 		}
 		if err := add(s.serverOp("file_version", versionID, map[string]any{
 			"file_id": fileID, "number": last.Int64 + 1, "mime": mime, "size": size, "storage_key": storageKey,
 			"uploaded_by": userID, "deleted_at": nil,
-		})); err != nil || !checkIn {
+		})); err != nil {
+			return err
+		}
+		if err := tx.QueryRowContext(ctx, rebind(d.Dialect, "SELECT created_at FROM file_versions WHERE id = ?"), versionID).Scan(&at); err != nil || !checkIn {
 			return err
 		}
 		if _, holder, _, _, err := fileHolder(ctx, tx, d.Dialect, fileID, "FOR UPDATE"); err != nil || holder != userID {
@@ -320,8 +359,18 @@ func (s *Service) AddFileVersion(ctx context.Context, userID, workspaceID, fileI
 	if err != nil {
 		return nil, err
 	}
-	return s.upload(ctx, fileID, versionID)
+	up, err := s.upload(ctx, fileID, versionID)
+	if err != nil {
+		// The version is made; only reading it back failed. Say what was
+		// made as well as the error, for a caller that must not make it twice.
+		return &Upload{Version: Row{Entity: "file_version", ID: versionID}, At: at.UTC()}, fmt.Errorf("read back the new version: %w", err)
+	}
+	up.At = at.UTC()
+	return up, nil
 }
+
+// currentVersionQuery is a file's current version: the newest not deleted.
+const currentVersionQuery = "SELECT id FROM file_versions WHERE file_id = ? AND deleted_at IS NULL ORDER BY number DESC, created_at DESC LIMIT 1"
 
 // SaveToFiles puts a copy of a task's or a page's attachment in Files,
 // sharing its stored bytes: Save to Files.
@@ -572,5 +621,48 @@ func (s *Service) CheckoutsDue(ctx context.Context, before time.Time, limit int)
 			out = append(out, b)
 		}
 	}
+	return out, nil
+}
+
+// FileState is a file as the Word and Excel editor reads and saves it: its
+// name and who first uploaded it, and its current version.
+type FileState struct {
+	Name, OwnerID string
+	// UserName is the name of whoever asks, for the editor to show others.
+	UserName string
+	// The current version: the newest one not deleted.
+	VersionID, StorageKey, Mime, UploadedBy string
+	Size                                    int64
+	// At is when the current version was made.
+	At time.Time
+	// CheckedOutBy is who has it checked out, if anyone.
+	CheckedOutBy string
+}
+
+// CurrentFile is a file someone may see, not in the trash, with its
+// current version; NotFound when there is none.
+func (s *Service) CurrentFile(ctx context.Context, userID, workspaceID, fileID string) (*FileState, error) {
+	f, err := s.liveFile(ctx, userID, workspaceID, fileID)
+	if err != nil {
+		return nil, err
+	}
+	u, err := s.st.GetUser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := &FileState{UserName: u.Name}
+	out.Name, _ = f.values["name"].(string)
+	out.OwnerID, _ = f.values["uploaded_by"].(string)
+	out.CheckedOutBy, _ = f.values["checked_out_by"].(string)
+	d := s.st.DB()
+	err = d.QueryRowContext(ctx, rebind(d.Dialect, "SELECT id, storage_key, mime, size, uploaded_by, created_at FROM file_versions WHERE file_id = ? AND deleted_at IS NULL ORDER BY number DESC, created_at DESC LIMIT 1"), fileID).
+		Scan(&out.VersionID, &out.StorageKey, &out.Mime, &out.Size, &out.UploadedBy, &out.At)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, apperr.New(apperr.NotFound, "This file has no version.")
+	}
+	if err != nil {
+		return nil, err
+	}
+	out.At = out.At.UTC()
 	return out, nil
 }

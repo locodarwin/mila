@@ -270,6 +270,13 @@ func TestSessionCookieAttributes(t *testing.T) {
 	if len(set) != 2 {
 		t.Fatalf("Set-Cookie = %q", set)
 	}
+	// Host-only: no Domain, so the browser never sends them to another
+	// name, such as the Word and Excel editors' (MILA_OFFICE_ORIGIN).
+	for _, c := range set {
+		if strings.Contains(strings.ToLower(c), "domain=") {
+			t.Errorf("Set-Cookie %q names a domain", c)
+		}
+	}
 	for _, want := range []string{cookieName + "=", "HttpOnly", "SameSite=Lax", "Path=/", "Max-Age=2592000"} {
 		if !strings.Contains(set[0], want) {
 			t.Errorf("Set-Cookie %q lacks %q", set[0], want)

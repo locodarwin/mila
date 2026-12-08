@@ -6,6 +6,9 @@
                                      used, else 8790 or the next free one)
     python stage/run.py --lan        also reachable from other devices on the network
     python stage/run.py --fresh      start over with no accounts or data
+    python stage/run.py --office     also edit Word and Excel files: installs the
+                                     editors once (about 56 MB from GitHub) and
+                                     serves them on the next port, 127.0.0.1
 
 Needs only Python 3. Data lives outside the install, so pulling a new build
 keeps your test accounts and tasks: ~/.local/share/mila-test on Linux,
@@ -133,7 +136,11 @@ def main() -> int:
     parser.add_argument("--lan", action="store_true", help="listen on the network too (no passkeys; see the README)")
     parser.add_argument("--fresh", action="store_true", help="delete the test data and start over")
     parser.add_argument("--no-browser", action="store_true", help="don't open the browser")
+    parser.add_argument("--office", action="store_true",
+                        help="also edit Word and Excel files (installs the editors once, about 56 MB)")
     args = parser.parse_args()
+    if args.office and args.lan:
+        sys.exit("--office works on this computer only, not with --lan.")
 
     data = data_dir()
     if args.fresh and data.exists():
@@ -160,6 +167,22 @@ def main() -> int:
 
     cmd = [str(binary()), "serve", "--listen", listen, "--base-url", base,
            "--data-dir", str(data), "--log-format", "text"]
+    if args.office:
+        # The editors on an origin of their own: another name for this
+        # computer (127.0.0.1, where Mila is localhost) and the next port.
+        office_port = port + 1
+        err = bind_error("127.0.0.1", office_port)
+        if err:
+            sys.exit(f"The editors cannot listen on port {office_port}: {why(err)}. Try another --port.")
+        office = f"http://127.0.0.1:{office_port}"
+        if not all((data / "office" / app / "index.html").is_file() for app in ("wordcraft", "gridcraft")):
+            print("Installing the Word and Excel editors (once, about 56 MB)...", flush=True)
+            done = subprocess.run([str(binary()), "office", "install", "--data-dir", str(data), "--base-url", base,
+                                   "--office-origin", office])
+            if done.returncode != 0:
+                sys.exit("The editors could not be installed; run without --office.")
+        cmd += ["--office-origin", office, "--office-listen", f"127.0.0.1:{office_port}"]
+        box("Word and Excel editing is on", [f"Editors: {office}", "Open a .docx or .xlsx in Files and choose Edit."])
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
     opened = False
     setup_seen = False

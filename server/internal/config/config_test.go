@@ -77,19 +77,24 @@ func TestUnknownFileSetting(t *testing.T) {
 
 func TestValidate(t *testing.T) {
 	cases := map[string]func(*Config){
-		"sub-path base URL":  func(c *Config) { c.BaseURL = "https://example.com/pm" },
-		"relative base URL":  func(c *Config) { c.BaseURL = "example.com" },
-		"unknown database":   func(c *Config) { c.DatabaseURL = "mysql://x" },
-		"unknown log format": func(c *Config) { c.LogFormat = "xml" },
-		"unknown log level":  func(c *Config) { c.LogLevel = "trace" },
-		"empty listen":       func(c *Config) { c.Listen = "" },
-		"bad proxy CIDR":     func(c *Config) { c.TrustedProxies = "10.0.0.0/8, nope" },
-		"zero sign-in rate":  func(c *Config) { c.SignInRate = "0" },
-		"zero import size":   func(c *Config) { c.ImportMaxMB = "0" },
-		"wordy import size":  func(c *Config) { c.ImportMaxMB = "lots" },
-		"backup maybe":       func(c *Config) { c.Backup = "maybe" },
-		"backup hour 24":     func(c *Config) { c.BackupHour = "24" },
-		"backup at noonish":  func(c *Config) { c.BackupHour = "noon" },
+		"sub-path base URL":   func(c *Config) { c.BaseURL = "https://example.com/pm" },
+		"relative base URL":   func(c *Config) { c.BaseURL = "example.com" },
+		"unknown database":    func(c *Config) { c.DatabaseURL = "mysql://x" },
+		"unknown log format":  func(c *Config) { c.LogFormat = "xml" },
+		"unknown log level":   func(c *Config) { c.LogLevel = "trace" },
+		"empty listen":        func(c *Config) { c.Listen = "" },
+		"bad proxy CIDR":      func(c *Config) { c.TrustedProxies = "10.0.0.0/8, nope" },
+		"zero sign-in rate":   func(c *Config) { c.SignInRate = "0" },
+		"zero import size":    func(c *Config) { c.ImportMaxMB = "0" },
+		"wordy import size":   func(c *Config) { c.ImportMaxMB = "lots" },
+		"backup maybe":        func(c *Config) { c.Backup = "maybe" },
+		"backup hour 24":      func(c *Config) { c.BackupHour = "24" },
+		"backup at noonish":   func(c *Config) { c.BackupHour = "noon" },
+		"collabora no scheme": func(c *Config) { c.CollaboraURL = "office.example.com" },
+		"collabora ftp":       func(c *Config) { c.CollaboraURL = "ftp://office.example.com" },
+		"collabora path":      func(c *Config) { c.CollaboraURL = "https://example.com/office" },
+		"collabora query":     func(c *Config) { c.CollaboraURL = "https://example.com/?a=b" },
+		"collabora user":      func(c *Config) { c.CollaboraURL = "https://u:p@example.com" },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -106,6 +111,15 @@ func TestValidate(t *testing.T) {
 	cfg.BaseURL = "https://mila.example.com/"
 	if err := cfg.Validate(); err != nil {
 		t.Errorf("valid config rejected: %v", err)
+	}
+	for _, ok := range []string{"http://192.168.1.35:9980", "https://office.example.com/"} {
+		cfg.CollaboraURL = ok
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("collabora_url %q rejected: %v", ok, err)
+		}
+	}
+	if got := cfg.CollaboraOrigin(); got != "https://office.example.com" {
+		t.Errorf("CollaboraOrigin = %q", got)
 	}
 }
 
@@ -235,7 +249,8 @@ func TestLocalModeStaysOnThisComputer(t *testing.T) {
 		"reading a mailbox": func(c *Config) {
 			c.IMAPURL, c.InboundAddress = "imaps://u:p@mail.example.com/INBOX", "tasks@example.com"
 		},
-		"webhooks to the inside": func(c *Config) { c.WebhookAllowPrivate = "on" },
+		"webhooks to the inside":     func(c *Config) { c.WebhookAllowPrivate = "on" },
+		"the Word and Excel editors": func(c *Config) { c.OfficeOrigin = "http://localhost:8790" },
 	} {
 		c := good()
 		change(&c)
@@ -296,5 +311,138 @@ func TestOwnHTTPS(t *testing.T) {
 	}))
 	if err == nil || !strings.Contains(err.Error(), "tls_domain") {
 		t.Errorf("local with a domain: %v", err)
+	}
+}
+
+// The editors' address is off by default, and when set is a host name of
+// its own with Mila's scheme.
+func TestOfficeOrigin(t *testing.T) {
+	cfg, err := Load("serve", nil, env(nil))
+	if err != nil || cfg.OfficeOriginURL() != "" {
+		t.Fatalf("off by default: %q, %v", cfg.OfficeOriginURL(), err)
+	}
+	good := map[string]string{
+		"https://office.mila.example.com":      "https://office.mila.example.com",
+		"https://Office.Mila.Example.com:443/": "https://office.mila.example.com",
+		"https://office.example.net:8443":      "https://office.example.net:8443",
+	}
+	for in, want := range good {
+		cfg, err := Load("serve", nil, env(map[string]string{"MILA_BASE_URL": "https://mila.example.com", "MILA_OFFICE_ORIGIN": in}))
+		if err != nil || cfg.OfficeOriginURL() != want {
+			t.Errorf("%s: %q, %v; want %q", in, cfg.OfficeOriginURL(), err, want)
+		}
+	}
+	if cfg, err := Load("serve", []string{"--office-origin", "http://127.0.0.1:8790"}, env(map[string]string{"MILA_BASE_URL": "http://localhost:8790"})); err != nil || cfg.OfficeOriginURL() != "http://127.0.0.1:8790" {
+		t.Errorf("another name for this computer: %q, %v", cfg.OfficeOriginURL(), err)
+	}
+	// A port of its own on Mila's address, with a listener of its own.
+	pi := map[string]string{"MILA_BASE_URL": "http://192.168.1.37:8080", "MILA_LISTEN": ":8080",
+		"MILA_OFFICE_ORIGIN": "http://192.168.1.37:8081", "MILA_OFFICE_LISTEN": ":8081"}
+	if cfg, err := Load("serve", nil, env(pi)); err != nil || cfg.OfficeOriginURL() != "http://192.168.1.37:8081" || cfg.OfficeListen != ":8081" {
+		t.Errorf("a port of its own: %q %q, %v", cfg.OfficeOriginURL(), cfg.OfficeListen, err)
+	}
+	for name, change := range map[string]map[string]string{
+		"listen twice":          {"MILA_OFFICE_LISTEN": ":8080"},
+		"not an address":        {"MILA_OFFICE_LISTEN": "8081"},
+		"a listener, no origin": {"MILA_OFFICE_ORIGIN": "", "MILA_OFFICE_LISTEN": ":8081"},
+		"the same port":         {"MILA_OFFICE_ORIGIN": "http://192.168.1.37:8080"},
+	} {
+		e := map[string]string{}
+		for k, v := range pi {
+			e[k] = v
+		}
+		for k, v := range change {
+			e[k] = v
+		}
+		if _, err := Load("serve", nil, env(e)); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+	bad := map[string]string{
+		"office.mila.example.com":                 "not an address",
+		"https://office.mila.example.com/editors": "no path",
+		"https://office.mila.example.com/?x=1":    "no path",
+		"http://office.mila.example.com":          "must be https://",
+		"https://mila.example.com:443":            "must differ",
+		"https://MILA.example.com":                "must differ",
+		"https://user@office.mila.example.com":    "not an address",
+		"ftp://office.mila.example.com":           "not an address",
+	}
+	for in, want := range bad {
+		_, err := Load("serve", nil, env(map[string]string{"MILA_BASE_URL": "https://mila.example.com", "MILA_OFFICE_ORIGIN": in}))
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err = %v, want one saying %q", in, err, want)
+		}
+	}
+	// With Mila's own HTTPS, its certificate covers the editors' name too.
+	cfg, err = Load("serve", nil, env(map[string]string{"MILA_TLS_DOMAIN": "mila.example.com", "MILA_OFFICE_ORIGIN": "https://office.mila.example.com"}))
+	if err != nil || cfg.OfficeDomain() != "office.mila.example.com" {
+		t.Errorf("own HTTPS: %q, %v", cfg.OfficeDomain(), err)
+	}
+	if _, err := Load("serve", nil, env(map[string]string{"MILA_TLS_DOMAIN": "mila.example.com", "MILA_OFFICE_ORIGIN": "https://office.mila.example.com:8443"})); err == nil {
+		t.Error("own HTTPS on another port: no error")
+	}
+}
+
+// The editor is none by default, editor when set, or else whichever
+// editor's own setting is there; both set with nothing to choose is an
+// error naming the fix, and a choice ignores the other editor's settings.
+func TestEditorChoice(t *testing.T) {
+	base := map[string]string{"MILA_BASE_URL": "https://mila.example.com"}
+	load := func(more map[string]string) (Config, error) {
+		e := map[string]string{}
+		for k, v := range base {
+			e[k] = v
+		}
+		for k, v := range more {
+			e[k] = v
+		}
+		return Load("serve", nil, env(e))
+	}
+	word := map[string]string{"MILA_OFFICE_ORIGIN": "https://office.mila.example.com"}
+	collabora := map[string]string{"MILA_COLLABORA_URL": "https://collabora.example.com"}
+	both := map[string]string{"MILA_OFFICE_ORIGIN": "https://office.mila.example.com", "MILA_COLLABORA_URL": "https://collabora.example.com"}
+	with := func(m map[string]string, k, v string) map[string]string {
+		out := map[string]string{k: v}
+		for a, b := range m {
+			out[a] = b
+		}
+		return out
+	}
+	for name, c := range map[string]struct {
+		env                     map[string]string
+		want, office, collabora string
+		ignored                 string
+	}{
+		"nothing set":               {nil, EditorNone, "", "", ""},
+		"office_origin alone":       {word, EditorWordCraft, "https://office.mila.example.com", "", ""},
+		"collabora_url alone":       {collabora, EditorCollabora, "", "https://collabora.example.com", ""},
+		"editor none":               {with(word, "MILA_EDITOR", "none"), EditorNone, "", "", "MILA_OFFICE_ORIGIN"},
+		"editor wordcraft, both":    {with(both, "MILA_EDITOR", "wordcraft"), EditorWordCraft, "https://office.mila.example.com", "", "MILA_COLLABORA_URL"},
+		"editor collabora, both":    {with(both, "MILA_EDITOR", "collabora"), EditorCollabora, "", "https://collabora.example.com", "MILA_OFFICE_ORIGIN"},
+		"collabora, a bad leftover": {with(with(collabora, "MILA_EDITOR", "collabora"), "MILA_OFFICE_ORIGIN", "not an address"), EditorCollabora, "", "https://collabora.example.com", "MILA_OFFICE_ORIGIN"},
+	} {
+		cfg, err := load(c.env)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if cfg.EditorChoice() != c.want || cfg.OfficeOriginURL() != c.office || cfg.CollaboraOrigin() != c.collabora ||
+			strings.Join(cfg.IgnoredEditorSettings(), ",") != c.ignored {
+			t.Errorf("%s: editor %q, office %q, collabora %q, ignored %q", name, cfg.EditorChoice(), cfg.OfficeOriginURL(), cfg.CollaboraOrigin(), cfg.IgnoredEditorSettings())
+		}
+	}
+	for name, c := range map[string]struct {
+		env  map[string]string
+		want string
+	}{
+		"both, no editor":             {both, "set editor (MILA_EDITOR) to wordcraft or collabora"},
+		"wordcraft without its own":   {map[string]string{"MILA_EDITOR": "wordcraft"}, "wordcraft needs office_origin"},
+		"collabora without its own":   {map[string]string{"MILA_EDITOR": "collabora"}, "collabora needs collabora_url"},
+		"an editor Mila doesn't know": {map[string]string{"MILA_EDITOR": "onlyoffice"}, "is not none, wordcraft or collabora"},
+	} {
+		if _, err := load(c.env); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: err = %v, want one saying %q", name, err, c.want)
+		}
 	}
 }

@@ -888,6 +888,23 @@ export const HELP: Topic[] = [
 				]
 			},
 			{
+				id: 'office',
+				title: 'Editing Word and Excel files',
+				keywords: [
+					'word',
+					'excel',
+					'wordcraft',
+					'gridcraft',
+					'collabora',
+					'together',
+					'docx',
+					'xlsx',
+					'office',
+					'check out',
+					'read only'
+				]
+			},
+			{
 				id: 'attaching',
 				title: 'Attaching files to tasks and pages',
 				keywords: ['attach', 'link', 'used in', 'save to files']

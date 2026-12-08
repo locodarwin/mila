@@ -14,9 +14,20 @@ import (
 
 // securityHeaders sets a strict policy: no inline scripts
 // except the app's own bootstrap (allowed by hash), nothing from third
-// parties, no framing.
-func securityHeaders(next http.Handler, scriptHashes []string, https bool) http.Handler {
+// parties, no framing. With the Word and Excel editors on, the app may
+// frame their page and nothing else of anyone else's: WordCraft's relay
+// page (relay, the editors' origin), or a Collabora server (collabora, its
+// origin), which it may also post its form to.
+func securityHeaders(next http.Handler, scriptHashes []string, https bool, relay, collabora string) http.Handler {
 	scriptSrc := strings.Join(append([]string{"'self'"}, scriptHashes...), " ")
+	frames, forms := "frame-src 'self'", "form-action 'self'"
+	if relay != "" {
+		frames += " " + relay + "/relay.html"
+	}
+	if collabora != "" {
+		frames += " " + collabora
+		forms += " " + collabora
+	}
 	csp := strings.Join([]string{
 		"default-src 'self'",
 		"script-src " + scriptSrc,
@@ -29,7 +40,8 @@ func securityHeaders(next http.Handler, scriptHashes []string, https bool) http.
 		"manifest-src 'self'",
 		"object-src 'none'",
 		"base-uri 'self'",
-		"form-action 'self'",
+		frames,
+		forms,
 		"frame-ancestors 'none'",
 	}, "; ")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -214,14 +226,15 @@ func recoverPanics(next http.Handler, log *slog.Logger) http.Handler {
 
 // readDeadlines bounds how long a request's body may take to arrive, so a
 // connection sending it a byte at a time is not held for good: a minute,
-// or fifteen for an upload (a file, a picture, an import), which a slow
+// or fifteen for an upload (a file, a picture, an import, a save from the
+// Word and Excel editor), which a slow
 // phone needs. The sync socket is left alone; it stays open as long as
 // the app does.
 func readDeadlines(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/sync/ws" {
 			limit := time.Minute
-			if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") || r.URL.Path == "/api/v1/imports" {
+			if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") || r.URL.Path == "/api/v1/imports" || strings.HasPrefix(r.URL.Path, "/wopi/") {
 				limit = 15 * time.Minute
 			}
 			// A writer that cannot set one (a test's recorder) goes without.

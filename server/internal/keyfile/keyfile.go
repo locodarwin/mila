@@ -10,7 +10,9 @@ package keyfile
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -117,6 +119,26 @@ func (k *Key) cipher(orMake bool) (cipher.AEAD, error) {
 	}
 	k.aead = aead
 	return aead, nil
+}
+
+// Derive is a key for purpose, made from the data directory's key (which
+// it makes if there is none yet): for signing what Mila hands out and reads
+// back itself, such as the access tokens of the Word and Excel editor. Each
+// purpose has its own, so a signature made for one is worth nothing to
+// another.
+func (k *Key) Derive(purpose string) ([]byte, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	key, err := k.readWhole()
+	if errors.Is(err, fs.ErrNotExist) {
+		key, err = k.create()
+	}
+	if err != nil {
+		return nil, err
+	}
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte("mila derived key v1\x00" + purpose))
+	return mac.Sum(nil), nil
 }
 
 // Check says, before a secret is worth asking for (mila mailbox connect),

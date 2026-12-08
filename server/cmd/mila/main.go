@@ -38,6 +38,7 @@ import (
 	"github.com/locodarwin/mila/server/internal/mail"
 	"github.com/locodarwin/mila/server/internal/mailservers"
 	"github.com/locodarwin/mila/server/internal/notify"
+	"github.com/locodarwin/mila/server/internal/office"
 	"github.com/locodarwin/mila/server/internal/ownership"
 	"github.com/locodarwin/mila/server/internal/push"
 	"github.com/locodarwin/mila/server/internal/store"
@@ -73,6 +74,11 @@ Commands:
   mailbox disconnect        sign Mila out of it
   oidc status               show signing in with the organization (OpenID Connect)
   oidc off                  turn it off, giving everyone the email link back
+  office install [--from <folder>]
+                            download the Word and Excel editors (pinned releases,
+                            checked by sha256) into the data directory, or take
+                            their zips from a folder; see office_origin
+  office status             show which editors are installed
   backup now                back up the database (the server may be running)
   backup list               list the backups
   restore <file>            replace the database with a backup (stop the server first)
@@ -134,6 +140,8 @@ func run(args []string) error {
 		return mailboxRun(args[1:], os.Stdout)
 	case "oidc":
 		return oidcRun(args[1:], os.Stdout)
+	case "office":
+		return officeRun(args[1:], os.Stdout)
 	case "backup":
 		if len(args) < 2 {
 			return errors.New(`unknown backup command; try "mila backup now" or "mila backup list"`)
@@ -338,7 +346,7 @@ func serve(args []string) error {
 	proxies, _ := cfg.ProxyNets() // validated by config
 	// Checked when the settings were read.
 	imageLinkAllow, _ := cfg.ImageLinkAddresses()
-	handler, err := httpapi.New(httpapi.Deps{
+	deps := httpapi.Deps{
 		Log:             log,
 		DB:              d,
 		Web:             webui.FS(),
@@ -367,15 +375,46 @@ func serve(args []string) error {
 		BaseURL:         cfg.BaseURL,
 		Origin:          cfg.Origin(),
 		HTTPS:           cfg.HTTPS(),
+		Editor:          cfg.EditorChoice(),
+		EditorFrom:      cfg.EditorSource(),
+		EditorIgnored:   cfg.IgnoredEditorSettings(),
+		OfficeOrigin:    cfg.OfficeOriginURL(),
+		OfficeDir:       office.Dir(cfg.DataDir),
 		TrustedProxies:  proxies,
 		SignInPerMinute: cfg.SignInPerMinute(),
 		InvitesPerHour:  cfg.InvitesPerHour(),
 		ImageLinkAllow:  imageLinkAllow,
+		CollaboraURL:    cfg.CollaboraOrigin(),
+		Secrets:         keyfile.At(cfg.DataDir),
 		// The desktop app's mode makes no tokens, so it lets no app connect.
 		OAuth: cfg.OAuth == "on" && localKeyOf(cfg) == "",
-	})
+	}
+	if deps.OfficeOrigin != "" {
+		deps.OfficeListen = cfg.OfficeListen
+		// One site for both listeners, so an install from Settings reaches both.
+		if deps.OfficeSite, err = httpapi.NewOfficeSite(deps.OfficeDir, deps.OfficeOrigin, deps.Origin); err != nil {
+			return err
+		}
+	}
+	if ignored := cfg.IgnoredEditorSettings(); len(ignored) > 0 {
+		log.Info("MILA_EDITOR names the editor, so the other editor's settings are ignored", "editor", deps.Editor, "ignored", strings.Join(ignored, ", "))
+	}
+	handler, err := httpapi.New(deps)
 	if err != nil {
 		return err
+	}
+	if deps.OfficeOrigin != "" {
+		installed := 0
+		for _, st := range office.Status(deps.OfficeDir) {
+			if st.Version != "" {
+				installed++
+			}
+		}
+		if installed == 0 {
+			log.Warn("the editor is wordcraft, but WordCraft and GridCraft aren't installed; install them from Settings, Admin, Editing, or run mila office install with the same data_dir", "dir", deps.OfficeDir)
+		} else {
+			log.Info("serving the Word and Excel editors", "office_origin", deps.OfficeOrigin, "dir", deps.OfficeDir)
+		}
 	}
 	// The servers: one on listen, or with Mila's own HTTPS, one serving it
 	// and one of plain HTTP for the certificate's checks and redirects.
@@ -413,6 +452,19 @@ func serve(args []string) error {
 			ReadHeaderTimeout: 10 * time.Second,
 			IdleTimeout:       120 * time.Second,
 		}, false}}
+		// The editors on a port of their own: that listener serves them alone.
+		if deps.OfficeListen != "" && deps.OfficeOrigin != "" {
+			editors, err := httpapi.Office(deps)
+			if err != nil {
+				return err
+			}
+			servers = append(servers, server{&http.Server{
+				Addr:              deps.OfficeListen,
+				Handler:           editors,
+				ReadHeaderTimeout: 10 * time.Second,
+				IdleTimeout:       120 * time.Second,
+			}, false})
+		}
 	}
 
 	// Bound before saying so, so a port that cannot be had is the error
@@ -440,11 +492,14 @@ func serve(args []string) error {
 	}
 	if certs != nil {
 		go warmCertificate(log, certs, cfg.TLSDomain)
+		if domain := cfg.OfficeDomain(); domain != "" {
+			go warmCertificate(log, certs, domain)
+		}
 		log.Info("listening", "https", cfg.TLSListen, "http", cfg.TLSHTTPListen, "domain", cfg.TLSDomain,
 			"base_url", cfg.BaseURL, "database", d.Dialect, "instance_id", instanceID)
 	} else {
 		log.Info("listening", "addr", cfg.Listen, "base_url", cfg.BaseURL,
-			"database", d.Dialect, "instance_id", instanceID)
+			"database", d.Dialect, "instance_id", instanceID, "editor", deps.Editor, "office_listen", deps.OfficeListen)
 	}
 
 	select {

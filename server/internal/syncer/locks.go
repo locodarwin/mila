@@ -13,6 +13,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -327,6 +328,66 @@ func checkFileCheckout(ctx context.Context, q store.Queries, tx *sql.Tx, dialect
 		return checkedOut(ctx, q, "deleted_at", v.userID, before, at, now, "It can be deleted once it's checked in.")
 	}
 	return nil
+}
+
+// OpenEditors says who has a file open in an editor that saves as they
+// work (Collabora Online), by their user IDs.
+type OpenEditors interface {
+	OpenBy(fileID string) []string
+}
+
+// SetOpenEditors connects the editor's record of open files, so a file
+// open there is not checked out from under it.
+func (s *Service) SetOpenEditors(o OpenEditors) { s.editors = o }
+
+// OpenInEditorCode tells apart a check-out refused because the file is
+// open in the editor.
+const OpenInEditorCode = "file_open_in_editor"
+
+// checkOpenInEditor refuses a check-out of a file someone has open in the
+// editor, while it is open there: the check-out would refuse the editor's
+// saves, and the work in them, whoever holds it.
+func (s *Service) checkOpenInEditor(ctx context.Context, q store.Queries, v *viewer, e *entity, r *row, previous map[string]any, accepted []string, op Op) error {
+	if s.editors == nil || e.name != "file" || !r.exists || op.derived || op.copied || !slices.Contains(accepted, "checked_out_by") {
+		return nil
+	}
+	before, _ := previous["checked_out_by"].(string)
+	after, _ := r.values["checked_out_by"].(string)
+	if after == "" || after == before {
+		return nil
+	}
+	users := s.editors.OpenBy(r.id)
+	if len(users) == 0 {
+		return nil
+	}
+	var names []string
+	you := false
+	for _, u := range users {
+		if u == v.userID {
+			you = true
+		} else {
+			names = append(names, holderName(ctx, q, u))
+		}
+	}
+	if you {
+		names = append(names, "you")
+	}
+	var msg string
+	switch {
+	case len(names) == 1 && you:
+		msg = "You have this file open in the Word and Excel editor. Close it there before checking it out, so the editor's saves aren't refused."
+	case len(names) == 1:
+		msg = names[0] + " has this file open in the Word and Excel editor, where changes save as they're made. It can be checked out once it's closed there."
+	default:
+		who := names[0] + " and " + names[1]
+		if len(names) > 2 {
+			who = fmt.Sprintf("%s and %d others", names[0], len(names)-1)
+		}
+		msg = who + " have this file open in the Word and Excel editor, where changes save as they're made. It can be checked out once it's closed there."
+	}
+	rej := refuse(apperr.Conflict, "checked_out_by", "%s", msg).(*rejection)
+	rej.code = OpenInEditorCode
+	return rej
 }
 
 // fileHolder reads who has a file checked out and since when, and its

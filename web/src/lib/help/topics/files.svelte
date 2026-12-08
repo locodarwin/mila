@@ -103,15 +103,19 @@
 	alt="A Word document open in Files, drawn as it was saved, with its details, where it is used and its versions beside it."
 />
 <p>
-	Word and Excel files are read only, and drawn as closely as a browser can: fonts and some layouts
-	may differ from the app that made them. Mila doesn't show PowerPoint decks yet: download one to
-	open it. Anything else shows its details and Download.
+	Word and Excel files are drawn as closely as a browser can: fonts and some layouts may differ from
+	the app that made them. Mila doesn't show PowerPoint decks yet: download one to open it. Anything
+	else shows its details and Download.
 </p>
 
 <h2 id="editing" tabindex="-1">Editing and versions</h2>
 <p>
 	Text and Markdown files can be changed in Mila: choose Edit, and Save as a new version when you
 	are done. Markdown is edited the way the wiki is, text as text.
+</p>
+<p>
+	Word documents and Excel workbooks can be changed in Mila too, when your Mila has an editor for
+	them: see Editing Word and Excel files, below.
 </p>
 <p>
 	Each upload of a taken name and each save makes a new version, which the file shows from then on.
@@ -146,6 +150,11 @@
 	alt="A Word document you have checked out, with a line at the top saying since when and that others can't save over it, and Check in."
 />
 <p>
+	When your Mila edits Word and Excel files with WordCraft and GridCraft, Edit checks the file out
+	too, and Done checks it in. With Collabora, a file checked out opens read only. See Editing Word
+	and Excel files, below.
+</p>
+<p>
 	A lock and a name beside a file, in Files and in the lists of files on tasks and pages, say who
 	has it checked out; You means you. Hover over it to see since when. Open the file to read the same
 	at its top.
@@ -158,6 +167,53 @@
 <p>
 	Checking out and checking in need a connection. A file you open or download while offline isn't
 	checked out.
+</p>
+
+<h2 id="office" tabindex="-1">Editing Word and Excel files</h2>
+<p>
+	Whoever runs your Mila chooses whether Word and Excel files can be edited in it, and with which
+	editor: WordCraft and GridCraft, or Collabora Online. Without one, Edit isn't on these files, and
+	Check out and download still lets you change them in Word or Excel on your computer.
+</p>
+<p>
+	With WordCraft and GridCraft, choose Edit and the file opens in WordCraft (Word) or GridCraft
+	(Excel), which take the whole viewer. Each Save there makes a new version. Save As and exports,
+	such as a PDF, go to your downloads instead. Done goes back to the file as Mila shows it, and Mila
+	asks first if a change isn't saved.
+</p>
+<p>
+	Edit checks the file out to you first, so nobody else adds a version while you work, and Done
+	checks it in again. If someone else has it checked out, Edit isn't there: the top of the file says
+	who has it, and since when. If someone checked it out just before you chose Edit, Mila says so and
+	the editor doesn't open.
+</p>
+<p>
+	Closing the tab, or going elsewhere in Mila, without Done leaves the file checked out to you. Open
+	it again and it says you have it checked out: Edit carries on, and Check in ends it, as on any
+	file you've checked out.
+</p>
+<p>
+	If a new version comes in while you edit anyway (someone released your check-out, say), Mila says
+	so above the editor. Your next save still becomes a new version, after theirs, and doesn't hold
+	their changes: open theirs under Versions to compare. WordCraft and GridCraft need a connection,
+	and a browser with WebGPU or WebGL2.
+</p>
+<p>
+	With Collabora, Edit opens the file in Collabora, inside Mila, and Done or Collabora's own Close
+	goes back to the file. Several people can edit the same file at once, and each sees the others'
+	changes as they type. Each Save, and the save as the last person closes the file, becomes a new
+	version. Collabora also saves every few minutes, and those saves fold into one recent version, so
+	a long session doesn't leave dozens.
+</p>
+<p>
+	Editing in Collabora doesn't check the file out: everyone with it open edits it together. A file
+	someone has checked out to change in Word or Excel opens read only in Collabora, for them too,
+	until it's checked in, so Edit becomes Open read only.
+</p>
+<p>
+	While anyone has a file open in Collabora with Edit, it can't be checked out, since that would
+	stop their saves. Check out and download then says who has it open. Once they close it, with Done
+	or Collabora's own Close, it can be checked out.
 </p>
 
 <h2 id="attaching" tabindex="-1">Attaching files to tasks and pages</h2>

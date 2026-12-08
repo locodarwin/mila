@@ -70,6 +70,26 @@ func (s *Service) Authenticate(ctx context.Context, token, ip string) (*Authenti
 	return &Authenticated{User: user, Session: sess}, nil
 }
 
+// SessionLive says whether a person's session is still signed in: not
+// signed out or ended, not expired, and not past its limit. What Mila hands
+// out under a session (the Word and Excel editor's access tokens) asks it
+// on every use, so it ends with the session. It touches nothing.
+func (s *Service) SessionLive(ctx context.Context, userID, sessionID string) (bool, error) {
+	if userID == "" || sessionID == "" {
+		return false, nil
+	}
+	sess, err := s.st.GetUserSession(ctx, sqlitedb.GetUserSessionParams{ID: sessionID, UserID: userID})
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	now := store.Now()
+	limit := sessionLimit(sess.CreatedAt, sess.Method, sess.EndsAt, sess.CreatedAt.Add(SessionMaxAge))
+	return !sess.RevokedAt.Valid && now.Before(sess.ExpiresAt) && now.Before(limit), nil
+}
+
 // sessionLimit is the earliest of upTo, the end a session made at created
 // by a way of signing in has (7 days for the organization's), and its own
 // end, ends.

@@ -74,8 +74,8 @@ A file opens in Mila, with its details beside it: its kind, when it was added an
 | Kind | How Mila shows it |
 |---|---|
 | PDF | Page by page, with the page number, zoom and fit to the width. The browser's find looks in the pages shown. |
-| Word (`.docx`) | As close to the document as a browser can draw it, in pages or flowing; read only. |
-| Excel (`.xlsx`) | Each sheet a tab, its cells as last saved, with formulas showing their results; read only. |
+| Word (`.docx`) | As close to the document as a browser can draw it, in pages or flowing; edited in the browser only with your Mila's editor, if it has one (below). |
+| Excel (`.xlsx`) | Each sheet a tab, its cells as last saved, with formulas showing their results; edited in the browser only with your Mila's editor, if it has one (below). |
 | PowerPoint | Not yet: download it to open it in its app. |
 | Pictures | Fitted to the room or zoomed, with the folder's other pictures a step away. An SVG shows as a picture, so nothing in it runs. |
 | Markdown | Drawn as the wiki draws pages. |
@@ -105,6 +105,22 @@ To work on a Word or Excel file on your computer, choose Check out and download,
 A lock and a name beside a file, in Files and in the lists of files on tasks and pages, say who has it checked out. Nothing checks a file in by itself: after three days you get one reminder. If someone is away with a file checked out, a workspace owner or admin can release it, and the person who had it is told. Checking out and in need a connection.
 
 Scripts and agents check files out and in too, with the `check-out-file` and `check-in-file` actions; see [API and webhooks](api-and-webhooks.md).
+
+## Editing Word and Excel files
+
+Whoever runs your Mila chooses whether Word and Excel files can be edited in the browser, and with which editor: WordCraft and GridCraft, or Collabora Online (see [the self-hosting guide](../self-hosting.md#editing-word-and-excel-files-optional)). Without one, they're read only in Mila, and Check out and download still lets you change them in Word or Excel on your computer.
+
+### WordCraft and GridCraft
+
+Choose Edit on a Word or Excel file, and it opens in WordCraft (Word) or GridCraft (Excel), in place of the view. Edit checks the file out to you first, so nobody else adds a version while you work, and Done checks it in. Each Save there makes a new version; Save As and exports, such as a PDF, go to your downloads instead. If someone else has the file checked out, Edit isn't there, and the top of the file says who has it.
+
+Closing the tab without Done leaves the file checked out to you: open it again and Edit carries on, or Check in ends it. The editors need a connection, and a browser with WebGPU or WebGL2.
+
+### Collabora Online
+
+Edit opens `.docx`, `.doc`, `.odt`, `.xlsx`, `.xls` and `.ods` files in Collabora, in place of the view, and Done or Collabora's own Close goes back to the file.
+
+Several people can edit the same file at once, each seeing the others' changes as they type. Each Save you make, and the save as the last person closes it, adds a version, and Collabora's saves every few minutes fold into one recent version so a long session doesn't leave dozens. Someone who can see the file but not change it gets it read only. Editing in Collabora doesn't check a file out; a file someone has checked out to change in Word or Excel opens there read only until it's checked in, and a file open there with Edit can't be checked out until it's closed.
 
 ## Attaching files to tasks and pages
 

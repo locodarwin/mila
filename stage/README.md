@@ -27,7 +27,10 @@ The browser opens on its own. The first time, it opens the setup page; after tha
 python stage/run.py --port 9000   another port (it is remembered for next time)
 python stage/run.py --fresh       delete the test data and start over
 python stage/run.py --lan         reachable from your phone on the same network
+python stage/run.py --office      also edit Word and Excel files (a trial, off by default)
 ```
+
+With `--office`, Mila first installs the Word and Excel editors into the test data (once, about 56 MB from GitHub) and serves them on the next port, at `127.0.0.1`, an address of their own. Open a `.docx` or `.xlsx` in Files and choose Edit. It works on this computer only, not with `--lan`.
 
 Without `--port`, Mila uses the port it used last time, or else 8790 or the next free port after it. Windows sometimes sets aside whole blocks of ports (for Hyper-V, WSL or Docker) and refuses them with a permissions error; `netsh interface ipv4 show excludedportrange protocol=tcp` lists them.
 
