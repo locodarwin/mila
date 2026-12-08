@@ -16,6 +16,7 @@
 	import AdminStatus from '#lib/components/admin/AdminStatus.svelte';
 	import MicrosoftMailbox from '#lib/components/admin/MicrosoftMailbox.svelte';
 	import EmailServerForm from '#lib/components/admin/EmailServerForm.svelte';
+	import EditingAdmin from '#lib/components/admin/EditingAdmin.svelte';
 	import EmailServers from '#lib/components/admin/EmailServers.svelte';
 	import AdminTabs from '#lib/components/admin/AdminTabs.svelte';
 	import InviteList from '#lib/components/admin/InviteList.svelte';
@@ -683,7 +684,7 @@
 	<p class="note">
 		Its tabs, each a page: General; Sign-in, which holds Require a second step and People's second
 		steps (in the second step's section below) and then signing in with the organization (that part
-		asks the server, so it isn't shown here); Email; and Bots.
+		asks the server, so it isn't shown here); Email; Editing; and Bots.
 	</p>
 	<AdminTabs current="general" />
 	<AdminStatus
@@ -710,6 +711,73 @@
 		ask this page's server, which has none.
 	</p>
 	<EmailServers sample={demoServers} />
+	<p class="note">
+		Settings, Admin, Editing, in each of its modes: WordCraft and GridCraft on plain HTTP, one
+		installed and behind, one not, with an install under way and a check's findings; Collabora with
+		a test's findings; and no editor, with which to choose. Its buttons do nothing here.
+	</p>
+	<EditingAdmin
+		sample={{
+			status: {
+				editor: 'wordcraft',
+				from: 'MILA_OFFICE_ORIGIN',
+				ignored: [],
+				base_url: 'http://192.168.1.37:8080',
+				wordcraft: {
+					origin: 'http://192.168.1.37:8081',
+					listen: ':8081',
+					apps: [
+						{ app: 'wordcraft', name: 'WordCraft', installed: '0.20.1', pinned: '0.20.2' },
+						{ app: 'gridcraft', name: 'GridCraft', installed: '', pinned: '0.20.0' }
+					],
+					install: { state: 'running', message: 'Downloading WordCraft 0.20.2: 12 of 41 MB' }
+				}
+			},
+			check: {
+				ok: false,
+				findings: [
+					{
+						state: 'ok',
+						what: "The editors' address, http://192.168.1.37:8081, answers from this server."
+					},
+					{ state: 'problem', what: "GridCraft isn't installed. Install puts it in place." }
+				]
+			}
+		}}
+	/>
+	<EditingAdmin
+		sample={{
+			status: {
+				editor: 'collabora',
+				from: 'MILA_EDITOR',
+				ignored: ['MILA_OFFICE_ORIGIN'],
+				base_url: 'https://mila.example.com',
+				collabora: { url: 'https://collabora.example.com' }
+			},
+			check: {
+				ok: false,
+				version: 'Collabora Online Development Edition 25.04.7.2',
+				proof_key: true,
+				findings: [
+					{ state: 'ok', what: 'Collabora answers at https://collabora.example.com.' },
+					{ state: 'ok', what: 'It is Collabora Online Development Edition 25.04.7.2.' },
+					{
+						state: 'ok',
+						what: 'It publishes a proof key, and Mila checks every call it makes with it.'
+					},
+					{
+						state: 'unknown',
+						what: "It hasn't called Mila back since Mila started, so whether https://mila.example.com is among its allowed hosts (aliasgroup1) can't be told yet. Open a Word or Excel file in Files to find out."
+					}
+				]
+			}
+		}}
+	/>
+	<EditingAdmin
+		sample={{
+			status: { editor: 'none', from: '', ignored: [], base_url: 'https://mila.example.com' }
+		}}
+	/>
 	<EmailServerForm
 		kind="receiving"
 		files={false}

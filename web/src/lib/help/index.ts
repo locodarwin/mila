@@ -605,6 +605,41 @@ export const HELP: Topic[] = [
 		related: ['email-to-task', 'signing-in']
 	},
 	{
+		slug: 'word-and-excel-editors',
+		title: 'Word and Excel editors',
+		summary:
+			'For admins: choosing an editor for Word and Excel files, installing WordCraft and GridCraft, and testing Collabora.',
+		keywords: [
+			'editor',
+			'word',
+			'excel',
+			'wordcraft',
+			'gridcraft',
+			'collabora',
+			'admin',
+			'office',
+			'install'
+		],
+		sections: [
+			{
+				id: 'choosing',
+				title: 'Which editor',
+				keywords: ['none', 'setting', 'environment', 'restart', 'mila_editor', 'choose']
+			},
+			{
+				id: 'wordcraft',
+				title: 'WordCraft and GridCraft',
+				keywords: ['install', 'update', 'version', 'pinned', 'check', 'address', 'https', 'webgpu']
+			},
+			{
+				id: 'collabora',
+				title: 'Collabora Online',
+				keywords: ['test', 'discovery', 'proof key', 'allowed hosts', 'aliasgroup', 'version']
+			}
+		],
+		related: ['files', 'email-servers']
+	},
+	{
 		slug: 'desktop-app',
 		title: 'The desktop app',
 		summary: 'Mila in a window of its own, connected to a server or kept on this computer.',
@@ -1374,7 +1409,7 @@ export const HELP_GROUPS: HelpGroup[] = [
 	{
 		id: 'beyond',
 		title: 'Beyond the browser',
-		topics: ['desktop-app', 'api', 'bots', 'email-servers']
+		topics: ['desktop-app', 'api', 'bots', 'email-servers', 'word-and-excel-editors']
 	},
 	{ id: 'account', title: 'Your account', topics: ['signing-in', 'organization-sign-in'] }
 ];

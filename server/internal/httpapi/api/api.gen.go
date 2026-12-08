@@ -1030,6 +1030,72 @@ func (e DrawingShapePatchStyleToSide) Valid() bool {
 	}
 }
 
+// Defines values for EditingStatusEditor.
+const (
+	EditingStatusEditorCollabora EditingStatusEditor = "collabora"
+	EditingStatusEditorNone      EditingStatusEditor = "none"
+	EditingStatusEditorWordcraft EditingStatusEditor = "wordcraft"
+)
+
+// Valid indicates whether the value is a known member of the EditingStatusEditor enum.
+func (e EditingStatusEditor) Valid() bool {
+	switch e {
+	case EditingStatusEditorCollabora:
+		return true
+	case EditingStatusEditorNone:
+		return true
+	case EditingStatusEditorWordcraft:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EditorFindingState.
+const (
+	Ok      EditorFindingState = "ok"
+	Problem EditorFindingState = "problem"
+	Unknown EditorFindingState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the EditorFindingState enum.
+func (e EditorFindingState) Valid() bool {
+	switch e {
+	case Ok:
+		return true
+	case Problem:
+		return true
+	case Unknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EditorInstallState.
+const (
+	EditorInstallStateDone    EditorInstallState = "done"
+	EditorInstallStateFailed  EditorInstallState = "failed"
+	EditorInstallStateIdle    EditorInstallState = "idle"
+	EditorInstallStateRunning EditorInstallState = "running"
+)
+
+// Valid indicates whether the value is a known member of the EditorInstallState enum.
+func (e EditorInstallState) Valid() bool {
+	switch e {
+	case EditorInstallStateDone:
+		return true
+	case EditorInstallStateFailed:
+		return true
+	case EditorInstallStateIdle:
+		return true
+	case EditorInstallStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EmailReceivedOutcome.
 const (
 	EmailReceivedOutcomeFailed           EmailReceivedOutcome = "failed"
@@ -1221,16 +1287,16 @@ func (e ExportFormat) Valid() bool {
 
 // Defines values for InstanceOfficeEditor.
 const (
-	Collabora InstanceOfficeEditor = "collabora"
-	Wordcraft InstanceOfficeEditor = "wordcraft"
+	InstanceOfficeEditorCollabora InstanceOfficeEditor = "collabora"
+	InstanceOfficeEditorWordcraft InstanceOfficeEditor = "wordcraft"
 )
 
 // Valid indicates whether the value is a known member of the InstanceOfficeEditor enum.
 func (e InstanceOfficeEditor) Valid() bool {
 	switch e {
-	case Collabora:
+	case InstanceOfficeEditorCollabora:
 		return true
-	case Wordcraft:
+	case InstanceOfficeEditorWordcraft:
 		return true
 	default:
 		return false
@@ -4646,6 +4712,106 @@ type DrawingShapePatchStyleStart string
 
 // DrawingShapePatchStyleToSide defines model for DrawingShapePatch.Style.ToSide.
 type DrawingShapePatchStyleToSide string
+
+// EditingCollabora With editor collabora.
+type EditingCollabora struct {
+	// LastCall When Collabora last called Mila back with a good proof, since Mila started.
+	LastCall *time.Time `json:"last_call,omitempty"`
+
+	// Url The Collabora Online server (MILA_COLLABORA_URL).
+	Url string `json:"url"`
+}
+
+// EditingStatus defines model for EditingStatus.
+type EditingStatus struct {
+	// BaseUrl Mila's own address.
+	BaseUrl string `json:"base_url"`
+
+	// Collabora With editor collabora.
+	Collabora *EditingCollabora `json:"collabora,omitempty"`
+
+	// Editor The editor this server offers.
+	Editor EditingStatusEditor `json:"editor"`
+
+	// From The setting that chose it: MILA_EDITOR, MILA_OFFICE_ORIGIN or MILA_COLLABORA_URL; empty when none of them is set.
+	From string `json:"from"`
+
+	// Ignored The other editors' settings left set, which Mila doesn't use, by their environment variables.
+	Ignored []string `json:"ignored"`
+
+	// Wordcraft With editor wordcraft.
+	Wordcraft *EditingWordCraft `json:"wordcraft,omitempty"`
+}
+
+// EditingStatusEditor The editor this server offers.
+type EditingStatusEditor string
+
+// EditingWordCraft With editor wordcraft.
+type EditingWordCraft struct {
+	Apps    []EditorApp   `json:"apps"`
+	Install EditorInstall `json:"install"`
+
+	// Listen Their port of their own (MILA_OFFICE_LISTEN), or empty when they're served on Mila's.
+	Listen string `json:"listen"`
+
+	// Origin The editors' own address (MILA_OFFICE_ORIGIN).
+	Origin string `json:"origin"`
+}
+
+// EditorApp defines model for EditorApp.
+type EditorApp struct {
+	// App wordcraft or gridcraft.
+	App string `json:"app"`
+
+	// Installed The version installed, or empty when it isn't.
+	Installed string `json:"installed"`
+
+	// Name What it's called: WordCraft or GridCraft.
+	Name string `json:"name"`
+
+	// Pinned The version this Mila installs.
+	Pinned string `json:"pinned"`
+}
+
+// EditorCheck defines model for EditorCheck.
+type EditorCheck struct {
+	Findings []EditorFinding `json:"findings"`
+
+	// Ok Whether everything checked is as it should be.
+	Ok bool `json:"ok"`
+
+	// ProofKey Whether Collabora publishes a proof key.
+	ProofKey *bool `json:"proof_key,omitempty"`
+
+	// Version Collabora's name and version, as it gives them.
+	Version *string `json:"version,omitempty"`
+}
+
+// EditorFinding defines model for EditorFinding.
+type EditorFinding struct {
+	State EditorFindingState `json:"state"`
+
+	// What What was found, in words.
+	What string `json:"what"`
+}
+
+// EditorFindingState defines model for EditorFinding.State.
+type EditorFindingState string
+
+// EditorInstall defines model for EditorInstall.
+type EditorInstall struct {
+	FinishedAt *time.Time `json:"finished_at,omitempty"`
+
+	// Message What it is doing, or how it ended, in words.
+	Message   string     `json:"message"`
+	StartedAt *time.Time `json:"started_at,omitempty"`
+
+	// State Not run since Mila started, under way, finished, or failed.
+	State EditorInstallState `json:"state"`
+}
+
+// EditorInstallState Not run since Mila started, under way, finished, or failed.
+type EditorInstallState string
 
 // EmailAddress defines model for EmailAddress.
 type EmailAddress struct {
@@ -10867,6 +11033,15 @@ type ServerInterface interface {
 	// (PATCH /admin/bots/{botId})
 	GiveBot(w http.ResponseWriter, r *http.Request, botId BotId)
 
+	// (GET /admin/editing)
+	GetEditing(w http.ResponseWriter, r *http.Request)
+
+	// (POST /admin/editing/check)
+	CheckEditor(w http.ResponseWriter, r *http.Request)
+
+	// (POST /admin/editing/install)
+	InstallEditors(w http.ResponseWriter, r *http.Request)
+
 	// (GET /admin/email-servers)
 	ListEmailServers(w http.ResponseWriter, r *http.Request)
 
@@ -11985,6 +12160,48 @@ func (siw *ServerInterfaceWrapper) GiveBot(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GiveBot(w, r, botId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEditing operation middleware
+func (siw *ServerInterfaceWrapper) GetEditing(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEditing(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckEditor operation middleware
+func (siw *ServerInterfaceWrapper) CheckEditor(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckEditor(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InstallEditors operation middleware
+func (siw *ServerInterfaceWrapper) InstallEditors(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InstallEditors(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -27439,6 +27656,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/status", wrapper.GetAdminStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/files", wrapper.GetFileLimits)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/files", wrapper.SetFileLimits)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/editing", wrapper.GetEditing)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/editing/install", wrapper.InstallEditors)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/editing/check", wrapper.CheckEditor)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/sign-in/organization", wrapper.GetOrgSignIn)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/admin/sign-in/organization", wrapper.SaveOrgSignIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/sign-in/organization/try", wrapper.TryOrgSignIn)

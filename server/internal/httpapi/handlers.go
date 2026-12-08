@@ -50,6 +50,9 @@ type handlers struct {
 	// collabora is Mila's side of Collabora Online; nil unless it is the
 	// editor.
 	collabora *collaboraHost
+	// editing is Settings, Admin, Editing's view of the editor and the
+	// editors' install.
+	editing *editing
 	// root is the whole server, for requests made inside it (the MCP
 	// endpoint's tools); set once New has built it.
 	root http.Handler

@@ -274,6 +274,7 @@ func New(d Deps) (http.Handler, error) {
 		// A minute's sixty, after a hundred and twenty at once.
 		oauthTokens: ratelimit.New(60, 120),
 	}
+	h.editing = newEditing(d, editor)
 	collabora := ""
 	if editor == config.EditorCollabora {
 		if h.collabora, err = newCollaboraHost(d.CollaboraURL, d.BaseURL, d.Origin, d.Secrets); err != nil {

@@ -29,6 +29,10 @@ An instance admin can set both up in Settings, Admin, Email, as profiles: sendin
 ![Settings, Admin, Email: the sending profiles with the one in use marked, the receiving profiles, and Export and import.](images/admin-email-light.webp)
  Check signs in to a profile's server without sending or reading anything, and Send a test emails you through a sending profile. Passwords are kept sealed and never shown again; leave the field empty to keep the one saved, which goes only to the host and user name it was saved with. A token a service takes as both user name and password (Postmark's) is kept only as the password, and the user name shows as Same as the password. A Microsoft sign-in goes only with the mailbox and app it was made for, and the mailbox in use can't be disconnected. When Check fails it says which step did, in plain words, and passes on only what a mail server itself answered; checks and tests are limited to ten a minute. Export every profile saves them as a file without their passwords, and Import profiles adds a file's profiles beside the ones there, each needing its password before it can be used. Settings the server was started with show as Server settings, read-only, in use until you choose another. Every change needs a sign-in from the last 10 minutes and goes in your security log.
 
+## Word and Excel editing
+
+An editor for Word and Excel files in the browser is optional, one per Mila: WordCraft and GridCraft, light and served by Mila itself, or a Collabora Online server of its own, for several people editing at once. `MILA_EDITOR` chooses, and is `none` by default. Settings, Admin, Editing shows which is on and the line to change it; with WordCraft it installs and updates the editors and checks their address, and with Collabora, Test fetches its discovery and reports its version and proof key. The self-hosting guide's [Editing Word and Excel files](../self-hosting.md#editing-word-and-excel-files-optional) has the steps.
+
 ## More
 
-[`docs/self-hosting.md`](../self-hosting.md) has the steps: installing, email, email to task, backups, upgrades and settings.
+[`docs/self-hosting.md`](../self-hosting.md) has the steps: installing, email, email to task, Word and Excel editing, backups, upgrades and settings.

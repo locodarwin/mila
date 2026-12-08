@@ -97,6 +97,7 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 		'/settings/admin',
 		'/settings/admin/sign-in',
 		'/settings/admin/email',
+		'/settings/admin/editing',
 		'/settings/admin/bots',
 		...DATA_PAGES,
 		...WORKSPACE_SETTINGS.map((p) => `/settings/w/${ws}/${p}`)

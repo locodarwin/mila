@@ -11,8 +11,8 @@
 	> reads. Each is a profile, and you can keep several of each kind.
 </p>
 <p>
-	Settings, Admin has four tabs: General, Sign-in, Email and Bots. Email has a section for Sending,
-	one for Receiving, and Export and import.
+	Settings, Admin has five tabs: General, Sign-in, Email, Editing and Bots. Email has a section for
+	Sending, one for Receiving, and Export and import.
 </p>
 <Shot
 	name="email-servers"

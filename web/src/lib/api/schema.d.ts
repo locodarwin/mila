@@ -2473,6 +2473,57 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/admin/editing': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** @description Settings, Admin, Editing: which in-browser editor for Word and Excel files this server offers (none, WordCraft and GridCraft, or Collabora Online), the setting that chose it, and the editor's own state: WordCraft's and GridCraft's installed and pinned versions and their install, or Collabora's address. */
+		get: operations['getEditing'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/editing/install': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Installs or updates WordCraft and GridCraft, as mila office install does: downloads the releases this Mila pins, checks them against their sha256, and puts them in the data directory, where they're served at once. It runs on its own; getEditing says how it is going. Refused with a 409 while one runs, or when the editor isn't wordcraft. */
+		post: operations['installEditors'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/admin/editing/check': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Checks the editor from the server: for WordCraft and GridCraft, that their address answers with the relay page and each installed editor; for Collabora, that its discovery answers, its version, whether it publishes a proof key, and whether it has called Mila back since Mila started, which says Mila's address is among its allowed hosts. */
+		post: operations['checkEditor'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/admin/sign-in/organization': {
 		parameters: {
 			query?: never;
@@ -6219,6 +6270,78 @@ export interface components {
 			signInAddress: string;
 			addresses: components['schemas']['EmailAddress'][];
 			recent: components['schemas']['EmailReceived'][];
+		};
+		EditingStatus: {
+			/**
+			 * @description The editor this server offers.
+			 * @enum {string}
+			 */
+			editor: 'none' | 'wordcraft' | 'collabora';
+			/** @description The setting that chose it: MILA_EDITOR, MILA_OFFICE_ORIGIN or MILA_COLLABORA_URL; empty when none of them is set. */
+			from: string;
+			/** @description The other editors' settings left set, which Mila doesn't use, by their environment variables. */
+			ignored: string[];
+			/** @description Mila's own address. */
+			base_url: string;
+			wordcraft?: components['schemas']['EditingWordCraft'];
+			collabora?: components['schemas']['EditingCollabora'];
+		};
+		/** @description With editor wordcraft. */
+		EditingWordCraft: {
+			/** @description The editors' own address (MILA_OFFICE_ORIGIN). */
+			origin: string;
+			/** @description Their port of their own (MILA_OFFICE_LISTEN), or empty when they're served on Mila's. */
+			listen: string;
+			apps: components['schemas']['EditorApp'][];
+			install: components['schemas']['EditorInstall'];
+		};
+		/** @description With editor collabora. */
+		EditingCollabora: {
+			/** @description The Collabora Online server (MILA_COLLABORA_URL). */
+			url: string;
+			/**
+			 * Format: date-time
+			 * @description When Collabora last called Mila back with a good proof, since Mila started.
+			 */
+			last_call?: string;
+		};
+		EditorApp: {
+			/** @description wordcraft or gridcraft. */
+			app: string;
+			/** @description What it's called: WordCraft or GridCraft. */
+			name: string;
+			/** @description The version installed, or empty when it isn't. */
+			installed: string;
+			/** @description The version this Mila installs. */
+			pinned: string;
+		};
+		EditorInstall: {
+			/**
+			 * @description Not run since Mila started, under way, finished, or failed.
+			 * @enum {string}
+			 */
+			state: 'idle' | 'running' | 'done' | 'failed';
+			/** @description What it is doing, or how it ended, in words. */
+			message: string;
+			/** Format: date-time */
+			started_at?: string;
+			/** Format: date-time */
+			finished_at?: string;
+		};
+		EditorCheck: {
+			/** @description Whether everything checked is as it should be. */
+			ok: boolean;
+			/** @description Collabora's name and version, as it gives them. */
+			version?: string;
+			/** @description Whether Collabora publishes a proof key. */
+			proof_key?: boolean;
+			findings: components['schemas']['EditorFinding'][];
+		};
+		EditorFinding: {
+			/** @enum {string} */
+			state: 'ok' | 'problem' | 'unknown';
+			/** @description What was found, in words. */
+			what: string;
 		};
 		AdminStatus: {
 			/** @description The mailbox email to task reads, if this server has one. */
@@ -12815,6 +12938,69 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['FileLimits'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	getEditing: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description OK */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['EditingStatus'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	installEditors: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Started. */
+			202: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['EditorInstall'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	checkEditor: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description What was found. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['EditorCheck'];
 				};
 			};
 			default: components['responses']['Error'];

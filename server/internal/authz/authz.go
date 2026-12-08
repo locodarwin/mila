@@ -172,11 +172,16 @@ const (
 	// Email): their profiles, which is in use, checking and trying them,
 	// exporting and importing them, and signing in to a Microsoft mailbox.
 	ManageEmailServers InstanceAction = "instance.email_servers"
+	// ManageEditors is Settings, Admin, Editing: seeing which in-browser
+	// editor for Word and Excel files is on, installing or updating
+	// WordCraft and GridCraft, and checking the editor.
+	ManageEditors InstanceAction = "instance.editors"
 )
 
 var instanceActions = map[InstanceAction]bool{
 	ViewInstance: true, ManageUsers: true, ManageInvites: true, BackUpInstance: true, ConnectMailbox: true, LimitFiles: true,
 	ManageSecondSteps: true, SetUpOrgSignIn: true, ManageBots: true, ManageEmailServers: true,
+	ManageEditors: true,
 }
 
 // CanInstance reports whether someone may perform an instance action:

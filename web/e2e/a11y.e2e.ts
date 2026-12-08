@@ -281,6 +281,7 @@ for (const scheme of ['light', 'dark'] as const) {
 				'/settings/admin',
 				'/settings/admin/sign-in',
 				'/settings/admin/email',
+				'/settings/admin/editing',
 				'/settings/admin/bots',
 				...DATA_PAGES
 			]) {

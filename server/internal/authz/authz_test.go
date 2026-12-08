@@ -113,6 +113,7 @@ func TestCanInstance(t *testing.T) {
 		{BackUpInstance, true, false},
 		{SetUpOrgSignIn, true, false},
 		{ManageEmailServers, true, false},
+		{ManageEditors, true, false},
 		{InstanceAction("instance.unknown"), false, false},
 		{InstanceAction(ViewWorkspace), false, false},
 	}

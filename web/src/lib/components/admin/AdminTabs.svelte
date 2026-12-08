@@ -4,13 +4,14 @@
 	// Mila, Files, accounts and invitations), Sign-in (how people sign in),
 	// Email (the servers Mila sends through and the mailboxes email to task
 	// reads; never in the desktop app's mode, where nothing leaves the
-	// computer) and Bots (every bot, and turning an account into one). The
-	// admin layout shows them above every Admin page.
+	// computer), Editing (the editor for Word and Excel files; not in the
+	// desktop app's mode either) and Bots (every bot, and turning an account
+	// into one). The admin layout shows them above every Admin page.
 	import { resolve } from '$app/paths';
 	import { session } from '../../session.svelte';
 
 	interface Props {
-		current: 'general' | 'sign-in' | 'email' | 'bots' | undefined;
+		current: 'general' | 'sign-in' | 'email' | 'editing' | 'bots' | undefined;
 	}
 
 	let { current }: Props = $props();
@@ -29,6 +30,10 @@
 		<a
 			href={resolve('/(app)/settings/admin/email')}
 			aria-current={current === 'email' ? 'page' : undefined}>Email</a
+		>
+		<a
+			href={resolve('/(app)/settings/admin/editing')}
+			aria-current={current === 'editing' ? 'page' : undefined}>Editing</a
 		>
 	{/if}
 	<a

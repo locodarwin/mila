@@ -6207,6 +6207,78 @@
         }
       }
     },
+    "/admin/editing": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "getEditing",
+        "description": "Settings, Admin, Editing: which in-browser editor for Word and Excel files this server offers (none, WordCraft and GridCraft, or Collabora Online), the setting that chose it, and the editor's own state: WordCraft's and GridCraft's installed and pinned versions and their install, or Collabora's address.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditingStatus"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/editing/install": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "installEditors",
+        "description": "Installs or updates WordCraft and GridCraft, as mila office install does: downloads the releases this Mila pins, checks them against their sha256, and puts them in the data directory, where they're served at once. It runs on its own; getEditing says how it is going. Refused with a 409 while one runs, or when the editor isn't wordcraft.",
+        "responses": {
+          "202": {
+            "description": "Started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditorInstall"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/admin/editing/check": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "operationId": "checkEditor",
+        "description": "Checks the editor from the server: for WordCraft and GridCraft, that their address answers with the relay page and each installed editor; for Collabora, that its discovery answers, its version, whether it publishes a proof key, and whether it has called Mila back since Mila started, which says Mila's address is among its allowed hosts.",
+        "responses": {
+          "200": {
+            "description": "What was found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditorCheck"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/admin/sign-in/organization": {
       "get": {
         "tags": [
@@ -19713,6 +19785,200 @@
             "items": {
               "$ref": "#/components/schemas/EmailReceived"
             }
+          }
+        }
+      },
+      "EditingStatus": {
+        "type": "object",
+        "required": [
+          "editor",
+          "from",
+          "ignored",
+          "base_url"
+        ],
+        "properties": {
+          "editor": {
+            "type": "string",
+            "enum": [
+              "none",
+              "wordcraft",
+              "collabora"
+            ],
+            "description": "The editor this server offers."
+          },
+          "from": {
+            "type": "string",
+            "description": "The setting that chose it: MILA_EDITOR, MILA_OFFICE_ORIGIN or MILA_COLLABORA_URL; empty when none of them is set."
+          },
+          "ignored": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The other editors' settings left set, which Mila doesn't use, by their environment variables."
+          },
+          "base_url": {
+            "type": "string",
+            "description": "Mila's own address."
+          },
+          "wordcraft": {
+            "$ref": "#/components/schemas/EditingWordCraft"
+          },
+          "collabora": {
+            "$ref": "#/components/schemas/EditingCollabora"
+          }
+        }
+      },
+      "EditingWordCraft": {
+        "type": "object",
+        "description": "With editor wordcraft.",
+        "required": [
+          "origin",
+          "listen",
+          "apps",
+          "install"
+        ],
+        "properties": {
+          "origin": {
+            "type": "string",
+            "description": "The editors' own address (MILA_OFFICE_ORIGIN)."
+          },
+          "listen": {
+            "type": "string",
+            "description": "Their port of their own (MILA_OFFICE_LISTEN), or empty when they're served on Mila's."
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EditorApp"
+            }
+          },
+          "install": {
+            "$ref": "#/components/schemas/EditorInstall"
+          }
+        }
+      },
+      "EditingCollabora": {
+        "type": "object",
+        "description": "With editor collabora.",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The Collabora Online server (MILA_COLLABORA_URL)."
+          },
+          "last_call": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When Collabora last called Mila back with a good proof, since Mila started."
+          }
+        }
+      },
+      "EditorApp": {
+        "type": "object",
+        "required": [
+          "app",
+          "name",
+          "installed",
+          "pinned"
+        ],
+        "properties": {
+          "app": {
+            "type": "string",
+            "description": "wordcraft or gridcraft."
+          },
+          "name": {
+            "type": "string",
+            "description": "What it's called: WordCraft or GridCraft."
+          },
+          "installed": {
+            "type": "string",
+            "description": "The version installed, or empty when it isn't."
+          },
+          "pinned": {
+            "type": "string",
+            "description": "The version this Mila installs."
+          }
+        }
+      },
+      "EditorInstall": {
+        "type": "object",
+        "required": [
+          "state",
+          "message"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "running",
+              "done",
+              "failed"
+            ],
+            "description": "Not run since Mila started, under way, finished, or failed."
+          },
+          "message": {
+            "type": "string",
+            "description": "What it is doing, or how it ended, in words."
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "EditorCheck": {
+        "type": "object",
+        "required": [
+          "ok",
+          "findings"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "Whether everything checked is as it should be."
+          },
+          "version": {
+            "type": "string",
+            "description": "Collabora's name and version, as it gives them."
+          },
+          "proof_key": {
+            "type": "boolean",
+            "description": "Whether Collabora publishes a proof key."
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EditorFinding"
+            }
+          }
+        }
+      },
+      "EditorFinding": {
+        "type": "object",
+        "required": [
+          "state",
+          "what"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "problem",
+              "unknown"
+            ]
+          },
+          "what": {
+            "type": "string",
+            "description": "What was found, in words."
           }
         }
       },

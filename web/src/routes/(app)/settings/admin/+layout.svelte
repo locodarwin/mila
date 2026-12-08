@@ -17,7 +17,9 @@
 					? 'bots'
 					: page.url.pathname === resolve('/(app)/settings/admin/email')
 						? 'email'
-						: undefined
+						: page.url.pathname === resolve('/(app)/settings/admin/editing')
+							? 'editing'
+							: undefined
 	);
 </script>
 
