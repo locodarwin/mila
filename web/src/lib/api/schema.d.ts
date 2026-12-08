@@ -1712,6 +1712,40 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/workspaces/{workspaceId}/actions/check-out-file': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Checks a file in Files out in your name, as the app's Check out does: until you check it in, nobody else adds a version of it, deletes it or deletes its versions; anyone may still read, download, rename, move and link it. A file you have checked out already stays as it is. One someone else has is refused with a 409 and the code file_checked_out, naming them. Answers with the file and the version it shows, whose bytes are at /workspaces/{workspaceId}/file-versions/{fileVersionId}/file. */
+		post: operations['checkOutFileAction'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/workspaces/{workspaceId}/actions/check-in-file': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/** @description Checks in a file you have checked out, so others may add versions again. To upload your changes and check in at once, send check_in with the new version to POST /workspaces/{workspaceId}/files/{fileId}/versions instead. Someone else's check-out is refused with a 409 and the code file_checked_out; an owner or admin may release it with release true, and they are told. A file nobody has checked out stays as it is. */
+		post: operations['checkInFileAction'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/workspaces/{workspaceId}/actions/get-task': {
 		parameters: {
 			query?: never;
@@ -1908,7 +1942,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Uploads a new version of a file in Files, which becomes the one it shows; the old ones stay until deleted. Refused past this Mila's limits (413). The new row also arrives by sync. */
+		/** @description Uploads a new version of a file in Files, which becomes the one it shows; the old ones stay until deleted. Refused past this Mila's limits (413), and while someone else has the file checked out (409, the code file_checked_out). An upload by the person who has it checked out keeps it so, unless check_in is true. The new row also arrives by sync. */
 		post: operations['uploadFileVersion'];
 		delete?: never;
 		options?: never;
@@ -5144,6 +5178,28 @@ export interface components {
 			batch: string;
 			said: string;
 		};
+		CheckOutFileAction: {
+			/** @description The file's ID. */
+			file: string;
+		};
+		CheckInFileAction: {
+			/** @description The file's ID. */
+			file: string;
+			/** @description End someone else's check-out. Owners and admins only; the holder is told. */
+			release?: boolean;
+		};
+		ActionFile: {
+			/** @description The file as it is now, with checked_out_by and checked_out_at. */
+			file: {
+				[key: string]: unknown;
+			};
+			/** @description The version the file shows, its newest; absent if it has none. */
+			version?: {
+				[key: string]: unknown;
+			};
+			batch: string;
+			said: string;
+		};
 		WholeTask: {
 			task: components['schemas']['TaskWithNames'];
 			/** @description Its checklist, in order. */
@@ -5693,7 +5749,8 @@ export interface components {
 			| 'export_ready'
 			| 'import_done'
 			| 'webhook_stopped'
-			| 'member_became_bot';
+			| 'member_became_bot'
+			| 'file_checkout';
 		Notification: {
 			id: string;
 			workspaceId: string;
@@ -5709,7 +5766,7 @@ export interface components {
 			createdAt: string;
 			/** Format: date-time */
 			readAt?: string;
-			/** @description Where it leads in the app, "/?task=<id>&ws=<workspaceId>", a wiki page's address with "&thread=<id>" for a comment on a page, or "/settings/data" for an export. */
+			/** @description Where it leads in the app, "/?task=<id>&ws=<workspaceId>", a wiki page's address with "&thread=<id>" for a comment on a page, a file's place in Files with "file=<id>" for a check-out, or "/settings/data" for an export. */
 			url: string;
 		};
 		NotificationPage: {
@@ -7664,7 +7721,7 @@ export interface components {
 			/** Format: date-time */
 			deleted_at?: string | null;
 		};
-		/** @description A file in Files, in a folder or at the top of a project's files or Workspace Files. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /workspaces/{workspaceId}/file-uploads and a new version with POST /workspaces/{workspaceId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. */
+		/** @description A file in Files, in a folder or at the top of a project's files or Workspace Files. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /workspaces/{workspaceId}/file-uploads and a new version with POST /workspaces/{workspaceId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see the actions check-out-file and check-in-file. */
 		File: {
 			readonly id: string;
 			/** @description The project whose Files tab holds the file, or null for Workspace Files. */
@@ -7676,6 +7733,13 @@ export interface components {
 			uploaded_by: string;
 			/** Format: date-time */
 			deleted_at: string | null;
+			/** @description Who has the file checked out, or null while nobody does. While someone does, only they add a version of it, delete it or delete its versions; anyone may still read, download, rename, move and link it. Check it out with your own user ID and in with null; an owner or admin may release someone else's check-out with null, and they are told. The actions check-out-file and check-in-file do the same. */
+			checked_out_by: string | null;
+			/**
+			 * Format: date-time
+			 * @description When the file was checked out, or null while it is not. It goes with checked_out_by; a write that gives checked_out_by alone fills it in.
+			 */
+			checked_out_at: string | null;
 			/** Format: date-time */
 			readonly created_at: string;
 			/** Format: date-time */
@@ -7694,6 +7758,13 @@ export interface components {
 			name?: string;
 			/** Format: date-time */
 			deleted_at?: string | null;
+			/** @description Who has the file checked out, or null while nobody does. While someone does, only they add a version of it, delete it or delete its versions; anyone may still read, download, rename, move and link it. Check it out with your own user ID and in with null; an owner or admin may release someone else's check-out with null, and they are told. The actions check-out-file and check-in-file do the same. */
+			checked_out_by?: string | null;
+			/**
+			 * Format: date-time
+			 * @description When the file was checked out, or null while it is not. It goes with checked_out_by; a write that gives checked_out_by alone fills it in.
+			 */
+			checked_out_at?: string | null;
 		};
 		/** @description One upload of a file's bytes. Fetch them from /workspaces/{workspaceId}/file-versions/{fileVersionId}/file. Deleting a version frees its room; a file keeps at least one. */
 		FileVersion: {
@@ -11059,6 +11130,70 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
+	checkOutFileAction: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description Groups the writes under a name of yours, which undo-batch undoes. Without it, an action makes its own batch and names it in its answer. */
+				'Mila-Batch'?: components['parameters']['MilaBatch'];
+				/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
+				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['CheckOutFileAction'];
+			};
+		};
+		responses: {
+			/** @description Done. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ActionFile'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
+	checkInFileAction: {
+		parameters: {
+			query?: never;
+			header?: {
+				/** @description Groups the writes under a name of yours, which undo-batch undoes. Without it, an action makes its own batch and names it in its answer. */
+				'Mila-Batch'?: components['parameters']['MilaBatch'];
+				/** @description Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days. */
+				'Idempotency-Key'?: components['parameters']['IdempotencyKey'];
+			};
+			path: {
+				workspaceId: components['parameters']['WorkspaceId'];
+			};
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['CheckInFileAction'];
+			};
+		};
+		responses: {
+			/** @description Done. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['ActionFile'];
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
 	getTaskAction: {
 		parameters: {
 			query: {
@@ -11398,6 +11533,8 @@ export interface operations {
 		requestBody: {
 			content: {
 				'multipart/form-data': {
+					/** @description Check the file in with this version, when you have it checked out. Send it before file. */
+					check_in?: boolean;
 					/** Format: binary */
 					file: string;
 				};
@@ -16453,6 +16590,8 @@ export interface operations {
 				folder_id?: string;
 				/** @description Only rows whose uploaded_by is this. */
 				uploaded_by?: string;
+				/** @description Only rows whose checked_out_by is this; empty for none. */
+				checked_out_by?: string;
 			};
 			header?: never;
 			path: {

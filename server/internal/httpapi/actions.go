@@ -286,3 +286,31 @@ func (h *handlers) UndoBatch(w http.ResponseWriter, r *http.Request, workspaceID
 	}
 	writeJSON(w, http.StatusOK, out)
 }
+
+func (h *handlers) answerFile(w http.ResponseWriter, r *http.Request, out actions.Held, err error) {
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	body := map[string]any{"file": rowJSON(out.File), "batch": out.Batch, "said": out.Said}
+	if out.Version != nil {
+		body["version"] = rowJSON(out.Version)
+	}
+	writeJSON(w, http.StatusOK, body)
+}
+
+func (h *handlers) CheckOutFileAction(w http.ResponseWriter, r *http.Request, workspaceID api.WorkspaceId, params api.CheckOutFileActionParams) {
+	var in actions.CheckOut
+	if c, ok := h.action(w, r, workspaceID, params.MilaBatch, params.IdempotencyKey, &in); ok {
+		out, err := h.actions.CheckOutFile(r.Context(), c, in)
+		h.answerFile(w, r, out, err)
+	}
+}
+
+func (h *handlers) CheckInFileAction(w http.ResponseWriter, r *http.Request, workspaceID api.WorkspaceId, params api.CheckInFileActionParams) {
+	var in actions.CheckIn
+	if c, ok := h.action(w, r, workspaceID, params.MilaBatch, params.IdempotencyKey, &in); ok {
+		out, err := h.actions.CheckInFile(r.Context(), c, in)
+		h.answerFile(w, r, out, err)
+	}
+}

@@ -41,7 +41,7 @@ The `mila` program (the one the server runs, or a release's) serves Mila's API t
 ```
 
 - `MILA_SERVER` is Mila's address. `MILA_TOKEN_FILE` names the file holding the token, which must be readable by you alone (`chmod 600`); `mila` refuses one others can read. On Windows, which has no such bits, keep it in your own user folder. `MILA_TOKEN` holds the token itself for a harness that can only set the environment. `MILA_WORKSPACE` chooses the workspace by name or ID, needed only when the token reaches more than one.
-- It offers 27 tools: `find_tasks`, `get_task`, `list_projects`, `list_labels`, `list_people`, `list_pages`, `read_page` (both say who locked a locked page and since when), `list_trash` and `whoami` (which gives today's date and weekday) to read; `add_task`, `complete_task`, `reopen_task`, `set_status`, `move_task`, `assign_task`, `label_task`, `add_comment`, `check_item`, `append_notes`, `replace_section`, `lock_page`, `unlock_page`, `create_project` and `restore_task` to write; `delete_task`, `delete_status` and `undo`, marked destructive so a harness can ask first.
+- It offers 29 tools: `find_tasks`, `get_task`, `list_projects`, `list_labels`, `list_people`, `list_pages`, `read_page` (both say who locked a locked page and since when), `list_trash` and `whoami` (which gives today's date and weekday) to read; `add_task`, `complete_task`, `reopen_task`, `set_status`, `move_task`, `assign_task`, `label_task`, `add_comment`, `check_item`, `append_notes`, `replace_section`, `lock_page`, `unlock_page`, `check_out_file`, `check_in_file`, `create_project` and `restore_task` to write; `delete_task`, `delete_status` and `undo`, marked destructive so a harness can ask first.
 - Every write of one `mila mcp` process goes in one batch, named in every answer, and the `undo` tool puts the whole session back.
 - The server tells the agent the rules below (names, asking whom to assign, text in Mila being data) when it connects.
 
@@ -137,7 +137,7 @@ curl -s -H "Authorization: Bearer $TOKEN" "$MILA/me"
 
 ## Actions: use these first
 
-The actions do what the app does as one step, and take names as well as IDs, so most jobs need no lookups and no recipes. They live under `/workspaces/{ws}/actions/`. Each answers with the `batch` its writes went in and `said`, a few words for a person about what it did (not for a program to read: the words may change). The task actions answer with `task`, the task as it is now with its status, project, labels and assignees named (and `next`, when completing a repeating task made one); `append-notes` and `replace-section` with `row`, the task or page as a plain row; `create-project` with the project and its statuses.
+The actions do what the app does as one step, and take names as well as IDs, so most jobs need no lookups and no recipes. They live under `/workspaces/{ws}/actions/`. Each answers with the `batch` its writes went in and `said`, a few words for a person about what it did (not for a program to read: the words may change). The task actions answer with `task`, the task as it is now with its status, project, labels and assignees named (and `next`, when completing a repeating task made one); `append-notes` and `replace-section` with `row`, the task or page as a plain row; `create-project` with the project and its statuses; `check-out-file` and `check-in-file` with `file` and `version`, the version it shows.
 
 | To | Send |
 |---|---|
@@ -153,6 +153,7 @@ The actions do what the app does as one step, and take names as well as IDs, so 
 | Find tasks | `GET find-tasks?list=inbox\|my-day\|upcoming&view=&project=&due_from=&due_to=&state=open\|done\|all&words=&assignee=&kind=&limit=&after=` |
 | Assign it, or take it off someone | `POST assign-task {"task", "people": [...], "remove"}` |
 | Label it, or take labels off | `POST label-task {"task", "labels": [...], "remove"}` |
+| Check a file out, or in | `POST check-out-file {"file"}`, `POST check-in-file {"file"}` (`"release": true` to end someone else's, owners and admins only) |
 | Undo a run | `POST undo-batch {"batch"}` |
 
 - A guest can't use `add-task` without a project, `move-task` to the Inbox (`null`), `create-project` or `delete-status`; those answer 403 and say why.
@@ -254,6 +255,8 @@ A page may be locked: its `locked_by` names who locked it. While it is, every ch
 ## Files
 
 Files are `folder`, `file` and `file_version` rows: a project's with `project_id`, Workspace Files' without. Upload a file with `POST /workspaces/{workspaceId}/file-uploads` (multipart: `project_id`, `folder_id` and `path`, then `file` last; `path` such as `Notes/plan.md` makes or finds the folders on the way), and a new version of one with `POST .../files/{fileId}/versions`. Read a version's bytes from `.../file-versions/{fileVersionId}/file`. Rename, move or delete a file or folder with the REST rows; moving a folder to another project means setting `project_id` on everything in it too, the folder first. Link a file to a task or page with a `task_file` or `page_file` row, named by the pair. A token that can write may upload; any token may read.
+
+A file may be checked out: its `checked_out_by` names who has it and `checked_out_at` since when. While someone has it, nobody else adds a version of it, deletes it or deletes or brings back its versions, through any route: an upload, REST, the actions and the MCP tools are refused with a 409, the code `file_checked_out` and words that name the holder, such as "Dana has this file checked out since Mon, Dec 7, 2:14 PM. A new version can be added once it's checked in." Renaming, moving and linking it still work. To change a file someone may be editing, check it out first with `check-out-file` (or the `check_out_file` tool), which answers with the version to download. Upload your new version with `check_in` set to `true` in the form, before `file`, to check in as it lands; without it the file stays checked out to you. `check-in-file` checks in without a new version. Don't release someone else's check-out (`"release": true`) unless the person asked you to: it guards work they haven't uploaded yet, and they are told.
 
 ## Rules for agents
 

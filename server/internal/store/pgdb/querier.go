@@ -308,7 +308,7 @@ type Querier interface {
 	// What a user reads back counts only where they can still see it: they are
 	// still a member, and a guest still has the task's project shared with them
 	// (the rule in syncer's viewer.sees). Access lost later hides the rest.
-	// Nor does one about something removed: a deleted workspace, task or project.
+	// Nor does one about something removed: a deleted workspace, task, file or project.
 	// These are hidden and not deleted, so restoring it brings them back.
 	InsertNotification(ctx context.Context, arg InsertNotificationParams) error
 	// OAuth (apps that connect to the MCP endpoint)
@@ -486,6 +486,9 @@ type Querier interface {
 	// so one that arrived meanwhile stays unread.
 	MarkAllNotificationsRead(ctx context.Context, arg MarkAllNotificationsReadParams) error
 	MarkAutomationFired(ctx context.Context, arg MarkAutomationFiredParams) (int64, error)
+	// The holder of a file's check-out was reminded of it, now: a check-out
+	// made after this is reminded of in its turn.
+	MarkCheckoutReminded(ctx context.Context, arg MarkCheckoutRemindedParams) error
 	MarkNotificationRead(ctx context.Context, arg MarkNotificationReadParams) (int64, error)
 	MarkOIDCTried(ctx context.Context, arg MarkOIDCTriedParams) error
 	PauseAppCode(ctx context.Context, arg PauseAppCodeParams) error

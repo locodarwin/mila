@@ -1535,6 +1535,10 @@ func (p pgQueries) MarkAutomationFired(ctx context.Context, arg sqlitedb.MarkAut
 	return p.q.MarkAutomationFired(ctx, pgdb.MarkAutomationFiredParams(arg))
 }
 
+func (p pgQueries) MarkCheckoutReminded(ctx context.Context, arg sqlitedb.MarkCheckoutRemindedParams) error {
+	return p.q.MarkCheckoutReminded(ctx, pgdb.MarkCheckoutRemindedParams(arg))
+}
+
 func (p pgQueries) MarkNotificationRead(ctx context.Context, arg sqlitedb.MarkNotificationReadParams) (int64, error) {
 	return p.q.MarkNotificationRead(ctx, pgdb.MarkNotificationReadParams(arg))
 }

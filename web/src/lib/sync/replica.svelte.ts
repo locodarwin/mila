@@ -674,7 +674,9 @@ export class Replica {
 			name: (v.name as string | undefined) ?? '',
 			uploadedBy: (v.uploaded_by as string | undefined) ?? '',
 			deletedAt: (v.deleted_at as string | null | undefined) ?? null,
-			current: this.fileVersions(r.id)[0] ?? null
+			current: this.fileVersions(r.id)[0] ?? null,
+			checkedOutBy: (v.checked_out_by as string | null | undefined) ?? null,
+			checkedOutAt: (v.checked_out_at as string | null | undefined) ?? null
 		};
 	}
 

@@ -482,6 +482,12 @@ docker compose run --rm mila restore <file from backup list>
 docker compose start mila
 ```
 
+## Files checked out
+
+People can check a file in Files out while they change it on their computer, so nobody else's new version overwrites their work. There is nothing to set up. A check-out never ends by itself, so that nobody's work is overwritten without their knowing: its holder gets one reminder in Mila after three days, and a workspace's owners and admins can release it from the file. Deleting someone's account ends their check-outs. Backups, exports and imports keep check-outs as they are; a project copied to another workspace arrives with none.
+
+Apps opened before an upgrade that brought check-outs reload before they send changes again, as with any upgrade that changes what syncs, so an old app can't write a new version over someone's check-out.
+
 ## Upgrading
 
 Settings, Admin says when a newer Mila is out, with a link to what changed. To know, Mila asks GitHub for its latest release once a day and sends nothing else; `MILA_UPDATE_CHECK=off` stops it. It never updates anything itself.

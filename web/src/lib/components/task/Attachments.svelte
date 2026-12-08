@@ -10,6 +10,7 @@
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import { toasts } from '../../toasts.svelte';
 	import { fileUrl, uploadFile } from '../../uploads';
+	import CheckoutMark from '../files/CheckoutMark.svelte';
 
 	let {
 		ws,
@@ -80,6 +81,7 @@
 				<FolderOpen size={14} />
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- openIn resolves -->
 				<a href={openIn(f)} title={`Open ${f.name} in Files`}>{f.name}</a>
+				<CheckoutMark {ws} file={f} />
 				<span class="size">In Files</span>
 				<button
 					type="button"

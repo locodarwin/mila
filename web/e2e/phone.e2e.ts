@@ -348,6 +348,43 @@ test('controls are big enough to tap', async ({ page }) => {
 			}
 		],
 		[
+			'a file checked out',
+			async () => {
+				const projectId = new URL(url, 'http://mila.invalid').pathname.split('/').pop()!;
+				const file = await page.evaluate(
+					async ({ ws, projectId }) => {
+						const form = new FormData();
+						form.append('project_id', projectId);
+						form.append('file', new Blob(['PK']), 'Tap plan.docx');
+						const res = await fetch(`/api/v1/workspaces/${ws}/file-uploads`, {
+							method: 'POST',
+							body: form
+						});
+						return (await res.json()).file.id as string;
+					},
+					{ ws, projectId }
+				);
+				await page.evaluate(
+					async ({ ws, file }) =>
+						fetch(`/api/v1/workspaces/${ws}/actions/check-out-file`, {
+							method: 'POST',
+							headers: { 'Content-Type': 'application/json' },
+							body: JSON.stringify({ file })
+						}),
+					{ ws, file }
+				);
+				await page.goto(url + `?tab=files&file=${file}`);
+				await expect(page.getByText('You have this checked out')).toBeVisible();
+			}
+		],
+		[
+			'check in',
+			async () => {
+				await page.getByRole('status').getByRole('button', { name: 'Check in' }).click();
+				await expect(page.getByRole('dialog', { name: 'Check in Tap plan.docx' })).toBeVisible();
+			}
+		],
+		[
 			'locked wiki page',
 			async () => {
 				await page.goto(url + '?tab=wiki');

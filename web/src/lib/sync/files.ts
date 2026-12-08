@@ -314,16 +314,22 @@ export async function uploadToFiles(
 	return send(`/api/v1/workspaces/${ws}/file-uploads`, form, progress, signal);
 }
 
-/** Uploads a new version of a file, which becomes the one it shows. */
+/**
+ * Uploads a new version of a file, which becomes the one it shows; with
+ * checkIn, it also ends this person's check-out of it.
+ */
 export async function uploadVersion(
 	ws: string,
 	fileId: string,
 	file: Blob,
 	name: string,
 	progress?: (fraction: number) => void,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	opts: { checkIn?: boolean } = {}
 ): Promise<Uploaded> {
 	const form = new FormData();
+	// Before the file: the server reads the fields that come first.
+	if (opts.checkIn) form.append('check_in', 'true');
 	form.append('file', file, name);
 	await engine.flush();
 	const out = await send(

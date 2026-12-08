@@ -28,7 +28,9 @@ import (
 // not know to keep its edits off.
 // 10 let an image be any whole percent from 10 to 100 of its column,
 // which an app of 9 would write as the whole width.
-const Schema = 10
+// 11 added a file's check-out (checked_out_by, checked_out_at), which an
+// app of 10 would not know to keep its new versions off.
+const Schema = 11
 
 type kind int
 
@@ -137,6 +139,9 @@ type entity struct {
 
 // pageBodyDoc says what a page's body is, for the API reference.
 const pageBodyDoc = "The page as Markdown. The page itself is a live document that merges what everyone types; the server writes it here as Markdown after every change, and a write here becomes a change to it that replaces only the blocks that differ."
+
+// checkedOutByDoc says what a file's check-out is, for the API reference.
+const checkedOutByDoc = "Who has the file checked out, or null while nobody does. While someone does, only they add a version of it, delete it or delete its versions; anyone may still read, download, rename, move and link it. Check it out with your own user ID and in with null; an owner or admin may release someone else's check-out with null, and they are told. The actions check-out-file and check-in-file do the same."
 
 // lockedByDoc says what a page's lock is, for the API reference.
 const lockedByDoc = "Who locked the page, or null while it is not locked. While it is locked nobody changes its title, text, font, place or files, deletes it, or comments on it; anyone who may edit the page may lock it (with their own user ID) or unlock it (with null)."
@@ -400,6 +405,9 @@ var entities = map[string]*entity{
 			{name: "name", kind: kString, required: true, min: 1, max: 255, check: checkFileName},
 			{name: "uploaded_by", kind: kSelf, required: true, immutable: true},
 			{name: "deleted_at", kind: kTime, nullable: true},
+			// Held by one person while they change it elsewhere (locks.go).
+			{name: "checked_out_by", kind: kSelf, nullable: true, doc: checkedOutByDoc},
+			{name: "checked_out_at", kind: kTime, nullable: true, doc: "When the file was checked out, or null while it is not. It goes with checked_out_by; a write that gives checked_out_by alone fills it in."},
 		},
 	},
 	// A file's bytes as uploaded once. The newest live version is the

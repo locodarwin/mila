@@ -75,6 +75,10 @@ const (
 	ExportWorkspace Action = "workspace.export"
 	// ShareProjects is giving a guest a project, or taking it away.
 	ShareProjects Action = "projects.share"
+	// ReleaseCheckout is ending someone else's check-out of a file, which
+	// guards their unsaved work: stricter than a page's lock, which anyone
+	// who may edit the page may undo.
+	ReleaseCheckout Action = "files.release"
 )
 
 // minimum is the lowest role allowed each action.
@@ -93,6 +97,7 @@ var minimum = map[Action]Role{
 	SubscribeCalendar: Guest,
 	ExportWorkspace:   Guest,
 	ShareProjects:     Admin,
+	ReleaseCheckout:   Admin,
 }
 
 // Can reports whether a member with role actor may perform action.

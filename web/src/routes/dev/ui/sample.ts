@@ -434,9 +434,10 @@ export function sampleRows(): Row[] {
 			'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 			21_504,
 			1,
-			null
+			null,
+			'u-dana'
 		),
-		...sampleFile('fi-notes', 'Notes.md', 'text/markdown', 2_048, 3, null),
+		...sampleFile('fi-notes', 'Notes.md', 'text/markdown', 2_048, 3, null, SAMPLE_ME),
 		...sampleFile('fi-beds', 'beds.png', 'image/png', 412_000, 1, 'fo-photos'),
 		row('task_file', pairId('t-seeds', 'fi-seeds'), {
 			task_id: 't-seeds',
@@ -446,17 +447,27 @@ export function sampleRows(): Row[] {
 	];
 }
 
-/** A file in the Garden's files with its versions, the last one changed a day ago. */
+/**
+ * A file in the Garden's files with its versions, the last one changed a day
+ * ago, and checked out since then by heldBy when given.
+ */
 function sampleFile(
 	id: string,
 	name: string,
 	mime: string,
 	size: number,
 	versions: number,
-	folder: string | null
+	folder: string | null,
+	heldBy: string | null = null
 ): Row[] {
 	const out = [
-		row('file', id, { project_id: SAMPLE_PROJECT, folder_id: folder, name, uploaded_by: SAMPLE_ME })
+		row('file', id, {
+			project_id: SAMPLE_PROJECT,
+			folder_id: folder,
+			name,
+			uploaded_by: SAMPLE_ME,
+			...(heldBy ? { checked_out_by: heldBy, checked_out_at: at(-1) } : {})
+		})
 	];
 	for (let n = 1; n <= versions; n++) {
 		const hlc = `${String(Date.parse(at(n - versions - 1))).padStart(13, '0')}-0000-sample`;

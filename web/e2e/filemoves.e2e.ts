@@ -76,6 +76,7 @@ test.describe('Files menus and moving', () => {
 		await expect(fileMenu).toBeVisible();
 		await expect(fileMenu.getByRole('menuitem')).toHaveText([
 			'Open',
+			'Check out and download',
 			'Download',
 			'Copy link',
 			'Attach to a task or page…',

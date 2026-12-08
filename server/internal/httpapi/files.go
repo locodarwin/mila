@@ -255,7 +255,7 @@ func (h *handlers) UploadFileVersion(w http.ResponseWriter, r *http.Request, wor
 	if a == nil {
 		return
 	}
-	_, key, _, mime, size, ok := h.readUpload(w, r, a.User.ID, workspaceID, func(map[string]string) error {
+	fields, key, _, mime, size, ok := h.readUpload(w, r, a.User.ID, workspaceID, func(map[string]string) error {
 		return h.sync.CanAddVersion(r.Context(), a.User.ID, workspaceID, fileID)
 	})
 	if !ok {
@@ -267,7 +267,9 @@ func (h *handlers) UploadFileVersion(w http.ResponseWriter, r *http.Request, wor
 		h.fail(w, r, err)
 		return
 	}
-	out, err := h.sync.AddFileVersion(r.Context(), a.User.ID, workspaceID, fileID, mime, key, size, limits)
+	// check_in, sent before the file, ends the uploader's check-out with it.
+	checkIn := fields["check_in"] == "true"
+	out, err := h.sync.AddFileVersion(r.Context(), a.User.ID, workspaceID, fileID, mime, key, size, limits, checkIn)
 	if err != nil {
 		h.uploadFailed(w, r, key, err)
 		return

@@ -38,6 +38,9 @@ const (
 	// MemberBecameBot tells a workspace's owners and admins that an
 	// instance admin turned one of its people into a bot.
 	MemberBecameBot Kind = "member_became_bot"
+	// FileCheckout tells someone about their check-out of a file: an owner
+	// or admin released it, or they have had it for days (checkout.go).
+	FileCheckout Kind = "file_checkout"
 )
 
 // Kinds lists every kind, in the order settings show them.

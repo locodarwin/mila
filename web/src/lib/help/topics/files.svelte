@@ -118,6 +118,37 @@
 	Older versions stay under Versions, where Open shows one and Delete removes it. Upload a new
 	version there to replace a file from your computer.
 </p>
+<p>
+	While someone else has a file checked out, Edit and new versions wait until it's checked in. See
+	Checking a file out, below.
+</p>
+
+<h2 id="checking-out" tabindex="-1">Checking a file out</h2>
+<p>
+	Check a file out while you change it, so nobody else's new version overwrites your work. Until you
+	check it in, only you can add a version of it, delete it or delete its versions. Anyone can still
+	open it, download it, rename it, move it and attach it.
+</p>
+<p>
+	To work on a Word or Excel file on your computer, choose Check out and download, in the file's
+	menu or at the top of the file. Edit the copy you downloaded in Word or Excel. When you're done,
+	open the file in Files and choose Check in: upload the copy you edited, which becomes the new
+	version and checks the file in, or check in without changes.
+</p>
+<p>
+	A lock and a name beside a file, in Files and in the lists of files on tasks and pages, say who
+	has it checked out; You means you. Hover over it to see since when. Open the file to read the same
+	at its top.
+</p>
+<p>
+	Nothing checks a file in by itself. After three days you get one reminder that you still have it.
+	If someone is away with a file checked out, a workspace owner or admin can choose Release on it.
+	The person who had it is told, and anything they changed stays on their computer.
+</p>
+<p>
+	Checking out and checking in need a connection. A file you open or download while offline isn't
+	checked out.
+</p>
 
 <h2 id="attaching" tabindex="-1">Attaching files to tasks and pages</h2>
 <p>

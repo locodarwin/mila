@@ -3,12 +3,13 @@
 // sign-in flows. The standard theme runs here in light and dark on desktop
 // and phone; the other three characters run on desktop below, with
 // someone of their own, since a theme is a preference.
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, request, test, type Browser, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { axe, axeViolations } from './axe';
 import {
 	apiCall,
+	INVITER,
 	OWNER,
 	pngBuffer,
 	SIGNED_OUT,
@@ -534,6 +535,47 @@ for (const scheme of ['light', 'dark'] as const) {
 	});
 }
 
+/**
+ * Two files in a project's Files, one checked out by the person on the page
+ * and one by the workspace's owner (through the API), for the lock marks,
+ * the viewer's line and its buttons.
+ */
+async function checkedOutFiles(own: Page, ws: string, projectId: string) {
+	const ids: string[] = [];
+	for (const name of ['Mine.docx', 'Theirs.docx']) {
+		const id = await own.evaluate(
+			async ({ ws, projectId, name }) => {
+				const form = new FormData();
+				form.append('project_id', projectId);
+				form.append('file', new Blob(['PK']), name);
+				const res = await fetch(`/api/v1/workspaces/${ws}/file-uploads`, {
+					method: 'POST',
+					body: form
+				});
+				return (await res.json()).file.id as string;
+			},
+			{ ws, projectId, name }
+		);
+		ids.push(id);
+	}
+	const out = await apiCall(own, 'POST', `/workspaces/${ws}/actions/check-out-file`, {
+		file: ids[0]
+	});
+	expect(out.status).toBe(200);
+	const baseURL = test.info().project.use.baseURL!;
+	const owner = await request.newContext({
+		baseURL,
+		storageState: INVITER,
+		extraHTTPHeaders: { Origin: baseURL }
+	});
+	const theirs = await owner.post(`/api/v1/workspaces/${ws}/actions/check-out-file`, {
+		data: { file: ids[1] }
+	});
+	expect(theirs.status()).toBe(200);
+	await owner.dispose();
+	return ids;
+}
+
 /** Every main screen, as one person in one theme, in light and dark. */
 async function everyScreen(browser: Browser, character: string) {
 	const { page: own, context } = await newPerson(
@@ -565,6 +607,8 @@ async function everyScreen(browser: Browser, character: string) {
 	await log.getByLabel('Time spent').fill('2h');
 	await log.getByRole('button', { name: 'Log it' }).click();
 	await expect(log).toHaveCount(0);
+	// Files checked out, by this person and by someone else.
+	const [mine, theirs] = await checkedOutFiles(own, ws, new URL(url).pathname.split('/').pop()!);
 
 	const screens: [string, string][] = [
 		['inbox', '/'],
@@ -584,6 +628,8 @@ async function everyScreen(browser: Browser, character: string) {
 		['wiki', '/wiki'],
 		['files', '/files'],
 		['project files', url + '?tab=files'],
+		['a file checked out', `${url}?tab=files&file=${mine}`],
+		["someone else's check-out", `${url}?tab=files&file=${theirs}`],
 		['open task', `${url}?task=${taskId}`],
 		['trash', '/trash'],
 		['settings', '/settings'],

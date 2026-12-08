@@ -59,6 +59,8 @@ type Tasks interface {
 	LoggedOn(ctx context.Context, userID, day string) ([]syncer.TimeBrief, error)
 	OverEstimate(ctx context.Context, userID string) ([]syncer.TimeBrief, error)
 	WeeklyInput(ctx context.Context, userID, workspaceID string) (reports.Input, error)
+	File(ctx context.Context, fileID string) (syncer.FileBrief, bool, error)
+	CheckoutsDue(ctx context.Context, before time.Time, limit int) ([]syncer.FileBrief, error)
 }
 
 // Poker tells a user's open apps that they have something new.
@@ -130,6 +132,7 @@ func New(st *store.Store, log *slog.Logger, runner *jobs.Runner, sender mail.Sen
 	runner.Every("digest", time.Minute, s.SendDigests)
 	runner.Every("weekly", time.Minute, s.SendWeekly)
 	runner.Every("reminders", jobs.Poll, s.SendTimed)
+	runner.Every("checkouts", checkoutPoll, s.RemindCheckouts)
 	return s
 }
 
@@ -199,8 +202,18 @@ func ThreadPath(t syncer.ThreadBrief, workspaceID string) string {
 }
 
 // noticePath is NoticePath for any notification: one about a thread leads to
-// the thread, and all the others as NoticePath says.
+// the thread, one about a file to the file, and all the others as NoticePath
+// says.
 func (s *Service) noticePath(ctx context.Context, n sqlitedb.Notification) (string, error) {
+	if n.FileID.Valid {
+		f, ok, err := s.tasks.File(ctx, n.FileID.String)
+		if err != nil {
+			return "", err
+		}
+		if ok {
+			return FilePath(f) + "&n=" + url.QueryEscape(n.ID), nil
+		}
+	}
 	if n.PageThreadID.Valid {
 		t, ok, err := s.tasks.Thread(ctx, n.PageThreadID.String)
 		if err != nil {
@@ -423,6 +436,7 @@ type change struct {
 	ActorID     string `json:"actorId"`
 	TaskID      string `json:"taskId"`
 	ThreadID    string `json:"threadId,omitempty"`
+	FileID      string `json:"fileId,omitempty"`   // released: the file
 	UserID      string `json:"userId,omitempty"`   // assigned: who
 	Body        string `json:"body,omitempty"`     // comments: the text
 	Previous    string `json:"previous,omitempty"` // edits: the text before
@@ -447,6 +461,13 @@ func (s *Service) Applied(ctx context.Context, q store.Queries, a syncer.Applied
 		return jobs.Enqueue(ctx, q, jobChange, change{Kind: kindRemoved, TaskID: a.ID}, now, now)
 	}
 	switch a.Entity {
+	case "file":
+		// Someone else's check-out released: its holder hears of it.
+		holder := str(a.Before, "checked_out_by")
+		if !slices.Contains(a.Accepted, "checked_out_by") || holder == "" || holder == a.ActorID || a.Values["checked_out_by"] != nil {
+			return nil
+		}
+		c.Kind, c.FileID, c.UserID = kindReleased, a.ID, holder
 	case "task":
 		// The next task of a repeating series: everyone's reminders follow.
 		if series := str(a.Values, "series_id"); a.Created && series != "" && series != a.ID {
@@ -519,6 +540,9 @@ func (s *Service) handleChange(ctx context.Context, payload []byte) error {
 			s.poke(users...)
 		}
 		return err
+	}
+	if c.Kind == kindReleased {
+		return s.released(ctx, c)
 	}
 	if c.ThreadID != "" {
 		return s.threadChanged(ctx, c)
@@ -1180,6 +1204,15 @@ func (s *Service) List(ctx context.Context, userID, before string, limit int) (P
 		}
 		if ok {
 			path := itemPath(r.Kind, r.WorkspaceID, r.TaskID.String)
+			if r.FileID.Valid {
+				f, found, err := s.tasks.File(ctx, r.FileID.String)
+				if err != nil {
+					return Page{}, err
+				}
+				if found {
+					path = FilePath(f)
+				}
+			}
 			if r.PageThreadID.Valid {
 				t, found, err := s.tasks.Thread(ctx, r.PageThreadID.String)
 				if err != nil {
@@ -1201,6 +1234,13 @@ func (s *Service) List(ctx context.Context, userID, before string, limit int) (P
 // accounts); this catches the rest, such as a task moved out of a guest's
 // projects.
 func (s *Service) listable(ctx context.Context, userID string, r sqlitedb.ListNotificationsRow) (bool, error) {
+	if r.FileID.Valid {
+		f, ok, err := s.tasks.File(ctx, r.FileID.String)
+		if err != nil || !ok || f.Deleted {
+			return false, err
+		}
+		return s.tasks.SeesProject(ctx, userID, r.WorkspaceID, f.ProjectID)
+	}
 	if r.PageThreadID.Valid {
 		t, ok, err := s.tasks.Thread(ctx, r.PageThreadID.String)
 		if err != nil {

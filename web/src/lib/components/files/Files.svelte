@@ -9,7 +9,9 @@
 	// the tree's folders and the empty space around them have menus; rows (or
 	// the selection) are dragged onto a folder in the list, the tree or the
 	// path to move them, by pointer events, so a drag inside Mila never meets
-	// the drop of files from the computer, which is HTML's.
+	// the drop of files from the computer, which is HTML's. A file can be
+	// checked out and downloaded, for Word or Excel, and checked in again
+	// (sync/checkout.ts); its row says who has it.
 	import { resolve } from '$app/paths';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -21,8 +23,10 @@
 	import { menu, type MenuItem, type MenuSpec } from '../../contextMenu.svelte';
 	import { formatDate } from '../../dates';
 	import {
+		checkedOutSince,
 		downloadUrl,
 		dropWords,
+		heldBy,
 		matches,
 		moveProblem,
 		pathTo,
@@ -34,7 +38,9 @@
 	import { uploads } from '../../fileUploads.svelte';
 	import { Growing } from '../../growing.svelte';
 	import { anchored } from '../../popover';
+	import { canReleaseCheckouts } from '../../roles';
 	import { session } from '../../session.svelte';
+	import { checkOutAndDownload, CheckoutError, release } from '../../sync/checkout';
 	import { engine } from '../../sync/engine.svelte';
 	import type { Folder, Project, StoredFile } from '../../sync/entities';
 	import {
@@ -52,6 +58,7 @@
 	import { toasts } from '../../toasts.svelte';
 	import Button from '../Button.svelte';
 	import EmptyState from '../EmptyState.svelte';
+	import CheckoutMark from './CheckoutMark.svelte';
 	import FileBadge from './FileBadge.svelte';
 	import FolderIcon from './FolderIcon.svelte';
 	import FolderTree from './FolderTree.svelte';
@@ -300,6 +307,67 @@
 	let moving = $state<Item[] | null>(null);
 	let attaching = $state<StoredFile[] | null>(null);
 	let deleting = $state<{ items: Item[]; used: string } | null>(null);
+	let checkingIn = $state<StoredFile | null>(null);
+	let releasing = $state<StoredFile | null>(null);
+
+	// Check-outs: who has a file, and what that holds back from everyone else.
+	const me = $derived(session.user?.id);
+	const holderOf = (f: StoredFile) => (f.checkedOutBy ? session.nameOf(ws, f.checkedOutBy) : '');
+	/** Why a file can't be given a new version or deleted by this person just now, or ''. */
+	function heldBack(f: StoredFile, then: string): string {
+		if (heldBy(f, me) !== 'other') return '';
+		const since = checkedOutSince(f.checkedOutAt);
+		return `${holderOf(f)} has ${f.name} checked out${since ? ` since ${since}` : ''}. ${then}`;
+	}
+	/** A file someone else has checked out among what deleting these would take. */
+	function heldAmong(items: Item[]): StoredFile | undefined {
+		const folders = new Set(items.filter((i) => i.kind === 'folder').map((i) => i.id));
+		const files = new Set(items.filter((i) => i.kind === 'file').map((i) => i.id));
+		return replica?.allFiles().find((f) => {
+			if (heldBy(f, me) !== 'other') return false;
+			if (files.has(f.id)) return true;
+			if (!f.folderId || !folders.size) return false;
+			return pathTo(f.folderId, (id) => replica?.folder(id)).some((up) => folders.has(up.id));
+		});
+	}
+
+	async function checkOut(f: StoredFile) {
+		try {
+			await checkOutAndDownload(ws, f);
+			toasts.show(
+				`Checked out ${f.name} and downloaded it. When you're done, open it in Files and choose Check in.`,
+				fileParam === f.id ? {} : { action: { label: 'Open', run: () => go({ file: f.id }) } }
+			);
+		} catch (err) {
+			toasts.error(err instanceof CheckoutError ? err.message : 'Checking out failed.');
+		}
+	}
+	async function reallyRelease(f: StoredFile) {
+		releasing = null;
+		const who = holderOf(f);
+		try {
+			await release(ws, f.id);
+			toasts.show(`Released ${who}'s check-out of ${f.name}. They've been told.`);
+		} catch (err) {
+			toasts.error(err instanceof CheckoutError ? err.message : 'Releasing failed.');
+		}
+	}
+	/** What a file's menu offers for its check-out. */
+	function checkoutItems(f: StoredFile): MenuItem[] {
+		const held = heldBy(f, me);
+		if (held === 'me') return [{ id: 'check-in', label: 'Check in…', run: () => (checkingIn = f) }];
+		if (!held)
+			return [
+				{
+					id: 'check-out',
+					label: 'Check out and download',
+					run: () => void checkOut(f)
+				}
+			];
+		if (canReleaseCheckouts(session.workspace?.role ?? 'guest'))
+			return [{ id: 'release', label: 'Release check-out…', run: () => (releasing = f) }];
+		return [];
+	}
 
 	function askNewFolder(at: FilesPlace | null = place) {
 		if (!at) return;
@@ -349,6 +417,11 @@
 	function askDelete(list: Entry[]) {
 		const items = itemsOf(list);
 		if (!items.length) return;
+		const held = heldAmong(items);
+		if (held) {
+			toasts.show(heldBack(held, "It can be deleted once it's checked in."));
+			return;
+		}
 		const files = list.flatMap((e) => (e.kind === 'file' ? [e.file] : []));
 		const used = files.filter((f) => (replica?.fileLinks(f.id).length ?? 0) > 0);
 		if (used.length) {
@@ -473,16 +546,29 @@
 			kind: 'file actions',
 			items: [
 				{ id: 'open', label: 'Open', run: () => open(e) },
+				...checkoutItems(e.file),
 				{ id: 'download', label: 'Download', run: () => download([e.file]) },
 				{ id: 'link', label: 'Copy link', run: () => void copyLinks([e.file]) },
 				'separator',
 				{ id: 'attach', label: 'Attach to a task or page…', run: () => (attaching = [e.file]) },
-				{ id: 'version', label: 'Upload a new version…', run: () => askVersion(e.file) },
+				{
+					id: 'version',
+					label: 'Upload a new version…',
+					unavailable:
+						heldBack(e.file, "A new version can be added once it's checked in.") || undefined,
+					run: () => askVersion(e.file)
+				},
 				'separator',
 				{ id: 'rename', label: 'Rename…', run: () => askRename(e) },
 				{ id: 'move', label: 'Move to…', run: () => (moving = itemsOf([e])) },
 				'separator',
-				{ id: 'delete', label: 'Delete', danger: true, run: () => askDelete([e]) }
+				{
+					id: 'delete',
+					label: 'Delete',
+					danger: true,
+					unavailable: heldBack(e.file, "It can be deleted once it's checked in.") || undefined,
+					run: () => askDelete([e])
+				}
 			]
 		};
 	}
@@ -718,6 +804,9 @@
 				backLabel={`Back to ${title}`}
 				onattach={(f) => (attaching = [f])}
 				ondelete={(f) => askDelete([{ kind: 'file', id: f.id, name: f.name, file: f }])}
+				oncheckout={(f) => void checkOut(f)}
+				oncheckin={(f) => (checkingIn = f)}
+				onrelease={(f) => (releasing = f)}
 			/>
 		{/await}
 	{:else}
@@ -963,7 +1052,12 @@
 												<FolderIcon project={!!e.project || e.id === 'projects'} />
 											{/if}
 											<span class="label">
-												<span class="text">{e.name}</span>
+												<span class="title"
+													><span class="text">{e.name}</span>{#if e.kind === 'file'}<CheckoutMark
+															{ws}
+															file={e.file}
+														/>{/if}</span
+												>
 												{#if e.path}<span class="path">{e.path}</span>{/if}
 												<span class="meta">
 													{#if e.kind === 'file'}
@@ -1072,6 +1166,33 @@
 {#if attaching}
 	{#await import('./AttachTo.svelte') then { default: AttachTo }}
 		<AttachTo {ws} files={attaching} onclose={() => (attaching = null)} />
+	{/await}
+{/if}
+{#if checkingIn}
+	{#await import('./CheckInDialog.svelte') then { default: CheckInDialog }}
+		<CheckInDialog {ws} file={checkingIn} onclose={() => (checkingIn = null)} />
+	{/await}
+{/if}
+{#if releasing}
+	{#await import('./ConfirmDialog.svelte') then { default: ConfirmDialog }}
+		{@const f = releasing}
+		{@const who = holderOf(f)}
+		<ConfirmDialog
+			title={`Release ${who}'s check-out?`}
+			action="Release"
+			onclose={() => (releasing = null)}
+			onconfirm={() => void reallyRelease(f)}
+		>
+			<p>
+				{who} has had {f.name} checked out{checkedOutSince(f.checkedOutAt)
+					? ` since ${checkedOutSince(f.checkedOutAt)}`
+					: ''}. Releasing it lets others add versions again.
+			</p>
+			<p>
+				Anything {who} changed on their computer stays there until they check it out again and upload
+				it. They'll be told you released it.
+			</p>
+		</ConfirmDialog>
 	{/await}
 {/if}
 {#if deleting}
@@ -1331,6 +1452,12 @@
 		overflow: hidden;
 		font-weight: 500;
 		text-overflow: ellipsis;
+	}
+	.title {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-width: 0;
 	}
 	.path,
 	.meta {

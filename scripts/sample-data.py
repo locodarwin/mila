@@ -394,11 +394,16 @@ class Workspace:
                         made_by=EXPORTER, deleted_at=None)
 
     def stored_file(self, name: str, mime: str, versions: list[tuple[bytes, float, str | None]], *,
-                    project: str | None = None, folder: str | None = None, deleted_days: float | None = None) -> str:
-        """A file in Files with its versions, oldest first: (bytes, days ago, who uploaded it)."""
+                    project: str | None = None, folder: str | None = None, deleted_days: float | None = None,
+                    checked_out: tuple[str | None, float] | None = None) -> str:
+        """A file in Files with its versions, oldest first: (bytes, days ago, who uploaded it).
+        checked_out is (who, days ago) for a file someone has checked out to change elsewhere."""
+        held = {}
+        if checked_out is not None:
+            held = {"checked_out_by": self.who(checked_out[0]), "checked_out_at": iso(self.ago(checked_out[1]))}
         fid = self.row("file", self.id(), at=self.ago(versions[0][1]), project_id=project, folder_id=folder, name=name,
                        uploaded_by=self.who(versions[0][2]),
-                       deleted_at=iso(self.ago(deleted_days)) if deleted_days is not None else None)
+                       deleted_at=iso(self.ago(deleted_days)) if deleted_days is not None else None, **held)
         for n, (data, days, person) in enumerate(versions, 1):
             vid = self.row("file_version", self.id(), at=self.ago(days), file_id=fid, number=n, mime=mime, size=len(data),
                            storage_key="sample", uploaded_by=self.who(person), deleted_at=None)
@@ -1601,7 +1606,8 @@ New accounts prepay for three months, then Net 15. Hotels and grocers get Net 30
     w.stored_file("logo.png", "image/png", [(png(240, 160, (247, 241, 232), [(40, 40, 160, 80, (160, 90, 50))]), 120, "Tomasz")], folder=brand)
     w.stored_file("Brand colors.md", "text/markdown", [(b"# Brand colors\n\n- Anvil brown\n- Cream\n", 90, "Tomasz"),
                                                       (b"# Brand colors\n\n- Anvil brown, the logo and headings\n- Cream, the bags\n- Copper, sparingly\n", 30, "Beth")], folder=brand)
-    w.stored_file("Wholesale price list.csv", "text/csv", [(csv_file("blend,per_kg,over_100kg", "Foundry House,17.20,16.40", "Daybreak,17.90,17.10", "Night Shift,18.10,17.30")[1], 20, "Beth")])
+    w.stored_file("Wholesale price list.csv", "text/csv", [(csv_file("blend,per_kg,over_100kg", "Foundry House,17.20,16.40", "Daybreak,17.90,17.10", "Night Shift,18.10,17.30")[1], 20, "Beth")],
+                  checked_out=("Beth", 1))
     w.stored_file("Supplier agreement.pdf", "application/pdf", [(pdf("Supplier agreement, Bright Anvil Coffee Roasters"), 60, None),
                                                                  (pdf("Supplier agreement, signed"), 12, None)])
     w.stored_file("Old menu.txt", "text/plain", [(b"Retired.\n", 200, None)], deleted_days=5)

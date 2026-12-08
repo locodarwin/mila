@@ -769,13 +769,13 @@ WHERE (done_at IS NOT NULL AND done_at < sqlc.arg(done_before))
 -- What a user reads back counts only where they can still see it: they are
 -- still a member, and a guest still has the task's project shared with them
 -- (the rule in syncer's viewer.sees). Access lost later hides the rest.
--- Nor does one about something removed: a deleted workspace, task or project.
+-- Nor does one about something removed: a deleted workspace, task, file or project.
 -- These are hidden and not deleted, so restoring it brings them back.
 
 -- name: InsertNotification :exec
-INSERT INTO notifications (id, user_id, workspace_id, kind, task_id, page_thread_id, actor_id, title, body, in_app, created_at, batch)
+INSERT INTO notifications (id, user_id, workspace_id, kind, task_id, page_thread_id, actor_id, title, body, in_app, created_at, batch, file_id)
 VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(workspace_id), sqlc.arg(kind), sqlc.narg(task_id), sqlc.narg(page_thread_id), sqlc.narg(actor_id),
-        sqlc.arg(title), sqlc.arg(body), sqlc.arg(in_app), sqlc.arg(now), sqlc.narg(batch));
+        sqlc.arg(title), sqlc.arg(body), sqlc.arg(in_app), sqlc.arg(now), sqlc.narg(batch), sqlc.narg(file_id));
 
 -- name: ListBatchToPush :many
 -- A person's notifications of one kind from one change to many tasks, not pushed yet.
@@ -787,18 +787,20 @@ ORDER BY id;
 SELECT * FROM notifications WHERE id = sqlc.arg(id);
 
 -- name: ListNotifications :many
-SELECT n.id, n.workspace_id, n.kind, n.task_id, n.page_thread_id, n.actor_id, COALESCE(u.name, '') AS actor_name,
+SELECT n.id, n.workspace_id, n.kind, n.task_id, n.page_thread_id, n.file_id, n.actor_id, COALESCE(u.name, '') AS actor_name,
        n.title, n.body, n.created_at, n.read_at, u.avatar AS actor_avatar
 FROM notifications n LEFT JOIN users u ON u.id = n.actor_id
 WHERE n.user_id = sqlc.arg(user_id) AND n.in_app = TRUE
   AND (n.created_at < sqlc.arg(before_at) OR (n.created_at = sqlc.arg(before_at) AND n.id < sqlc.arg(before_id)))
   AND EXISTS (SELECT 1 FROM memberships m WHERE m.workspace_id = n.workspace_id AND m.user_id = n.user_id
-              AND (m.role <> 'guest' OR (n.task_id IS NULL AND n.page_thread_id IS NULL) OR EXISTS (
+              AND (m.role <> 'guest' OR (n.task_id IS NULL AND n.page_thread_id IS NULL AND n.file_id IS NULL) OR EXISTS (
                 SELECT 1 FROM tasks t JOIN project_access pa ON pa.project_id = t.project_id
                 WHERE t.id = n.task_id AND pa.user_id = n.user_id) OR EXISTS (
                 SELECT 1 FROM page_threads th JOIN pages g ON g.id = th.page_id
                 JOIN project_access pa ON pa.project_id = g.project_id
-                WHERE th.id = n.page_thread_id AND pa.user_id = n.user_id)))
+                WHERE th.id = n.page_thread_id AND pa.user_id = n.user_id) OR EXISTS (
+                SELECT 1 FROM files f JOIN project_access pa ON pa.project_id = f.project_id
+                WHERE f.id = n.file_id AND pa.user_id = n.user_id)))
   AND EXISTS (SELECT 1 FROM workspaces w WHERE w.id = n.workspace_id AND w.deleted_at IS NULL)
   AND (n.task_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
@@ -806,6 +808,9 @@ WHERE n.user_id = sqlc.arg(user_id) AND n.in_app = TRUE
   AND (n.page_thread_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM page_threads th JOIN pages g ON g.id = th.page_id LEFT JOIN projects p ON p.id = g.project_id
     WHERE th.id = n.page_thread_id AND (th.deleted_at IS NOT NULL OR g.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL)))
+  AND (n.file_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM files f LEFT JOIN projects p ON p.id = f.project_id
+    WHERE f.id = n.file_id AND (f.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL)))
 ORDER BY n.created_at DESC, n.id DESC
 LIMIT CAST(sqlc.arg(max_rows) AS BIGINT);
 
@@ -813,30 +818,14 @@ LIMIT CAST(sqlc.arg(max_rows) AS BIGINT);
 SELECT COUNT(*) FROM notifications n
 WHERE n.user_id = sqlc.arg(user_id) AND n.in_app = TRUE AND n.read_at IS NULL
   AND EXISTS (SELECT 1 FROM memberships m WHERE m.workspace_id = n.workspace_id AND m.user_id = n.user_id
-              AND (m.role <> 'guest' OR (n.task_id IS NULL AND n.page_thread_id IS NULL) OR EXISTS (
+              AND (m.role <> 'guest' OR (n.task_id IS NULL AND n.page_thread_id IS NULL AND n.file_id IS NULL) OR EXISTS (
                 SELECT 1 FROM tasks t JOIN project_access pa ON pa.project_id = t.project_id
                 WHERE t.id = n.task_id AND pa.user_id = n.user_id) OR EXISTS (
                 SELECT 1 FROM page_threads th JOIN pages g ON g.id = th.page_id
                 JOIN project_access pa ON pa.project_id = g.project_id
-                WHERE th.id = n.page_thread_id AND pa.user_id = n.user_id)))
-  AND EXISTS (SELECT 1 FROM workspaces w WHERE w.id = n.workspace_id AND w.deleted_at IS NULL)
-  AND (n.task_id IS NULL OR NOT EXISTS (
-    SELECT 1 FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
-    WHERE t.id = n.task_id AND (t.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL)))
-  AND (n.page_thread_id IS NULL OR NOT EXISTS (
-    SELECT 1 FROM page_threads th JOIN pages g ON g.id = th.page_id LEFT JOIN projects p ON p.id = g.project_id
-    WHERE th.id = n.page_thread_id AND (th.deleted_at IS NOT NULL OR g.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL)));
-
--- name: ListUnreadNotificationsSince :many
-SELECT n.* FROM notifications n
-WHERE n.user_id = sqlc.arg(user_id) AND n.in_app = TRUE AND n.read_at IS NULL AND n.created_at > sqlc.arg(since)
-  AND EXISTS (SELECT 1 FROM memberships m WHERE m.workspace_id = n.workspace_id AND m.user_id = n.user_id
-              AND (m.role <> 'guest' OR (n.task_id IS NULL AND n.page_thread_id IS NULL) OR EXISTS (
-                SELECT 1 FROM tasks t JOIN project_access pa ON pa.project_id = t.project_id
-                WHERE t.id = n.task_id AND pa.user_id = n.user_id) OR EXISTS (
-                SELECT 1 FROM page_threads th JOIN pages g ON g.id = th.page_id
-                JOIN project_access pa ON pa.project_id = g.project_id
-                WHERE th.id = n.page_thread_id AND pa.user_id = n.user_id)))
+                WHERE th.id = n.page_thread_id AND pa.user_id = n.user_id) OR EXISTS (
+                SELECT 1 FROM files f JOIN project_access pa ON pa.project_id = f.project_id
+                WHERE f.id = n.file_id AND pa.user_id = n.user_id)))
   AND EXISTS (SELECT 1 FROM workspaces w WHERE w.id = n.workspace_id AND w.deleted_at IS NULL)
   AND (n.task_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
@@ -844,7 +833,39 @@ WHERE n.user_id = sqlc.arg(user_id) AND n.in_app = TRUE AND n.read_at IS NULL AN
   AND (n.page_thread_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM page_threads th JOIN pages g ON g.id = th.page_id LEFT JOIN projects p ON p.id = g.project_id
     WHERE th.id = n.page_thread_id AND (th.deleted_at IS NOT NULL OR g.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL)))
+  AND (n.file_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM files f LEFT JOIN projects p ON p.id = f.project_id
+    WHERE f.id = n.file_id AND (f.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL)));
+
+-- name: ListUnreadNotificationsSince :many
+SELECT n.* FROM notifications n
+WHERE n.user_id = sqlc.arg(user_id) AND n.in_app = TRUE AND n.read_at IS NULL AND n.created_at > sqlc.arg(since)
+  AND EXISTS (SELECT 1 FROM memberships m WHERE m.workspace_id = n.workspace_id AND m.user_id = n.user_id
+              AND (m.role <> 'guest' OR (n.task_id IS NULL AND n.page_thread_id IS NULL AND n.file_id IS NULL) OR EXISTS (
+                SELECT 1 FROM tasks t JOIN project_access pa ON pa.project_id = t.project_id
+                WHERE t.id = n.task_id AND pa.user_id = n.user_id) OR EXISTS (
+                SELECT 1 FROM page_threads th JOIN pages g ON g.id = th.page_id
+                JOIN project_access pa ON pa.project_id = g.project_id
+                WHERE th.id = n.page_thread_id AND pa.user_id = n.user_id) OR EXISTS (
+                SELECT 1 FROM files f JOIN project_access pa ON pa.project_id = f.project_id
+                WHERE f.id = n.file_id AND pa.user_id = n.user_id)))
+  AND EXISTS (SELECT 1 FROM workspaces w WHERE w.id = n.workspace_id AND w.deleted_at IS NULL)
+  AND (n.task_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
+    WHERE t.id = n.task_id AND (t.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL)))
+  AND (n.page_thread_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM page_threads th JOIN pages g ON g.id = th.page_id LEFT JOIN projects p ON p.id = g.project_id
+    WHERE th.id = n.page_thread_id AND (th.deleted_at IS NOT NULL OR g.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL)))
+  AND (n.file_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM files f LEFT JOIN projects p ON p.id = f.project_id
+    WHERE f.id = n.file_id AND (f.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL)))
 ORDER BY n.created_at, n.id;
+
+-- name: MarkCheckoutReminded :exec
+-- The holder of a file's check-out was reminded of it, now: a check-out
+-- made after this is reminded of in its turn.
+INSERT INTO file_checkout_reminders (file_id, reminded_at) VALUES (sqlc.arg(file_id), sqlc.arg(now))
+ON CONFLICT (file_id) DO UPDATE SET reminded_at = excluded.reminded_at;
 
 -- name: ListUsersNotifiedAbout :many
 -- Who holds a notification about a task or a page's thread, or about one in a project.
@@ -1211,7 +1232,8 @@ DELETE FROM notifications WHERE user_id = sqlc.arg(user_id) AND workspace_id = s
 -- What a guest was told about a project no longer shared with them.
 DELETE FROM notifications WHERE user_id = sqlc.arg(user_id)
     AND (task_id IN (SELECT tasks.id FROM tasks WHERE tasks.project_id = sqlc.arg(project_id))
-         OR page_thread_id IN (SELECT page_threads.id FROM page_threads WHERE page_threads.page_id IN (SELECT pages.id FROM pages WHERE pages.project_id = sqlc.arg(project_id))));
+         OR page_thread_id IN (SELECT page_threads.id FROM page_threads WHERE page_threads.page_id IN (SELECT pages.id FROM pages WHERE pages.project_id = sqlc.arg(project_id)))
+         OR file_id IN (SELECT files.id FROM files WHERE files.project_id = sqlc.arg(project_id)));
 
 -- name: DeleteUserEmailChanges :exec
 DELETE FROM email_changes WHERE user_id = sqlc.arg(user_id);

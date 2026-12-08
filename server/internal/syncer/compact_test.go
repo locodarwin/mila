@@ -201,6 +201,9 @@ var fingerprints = map[int]string{
 	// 10: the same fields as 9. An image may be any whole percent from 10 to 100
 	// of its column, which an app of 9 would write as the whole width.
 	10: "738f6c904fc675dc",
+	// 11: a file's check-out, checked_out_by and checked_out_at, which an app
+	// of 10 would not know to keep its new versions and deletes off.
+	11: "ebc78d765d8a0a42",
 }
 
 func TestSchemaFingerprint(t *testing.T) {

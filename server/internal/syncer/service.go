@@ -839,6 +839,7 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	wasDeleted := r.exists && r.values["deleted_at"] != nil
 	previous := maps.Clone(r.values)
 	lockedAtClock := r.clocks["locked_at"]
+	checkedOutAtClock := r.clocks["checked_out_at"]
 
 	// Merge: a field is taken only if this op is newer than the write
 	// that set it. Older fields are dropped quietly; the client gets
@@ -905,6 +906,10 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		fillLockedAt(r, previous, lockedAtClock, op, &accepted)
 		news = slices.DeleteFunc(news, func(name string) bool { return name == "locked_at" && !slices.Contains(accepted, name) })
 	}
+	if e.name == "file" {
+		fillHeldAt(r, previous, checkedOutAtClock, op, &accepted, "checked_out_by", "checked_out_at")
+		news = slices.DeleteFunc(news, func(name string) bool { return name == "checked_out_at" && !slices.Contains(accepted, name) })
+	}
 	if !r.exists {
 		for _, f := range e.fields {
 			if _, given := op.Fields[f.name]; f.required && !given {
@@ -951,6 +956,9 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		}
 	}
 	if err := checkLock(ctx, tx, d.Dialect, e, r, previous, accepted, op); err != nil {
+		return err
+	}
+	if err := checkCheckout(ctx, q, tx, d.Dialect, v, e, r, previous, accepted, op, now); err != nil {
 		return err
 	}
 	if err := s.checkRefs(ctx, q, tx, v, e, r, accepted, workspaceID); err != nil {

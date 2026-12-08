@@ -31,6 +31,8 @@ export const canAutomate = (r: Role) => rank[r] >= rank.member;
 export const canAutomateWorkspace = (r: Role) => rank[r] >= rank.admin;
 /** Giving guests projects, and taking them away. */
 export const canShare = (r: Role) => rank[r] >= rank.admin;
+/** Ending someone else's check-out of a file, which guards their unsaved work. */
+export const canReleaseCheckouts = (r: Role) => rank[r] >= rank.admin;
 
 /** Roles the actor may hand out in an invite. */
 export function invitableRoles(actor: Role): Role[] {

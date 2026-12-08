@@ -175,7 +175,8 @@ var pairs = map[string][2]string{
 
 // Forget takes someone who is leaving Mila out of a workspace they leave
 // behind: their assignments end through the merge, as any edit would, so
-// every member's devices drop them; and the rows only they saw (their My
+// every member's devices drop them, and so do their check-outs of files;
+// and the rows only they saw (their My
 // Day, their reminders, their personal views) are removed, with the log
 // entries that carried them. What they wrote for others stays.
 func (s *Service) Forget(ctx context.Context, workspaceID, userID string) error {
@@ -200,6 +201,29 @@ func (s *Service) Forget(ctx context.Context, workspaceID, userID string) error 
 		}
 		if res.Status == "rejected" {
 			s.log.Warn("assignment not ended", "row", id, "reason", res.Message)
+		}
+		changed = changed || applied
+	}
+	// Their check-outs end as if they checked the files in: nobody else
+	// could, and an owner or admin need not release each.
+	held, err := queryIDs(ctx, d, rebind(d.Dialect,
+		"SELECT id FROM files WHERE workspace_id = ? AND checked_out_by = ? ORDER BY id"), workspaceID, userID)
+	if err != nil {
+		return err
+	}
+	for _, id := range held {
+		f, err := loadRow(ctx, d, d.Dialect, entities["file"], id)
+		if err != nil {
+			return err
+		}
+		op := Op{OpID: uuid.NewString(), Entity: "file", ID: id, HLC: stampAfter(s.now(), f.clocks, []string{"checked_out_by", "checked_out_at"}),
+			Fields: map[string]json.RawMessage{"checked_out_by": json.RawMessage("null"), "checked_out_at": json.RawMessage("null")}, trusted: true}
+		res, applied, err := s.apply(ctx, v, workspaceID, op)
+		if err != nil {
+			return err
+		}
+		if res.Status == "rejected" {
+			s.log.Warn("check-out not ended", "row", id, "reason", res.Message)
 		}
 		changed = changed || applied
 	}

@@ -1437,6 +1437,7 @@ const (
 	NotificationKindDue             NotificationKind = "due"
 	NotificationKindEmailTask       NotificationKind = "email_task"
 	NotificationKindExportReady     NotificationKind = "export_ready"
+	NotificationKindFileCheckout    NotificationKind = "file_checkout"
 	NotificationKindImportDone      NotificationKind = "import_done"
 	NotificationKindInviteAccepted  NotificationKind = "invite_accepted"
 	NotificationKindMemberBecameBot NotificationKind = "member_became_bot"
@@ -1461,6 +1462,8 @@ func (e NotificationKind) Valid() bool {
 	case NotificationKindEmailTask:
 		return true
 	case NotificationKindExportReady:
+		return true
+	case NotificationKindFileCheckout:
 		return true
 	case NotificationKindImportDone:
 		return true
@@ -3364,6 +3367,18 @@ func (e FindTasksActionParamsState) Valid() bool {
 	}
 }
 
+// ActionFile defines model for ActionFile.
+type ActionFile struct {
+	Batch string `json:"batch"`
+
+	// File The file as it is now, with checked_out_by and checked_out_at.
+	File map[string]interface{} `json:"file"`
+	Said string                 `json:"said"`
+
+	// Version The version the file shows, its newest; absent if it has none.
+	Version *map[string]interface{} `json:"version,omitempty"`
+}
+
 // ActionProject defines model for ActionProject.
 type ActionProject struct {
 	Batch string `json:"batch"`
@@ -3903,6 +3918,21 @@ type CeremonyResponse struct {
 
 	// Credential The browser's PublicKeyCredential, as JSON.
 	Credential map[string]interface{} `json:"credential"`
+}
+
+// CheckInFileAction defines model for CheckInFileAction.
+type CheckInFileAction struct {
+	// File The file's ID.
+	File string `json:"file"`
+
+	// Release End someone else's check-out. Owners and admins only; the holder is told.
+	Release *bool `json:"release,omitempty"`
+}
+
+// CheckOutFileAction defines model for CheckOutFileAction.
+type CheckOutFileAction struct {
+	// File The file's ID.
+	File string `json:"file"`
 }
 
 // ChecklistItem A step of a task's checklist.
@@ -4807,10 +4837,15 @@ type Export struct {
 // ExportFormat json (complete, with attachments, and importable), csv (a file per project) or markdown (a folder per project, a file per task).
 type ExportFormat string
 
-// File A file in Files, in a folder or at the top of a project's files or Workspace Files. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /workspaces/{workspaceId}/file-uploads and a new version with POST /workspaces/{workspaceId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together.
+// File A file in Files, in a folder or at the top of a project's files or Workspace Files. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /workspaces/{workspaceId}/file-uploads and a new version with POST /workspaces/{workspaceId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see the actions check-out-file and check-in-file.
 type File struct {
-	CreatedAt *time.Time `json:"created_at,omitempty"`
-	DeletedAt *time.Time `json:"deleted_at"`
+	// CheckedOutAt When the file was checked out, or null while it is not. It goes with checked_out_by; a write that gives checked_out_by alone fills it in.
+	CheckedOutAt *time.Time `json:"checked_out_at"`
+
+	// CheckedOutBy Who has the file checked out, or null while nobody does. While someone does, only they add a version of it, delete it or delete its versions; anyone may still read, download, rename, move and link it. Check it out with your own user ID and in with null; an owner or admin may release someone else's check-out with null, and they are told. The actions check-out-file and check-in-file do the same.
+	CheckedOutBy *string    `json:"checked_out_by"`
+	CreatedAt    *time.Time `json:"created_at,omitempty"`
+	DeletedAt    *time.Time `json:"deleted_at"`
 
 	// FolderId The folder it is in, in the same project, or null for the top.
 	FolderId *string `json:"folder_id"`
@@ -4844,7 +4879,12 @@ type FilePage struct {
 
 // FilePatch defines model for FilePatch.
 type FilePatch struct {
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+	// CheckedOutAt When the file was checked out, or null while it is not. It goes with checked_out_by; a write that gives checked_out_by alone fills it in.
+	CheckedOutAt *time.Time `json:"checked_out_at,omitempty"`
+
+	// CheckedOutBy Who has the file checked out, or null while nobody does. While someone does, only they add a version of it, delete it or delete its versions; anyone may still read, download, rename, move and link it. Check it out with your own user ID and in with null; an owner or admin may release someone else's check-out with null, and they are told. The actions check-out-file and check-in-file do the same.
+	CheckedOutBy *string    `json:"checked_out_by,omitempty"`
+	DeletedAt    *time.Time `json:"deleted_at,omitempty"`
 
 	// FolderId The folder it is in, in the same project, or null for the top.
 	FolderId *string `json:"folder_id,omitempty"`
@@ -5327,7 +5367,7 @@ type Notification struct {
 	TaskId      *string          `json:"taskId,omitempty"`
 	Title       string           `json:"title"`
 
-	// Url Where it leads in the app, "/?task=<id>&ws=<workspaceId>", a wiki page's address with "&thread=<id>" for a comment on a page, or "/settings/data" for an export.
+	// Url Where it leads in the app, "/?task=<id>&ws=<workspaceId>", a wiki page's address with "&thread=<id>" for a comment on a page, a file's place in Files with "file=<id>" for a check-out, or "/settings/data" for an export.
 	Url         string `json:"url"`
 	WorkspaceId string `json:"workspaceId"`
 }
@@ -8104,6 +8144,24 @@ type AssignTaskActionParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// CheckInFileActionParams defines parameters for CheckInFileAction.
+type CheckInFileActionParams struct {
+	// MilaBatch Groups the writes under a name of yours, which undo-batch undoes. Without it, an action makes its own batch and names it in its answer.
+	MilaBatch *MilaBatch `json:"Mila-Batch,omitempty"`
+
+	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// CheckOutFileActionParams defines parameters for CheckOutFileAction.
+type CheckOutFileActionParams struct {
+	// MilaBatch Groups the writes under a name of yours, which undo-batch undoes. Without it, an action makes its own batch and names it in its answer.
+	MilaBatch *MilaBatch `json:"Mila-Batch,omitempty"`
+
+	// IdempotencyKey Any string of yours: sending the same request with the same key again (a retry) does not make or change it twice. Kept for 90 days.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // CompleteTaskActionParams defines parameters for CompleteTaskAction.
 type CompleteTaskActionParams struct {
 	// MilaBatch Groups the writes under a name of yours, which undo-batch undoes. Without it, an action makes its own batch and names it in its answer.
@@ -8643,6 +8701,9 @@ type ListFilesParams struct {
 
 	// UploadedBy Only rows whose uploaded_by is this.
 	UploadedBy *string `form:"uploaded_by,omitempty" json:"uploaded_by,omitempty"`
+
+	// CheckedOutBy Only rows whose checked_out_by is this; empty for none.
+	CheckedOutBy *string `form:"checked_out_by,omitempty" json:"checked_out_by,omitempty"`
 }
 
 // DeleteFileParams defines parameters for DeleteFile.
@@ -8665,7 +8726,9 @@ type UpdateFileParams struct {
 
 // UploadFileVersionMultipartBody defines parameters for UploadFileVersion.
 type UploadFileVersionMultipartBody struct {
-	File openapi_types.File `json:"file"`
+	// CheckIn Check the file in with this version, when you have it checked out. Send it before file.
+	CheckIn *bool              `json:"check_in,omitempty"`
+	File    openapi_types.File `json:"file"`
 }
 
 // ListFoldersParams defines parameters for ListFolders.
@@ -9858,6 +9921,12 @@ type AppendNotesActionJSONRequestBody = TextAction
 
 // AssignTaskActionJSONRequestBody defines body for AssignTaskAction for application/json ContentType.
 type AssignTaskActionJSONRequestBody = AssignTaskAction
+
+// CheckInFileActionJSONRequestBody defines body for CheckInFileAction for application/json ContentType.
+type CheckInFileActionJSONRequestBody = CheckInFileAction
+
+// CheckOutFileActionJSONRequestBody defines body for CheckOutFileAction for application/json ContentType.
+type CheckOutFileActionJSONRequestBody = CheckOutFileAction
 
 // CompleteTaskActionJSONRequestBody defines body for CompleteTaskAction for application/json ContentType.
 type CompleteTaskActionJSONRequestBody = TaskRefAction
@@ -11121,6 +11190,12 @@ type ServerInterface interface {
 
 	// (POST /workspaces/{workspaceId}/actions/assign-task)
 	AssignTaskAction(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params AssignTaskActionParams)
+
+	// (POST /workspaces/{workspaceId}/actions/check-in-file)
+	CheckInFileAction(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params CheckInFileActionParams)
+
+	// (POST /workspaces/{workspaceId}/actions/check-out-file)
+	CheckOutFileAction(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params CheckOutFileActionParams)
 
 	// (POST /workspaces/{workspaceId}/actions/complete-task)
 	CompleteTaskAction(w http.ResponseWriter, r *http.Request, workspaceId WorkspaceId, params CompleteTaskActionParams)
@@ -14646,6 +14721,144 @@ func (siw *ServerInterfaceWrapper) AssignTaskAction(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AssignTaskAction(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckInFileAction operation middleware
+func (siw *ServerInterfaceWrapper) CheckInFileAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CheckInFileActionParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Mila-Batch" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Mila-Batch")]; found {
+		var MilaBatch MilaBatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Mila-Batch", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Mila-Batch", valueList[0], &MilaBatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Mila-Batch", Err: err})
+			return
+		}
+
+		params.MilaBatch = &MilaBatch
+
+	}
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckInFileAction(w, r, workspaceId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckOutFileAction operation middleware
+func (siw *ServerInterfaceWrapper) CheckOutFileAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId WorkspaceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CheckOutFileActionParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Mila-Batch" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Mila-Batch")]; found {
+		var MilaBatch MilaBatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Mila-Batch", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Mila-Batch", valueList[0], &MilaBatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Mila-Batch", Err: err})
+			return
+		}
+
+		params.MilaBatch = &MilaBatch
+
+	}
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckOutFileAction(w, r, workspaceId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -18535,6 +18748,19 @@ func (siw *ServerInterfaceWrapper) ListFiles(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "uploaded_by"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "uploaded_by", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "checked_out_by" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "checked_out_by", r.URL.Query(), &params.CheckedOutBy, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "checked_out_by"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "checked_out_by", Err: err})
 		}
 		return
 	}
@@ -26964,6 +27190,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/actions/delete-status", wrapper.DeleteStatusAction)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/actions/append-notes", wrapper.AppendNotesAction)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/actions/replace-section", wrapper.ReplaceSectionAction)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/actions/check-out-file", wrapper.CheckOutFileAction)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/actions/check-in-file", wrapper.CheckInFileAction)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/actions/get-task", wrapper.GetTaskAction)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/actions/find-tasks", wrapper.FindTasksAction)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/actions/undo-batch", wrapper.UndoBatch)

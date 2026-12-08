@@ -14,7 +14,7 @@ import { hashId } from '../hashid';
  * with update_required, and the app keeps its edits until it reloads.
  * Raising it needs an upgrade step in outbox.ts for the edits kept.
  */
-export const SYNC_SCHEMA = 10;
+export const SYNC_SCHEMA = 11;
 
 export type Entity =
 	| 'project'
@@ -207,7 +207,16 @@ export const DEFAULTS: Record<Entity, Values> = {
 	// null) and of each project, a file's bytes in its versions, and the
 	// links tasks and pages make to files.
 	folder: { project_id: null, parent_id: null, name: '', made_by: '', deleted_at: null },
-	file: { project_id: null, folder_id: null, name: '', uploaded_by: '', deleted_at: null },
+	file: {
+		project_id: null,
+		folder_id: null,
+		name: '',
+		uploaded_by: '',
+		deleted_at: null,
+		// Held by one person while they change it elsewhere (checkout.ts).
+		checked_out_by: null,
+		checked_out_at: null
+	},
 	file_version: {
 		file_id: '',
 		number: 1,
@@ -513,6 +522,10 @@ export interface StoredFile {
 	uploadedBy: string;
 	deletedAt: string | null;
 	current: FileVersion | null;
+	/** Who has it checked out, or null: only they add versions until they check it in. */
+	checkedOutBy: string | null;
+	/** When it was checked out. */
+	checkedOutAt: string | null;
 }
 
 export type FieldType =

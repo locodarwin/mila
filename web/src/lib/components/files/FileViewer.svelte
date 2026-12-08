@@ -4,19 +4,24 @@
 	// file of that kind opens; and beside it (on a phone, behind About) its
 	// details, where it is used, and its versions. Text and Markdown can be
 	// edited here, each save a new version; anything Mila can't draw gets
-	// its details and Download.
+	// its details and Download. A file someone has checked out says so
+	// under its header, with Check in for its holder; while someone else
+	// has it, its new versions and deletes wait.
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Download from '@lucide/svelte/icons/download';
 	import Info from '@lucide/svelte/icons/info';
 	import Link from '@lucide/svelte/icons/link';
+	import Lock from '@lucide/svelte/icons/lock';
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { formatDate } from '../../dates';
 	import { Growing } from '../../growing.svelte';
 	import {
+		checkedOutSince,
 		downloadUrl,
 		editable,
+		heldBy,
 		KIND_NAMES,
 		kindOf,
 		sizeWords,
@@ -29,6 +34,7 @@
 	import { deleteVersion, FilesError, uploadVersion } from '../../sync/files';
 	import { openTask } from '../../taskLink';
 	import { toasts } from '../../toasts.svelte';
+	import { canReleaseCheckouts } from '../../roles';
 	import { pageHref, pageTitle } from '../../wiki';
 	import Button from '../Button.svelte';
 	import FileBadge from './FileBadge.svelte';
@@ -43,9 +49,25 @@
 		backLabel: string;
 		onattach: (f: StoredFile) => void;
 		ondelete: (f: StoredFile) => void;
+		/** Check out and download, Check in (its dialog) and Release (asked first). */
+		oncheckout: (f: StoredFile) => void;
+		oncheckin: (f: StoredFile) => void;
+		onrelease: (f: StoredFile) => void;
 	}
 
-	let { ws, file, heading = 'h1', where, back, backLabel, onattach, ondelete }: Props = $props();
+	let {
+		ws,
+		file,
+		heading = 'h1',
+		where,
+		back,
+		backLabel,
+		onattach,
+		ondelete,
+		oncheckout,
+		oncheckin,
+		onrelease
+	}: Props = $props();
 	const replica = $derived(engine.replica(ws));
 	const versions = $derived(replica?.fileVersions(file.id) ?? []);
 	/** The version shown: the current one unless an older one was opened. */
@@ -94,12 +116,25 @@
 	const who = (id: string | undefined) => (id ? session.nameOf(ws, id) : '');
 	const when = (at: string | undefined) => (at ? formatDate(new Date(at)) : '');
 
+	/** Who has it checked out: this person, someone else, or nobody. */
+	const held = $derived(heldBy(file, session.user?.id));
+	const holder = $derived(file.checkedOutBy ? who(file.checkedOutBy) : '');
+	$effect(() => {
+		// Checked out by someone else meanwhile: its versions stay.
+		if (held === 'other') untrack(stopChoosing);
+	});
+	const since = $derived(checkedOutSince(file.checkedOutAt));
+	const releases = $derived(canReleaseCheckouts(session.workspace?.role ?? 'guest'));
+
 	function download() {
 		if (!version) return;
 		const a = document.createElement('a');
 		a.href = downloadUrl(ws, version.id);
 		a.download = file.name;
 		a.click();
+		// A copy kept on this device holds nothing back from anyone else.
+		if (away && held !== 'me')
+			toasts.show(`${file.name} isn't checked out: checking out needs a connection.`);
 	}
 
 	let sending = $state(false);
@@ -231,13 +266,24 @@
 				{[
 					where,
 					version ? sizeWords(version.size) : '',
-					version ? `version ${version.number}${current ? '' : ' (an old one)'}` : ''
+					version ? `version ${version.number}${current ? '' : ' (an old one)'}` : '',
+					held === 'me' ? 'checked out by you' : held ? `checked out by ${holder}` : ''
 				]
 					.filter(Boolean)
 					.join(' · ')}
 			</div>
 		</div>
 		<div class="actions">
+			{#if held === 'me'}
+				<Button onclick={() => oncheckin(file)}>Check in</Button>
+			{:else if !held}
+				<Button
+					onclick={() => oncheckout(file)}
+					disabled={!version}
+					title="Check it out and download it, so nobody else adds a version until you check it in"
+					><Lock size={16} />Check out and download</Button
+				>
+			{/if}
 			<Button onclick={download} disabled={!version}><Download size={16} />Download</Button>
 			<Button onclick={() => onattach(file)}><Link size={16} />Attach to a task or page…</Button>
 			<Button
@@ -249,6 +295,30 @@
 			>
 		</div>
 	</header>
+	{#if held}
+		<div class="held" class:mine={held === 'me'} role="status">
+			<Lock size={18} aria-hidden="true" />
+			<span class="held-text">
+				{#if held === 'me'}
+					<strong>You have this checked out</strong>{since ? ` since ${since}` : ''}. Others can
+					open and download it, but can't save over it until you check it in.
+				{:else}
+					<strong>{holder} has this checked out</strong>{since ? ` since ${since}` : ''}. You can
+					open and download it. Editing and new versions wait until it's checked in.
+				{/if}
+			</span>
+			{#if held === 'me'}
+				<Button onclick={() => oncheckin(file)}>Check in</Button>
+			{:else if releases}
+				<Button
+					onclick={() => onrelease(file)}
+					title={`End ${holder}'s check-out, so others can add versions. They're told.`}
+					>Release…</Button
+				>
+				<span class="held-note">owners and admins only</span>
+			{/if}
+		</div>
+	{/if}
 
 	<div class="body">
 		<section class="shown" aria-label={file.name}>
@@ -321,7 +391,7 @@
 							<View
 								{src}
 								name={file.name}
-								canEdit={current && !away && editable(kind)}
+								canEdit={current && !away && editable(kind) && held !== 'other'}
 								{sending}
 								onsave={save}
 								onfail={() => (failed = true)}
@@ -333,7 +403,7 @@
 								{src}
 								name={file.name}
 								csv={kind === 'csv'}
-								canEdit={current && !away && editable(kind)}
+								canEdit={current && !away && editable(kind) && held !== 'other'}
 								{sending}
 								onsave={save}
 								onfail={() => (failed = true)}
@@ -346,6 +416,13 @@
 
 		<aside class="side" aria-label="About this file">
 			<div class="phone-actions">
+				{#if held === 'me'}
+					<Button onclick={() => oncheckin(file)}>Check in</Button>
+				{:else if !held}
+					<Button onclick={() => oncheckout(file)} disabled={!version}
+						><Lock size={16} />Check out and download</Button
+					>
+				{/if}
 				<Button onclick={download} disabled={!version}><Download size={16} />Download</Button>
 				<Button onclick={() => onattach(file)}><Link size={16} />Attach…</Button>
 			</div>
@@ -362,6 +439,10 @@
 					<dd>
 						{[when(versions[0].at), who(versions[0].uploadedBy)].filter(Boolean).join(' by ')}
 					</dd>
+				{/if}
+				{#if held}
+					<dt>Checked out</dt>
+					<dd>{[held === 'me' ? 'By you' : `By ${holder}`, since].filter(Boolean).join(', ')}</dd>
 				{/if}
 				<dt>Folder</dt>
 				<dd><button type="button" class="link" onclick={back}>{where}</button></dd>
@@ -398,7 +479,7 @@
 					<button type="button" class="link" title="Stop picking versions" onclick={stopChoosing}
 						>Cancel</button
 					>
-				{:else if old.length > 1}
+				{:else if old.length > 1 && held !== 'other'}
 					<button
 						type="button"
 						class="link"
@@ -442,7 +523,7 @@
 												>Open<span class="visually-hidden"> version {v.number}</span></button
 											>
 										{/if}
-										{#if i > 0}
+										{#if i > 0 && held !== 'other'}
 											<button
 												type="button"
 												class="link danger"
@@ -499,20 +580,26 @@
 					</div>
 				</div>
 			{:else}
-				<label class="new-version" class:busy={sending}>
+				<label class="new-version" class:busy={sending} class:off={held === 'other'}>
 					<input
 						bind:this={versionInput}
 						type="file"
 						class="visually-hidden"
 						onchange={newVersion}
-						disabled={sending}
+						disabled={sending || held === 'other'}
 					/>
 					{sending ? 'Uploading…' : 'Upload a new version'}
 				</label>
 			{/if}
-			<p class="muted">
-				Old versions stay until deleted, and count toward the workspace's room for files.
-			</p>
+			{#if held === 'other'}
+				<p class="muted">
+					Checked out by {holder}. A new version can be added once it's checked in.
+				</p>
+			{:else}
+				<p class="muted">
+					Old versions stay until deleted, and count toward the workspace's room for files.
+				</p>
+			{/if}
 			<div class="danger-zone">
 				<Button variant="danger" size="sm" onclick={() => ondelete(file)}>Delete file</Button>
 			</div>
@@ -758,6 +845,37 @@
 	}
 	.busy {
 		opacity: 0.6;
+	}
+	.new-version.off {
+		border-color: var(--border);
+		color: var(--text-muted);
+		cursor: not-allowed;
+	}
+	.new-version.off:hover {
+		background: none;
+	}
+	/* Who has it checked out, under the header. */
+	.held {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-3);
+		padding: var(--space-2) var(--space-4);
+		border-bottom: var(--border-width) solid var(--border);
+		background: var(--palette-amber-soft);
+		color: var(--text-primary);
+		font-size: var(--text-sm);
+	}
+	.held.mine {
+		background: var(--accent-soft);
+	}
+	.held-text {
+		flex: 1 1 280px;
+		line-height: 1.45;
+	}
+	.held-note {
+		color: var(--text-secondary);
+		font-size: var(--text-xs);
 	}
 	.danger-zone {
 		margin-top: var(--space-4);

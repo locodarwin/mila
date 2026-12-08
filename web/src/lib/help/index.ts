@@ -864,6 +864,21 @@ export const HELP: Topic[] = [
 				keywords: ['edit', 'markdown', 'text', 'version', 'replace']
 			},
 			{
+				id: 'checking-out',
+				title: 'Checking a file out',
+				keywords: [
+					'check out',
+					'check in',
+					'checked out',
+					'lock',
+					'word',
+					'excel',
+					'release',
+					'reminder',
+					'overwrite'
+				]
+			},
+			{
 				id: 'attaching',
 				title: 'Attaching files to tasks and pages',
 				keywords: ['attach', 'link', 'used in', 'save to files']

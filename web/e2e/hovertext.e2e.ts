@@ -168,6 +168,35 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 	await page.getByRole('button', { name: 'Lock this page' }).click();
 	await expect(page.getByText(/^Locked by /)).toHaveCount(0);
 
+	// A file checked out, open, then its Check in dialog.
+	const file = await page.evaluate(
+		async ({ ws, project }) => {
+			const form = new FormData();
+			form.append('project_id', project);
+			form.append('file', new Blob(['PK']), 'Porch plan.docx');
+			const res = await fetch(`/api/v1/workspaces/${ws}/file-uploads`, {
+				method: 'POST',
+				body: form
+			});
+			return (await res.json()).file.id as string;
+		},
+		{ ws, project }
+	);
+	expect(
+		(await apiCall(page, 'POST', `/workspaces/${ws}/actions/check-out-file`, { file })).status
+	).toBe(200);
+	await page.goto(`/projects/${project}?tab=files`);
+	await expect(page.getByTitle(/^You have this checked out since /)).toBeVisible();
+	await page.goto(`/projects/${project}?tab=files&file=${file}`);
+	await expect(page.getByText('You have this checked out')).toBeVisible();
+	quiet = await silent(page);
+	if (quiet.length) found['a file checked out'] = quiet;
+	await page.getByRole('button', { name: 'Check in' }).first().click();
+	await expect(page.getByRole('dialog', { name: 'Check in Porch plan.docx' })).toBeVisible();
+	quiet = await silent(page);
+	if (quiet.length) found['check in'] = quiet;
+	await page.keyboard.press('Escape');
+
 	// The Time page with Log time open, then by week with its chart.
 	await page.goto('/time');
 	await page.getByRole('button', { name: 'Log time', exact: true }).click();

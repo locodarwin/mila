@@ -19,6 +19,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -191,7 +192,8 @@ func (s *Service) CanAddFile(ctx context.Context, userID, workspaceID, projectID
 	return nil
 }
 
-// CanAddVersion reports whether someone may upload a new version of a file.
+// CanAddVersion reports whether someone may upload a new version of a file:
+// they may add files where it is, and nobody else has it checked out.
 func (s *Service) CanAddVersion(ctx context.Context, userID, workspaceID, fileID string) error {
 	f, err := s.liveFile(ctx, userID, workspaceID, fileID)
 	if err != nil {
@@ -199,7 +201,14 @@ func (s *Service) CanAddVersion(ctx context.Context, userID, workspaceID, fileID
 	}
 	project, _ := f.values["project_id"].(string)
 	folder, _ := f.values["folder_id"].(string)
-	return s.CanAddFile(ctx, userID, workspaceID, project, folder)
+	if err := s.CanAddFile(ctx, userID, workspaceID, project, folder); err != nil {
+		return err
+	}
+	if holder, _ := f.values["checked_out_by"].(string); holder != "" && holder != userID {
+		err := checkedOut(ctx, s.st, "", userID, holder, f.values["checked_out_at"], s.now(), "A new version can be added once it's checked in.")
+		return rejectionError(err)
+	}
+	return nil
 }
 
 // liveFile is a file someone may see, not in the trash.
@@ -270,8 +279,9 @@ func (s *Service) CreateFile(ctx context.Context, userID, workspaceID string, f 
 }
 
 // AddFileVersion makes a new version of a file from bytes just uploaded,
-// which becomes its current one.
-func (s *Service) AddFileVersion(ctx context.Context, userID, workspaceID, fileID, mime, storageKey string, size int64, limits Limits) (*Upload, error) {
+// which becomes its current one. With checkIn, the holder's check-out of
+// it ends with the upload, in the same transaction.
+func (s *Service) AddFileVersion(ctx context.Context, userID, workspaceID, fileID, mime, storageKey string, size int64, limits Limits, checkIn bool) (*Upload, error) {
 	v, err := s.viewer(ctx, s.st, userID, workspaceID)
 	if err != nil {
 		return nil, err
@@ -289,10 +299,23 @@ func (s *Service) AddFileVersion(ctx context.Context, userID, workspaceID, fileI
 		if err := tx.QueryRowContext(ctx, rebind(d.Dialect, "SELECT MAX(number) FROM file_versions WHERE file_id = ?"), fileID).Scan(&last); err != nil {
 			return err
 		}
-		return add(s.serverOp("file_version", versionID, map[string]any{
+		if err := add(s.serverOp("file_version", versionID, map[string]any{
 			"file_id": fileID, "number": last.Int64 + 1, "mime": mime, "size": size, "storage_key": storageKey,
 			"uploaded_by": userID, "deleted_at": nil,
-		}))
+		})); err != nil || !checkIn {
+			return err
+		}
+		if _, holder, _, _, err := fileHolder(ctx, tx, d.Dialect, fileID, "FOR UPDATE"); err != nil || holder != userID {
+			return err
+		}
+		f, err := loadRow(ctx, tx, d.Dialect, entities["file"], fileID)
+		if err != nil {
+			return err
+		}
+		// After the check-out it ends, by whatever clock that was made.
+		op := s.serverOp("file", fileID, map[string]any{"checked_out_by": nil, "checked_out_at": nil})
+		op.HLC = stampAfter(s.now(), f.clocks, []string{"checked_out_by", "checked_out_at"})
+		return add(op)
 	})
 	if err != nil {
 		return nil, err
@@ -420,17 +443,23 @@ func (s *Service) applyTogether(ctx context.Context, v *viewer, workspaceID stri
 			return nil
 		})
 	})
-	var rej *rejection
-	if errors.As(err, &rej) {
-		return apperr.New(rej.kind, "%s", rej.msg)
-	}
-	if err != nil {
+	if err = rejectionError(err); err != nil {
 		return err
 	}
 	if changed {
 		return s.changed(ctx, workspaceID)
 	}
 	return nil
+}
+
+// rejectionError turns a refused op into an error for people, keeping its
+// code (a check-out's, a lock's); anything else comes back as it was.
+func rejectionError(err error) error {
+	var rej *rejection
+	if errors.As(err, &rej) {
+		return &apperr.Error{Kind: rej.kind, Message: rej.msg, Code: rej.code}
+	}
+	return err
 }
 
 // upload reads back the rows an upload made.
@@ -486,4 +515,62 @@ func (s *Service) SetFileLimits(ctx context.Context, l Limits) error {
 		}
 		return nil
 	})
+}
+
+// FileBrief is what a notification needs of a file in Files.
+type FileBrief struct {
+	ID, ProjectID, WorkspaceID, Name string
+	// CheckedOutBy is who has it checked out, if anyone, and since when.
+	CheckedOutBy string
+	CheckedOutAt time.Time
+	// Deleted is true for a file in the trash, or in a project that is.
+	Deleted bool
+}
+
+// File describes a file in Files, and reports false if there is no such file.
+func (s *Service) File(ctx context.Context, fileID string) (FileBrief, bool, error) {
+	d := s.st.DB()
+	f, err := loadRow(ctx, d, d.Dialect, entities["file"], fileID)
+	if err != nil || !f.exists {
+		return FileBrief{}, false, err
+	}
+	b := FileBrief{ID: f.id, WorkspaceID: f.workspaceID}
+	b.ProjectID, _ = f.values["project_id"].(string)
+	b.Name, _ = f.values["name"].(string)
+	b.CheckedOutBy, _ = f.values["checked_out_by"].(string)
+	b.CheckedOutAt, _ = f.values["checked_out_at"].(time.Time)
+	b.Deleted = f.values["deleted_at"] != nil
+	if b.ProjectID != "" {
+		project, err := loadRow(ctx, d, d.Dialect, entities["project"], b.ProjectID)
+		if err != nil {
+			return FileBrief{}, false, err
+		}
+		b.Deleted = b.Deleted || project.values["deleted_at"] != nil
+	}
+	return b, true, nil
+}
+
+// CheckoutsDue lists the live files checked out since before a time whose
+// holder has not been reminded of that check-out yet (RemindedOfCheckout),
+// oldest first, at most limit of them.
+func (s *Service) CheckoutsDue(ctx context.Context, before time.Time, limit int) ([]FileBrief, error) {
+	d := s.st.DB()
+	ids, err := queryIDs(ctx, d, rebind(d.Dialect, `SELECT f.id FROM files f
+		WHERE f.checked_out_by IS NOT NULL AND f.checked_out_at <= ? AND f.deleted_at IS NULL
+		  AND NOT EXISTS (SELECT 1 FROM file_checkout_reminders r WHERE r.file_id = f.id AND r.reminded_at >= f.checked_out_at)
+		ORDER BY f.checked_out_at, f.id LIMIT ?`), before, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]FileBrief, 0, len(ids))
+	for _, id := range ids {
+		b, ok, err := s.File(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, b)
+		}
+	}
+	return out, nil
 }

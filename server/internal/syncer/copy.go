@@ -933,6 +933,10 @@ func (c *copying) read() (map[string][]*restoring, error) {
 				c.rep.Left[name]++
 				continue
 			}
+			if name == "file" {
+				// A copy is a file of its own, which nobody has checked out.
+				rr.values["checked_out_by"], rr.values["checked_out_at"] = nil, nil
+			}
 			for _, f := range e.fields {
 				u, ok := rr.values[f.name].(string)
 				if !ok || (f.kind != kSelf && f.kind != kMember) || u == c.userID {

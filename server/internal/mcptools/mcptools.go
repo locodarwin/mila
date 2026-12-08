@@ -61,7 +61,7 @@ func newServer(c *milaclient.Client, perCall bool) *mcp.Server {
 	// Doing one of these twice does nothing more than doing it once.
 	same := map[string]bool{"complete_task": true, "reopen_task": true, "set_status": true, "move_task": true, "assign_task": true,
 		"label_task": true, "check_item": true, "replace_section": true, "delete_task": true, "restore_task": true, "undo": true,
-		"lock_page": true, "unlock_page": true}
+		"lock_page": true, "unlock_page": true, "check_out_file": true, "check_in_file": true}
 	write := func(name, title, desc string, destructive bool) *mcp.Tool {
 		return &mcp.Tool{Name: name, Description: desc, Annotations: &mcp.ToolAnnotations{Title: title, DestructiveHint: &destructive, IdempotentHint: same[name], OpenWorldHint: no()}}
 	}
@@ -95,6 +95,8 @@ func newServer(c *milaclient.Client, perCall bool) *mcp.Server {
 	mcp.AddTool(s, write("replace_section", "Rewrite a section", "Replaces what is under a heading in a task's notes or a page's body, down to the next heading of the same or a higher level, or adds the section at the end. The rest is left as it is.", false), t.replaceSection)
 	mcp.AddTool(s, write("lock_page", "Lock a wiki page", "Locks a wiki page in your name, as the app's lock does: nobody changes its title, text or place, deletes it or comments on it until it is unlocked. A page locked already stays as it is.", false), t.lockPage)
 	mcp.AddTool(s, write("unlock_page", "Unlock a wiki page", "Unlocks a locked wiki page, whoever locked it, so it can be changed again.", false), t.unlockPage)
+	mcp.AddTool(s, write("check_out_file", "Check out a file", "Checks a file in Files out in your name, as the app's Check out does: until you check it in, nobody else adds a version of it, deletes it or deletes its versions. Gives the file and the version it shows. A file someone else has is refused, naming them.", false), t.checkOutFile)
+	mcp.AddTool(s, write("check_in_file", "Check in a file", "Checks in a file you have checked out, so others may add versions again. Someone else's check-out is refused; an owner or admin may release it with release true, and they are told, but only do that when the person asks.", false), t.checkInFile)
 	mcp.AddTool(s, write("create_project", "Make a project", "Makes a project with the usual five statuses (Backlog, To do, In progress, Done, Canceled), or with the ones given.", false), t.createProject)
 	mcp.AddTool(s, write("delete_task", "Delete a task", "Puts a task in the trash, where it stays for 30 days; restore_task brings it back.", true), t.deleteTask)
 	mcp.AddTool(s, write("restore_task", "Restore a task", "Brings a task back from the trash.", false), t.restoreTask)
@@ -514,6 +516,50 @@ func (t tools) unlockPage(ctx context.Context, _ *mcp.CallToolRequest, in pageWr
 		}
 	}
 	return answer(map[string]any{"page": pageAnswer(page), "locked": false, "batch": t.c.Batch})
+}
+
+type checkOutIn struct {
+	batchIn
+	File string `json:"file" jsonschema:"the file's ID"`
+}
+
+type checkInIn struct {
+	batchIn
+	File    string `json:"file" jsonschema:"the file's ID"`
+	Release bool   `json:"release,omitempty" jsonschema:"end someone else's check-out: owners and admins only, and only when the person asks"`
+}
+
+// checkedOutCode is the API's error for a change a check-out holds
+// (syncer.CheckedOutCode).
+const checkedOutCode = "file_checked_out"
+
+// fileAction is a check-out action: a refusal for someone else's check-out
+// is said plainly, in the server's words, which name who has the file.
+func (t tools) fileAction(ctx context.Context, name string, body any) (*mcp.CallToolResult, any, error) {
+	var out map[string]any
+	err := t.c.Action(ctx, name, body, &out)
+	var refused *milaclient.Error
+	if errors.As(err, &refused) && refused.Code == checkedOutCode {
+		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: refused.Message}}}, nil, nil
+	}
+	if err != nil {
+		return failed(err)
+	}
+	return answer(out)
+}
+
+func (t tools) checkOutFile(ctx context.Context, _ *mcp.CallToolRequest, in checkOutIn) (*mcp.CallToolResult, any, error) {
+	t = t.into(in.Batch)
+	return t.fileAction(ctx, "check-out-file", map[string]any{"file": in.File})
+}
+
+func (t tools) checkInFile(ctx context.Context, _ *mcp.CallToolRequest, in checkInIn) (*mcp.CallToolResult, any, error) {
+	t = t.into(in.Batch)
+	body := map[string]any{"file": in.File}
+	if in.Release {
+		body["release"] = true
+	}
+	return t.fileAction(ctx, "check-in-file", body)
 }
 
 type addIn struct {

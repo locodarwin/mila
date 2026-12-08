@@ -130,7 +130,7 @@
     },
     {
       "name": "files",
-      "description": "A file in Files, in a folder or at the top of a project's files or Workspace Files. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /workspaces/{workspaceId}/file-uploads and a new version with POST /workspaces/{workspaceId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together."
+      "description": "A file in Files, in a folder or at the top of a project's files or Workspace Files. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /workspaces/{workspaceId}/file-uploads and a new version with POST /workspaces/{workspaceId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see the actions check-out-file and check-in-file."
     },
     {
       "name": "file-versions",
@@ -3699,6 +3699,96 @@
         }
       }
     },
+    "/workspaces/{workspaceId}/actions/check-out-file": {
+      "post": {
+        "tags": [
+          "actions"
+        ],
+        "operationId": "checkOutFileAction",
+        "description": "Checks a file in Files out in your name, as the app's Check out does: until you check it in, nobody else adds a version of it, deletes it or deletes its versions; anyone may still read, download, rename, move and link it. A file you have checked out already stays as it is. One someone else has is refused with a 409 and the code file_checked_out, naming them. Answers with the file and the version it shows, whose bytes are at /workspaces/{workspaceId}/file-versions/{fileVersionId}/file.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/MilaBatch"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckOutFileAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionFile"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspaceId}/actions/check-in-file": {
+      "post": {
+        "tags": [
+          "actions"
+        ],
+        "operationId": "checkInFileAction",
+        "description": "Checks in a file you have checked out, so others may add versions again. To upload your changes and check in at once, send check_in with the new version to POST /workspaces/{workspaceId}/files/{fileId}/versions instead. Someone else's check-out is refused with a 409 and the code file_checked_out; an owner or admin may release it with release true, and they are told. A file nobody has checked out stays as it is.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          },
+          {
+            "$ref": "#/components/parameters/MilaBatch"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInFileAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Done.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionFile"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/workspaces/{workspaceId}/actions/get-task": {
       "get": {
         "tags": [
@@ -4270,7 +4360,7 @@
           "sync"
         ],
         "operationId": "uploadFileVersion",
-        "description": "Uploads a new version of a file in Files, which becomes the one it shows; the old ones stay until deleted. Refused past this Mila's limits (413). The new row also arrives by sync.",
+        "description": "Uploads a new version of a file in Files, which becomes the one it shows; the old ones stay until deleted. Refused past this Mila's limits (413), and while someone else has the file checked out (409, the code file_checked_out). An upload by the person who has it checked out keeps it so, unless check_in is true. The new row also arrives by sync.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkspaceId"
@@ -4289,6 +4379,10 @@
                   "file"
                 ],
                 "properties": {
+                  "check_in": {
+                    "type": "boolean",
+                    "description": "Check the file in with this version, when you have it checked out. Send it before file."
+                  },
                   "file": {
                     "type": "string",
                     "format": "binary"
@@ -11679,6 +11773,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "checked_out_by",
+            "in": "query",
+            "description": "Only rows whose checked_out_by is this; empty for none.",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -16755,6 +16857,62 @@
           }
         }
       },
+      "CheckOutFileAction": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The file's ID."
+          }
+        }
+      },
+      "CheckInFileAction": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "The file's ID."
+          },
+          "release": {
+            "type": "boolean",
+            "description": "End someone else's check-out. Owners and admins only; the holder is told."
+          }
+        }
+      },
+      "ActionFile": {
+        "type": "object",
+        "required": [
+          "file",
+          "batch",
+          "said"
+        ],
+        "properties": {
+          "file": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The file as it is now, with checked_out_by and checked_out_at."
+          },
+          "version": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The version the file shows, its newest; absent if it has none."
+          },
+          "batch": {
+            "type": "string"
+          },
+          "said": {
+            "type": "string"
+          }
+        }
+      },
       "WholeTask": {
         "type": "object",
         "required": [
@@ -18242,7 +18400,8 @@
           "export_ready",
           "import_done",
           "webhook_stopped",
-          "member_became_bot"
+          "member_became_bot",
+          "file_checkout"
         ]
       },
       "Notification": {
@@ -18296,7 +18455,7 @@
           },
           "url": {
             "type": "string",
-            "description": "Where it leads in the app, \"/?task=<id>&ws=<workspaceId>\", a wiki page's address with \"&thread=<id>\" for a comment on a page, or \"/settings/data\" for an export."
+            "description": "Where it leads in the app, \"/?task=<id>&ws=<workspaceId>\", a wiki page's address with \"&thread=<id>\" for a comment on a page, a file's place in Files with \"file=<id>\" for a check-out, or \"/settings/data\" for an export."
           }
         }
       },
@@ -23132,7 +23291,7 @@
         }
       },
       "File": {
-        "description": "A file in Files, in a folder or at the top of a project's files or Workspace Files. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /workspaces/{workspaceId}/file-uploads and a new version with POST /workspaces/{workspaceId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together.",
+        "description": "A file in Files, in a folder or at the top of a project's files or Workspace Files. Its bytes are its versions; the newest one not deleted is the one it shows. Upload a file with POST /workspaces/{workspaceId}/file-uploads and a new version with POST /workspaces/{workspaceId}/files/{fileId}/versions; rename, move or delete it here. To move it to another project's files, set project_id and a folder_id there (or null) together. While someone has it checked out (checked_out_by), only they add a version, delete it or delete its versions: see the actions check-out-file and check-in-file.",
         "type": "object",
         "required": [
           "id",
@@ -23141,6 +23300,8 @@
           "name",
           "uploaded_by",
           "deleted_at",
+          "checked_out_by",
+          "checked_out_at",
           "created_at",
           "updated_at"
         ],
@@ -23172,6 +23333,17 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "checked_out_by": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who has the file checked out, or null while nobody does. While someone does, only they add a version of it, delete it or delete its versions; anyone may still read, download, rename, move and link it. Check it out with your own user ID and in with null; an owner or admin may release someone else's check-out with null, and they are told. The actions check-out-file and check-in-file do the same."
+          },
+          "checked_out_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the file was checked out, or null while it is not. It goes with checked_out_by; a write that gives checked_out_by alone fills it in."
           },
           "created_at": {
             "type": "string",
@@ -23227,6 +23399,17 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "checked_out_by": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who has the file checked out, or null while nobody does. While someone does, only they add a version of it, delete it or delete its versions; anyone may still read, download, rename, move and link it. Check it out with your own user ID and in with null; an owner or admin may release someone else's check-out with null, and they are told. The actions check-out-file and check-in-file do the same."
+          },
+          "checked_out_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the file was checked out, or null while it is not. It goes with checked_out_by; a write that gives checked_out_by alone fills it in."
           }
         }
       },

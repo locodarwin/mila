@@ -3,6 +3,7 @@
 // tree's paths. The rows are in the replica (Folder, StoredFile); the
 // actions in sync/files.ts; the screens in components/files/.
 
+import { formatClock, formatDate } from './dates';
 import type { PaletteColor } from './theme/palette';
 
 /** What opens a file: each kind has its viewer, loaded only when one opens. */
@@ -364,4 +365,21 @@ export function dropWords(files: number, folders: number): string {
 	const f = `${files} ${files === 1 ? 'file' : 'files'}`;
 	if (!folders) return f;
 	return `${f} and ${folders} ${folders === 1 ? 'folder' : 'folders'}`;
+}
+
+/** Who has a file checked out, to the person looking: them, someone else, or nobody. */
+export function heldBy(
+	file: { checkedOutBy: string | null },
+	me: string | undefined
+): 'me' | 'other' | null {
+	if (!file.checkedOutBy) return null;
+	return file.checkedOutBy === me ? 'me' : 'other';
+}
+
+/** When a file was checked out, as the app writes moments: "Mon, Dec 7, 2:14 PM". */
+export function checkedOutSince(at: string | null): string {
+	if (!at) return '';
+	const d = new Date(at);
+	if (Number.isNaN(d.getTime())) return '';
+	return `${formatDate(d, { weekday: 'short' })}, ${formatClock(d)}`;
 }

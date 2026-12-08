@@ -297,16 +297,23 @@ type Export struct {
 }
 
 type File struct {
-	ID          string
-	WorkspaceID string
-	ProjectID   sql.NullString
-	FolderID    sql.NullString
-	Name        string
-	UploadedBy  string
-	DeletedAt   sql.NullTime
-	Clocks      string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID           string
+	WorkspaceID  string
+	ProjectID    sql.NullString
+	FolderID     sql.NullString
+	Name         string
+	UploadedBy   string
+	DeletedAt    sql.NullTime
+	Clocks       string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	CheckedOutBy sql.NullString
+	CheckedOutAt sql.NullTime
+}
+
+type FileCheckoutReminder struct {
+	FileID     string
+	RemindedAt time.Time
 }
 
 type FileVersion struct {
@@ -482,6 +489,7 @@ type Notification struct {
 	PushedAt     sql.NullTime
 	PageThreadID sql.NullString
 	Batch        sql.NullString
+	FileID       sql.NullString
 }
 
 type OauthClient struct {

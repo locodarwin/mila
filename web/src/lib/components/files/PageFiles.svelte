@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The files from Files a wiki page links to, under it: each opens in
-	// Files at its newest version, and can be taken off the page unless the
-	// page is locked.
+	// Files at its newest version, says who has it checked out, and can be
+	// taken off the page unless the page is locked.
 	import { resolve } from '$app/paths';
 	import X from '@lucide/svelte/icons/x';
 	import { sizeWords } from '../../files';
@@ -9,6 +9,7 @@
 	import type { StoredFile } from '../../sync/entities';
 	import { unlinkFile } from '../../sync/files';
 	import { toasts } from '../../toasts.svelte';
+	import CheckoutMark from './CheckoutMark.svelte';
 	import FileBadge from './FileBadge.svelte';
 
 	let {
@@ -39,6 +40,7 @@
 				<FileBadge name={f.name} mime={f.current?.mime} />
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- openIn resolves -->
 				<a href={openIn(f)}>{f.name}</a>
+				<CheckoutMark {ws} file={f} />
 				{#if f.current}<span class="size">{sizeWords(f.current.size)}</span>{/if}
 				{#if !locked}
 					<button

@@ -54,7 +54,7 @@ func TestFiles(t *testing.T) {
 		}
 
 		// A new version is the next number; what Files hold counts every one.
-		up, err := f.svc.AddFileVersion(ctx, owner, f.ws, plan, "application/octet-stream", "k4", 70, none)
+		up, err := f.svc.AddFileVersion(ctx, owner, f.ws, plan, "application/octet-stream", "k4", 70, none, false)
 		must(t, err)
 		if up.Version.Fields["number"] != int64(2) {
 			t.Fatalf("second version is number %v", up.Version.Fields["number"])
@@ -153,7 +153,7 @@ func TestFilesComeBack(t *testing.T) {
 		_, err := f.svc.CreateFile(ctx, owner, f.ws, syncer.NewFile{Dirs: []string{"Brand", "Logos"}, Name: "logo.svg", Mime: "image/svg+xml", StorageKey: "k1", Size: 100}, none)
 		must(t, err)
 		plan, _ := fileOf(t)(f.svc.CreateFile(ctx, owner, f.ws, syncer.NewFile{ProjectID: f.shared, Dirs: []string{"Plans"}, Name: "Plan.md", Mime: "text/markdown", StorageKey: "k3", Size: 30}, none))
-		_, err = f.svc.AddFileVersion(ctx, owner, f.ws, plan, "text/markdown", "k4", 31, none)
+		_, err = f.svc.AddFileVersion(ctx, owner, f.ws, plan, "text/markdown", "k4", 31, none, false)
 		must(t, err)
 		wantStatus(t, f.push("owner", op("task_file", syncer.PairID(f.task, plan), hlcAt(time.Now(), "f"), map[string]any{"task_id": f.task, "file_id": plan, "added_by": owner}))[0], "applied")
 

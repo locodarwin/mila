@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { freeName, moveProblem } from './files';
+import { checkedOutSince, freeName, heldBy, moveProblem } from './files';
 
 // Workspace Files: Docs > Drafts > Old; and the project Garden's Plans.
 const folders = new Map(
@@ -69,5 +69,19 @@ describe('freeName', () => {
 		expect(freeName('Plan.docx', ['plan.docx'])).toBe('Plan (2).docx');
 		expect(freeName('Plan.docx', ['Plan.docx', 'Plan (2).docx'])).toBe('Plan (3).docx');
 		expect(freeName('Drafts', ['Other'])).toBe('Drafts');
+	});
+});
+
+describe('heldBy', () => {
+	it('says whose check-out a file is to the person looking', () => {
+		expect(heldBy({ checkedOutBy: null }, 'u1')).toBe(null);
+		expect(heldBy({ checkedOutBy: 'u1' }, 'u1')).toBe('me');
+		expect(heldBy({ checkedOutBy: 'u2' }, 'u1')).toBe('other');
+		expect(heldBy({ checkedOutBy: 'u2' }, undefined)).toBe('other');
+	});
+	it('writes since when with a weekday and a time, or nothing', () => {
+		expect(checkedOutSince(null)).toBe('');
+		expect(checkedOutSince('not a time')).toBe('');
+		expect(checkedOutSince('2026-12-07T14:14:00Z')).toMatch(/^\w{3}, .+, \d{1,2}:\d{2}/);
 	});
 });

@@ -29,7 +29,9 @@
 	<p class="note">
 		A project's Files tab, the same folder as Workspace Files, Projects and the project. Folders
 		first, then files with their badge, what uses them, when they changed, who changed them and
-		their size. Tick boxes for the bar; right-click for a menu; drop files anywhere to upload.
+		their size. Tick boxes for the bar; right-click for a menu; drop files anywhere to upload. A
+		lock and a name say who has a file checked out (You for yourself), and its hover text since
+		when; the menu offers Check out and download, or Check in.
 	</p>
 	<div class="files">
 		<Files

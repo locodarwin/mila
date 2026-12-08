@@ -648,12 +648,14 @@ const countUnreadNotifications = `-- name: CountUnreadNotifications :one
 SELECT COUNT(*) FROM notifications n
 WHERE n.user_id = ?1 AND n.in_app = TRUE AND n.read_at IS NULL
   AND EXISTS (SELECT 1 FROM memberships m WHERE m.workspace_id = n.workspace_id AND m.user_id = n.user_id
-              AND (m.role <> 'guest' OR (n.task_id IS NULL AND n.page_thread_id IS NULL) OR EXISTS (
+              AND (m.role <> 'guest' OR (n.task_id IS NULL AND n.page_thread_id IS NULL AND n.file_id IS NULL) OR EXISTS (
                 SELECT 1 FROM tasks t JOIN project_access pa ON pa.project_id = t.project_id
                 WHERE t.id = n.task_id AND pa.user_id = n.user_id) OR EXISTS (
                 SELECT 1 FROM page_threads th JOIN pages g ON g.id = th.page_id
                 JOIN project_access pa ON pa.project_id = g.project_id
-                WHERE th.id = n.page_thread_id AND pa.user_id = n.user_id)))
+                WHERE th.id = n.page_thread_id AND pa.user_id = n.user_id) OR EXISTS (
+                SELECT 1 FROM files f JOIN project_access pa ON pa.project_id = f.project_id
+                WHERE f.id = n.file_id AND pa.user_id = n.user_id)))
   AND EXISTS (SELECT 1 FROM workspaces w WHERE w.id = n.workspace_id AND w.deleted_at IS NULL)
   AND (n.task_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
@@ -661,6 +663,9 @@ WHERE n.user_id = ?1 AND n.in_app = TRUE AND n.read_at IS NULL
   AND (n.page_thread_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM page_threads th JOIN pages g ON g.id = th.page_id LEFT JOIN projects p ON p.id = g.project_id
     WHERE th.id = n.page_thread_id AND (th.deleted_at IS NOT NULL OR g.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL)))
+  AND (n.file_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM files f LEFT JOIN projects p ON p.id = f.project_id
+    WHERE f.id = n.file_id AND (f.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL)))
 `
 
 func (q *Queries) CountUnreadNotifications(ctx context.Context, userID string) (int64, error) {
@@ -1237,7 +1242,8 @@ func (q *Queries) DeleteExport(ctx context.Context, arg DeleteExportParams) (int
 const deleteGuestProjectNotifications = `-- name: DeleteGuestProjectNotifications :exec
 DELETE FROM notifications WHERE user_id = ?1
     AND (task_id IN (SELECT tasks.id FROM tasks WHERE tasks.project_id = ?2)
-         OR page_thread_id IN (SELECT page_threads.id FROM page_threads WHERE page_threads.page_id IN (SELECT pages.id FROM pages WHERE pages.project_id = ?2)))
+         OR page_thread_id IN (SELECT page_threads.id FROM page_threads WHERE page_threads.page_id IN (SELECT pages.id FROM pages WHERE pages.project_id = ?2))
+         OR file_id IN (SELECT files.id FROM files WHERE files.project_id = ?2))
 `
 
 type DeleteGuestProjectNotificationsParams struct {
@@ -2633,7 +2639,7 @@ func (q *Queries) GetMembership(ctx context.Context, arg GetMembershipParams) (M
 }
 
 const getNotification = `-- name: GetNotification :one
-SELECT id, user_id, workspace_id, kind, task_id, actor_id, title, body, in_app, created_at, read_at, emailed_at, pushed_at, page_thread_id, batch FROM notifications WHERE id = ?1
+SELECT id, user_id, workspace_id, kind, task_id, actor_id, title, body, in_app, created_at, read_at, emailed_at, pushed_at, page_thread_id, batch, file_id FROM notifications WHERE id = ?1
 `
 
 func (q *Queries) GetNotification(ctx context.Context, id string) (Notification, error) {
@@ -2655,6 +2661,7 @@ func (q *Queries) GetNotification(ctx context.Context, id string) (Notification,
 		&i.PushedAt,
 		&i.PageThreadID,
 		&i.Batch,
+		&i.FileID,
 	)
 	return i, err
 }
@@ -3597,9 +3604,9 @@ func (q *Queries) InsertKnownDevice(ctx context.Context, arg InsertKnownDevicePa
 
 const insertNotification = `-- name: InsertNotification :exec
 
-INSERT INTO notifications (id, user_id, workspace_id, kind, task_id, page_thread_id, actor_id, title, body, in_app, created_at, batch)
+INSERT INTO notifications (id, user_id, workspace_id, kind, task_id, page_thread_id, actor_id, title, body, in_app, created_at, batch, file_id)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7,
-        ?8, ?9, ?10, ?11, ?12)
+        ?8, ?9, ?10, ?11, ?12, ?13)
 `
 
 type InsertNotificationParams struct {
@@ -3615,6 +3622,7 @@ type InsertNotificationParams struct {
 	InApp        bool
 	Now          time.Time
 	Batch        sql.NullString
+	FileID       sql.NullString
 }
 
 // Notifications
@@ -3622,7 +3630,7 @@ type InsertNotificationParams struct {
 // What a user reads back counts only where they can still see it: they are
 // still a member, and a guest still has the task's project shared with them
 // (the rule in syncer's viewer.sees). Access lost later hides the rest.
-// Nor does one about something removed: a deleted workspace, task or project.
+// Nor does one about something removed: a deleted workspace, task, file or project.
 // These are hidden and not deleted, so restoring it brings them back.
 func (q *Queries) InsertNotification(ctx context.Context, arg InsertNotificationParams) error {
 	_, err := q.db.ExecContext(ctx, insertNotification,
@@ -3638,6 +3646,7 @@ func (q *Queries) InsertNotification(ctx context.Context, arg InsertNotification
 		arg.InApp,
 		arg.Now,
 		arg.Batch,
+		arg.FileID,
 	)
 	return err
 }
@@ -4618,7 +4627,7 @@ func (q *Queries) ListBatchChanges(ctx context.Context, arg ListBatchChangesPara
 }
 
 const listBatchToPush = `-- name: ListBatchToPush :many
-SELECT id, user_id, workspace_id, kind, task_id, actor_id, title, body, in_app, created_at, read_at, emailed_at, pushed_at, page_thread_id, batch FROM notifications
+SELECT id, user_id, workspace_id, kind, task_id, actor_id, title, body, in_app, created_at, read_at, emailed_at, pushed_at, page_thread_id, batch, file_id FROM notifications
 WHERE user_id = ?1 AND batch = ?2 AND kind = ?3 AND pushed_at IS NULL
 ORDER BY id
 `
@@ -4655,6 +4664,7 @@ func (q *Queries) ListBatchToPush(ctx context.Context, arg ListBatchToPushParams
 			&i.PushedAt,
 			&i.PageThreadID,
 			&i.Batch,
+			&i.FileID,
 		); err != nil {
 			return nil, err
 		}
@@ -5885,18 +5895,20 @@ func (q *Queries) ListMembers(ctx context.Context, workspaceID string) ([]ListMe
 }
 
 const listNotifications = `-- name: ListNotifications :many
-SELECT n.id, n.workspace_id, n.kind, n.task_id, n.page_thread_id, n.actor_id, COALESCE(u.name, '') AS actor_name,
+SELECT n.id, n.workspace_id, n.kind, n.task_id, n.page_thread_id, n.file_id, n.actor_id, COALESCE(u.name, '') AS actor_name,
        n.title, n.body, n.created_at, n.read_at, u.avatar AS actor_avatar
 FROM notifications n LEFT JOIN users u ON u.id = n.actor_id
 WHERE n.user_id = ?1 AND n.in_app = TRUE
   AND (n.created_at < ?2 OR (n.created_at = ?2 AND n.id < ?3))
   AND EXISTS (SELECT 1 FROM memberships m WHERE m.workspace_id = n.workspace_id AND m.user_id = n.user_id
-              AND (m.role <> 'guest' OR (n.task_id IS NULL AND n.page_thread_id IS NULL) OR EXISTS (
+              AND (m.role <> 'guest' OR (n.task_id IS NULL AND n.page_thread_id IS NULL AND n.file_id IS NULL) OR EXISTS (
                 SELECT 1 FROM tasks t JOIN project_access pa ON pa.project_id = t.project_id
                 WHERE t.id = n.task_id AND pa.user_id = n.user_id) OR EXISTS (
                 SELECT 1 FROM page_threads th JOIN pages g ON g.id = th.page_id
                 JOIN project_access pa ON pa.project_id = g.project_id
-                WHERE th.id = n.page_thread_id AND pa.user_id = n.user_id)))
+                WHERE th.id = n.page_thread_id AND pa.user_id = n.user_id) OR EXISTS (
+                SELECT 1 FROM files f JOIN project_access pa ON pa.project_id = f.project_id
+                WHERE f.id = n.file_id AND pa.user_id = n.user_id)))
   AND EXISTS (SELECT 1 FROM workspaces w WHERE w.id = n.workspace_id AND w.deleted_at IS NULL)
   AND (n.task_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
@@ -5904,6 +5916,9 @@ WHERE n.user_id = ?1 AND n.in_app = TRUE
   AND (n.page_thread_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM page_threads th JOIN pages g ON g.id = th.page_id LEFT JOIN projects p ON p.id = g.project_id
     WHERE th.id = n.page_thread_id AND (th.deleted_at IS NOT NULL OR g.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL)))
+  AND (n.file_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM files f LEFT JOIN projects p ON p.id = f.project_id
+    WHERE f.id = n.file_id AND (f.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL)))
 ORDER BY n.created_at DESC, n.id DESC
 LIMIT CAST(?4 AS BIGINT)
 `
@@ -5921,6 +5936,7 @@ type ListNotificationsRow struct {
 	Kind         string
 	TaskID       sql.NullString
 	PageThreadID sql.NullString
+	FileID       sql.NullString
 	ActorID      sql.NullString
 	ActorName    string
 	Title        string
@@ -5950,6 +5966,7 @@ func (q *Queries) ListNotifications(ctx context.Context, arg ListNotificationsPa
 			&i.Kind,
 			&i.TaskID,
 			&i.PageThreadID,
+			&i.FileID,
 			&i.ActorID,
 			&i.ActorName,
 			&i.Title,
@@ -6624,15 +6641,17 @@ func (q *Queries) ListUnfinishedImportWorkspaces(ctx context.Context, userID str
 }
 
 const listUnreadNotificationsSince = `-- name: ListUnreadNotificationsSince :many
-SELECT n.id, n.user_id, n.workspace_id, n.kind, n.task_id, n.actor_id, n.title, n.body, n.in_app, n.created_at, n.read_at, n.emailed_at, n.pushed_at, n.page_thread_id, n.batch FROM notifications n
+SELECT n.id, n.user_id, n.workspace_id, n.kind, n.task_id, n.actor_id, n.title, n.body, n.in_app, n.created_at, n.read_at, n.emailed_at, n.pushed_at, n.page_thread_id, n.batch, n.file_id FROM notifications n
 WHERE n.user_id = ?1 AND n.in_app = TRUE AND n.read_at IS NULL AND n.created_at > ?2
   AND EXISTS (SELECT 1 FROM memberships m WHERE m.workspace_id = n.workspace_id AND m.user_id = n.user_id
-              AND (m.role <> 'guest' OR (n.task_id IS NULL AND n.page_thread_id IS NULL) OR EXISTS (
+              AND (m.role <> 'guest' OR (n.task_id IS NULL AND n.page_thread_id IS NULL AND n.file_id IS NULL) OR EXISTS (
                 SELECT 1 FROM tasks t JOIN project_access pa ON pa.project_id = t.project_id
                 WHERE t.id = n.task_id AND pa.user_id = n.user_id) OR EXISTS (
                 SELECT 1 FROM page_threads th JOIN pages g ON g.id = th.page_id
                 JOIN project_access pa ON pa.project_id = g.project_id
-                WHERE th.id = n.page_thread_id AND pa.user_id = n.user_id)))
+                WHERE th.id = n.page_thread_id AND pa.user_id = n.user_id) OR EXISTS (
+                SELECT 1 FROM files f JOIN project_access pa ON pa.project_id = f.project_id
+                WHERE f.id = n.file_id AND pa.user_id = n.user_id)))
   AND EXISTS (SELECT 1 FROM workspaces w WHERE w.id = n.workspace_id AND w.deleted_at IS NULL)
   AND (n.task_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
@@ -6640,6 +6659,9 @@ WHERE n.user_id = ?1 AND n.in_app = TRUE AND n.read_at IS NULL AND n.created_at 
   AND (n.page_thread_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM page_threads th JOIN pages g ON g.id = th.page_id LEFT JOIN projects p ON p.id = g.project_id
     WHERE th.id = n.page_thread_id AND (th.deleted_at IS NOT NULL OR g.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL)))
+  AND (n.file_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM files f LEFT JOIN projects p ON p.id = f.project_id
+    WHERE f.id = n.file_id AND (f.deleted_at IS NOT NULL OR p.deleted_at IS NOT NULL)))
 ORDER BY n.created_at, n.id
 `
 
@@ -6673,6 +6695,7 @@ func (q *Queries) ListUnreadNotificationsSince(ctx context.Context, arg ListUnre
 			&i.PushedAt,
 			&i.PageThreadID,
 			&i.Batch,
+			&i.FileID,
 		); err != nil {
 			return nil, err
 		}
@@ -7215,6 +7238,23 @@ func (q *Queries) MarkAutomationFired(ctx context.Context, arg MarkAutomationFir
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const markCheckoutReminded = `-- name: MarkCheckoutReminded :exec
+INSERT INTO file_checkout_reminders (file_id, reminded_at) VALUES (?1, ?2)
+ON CONFLICT (file_id) DO UPDATE SET reminded_at = excluded.reminded_at
+`
+
+type MarkCheckoutRemindedParams struct {
+	FileID string
+	Now    time.Time
+}
+
+// The holder of a file's check-out was reminded of it, now: a check-out
+// made after this is reminded of in its turn.
+func (q *Queries) MarkCheckoutReminded(ctx context.Context, arg MarkCheckoutRemindedParams) error {
+	_, err := q.db.ExecContext(ctx, markCheckoutReminded, arg.FileID, arg.Now)
+	return err
 }
 
 const markNotificationRead = `-- name: MarkNotificationRead :execrows

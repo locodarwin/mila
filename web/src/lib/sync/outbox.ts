@@ -58,7 +58,11 @@ export const UPGRADES: Record<number, (op: Op) => Op> = {
 	// 10 let an image be any whole percent from 10 to 100 of its column, which
 	// an app of 9 would write as the whole width when it edited the document.
 	// What it kept is sent as it is.
-	9: (op) => op
+	9: (op) => op,
+	// 11 added a file's check-out (checked_out_by and checked_out_at), which an
+	// app of 10 would not know to keep its new versions and deletes off. What it
+	// kept is sent as it is; one held by a check-out is refused and taken back.
+	10: (op) => op
 };
 
 /**
