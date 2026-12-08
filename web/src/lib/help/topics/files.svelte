@@ -119,6 +119,12 @@
 	version there to replace a file from your computer.
 </p>
 <p>
+	A file saved often has a long list: past ten versions it scrolls in place, and its heading says
+	how many there are. To delete several at once, choose Select…, tick the old versions to go (or
+	pick all but the newest five, or your own), and choose Delete. The current version always stays,
+	the others keep their numbers, and Undo brings back all of them.
+</p>
+<p>
 	While someone else has a file checked out, Edit and new versions wait until it's checked in. See
 	Checking a file out, below.
 </p>
@@ -135,6 +141,10 @@
 	open the file in Files and choose Check in: upload the copy you edited, which becomes the new
 	version and checks the file in, or check in without changes.
 </p>
+<Shot
+	name="file-checked-out"
+	alt="A Word document you have checked out, with a line at the top saying since when and that others can't save over it, and Check in."
+/>
 <p>
 	A lock and a name beside a file, in Files and in the lists of files on tasks and pages, say who
 	has it checked out; You means you. Hover over it to see since when. Open the file to read the same

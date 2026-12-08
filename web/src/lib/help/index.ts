@@ -861,7 +861,16 @@ export const HELP: Topic[] = [
 			{
 				id: 'editing',
 				title: 'Editing and versions',
-				keywords: ['edit', 'markdown', 'text', 'version', 'replace']
+				keywords: [
+					'edit',
+					'markdown',
+					'text',
+					'version',
+					'replace',
+					'prune',
+					'delete versions',
+					'select'
+				]
 			},
 			{
 				id: 'checking-out',

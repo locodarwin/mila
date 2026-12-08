@@ -465,6 +465,24 @@ const SHOTS: Shot[] = [
 		}
 	},
 	{
+		name: 'file-checked-out',
+		take: async (page, s) => {
+			await at(page, '/files');
+			await page.getByRole('button', { name: 'Wholesale terms.docx' }).click();
+			await expect(page.getByText('Orders over 300 kg').first()).toBeVisible();
+			const id = new URL(page.url()).searchParams.get('file');
+			await api(page, 'POST', `/workspaces/${s.ws}/actions/check-out-file`, { file: id });
+			await expect(page.getByText('You have this checked out')).toBeVisible();
+			await page.waitForTimeout(500);
+			return body(page);
+		},
+		after: async (page, s) => {
+			const id = new URL(page.url()).searchParams.get('file');
+			await api(page, 'POST', `/workspaces/${s.ws}/actions/check-in-file`, { file: id });
+			await expect(page.getByText('You have this checked out')).toBeHidden();
+		}
+	},
+	{
 		name: 'file-attach',
 		take: async (page) => {
 			await at(page, '/files');

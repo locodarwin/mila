@@ -92,6 +92,20 @@ Every save, and every upload of a taken name made the new version, adds a versio
 
 ![A file open in Files with Versions beside it: each version with who added it, when and its size, and Open and Delete.](images/file-versions-light.webp)
 
+A file saved often has a long list: past ten versions it scrolls in place, and its heading says how many there are. To delete several at once, choose Select…, tick the old versions to go (or pick all but the newest five, or your own), and choose Delete. The current version always stays, the others keep their numbers, and Undo brings back all of them.
+
+## Checking a file out
+
+Check a file out while you change it, so nobody else's new version overwrites your work. Until you check it in, only you can add a version of it, delete it or delete its versions. Anyone can still open, download, rename, move and attach it.
+
+To work on a Word or Excel file on your computer, choose Check out and download, in the file's menu or at the top of the file, and edit the copy you downloaded. When you're done, open the file in Files and choose Check in: upload the copy you edited, which becomes the new version, or check in without changes.
+
+![A Word document you have checked out, with a line at the top saying since when and that others can't save over it, and Check in.](images/file-checked-out-light.webp)
+
+A lock and a name beside a file, in Files and in the lists of files on tasks and pages, say who has it checked out. Nothing checks a file in by itself: after three days you get one reminder. If someone is away with a file checked out, a workspace owner or admin can release it, and the person who had it is told. Checking out and in need a connection.
+
+Scripts and agents check files out and in too, with the `check-out-file` and `check-in-file` actions; see [API and webhooks](api-and-webhooks.md).
+
 ## Attaching files to tasks and pages
 
 A task or a wiki page can link to files in Files. A linked file always shows its newest version, and the file's Used in list names every task and page that uses it.
