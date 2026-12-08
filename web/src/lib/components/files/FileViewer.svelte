@@ -11,6 +11,7 @@
 	import Link from '@lucide/svelte/icons/link';
 	import { resolve } from '$app/paths';
 	import { formatDate } from '../../dates';
+	import { Growing } from '../../growing.svelte';
 	import {
 		downloadUrl,
 		editable,
@@ -53,6 +54,30 @@
 	const src = $derived(version ? versionUrl(ws, version.id) : '');
 	const links = $derived(replica?.fileLinks(file.id) ?? []);
 	const first = $derived(versions.at(-1));
+	/** A file saved often has a long list: drawn as it scrolls, ten rows tall. */
+	const growing = new Growing(() => versions.length);
+	const ROWS = 10;
+	/**
+	 * Holds the versions' box to the height of its first ten rows, so a long
+	 * list scrolls inside the panel rather than running down it. Measured,
+	 * since a row is one line or two as its words wrap.
+	 */
+	function tenRows(node: HTMLElement) {
+		const fit = () => {
+			const rows = node.querySelectorAll<HTMLElement>(':scope > ol > li');
+			const last = rows[ROWS - 1];
+			node.style.maxHeight =
+				rows.length > ROWS && last
+					? `${last.offsetTop + last.offsetHeight + node.offsetHeight - node.clientHeight}px`
+					: '';
+		};
+		const watch = new ResizeObserver(fit);
+		const list = node.querySelector('ol');
+		if (list) watch.observe(list);
+		watch.observe(node);
+		fit();
+		return { destroy: () => watch.disconnect() };
+	}
 	let about = $state(false);
 	let failed = $state(false);
 	$effect(() => {
@@ -312,35 +337,41 @@
 				<p class="muted">No task or page uses it yet.</p>
 			{/if}
 
-			<h2 class="label">Versions</h2>
-			<ol class="versions">
-				{#each versions as v, i (v.id)}
-					<li class:shown={v.id === version?.id}>
-						<span class="v">
-							<strong>{v.number}</strong>
-							{[when(v.at), who(v.uploadedBy)].filter(Boolean).join(', ')}
-						</span>
-						<span class="ops">
-							{#if i === 0}
-								<span class="muted">current</span>
-							{/if}
-							{#if v.id !== version?.id}
-								<button type="button" class="link" onclick={() => (picked = v.id)}
-									>Open<span class="visually-hidden"> version {v.number}</span></button
-								>
-							{/if}
-							{#if i > 0}
-								<button
-									type="button"
-									class="link danger"
-									onclick={() => void dropVersion(v.id, v.number)}
-									>Delete<span class="visually-hidden"> version {v.number}</span></button
-								>
-							{/if}
-						</span>
-					</li>
-				{/each}
-			</ol>
+			<h2 class="label">
+				Versions{#if versions.length > ROWS}<span class="count">{` · ${versions.length}`}</span
+					>{/if}
+			</h2>
+			<div class="versions-box" class:long={versions.length > ROWS} use:tenRows>
+				<ol class="versions">
+					{#each versions.slice(0, growing.limit) as v, i (v.id)}
+						<li class:shown={v.id === version?.id}>
+							<span class="v">
+								<strong>{v.number}</strong>
+								{[when(v.at), who(v.uploadedBy)].filter(Boolean).join(', ')}
+							</span>
+							<span class="ops">
+								{#if i === 0}
+									<span class="muted">current</span>
+								{/if}
+								{#if v.id !== version?.id}
+									<button type="button" class="link" onclick={() => (picked = v.id)}
+										>Open<span class="visually-hidden"> version {v.number}</span></button
+									>
+								{/if}
+								{#if i > 0}
+									<button
+										type="button"
+										class="link danger"
+										onclick={() => void dropVersion(v.id, v.number)}
+										>Delete<span class="visually-hidden"> version {v.number}</span></button
+									>
+								{/if}
+							</span>
+						</li>
+					{/each}
+				</ol>
+				<div use:growing.more aria-hidden="true"></div>
+			</div>
 			<label class="new-version" class:busy={sending}>
 				<input
 					bind:this={versionInput}
@@ -488,6 +519,17 @@
 	}
 	.links a {
 		color: var(--accent-text);
+	}
+	.versions-box {
+		position: relative;
+	}
+	.versions-box.long {
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		border-block: var(--border-width) solid var(--border);
+	}
+	.count {
+		letter-spacing: normal;
 	}
 	.versions li {
 		display: flex;

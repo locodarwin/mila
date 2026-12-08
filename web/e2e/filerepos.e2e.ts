@@ -144,6 +144,54 @@ test('files go up, into folders, as new versions, and to the trash and back', as
 	await page.close();
 });
 
+test('a long list of versions scrolls inside the panel, ten rows tall', async ({
+	browser,
+	isMobile
+}) => {
+	test.skip(isMobile, 'the panel is a sheet on a phone');
+	const { page, workspace } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Hazel');
+	const ws = workspace.id;
+	await page.goto(`/files?ws=${ws}`);
+	const id = await put(page, ws, 'log.txt', Buffer.from('save 1'));
+	for (let n = 2; n <= 12; n++) {
+		await page.evaluate(
+			async ({ ws, id, n }) => {
+				const form = new FormData();
+				form.append('file', new Blob([`save ${n}`]), 'log.txt');
+				await fetch(`/api/v1/workspaces/${ws}/files/${id}/versions`, {
+					method: 'POST',
+					body: form
+				});
+			},
+			{ ws, id, n }
+		);
+	}
+	await page.goto(`/files?ws=${ws}&file=${id}`);
+	const about = page.getByRole('complementary', { name: 'About this file' });
+	await expect(about.getByRole('listitem')).toHaveCount(12);
+	await expect(about.getByRole('heading', { name: /Versions · 12/ })).toBeVisible();
+	const box = about.locator('.versions-box');
+	const fits = await box.evaluate((el) => {
+		const rows = [...el.querySelectorAll('li')];
+		const top = el.getBoundingClientRect();
+		const inside = (li: Element) => {
+			const r = li.getBoundingClientRect();
+			return r.top >= top.top - 1 && r.bottom <= top.bottom + 1;
+		};
+		return {
+			scrolls: el.scrollHeight > el.clientHeight,
+			tenth: inside(rows[9]),
+			eleventh: inside(rows[10])
+		};
+	});
+	expect(fits).toEqual({ scrolls: true, tenth: true, eleventh: false });
+	// The oldest is a scroll away, and opens.
+	await about.getByRole('button', { name: 'Open version 1', exact: true }).click();
+	await expect(page.getByText('save 1', { exact: true })).toBeVisible();
+	await axe(page);
+	await page.close();
+});
+
 test('each kind of file opens in its viewer', async ({ browser, isMobile }) => {
 	test.skip(isMobile, 'the viewers are the same on a phone');
 	test.slow();
