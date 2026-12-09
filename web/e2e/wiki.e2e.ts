@@ -258,10 +258,12 @@ test('the page and the list of pages can be made wider, and stay that way', asyn
 	await page.keyboard.press('ArrowRight');
 	expect(await width(pages)).toBe(240 + 16);
 
-	// End goes as wide as leaves the panel beside it its room, and no further.
+	// End goes as wide as leaves the panel beside it its room, and no further,
+	// once the page has measured the room the wider list leaves it.
+	const leaf = (await page.locator('.leaf').boundingBox())!;
+	await expect(edge).toHaveAttribute('aria-valuemax', String(Math.round(leaf.width) - 200));
 	await edge.focus();
 	await page.keyboard.press('End');
-	const leaf = (await page.locator('.leaf').boundingBox())!;
 	const wide = (await doc.boundingBox())!;
 	expect(wide.x + wide.width).toBeLessThanOrEqual(leaf.x + leaf.width - 200 + 1);
 	expect(wide.width).toBeGreaterThan(750);
