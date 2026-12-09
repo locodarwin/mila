@@ -449,6 +449,12 @@ const SHOTS: Shot[] = [
 		}
 	},
 	{
+		// The shots' server runs with no editor: which to choose, and the lines to set.
+		name: 'word-and-excel-editors',
+		viewport: WIDE,
+		take: settings(() => '/settings/admin/editing')
+	},
+	{
 		// Made, not saved.
 		name: 'automations',
 		viewport: { width: 1180, height: 1000 },

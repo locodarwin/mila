@@ -854,6 +854,8 @@ const SHOTS: Shot[] = [
 		}
 	},
 	{ name: 'admin-email', take: whole(() => '/settings/admin/email') },
+	// With no editor, as the shots' server runs.
+	{ name: 'admin-editing', take: whole(() => '/settings/admin/editing') },
 	{ name: 'bots', take: whole(() => '/settings/bots') },
 	{
 		name: 'bot-page',

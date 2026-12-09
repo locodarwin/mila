@@ -1,5 +1,6 @@
 <script lang="ts">
 	import HelpLink from '../../components/help/HelpLink.svelte';
+	import Shot from '../../components/help/Shot.svelte';
 </script>
 
 <p>
@@ -18,6 +19,10 @@
 	With Mila's compose files, the editor's name in .env sets it instead, and the install script asks
 	which editor you want.
 </p>
+<Shot
+	name="word-and-excel-editors"
+	alt="Settings, Admin, Editing with no editor: This Mila's editor is None, Which to choose describes each editor, and To change it gives the lines to set for WordCraft and GridCraft or for Collabora Online, each with Copy."
+/>
 <p>
 	WordCraft and GridCraft are light: Mila serves them itself, and one person edits a file at a time,
 	since Edit checks it out. They are young, so a file may not look or save quite as it does in Word
