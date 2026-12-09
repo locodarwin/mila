@@ -73,12 +73,18 @@
 	--font-page-heading: var(--font-heading);
 	--type-page: var(--type-base);
 	--leading-page: 1.65;
-	/* Highlighted words: the soft label colors, which text reads on. */
-	--highlight-yellow: var(--palette-yellow-soft);
-	--highlight-green: var(--palette-green-soft);
-	--highlight-blue: var(--palette-blue-soft);
-	--highlight-pink: var(--palette-pink-soft);
-	--highlight-gray: var(--surface-3);
+	/* Highlighted words: fixed colors, the same in every theme and scheme, like
+	   a highlighter pen, with the same dark text on each (at least 9:1). Not
+	   tokens: no theme sets them. */
+	--highlight-yellow: #fff176;
+	--highlight-green: #a5e8a0;
+	--highlight-blue: #a6d4fa;
+	--highlight-pink: #f8bbd9;
+	--highlight-red: #ffaba6;
+	--highlight-orange: #ffcc80;
+	--highlight-purple: #d4bbf7;
+	--highlight-gray: #d9d9d9;
+	--highlight-text: #1c1917;
 	/* Markdown in task notes and wiki pages: each the color it has always
 	   been until a theme sets it. */
 	--page-heading-1: var(--text-primary);

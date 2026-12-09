@@ -184,11 +184,6 @@ var themeTokens = map[string]themeToken{
 	"font-page-heading":       {typ: tokFont, rank: 2},
 	"type-page":               {typ: tokPx, rank: 1, min: 10, max: 24},
 	"leading-page":            {typ: tokNumber, min: 1, max: 2.4},
-	"highlight-yellow":        {typ: tokColor, perScheme: true, rank: 1},
-	"highlight-green":         {typ: tokColor, perScheme: true, rank: 1},
-	"highlight-blue":          {typ: tokColor, perScheme: true, rank: 1},
-	"highlight-pink":          {typ: tokColor, perScheme: true, rank: 1},
-	"highlight-gray":          {typ: tokColor, perScheme: true, rank: 2},
 	"page-heading-1":          {typ: tokColor, perScheme: true, rank: 3},
 	"page-heading-2":          {typ: tokColor, perScheme: true, rank: 3},
 	"page-heading-3":          {typ: tokColor, perScheme: true, rank: 3},
@@ -229,3 +224,15 @@ var themeTokens = map[string]themeToken{
 // renamedTokens maps a token's old name to its new one, so a theme saved
 // before a rename keeps its value.
 var renamedTokens = map[string]string{}
+
+// retiredTokens are tokens a theme no longer sets, each with the token it was
+// made from. A value a theme saved for one is left out; a ref to one reads as
+// a ref to that token. The highlight colors became fixed, the same in every
+// theme, like a highlighter pen.
+var retiredTokens = map[string]string{
+	"highlight-yellow": "palette-yellow-soft",
+	"highlight-green":  "palette-green-soft",
+	"highlight-blue":   "palette-blue-soft",
+	"highlight-pink":   "palette-pink-soft",
+	"highlight-gray":   "surface-3",
+}

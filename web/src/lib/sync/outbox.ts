@@ -62,7 +62,12 @@ export const UPGRADES: Record<number, (op: Op) => Op> = {
 	// 11 added a file's check-out (checked_out_by and checked_out_at), which an
 	// app of 10 would not know to keep its new versions and deletes off. What it
 	// kept is sent as it is; one held by a check-out is refused and taken back.
-	10: (op) => op
+	10: (op) => op,
+	// 12 let an image's marker leave out its side or give its size as auto
+	// ("As it is"), and added red, orange and purple highlights, which an app
+	// of 11 would show as words and keep as words when it edited them. What
+	// it kept is sent as it is.
+	11: (op) => op
 };
 
 /**

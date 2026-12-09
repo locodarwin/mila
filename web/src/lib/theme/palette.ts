@@ -17,8 +17,20 @@ export const PALETTE = [
 
 export type PaletteColor = (typeof PALETTE)[number];
 
-/** The colors words in a page can be highlighted in, each its theme's --highlight-<name>. */
-export const HIGHLIGHTS = ['yellow', 'green', 'blue', 'pink', 'gray'] as const;
+/**
+ * The colors words in a page can be highlighted in, each --highlight-<name>:
+ * fixed colors, the same in every theme, like a highlighter pen.
+ */
+export const HIGHLIGHTS = [
+	'yellow',
+	'green',
+	'blue',
+	'pink',
+	'red',
+	'orange',
+	'purple',
+	'gray'
+] as const;
 
 export const STATUS_CATEGORIES = ['backlog', 'todo', 'in-progress', 'done', 'canceled'] as const;
 export type StatusCategory = (typeof STATUS_CATEGORIES)[number];

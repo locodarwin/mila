@@ -12,11 +12,11 @@ From the keyboard, `Alt+F10` goes to the bar, the arrow keys move along it, and 
 
 The bar also has Font, Size and Highlight for the selected words:
 
-- Font offers the fonts themes use: Inter, Nunito, Source Serif, JetBrains Mono, and this device's own sans, serif and mono. Theme's goes back to your theme's font.
+- Font lists the fonts themes use, one to a line, each written in its own font: Inter, Nunito, Source Serif, JetBrains Mono, and this device's own sans, serif and mono. The one in use is ticked. Theme's goes back to your theme's font. From the keyboard, the up and down arrows move through the list, `Enter` picks one and `Escape` goes back to Font.
 - Size makes words Small, Large or Huge, or Normal again.
-- Highlight colors them yellow, green, blue, pink or gray. No highlight takes it off.
+- Highlight colors them yellow, green, blue, pink, red, orange, purple or gray. No highlight takes it off.
 
-A highlight's colors come from your theme, so words stay readable in every one.
+Highlights are the same colors in every theme, like a highlighter pen, with dark words on them, so they read in a dark theme too.
 
 In a wiki page, the bar also has Comment. See [Comments on a page](wiki.md#comments-on-a-page).
 
@@ -129,7 +129,7 @@ Choose Drawing from the `/` menu in a wiki page, then how it starts: blank, a fl
 
 The tools along the top draw boxes, ellipses, diamonds, cylinders, text, sticky notes, arrows, lines and pen strokes, and place a picture from the page's files. Click to put a shape down at its usual size, or drag to size it. Double-click a shape to write in it; it grows taller for its words. Drag from one shape to another with the arrow or line tool to join them, and a joined line follows its shapes wherever they go.
 
-The panel at the side changes what is picked: its fill and edge color (from your theme's highlight and chart colors), the size and weight of its words, a line's route (straight, elbow or curved), its arrowheads and dashes, and which shapes sit in front. Shapes snap to the grid and to each other while they move; the magnet button turns that off, and holding Alt moves a shape freely.
+The panel at the side changes what is picked: its fill and edge color (from your theme's soft label colors and chart colors), the size and weight of its words, a line's route (straight, elbow or curved), its arrowheads and dashes, and which shapes sit in front. Shapes snap to the grid and to each other while they move; the magnet button turns that off, and holding Alt moves a shape freely.
 
 From the keyboard, Tab goes from shape to shape, the arrow keys move the one picked, Enter writes in it and Delete removes it. Everyone who can edit the page can change a drawing at once, and anyone who can read it can open it full screen. The page also keeps a picture of the drawing, made when you choose Done, so exports and other Markdown apps show it as an image.
 
@@ -139,21 +139,25 @@ Choose Image from the `/` menu to put a picture in the text. The images already 
 
 Paste a picture, such as a screenshot, or drop image files straight into the text, and they are attached and go in where the cursor is.
 
+However it goes in, an image arrives at its own size, at the left. Each image gets a line of its own after it, and the cursor waits at the start of that line, so what you type or paste next goes under the image. Words that were after the cursor move down to that line too. If you move the cursor or type while a picture uploads, the cursor stays where you put it.
+
 Images can be PNG, JPEG, GIF, WebP or SVG, up to 25 MB. Adding one needs a connection; offline, Mila says so and leaves your text as it was.
 
 Mila never shows a picture straight from another site, since that would tell the site who reads the page and when. Put the address in From a link, paste an image's address, or write `![](https://...)` in the Markdown view, and Mila's server fetches the image once and keeps a copy on the task or page. It fetches only from the public internet, images only, up to 25 MB. If it can't, the address stays a link and Mila says why. A picture from another site that is already in the text, from an import say, shows as a link with its words.
 
 Click an image and the bar has three more choices:
 
-- Image size: a quarter, half, three quarters or the full width, or As it is, and a Size field for any whole percent from 10 to 100.
-- Where it sits: on the left or the right, with the text beside it, or in the middle.
+- Image size: a quarter, half, three quarters or the full width, or As it is, and a Size field for any whole percent from 10 to 100. A new size leaves the image where it is, so one at the left stays at the left.
+- Where it sits: On the left or On the right, with the text beside it, or In the middle. Choose the one already chosen to take it off, and the image goes back to the left with the text above and below it.
 - Caption: a line under the picture.
+
+Changing one of the three leaves the other two as they were.
 
 ![An image selected in a wiki page, with handles on its corners and edge, and the Image size menu open over it: a quarter, half, three quarters, the full width, As it is, and the Size field.](images/image-resize-light.webp)
 
 A selected image also has handles on its corners and its outer edge. Drag one to make the image any size, with a mouse, a pen or a finger. The height follows the width, and the size shows beside the picture as you drag. Within 2 points of a quarter, half, three quarters or the full width, it settles on that size. One drag is one step to undo. From the keyboard, `Ctrl+>` makes the selected image 5 points bigger and `Ctrl+<` 5 points smaller; Settings, Keyboard can change them.
 
-A size is a share of the width the image sits in, a column or the page, so an image fits a phone too. On a narrow screen an image on the left or right goes in the middle, with the text under it. The size is kept in the Markdown, as a note after the image that other Markdown apps leave hidden, so exports carry it.
+A size is a share of the width the image sits in, a column or the page, so an image fits a phone too. On a narrow screen an image On the left or On the right goes in the middle, with the text under it; one with no place chosen stays at the left. The size and place are kept in the Markdown, as a note after the image that other Markdown apps leave hidden, so exports carry it.
 
 ## A page's font and size
 

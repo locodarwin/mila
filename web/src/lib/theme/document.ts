@@ -9,7 +9,7 @@
 // unchecked.
 import { uuid } from '../uuid';
 import type { Character } from './color';
-import { byName, RENAMED, type TokenMeta } from './tokens';
+import { byName, RENAMED, RETIRED, type TokenMeta } from './tokens';
 
 export const VERSION = 1;
 
@@ -146,7 +146,7 @@ export function parseValue(meta: TokenMeta, v: unknown): ThemeValue | null {
 	if (k.length === 1 && k[0] === 'ref') {
 		const name = v.ref;
 		if (typeof name !== 'string') return null;
-		const target = byName(name);
+		const target = byName(Object.hasOwn(RETIRED, name) ? RETIRED[name] : name);
 		if (
 			!target ||
 			target.type !== meta.type ||
@@ -310,6 +310,8 @@ export function parseTheme(
 		}
 		if (importing) unknown += Object.keys(m).filter((k) => FORBIDDEN.has(k)).length;
 		for (const key of keys(m)) {
+			// A token themes no longer set is left out, and the theme loads without it.
+			if (Object.hasOwn(RETIRED, key)) continue;
 			const name = Object.hasOwn(RENAMED, key) ? RENAMED[key] : key;
 			// A new name given too wins over the old one.
 			if (name !== key && own(m, name)) continue;

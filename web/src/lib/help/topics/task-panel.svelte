@@ -101,8 +101,9 @@
 </p>
 <p>
 	Paste a picture or drop image files in a comment, and they are attached to the task and show in
-	the comment. A comment shows only pictures attached to its own task. Paste an image's address and
-	Mila keeps a copy of the image, as in notes.
+	the comment, at their own size and at the left, each with a new line after it for what you type
+	next. A comment shows only pictures attached to its own task. Paste an image's address and Mila
+	keeps a copy of the image, as in notes.
 </p>
 <p>
 	Click a picture in the comment box to give it a size, as in notes: drag its handles, or choose

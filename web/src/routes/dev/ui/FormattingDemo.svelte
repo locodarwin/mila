@@ -12,7 +12,7 @@
 
 	const MARKDOWN = `<!-- mila:page font=source-serif -->
 
-Everything goes in after the last frost, which is <mark data-color="yellow">usually the second week of May</mark>. <span data-size="large">Check</span> <span data-font="jetbrains-mono">Frost dates</span> first, and <mark data-color="pink">never</mark> <mark data-color="blue">water</mark> <mark data-color="green">at</mark> <mark data-color="gray">night</mark>.
+Everything goes in after the last frost, which is <mark data-color="yellow">usually the second week of May</mark>. <span data-size="large">Check</span> <span data-font="jetbrains-mono">Frost dates</span> first, and <mark data-color="pink">never</mark> <mark data-color="blue">water</mark> <mark data-color="green">at</mark> <mark data-color="gray">night</mark>. Mark <mark data-color="red">frost</mark>, <mark data-color="orange">heat</mark> and <mark data-color="purple">rain</mark> days on the calendar.
 
 <!-- mila:columns 2:1 -->
 

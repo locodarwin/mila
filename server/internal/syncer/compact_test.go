@@ -204,6 +204,11 @@ var fingerprints = map[int]string{
 	// 11: a file's check-out, checked_out_by and checked_out_at, which an app
 	// of 10 would not know to keep its new versions and deletes off.
 	11: "ebc78d765d8a0a42",
+	// 12: the same fields as 11. An image's marker may leave out its side or
+	// give its size as auto ("As it is"), and highlights may be red, orange
+	// or purple, which an app of 11 would show as words and keep as words
+	// when it edited them.
+	12: "ebc78d765d8a0a42",
 }
 
 func TestSchemaFingerprint(t *testing.T) {

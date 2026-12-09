@@ -876,6 +876,8 @@ func TestExcerptOfMarkdown(t *testing.T) {
 		{"See ![the beds](/api/v1/workspaces/w/attachments/a/file) and ![](/api/v1/workspaces/w/attachments/b/file)", "See (image: the beds) and (image)"},
 		{"![x](https://example.com/a.png) [y](https://example.com)", "(image: x) y (https://example.com)"},
 		{"![b](/api/v1/workspaces/w/attachments/a/file)<!-- mila:image 40 center --> here", "(image: b) here"},
+		{"![b](/api/v1/workspaces/w/attachments/a/file)<!-- mila:image 40 --> here", "(image: b) here"},
+		{"![b](/api/v1/workspaces/w/attachments/a/file)<!-- mila:image auto left --> here", "(image: b) here"},
 		{"Text <!-- mila:image 40 center --> here", "Text <!-- mila:image 40 center --> here"},
 	} {
 		if got := notify.Excerpt(c.body, 200); got != c.want {

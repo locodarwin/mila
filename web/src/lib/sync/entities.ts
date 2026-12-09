@@ -14,7 +14,7 @@ import { hashId } from '../hashid';
  * with update_required, and the app keeps its edits until it reloads.
  * Raising it needs an upgrade step in outbox.ts for the edits kept.
  */
-export const SYNC_SCHEMA = 11;
+export const SYNC_SCHEMA = 12;
 
 export type Entity =
 	| 'project'

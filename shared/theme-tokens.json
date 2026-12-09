@@ -1,5 +1,5 @@
 {
-	"_comment": "The theme tokens: every value a custom theme may change. web/src/lib/styles/tokens.css declares each one (tokens.spec.ts checks), web/src/lib/theme/tokens.ts reads this file, and server/internal/accounts/themetokens.go keeps the same names, types, schemes, ranks and bounds (TestThemeTokensMatchRegistry). A default ref names the token tokens.css sets it from; refs only point to a lower rank. Numbers carry their bounds. renamed maps an old name to its new one, for themes saved before a rename.",
+	"_comment": "The theme tokens: every value a custom theme may change. web/src/lib/styles/tokens.css declares each one (tokens.spec.ts checks), web/src/lib/theme/tokens.ts reads this file, and server/internal/accounts/themetokens.go keeps the same names, types, schemes, ranks and bounds (TestThemeTokensMatchRegistry). A default ref names the token tokens.css sets it from; refs only point to a lower rank. Numbers carry their bounds. renamed maps an old name to its new one, for themes saved before a rename. retired names tokens a theme no longer sets: a value saved for one is left out, and a ref to one reads as a ref to the token it was made from.",
 	"groups": [
 		{ "id": "surfaces", "label": "Surfaces" },
 		{ "id": "text", "label": "Text" },
@@ -24,6 +24,13 @@
 		{ "id": "motion", "label": "Motion" }
 	],
 	"renamed": {},
+	"retired": {
+		"highlight-yellow": "palette-yellow-soft",
+		"highlight-green": "palette-green-soft",
+		"highlight-blue": "palette-blue-soft",
+		"highlight-pink": "palette-pink-soft",
+		"highlight-gray": "surface-3"
+	},
 	"tokens": [
 		{ "name": "surface-0", "group": "surfaces", "type": "color", "perScheme": true, "rank": 1, "alpha": false, "label": "Page", "used": "The page, the task panel and dialogs" },
 		{ "name": "surface-1", "group": "surfaces", "type": "color", "perScheme": true, "rank": 1, "alpha": false, "label": "Raised surface", "used": "The sidebar, board columns and quiet panels" },
@@ -178,11 +185,6 @@
 		{ "name": "font-page-heading", "group": "pages", "type": "font", "perScheme": false, "rank": 2, "label": "Page heading font", "used": "Titles and headings in wiki pages", "default": { "ref": "font-heading" } },
 		{ "name": "type-page", "group": "pages", "type": "px", "perScheme": false, "rank": 1, "label": "Page text size", "used": "Text in wiki pages, which Small, Large and Huge are measured from", "min": 10, "max": 24, "step": 1, "default": { "ref": "type-base" } },
 		{ "name": "leading-page", "group": "pages", "type": "number", "perScheme": false, "rank": 0, "label": "Page line height", "used": "The space between lines in wiki pages", "min": 1, "max": 2.4, "step": 0.05 },
-		{ "name": "highlight-yellow", "group": "pages", "type": "color", "perScheme": true, "rank": 1, "alpha": false, "label": "Yellow highlight", "used": "Behind words highlighted yellow", "default": { "ref": "palette-yellow-soft" } },
-		{ "name": "highlight-green", "group": "pages", "type": "color", "perScheme": true, "rank": 1, "alpha": false, "label": "Green highlight", "used": "Behind words highlighted green", "default": { "ref": "palette-green-soft" } },
-		{ "name": "highlight-blue", "group": "pages", "type": "color", "perScheme": true, "rank": 1, "alpha": false, "label": "Blue highlight", "used": "Behind words highlighted blue", "default": { "ref": "palette-blue-soft" } },
-		{ "name": "highlight-pink", "group": "pages", "type": "color", "perScheme": true, "rank": 1, "alpha": false, "label": "Pink highlight", "used": "Behind words highlighted pink", "default": { "ref": "palette-pink-soft" } },
-		{ "name": "highlight-gray", "group": "pages", "type": "color", "perScheme": true, "rank": 2, "alpha": false, "label": "Gray highlight", "used": "Behind words highlighted gray", "default": { "ref": "surface-3" } },
 		{ "name": "page-heading-1", "group": "pages", "type": "color", "perScheme": true, "rank": 3, "alpha": false, "label": "Heading 1", "used": "Level 1 headings in task notes and wiki pages", "default": { "ref": "text-primary" } },
 		{ "name": "page-heading-2", "group": "pages", "type": "color", "perScheme": true, "rank": 3, "alpha": false, "label": "Heading 2", "used": "Level 2 headings in task notes and wiki pages", "default": { "ref": "text-primary" } },
 		{ "name": "page-heading-3", "group": "pages", "type": "color", "perScheme": true, "rank": 3, "alpha": false, "label": "Smaller headings", "used": "Level 3 to 6 headings in task notes and wiki pages", "default": { "ref": "text-primary" } },

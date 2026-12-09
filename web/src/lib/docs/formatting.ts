@@ -93,7 +93,11 @@ const REPORT = new RegExp(`^<!-- mila:report (${UUID}) (${CHART}) -->[ \\t]*(?:\
 const PAGE = new RegExp(
 	`^<!-- mila:page(?: font=(${FONT}))?(?: size=(small|large))? -->[ \\t]*(?:\\n|$)`
 );
-export const IMAGE_MARKER = /^<!-- mila:image (100|[1-9][0-9]) (left|center|right) -->/;
+/**
+ * The marker after an image: its size (`auto` for "As it is") and its side,
+ * if it has one. Both are written in full wherever both are set.
+ */
+export const IMAGE_MARKER = /^<!-- mila:image (100|[1-9][0-9]|auto)(?: (left|center|right))? -->/;
 
 /** The address of a saved view in the app. */
 export const viewAddress = (id: string) => `/views/${id}`;
@@ -170,7 +174,7 @@ function tagTokenizer(name: string, open: RegExp, close: string): MarkdownTokeni
 	};
 }
 
-/** Words picked out in one of five colors, each a theme token. */
+/** Words picked out in one of the highlight colors, fixed in every theme (theme/palette.ts). */
 export const Highlight = Mark.create({
 	name: 'highlight',
 	addAttributes() {
@@ -178,7 +182,7 @@ export const Highlight = Mark.create({
 			color: {
 				default: 'yellow',
 				parseHTML: (el) => el.getAttribute('data-color') ?? 'yellow',
-				// Its theme's color by name, so every theme says what it is.
+				// Its color by name, a fixed color the same in every theme.
 				renderHTML: (attrs) => {
 					const color = HIGHLIGHTS.includes(attrs.color) ? attrs.color : 'yellow';
 					return { 'data-color': color, style: `background-color: var(--highlight-${color})` };
@@ -195,7 +199,7 @@ export const Highlight = Mark.create({
 	markdownTokenName: 'highlight',
 	markdownTokenizer: tagTokenizer(
 		'highlight',
-		/^<mark data-color="(yellow|green|blue|pink|gray)">/,
+		new RegExp(`^<mark data-color="(${HIGHLIGHTS.join('|')})">`),
 		'</mark>'
 	),
 	parseMarkdown(token, h) {
@@ -782,29 +786,38 @@ export const ImageMarker = Extension.create({
 	}
 });
 
-/** An image's marker, the size and side it gives, and the caption line under it. */
+/**
+ * An image's marker: the size and side it gives, either left out where the
+ * image has none (`auto` for no size, when it has a side or a caption).
+ * Nothing at all for an image with neither and no caption. A size or side
+ * an image can't have is written as the whole width or the middle.
+ */
 export function imageExtras(attrs: Record<string, unknown> | undefined): string {
 	const size = attrs?.size;
 	const side = attrs?.side;
-	if (size == null && side == null) return '';
-	const s = imageSize(size) ?? 100;
-	const d = IMAGE_SIDES.includes(side as never) ? side : 'center';
-	return `<!-- mila:image ${s} ${d} -->`;
+	const caption = String(attrs?.caption ?? '').trim();
+	if (size == null && side == null && !caption) return '';
+	const s = size == null ? 'auto' : (imageSize(size) ?? 100);
+	const d = side == null ? '' : ` ${IMAGE_SIDES.includes(side as never) ? side : 'center'}`;
+	return `<!-- mila:image ${s}${d} -->`;
 }
 
 /**
  * Takes up the marker after an image, its size and side, and the italic line
- * under an image alone in its paragraph, its caption, as the server does.
+ * under an image alone in its paragraph that has a marker, its caption, as
+ * the server does.
  */
 export function imageMarkers(content: JSONContent[], captions = true): JSONContent[] {
 	const out = content.map((n) => ({ ...n }));
+	const marked = new Set<JSONContent>();
 	for (let i = 0; i + 1 < out.length; i++) {
 		const img = out[i];
 		const next = out[i + 1];
 		if (img.type !== 'image' || next.type !== 'text' || next.marks?.length) continue;
 		const m = IMAGE_MARKER.exec(next.text ?? '');
 		if (!m) continue;
-		img.attrs = { ...img.attrs, size: Number(m[1]), side: m[2] };
+		img.attrs = { ...img.attrs, size: m[1] === 'auto' ? null : Number(m[1]), side: m[2] ?? null };
+		marked.add(img);
 		next.text = next.text!.slice(m[0].length);
 		if (!next.text) out.splice(i + 1, 1);
 	}
@@ -812,8 +825,7 @@ export function imageMarkers(content: JSONContent[], captions = true): JSONConte
 	if (
 		captions &&
 		out.length === 3 &&
-		img.type === 'image' &&
-		img.attrs?.size != null &&
+		marked.has(img) &&
 		br.type === 'text' &&
 		br.text === '\n' &&
 		!br.marks?.length &&

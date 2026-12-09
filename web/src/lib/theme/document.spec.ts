@@ -7,8 +7,10 @@ import {
 	parseTheme,
 	ThemeError,
 	uniqueName,
-	validName
+	validName,
+	valueOf
 } from './document';
+import { values } from './css';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -61,6 +63,26 @@ describe('parseTheme', () => {
 			'sparkle-bg': { oklch: [0.5, 0.1, 20] },
 			'surface-0': { px: 3 }
 		});
+	});
+
+	it('loads a theme that set the highlight colors, which themes no longer set', () => {
+		const old = stored({
+			light: {
+				'highlight-yellow': { oklch: [0.9, 0.1, 95] },
+				'page-code-bg': { ref: 'highlight-blue' }
+			},
+			dark: { 'highlight-gray': { ref: 'surface-2' } }
+		});
+		for (const mode of ['stored', 'import'] as const) {
+			const { theme, notes } = parseTheme(old, mode);
+			expect(notes).toEqual([]);
+			expect(theme.light['highlight-yellow']).toBeUndefined();
+			expect(theme.dark).toEqual({});
+			expect(valueOf(theme, 'page-code-bg', 'light')).toEqual({ ref: 'palette-blue-soft' });
+			expect([...values(theme, 'light').keys()].some((k) => k.startsWith('highlight-'))).toBe(
+				false
+			);
+		}
 	});
 
 	it('never reads __proto__, even when stored', () => {

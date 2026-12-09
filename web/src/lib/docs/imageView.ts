@@ -49,12 +49,12 @@ export function ownUndoStep(state: EditorState, tr: Transaction): Transaction {
 	return closeHistory(tr);
 }
 
-/** The attributes that give an image a size, with a side where it has one (a comment's has none). */
+/**
+ * The attributes that give an image a size (null for "As it is"), keeping
+ * its side and caption as they are: an image with no side stays at the left.
+ */
 export function sizedAttrs(attrs: Record<string, unknown>, size: number | null) {
-	const next: Record<string, unknown> = { ...attrs, size };
-	if ('side' in attrs) next.side = size == null ? null : (attrs.side ?? 'center');
-	if (size == null && 'caption' in attrs) next.caption = null;
-	return next;
+	return { ...attrs, size };
 }
 
 /** An image, at the size and on the side it was given, with its caption under it. */
@@ -94,7 +94,6 @@ export const imageView: NodeViewRenderer = ({ node, editor, getPos }) => {
 	} | null = null;
 
 	const shown = () => img.parentNode === frame;
-	const sided = () => 'side' in current.attrs;
 
 	/** The size and side as they are drawn: the node's, or the drag's while it lasts. */
 	const drawSize = (size: number | null, side: string | null) => {
@@ -172,8 +171,8 @@ export const imageView: NodeViewRenderer = ({ node, editor, getPos }) => {
 		if (!(width > 0)) return;
 		const start = (dom.getBoundingClientRect().width / width) * 100;
 		const size = imageSize(current.attrs.size);
-		// An image never sized becomes one, in the middle, as the size tools make it.
-		const side = sided() ? ((current.attrs.side as string | null) ?? 'center') : null;
+		// Its side stays as it is: one with none grows and shrinks from the left.
+		const side = (current.attrs.side as string | null | undefined) ?? null;
 		const left = spot === 'edge' ? side === 'right' : spot === 'nw' || spot === 'sw';
 		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 		dragging = {

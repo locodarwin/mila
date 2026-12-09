@@ -30,7 +30,11 @@ import (
 // which an app of 9 would write as the whole width.
 // 11 added a file's check-out (checked_out_by, checked_out_at), which an
 // app of 10 would not know to keep its new versions off.
-const Schema = 11
+// 12 let an image's marker leave out its side, or give its size as auto
+// ("As it is"), and added red, orange and purple highlights, which an app
+// of 11 would show as words (in a comment, a template or the Markdown
+// view) and keep as words when it edited one.
+const Schema = 12
 
 type kind int
 

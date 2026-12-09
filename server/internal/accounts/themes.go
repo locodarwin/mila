@@ -223,6 +223,10 @@ func themeTokenMap(top map[string]json.RawMessage, field string, perScheme bool)
 		return strings.Compare(a, b)
 	})
 	for _, key := range keys {
+		// A retired token's value is left out: the theme loads without it.
+		if _, ok := retiredTokens[key]; ok {
+			continue
+		}
 		name := key
 		if to, ok := renamedTokens[key]; ok {
 			name = to
@@ -259,6 +263,9 @@ func themeValue(name string, tok themeToken, raw json.RawMessage) (map[string]an
 			return nil, bad
 		}
 		if to, ok := renamedTokens[target]; ok {
+			target = to
+		}
+		if to, ok := retiredTokens[target]; ok {
 			target = to
 		}
 		t, ok := themeTokens[target]

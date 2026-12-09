@@ -4,15 +4,23 @@
 // (`![](https://...)` in the Markdown view or a comment, a picture copied
 // with a web page). Each goes into the task's or page's files first, so
 // the document only ever shows images Mila serves: Mila's server fetches
-// another site's image once (uploads.ts, fetchImage). Loaded with the
-// editor and the comment box.
+// another site's image once (uploads.ts, fetchImage). Each goes in with a
+// line after it (imageLines.ts). Loaded with the editor and the comment box.
 import { Extension, type Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { Plugin, PluginKey, type EditorState, type Transaction } from '@tiptap/pm/state';
+import {
+	Plugin,
+	PluginKey,
+	TextSelection,
+	type EditorState,
+	type Transaction
+} from '@tiptap/pm/state';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import type { DocTarget } from '../sync/docs';
 import { toasts } from '../toasts.svelte';
 import { imageSource } from '../attachmentUrl';
+import { putImageLines, type NewImage } from './imageLines';
+import { ownUndoStep } from './imageView';
 import {
 	altOf,
 	fetchImage,
@@ -32,29 +40,50 @@ export interface ImageInputOptions {
 /** A transaction this module made, which it never looks at again. */
 const OWN = 'imageInput';
 
-/** A position that follows the edits made while an upload or fetch runs. */
-function follow(editor: Editor, pos: number) {
+/**
+ * A position that follows the edits made while an upload or fetch runs, and
+ * the selection as the paste or drop left it, followed the same way. Both
+ * stay before anything typed at them meanwhile.
+ */
+function follow(editor: Editor, pos: number, replaces = false) {
 	let at = pos;
+	let { anchor, head } = editor.state.selection;
 	const moved = ({ transaction }: { transaction: Transaction }) => {
-		at = transaction.mapping.map(at);
+		const m = transaction.mapping;
+		at = m.map(at, -1);
+		anchor = m.map(anchor, -1);
+		head = m.map(head, -1);
 	};
 	editor.on('transaction', moved);
 	return {
 		at: () => Math.min(at, editor.state.doc.content.size),
+		/** Whether the selection is where the paste or drop left it: nothing typed or clicked since. */
+		untouched: () => {
+			const s = editor.state.selection;
+			return s.anchor === anchor && s.head === head;
+		},
+		/** Whether the images take the place of the selection, when it is untouched. */
+		replaces,
 		stop: () => editor.off('transaction', moved)
 	};
 }
 
-/** Puts images in at a position, as Insert an image does. */
-function insertAt(editor: Editor, at: number, images: { src: string; alt: string }[]) {
-	if (editor.isDestroyed || !images.length || !editor.schema.nodes.image) return;
-	editor
-		.chain()
-		.insertContentAt(
-			at,
-			images.map((i) => ({ type: 'image', attrs: { src: i.src, alt: i.alt } }))
-		)
-		.run();
+/**
+ * Puts images in where a paste or drop was, each with a line after it, as
+ * one step to undo. The caret goes to the line after the last one only if
+ * the person left it where it was meanwhile.
+ */
+function insertAt(editor: Editor, place: ReturnType<typeof follow>, images: NewImage[]) {
+	if (editor.isDestroyed || !editor.isEditable || !images.length) return;
+	const tr = editor.state.tr;
+	const untouched = place.untouched();
+	// Pasted over a selection, they take its place, as pasted words do: only
+	// now that they are here, so a paste that fails leaves the words.
+	if (untouched && place.replaces && !tr.selection.empty) tr.deleteSelection();
+	const caret = putImageLines(tr, tr.mapping.map(place.at(), -1), images);
+	if (caret == null) return;
+	if (untouched) tr.setSelection(TextSelection.create(tr.doc, caret)).scrollIntoView();
+	editor.view.dispatch(ownUndoStep(editor.state, tr));
 }
 
 /** The image files among a paste's or drop's, and whether there were any files at all. */
@@ -74,15 +103,24 @@ function pastesFiles(data: DataTransfer): boolean {
 	return !text || /<img[\s>]/i.test(html);
 }
 
-/** Uploads files to the target and puts the images in at pos. */
-async function putFiles(editor: Editor, o: ImageInputOptions, files: File[], pos: number) {
+/**
+ * Uploads files to the target and puts the images in at pos; pasted, they
+ * take the place of what is selected, if it still is.
+ */
+async function putFiles(
+	editor: Editor,
+	o: ImageInputOptions,
+	files: File[],
+	pos: number,
+	pasted = false
+) {
 	if (!o.target) return;
-	const place = follow(editor, pos);
+	const place = follow(editor, pos, pasted);
 	try {
 		const done = await uploadImages(o.ws, o.target, files);
 		insertAt(
 			editor,
-			place.at(),
+			place,
 			done.map((d) => ({ src: fileUrl(o.ws, d.id), alt: altOf(d.name) }))
 		);
 	} finally {
@@ -96,7 +134,7 @@ async function putAddress(editor: Editor, o: ImageInputOptions, address: string,
 	const place = follow(editor, pos);
 	try {
 		const img = await fetchImage(o.ws, o.target, address);
-		insertAt(editor, place.at(), [{ src: fileUrl(o.ws, img.id), alt: altOf(img.name) }]);
+		insertAt(editor, place, [{ src: fileUrl(o.ws, img.id), alt: altOf(img.name) }]);
 	} catch (err) {
 		toasts.error(reason(err));
 		if (!editor.isDestroyed)
@@ -209,7 +247,7 @@ export const ImageInput = Extension.create<ImageInputOptions>({
 						if (!data || !o.target || !view.editable) return false;
 						if (pastesFiles(data)) {
 							event.preventDefault();
-							void putFiles(editor, o, filesOf(data), view.state.selection.from);
+							void putFiles(editor, o, filesOf(data), view.state.selection.from, true);
 							return true;
 						}
 						const address = data.getData('text/html')

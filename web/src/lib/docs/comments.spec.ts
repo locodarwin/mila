@@ -357,21 +357,28 @@ describe('images in a comment', () => {
 
 	it("takes the notes' size marker right after an image, and writes it back", () => {
 		for (const size of [10, 37, 50, 100]) {
-			const body = `Look ![the beds](${own})<!-- mila:image ${size} center --> here`;
+			const body = `Look ![the beds](${own})<!-- mila:image ${size} --> here`;
 			const inline = parseComment(body).content![0].content!;
 			expect(inline.map((n) => n.type)).toEqual(['text', 'image', 'text']);
 			expect(inline[1].attrs).toMatchObject({ src: own, size });
 			expect(inline[2].text).toBe(' here');
 			expect(serializeComment(parseComment(body))).toBe(body);
+			// The marker from before, with a side, reads the same.
+			const before = `Look ![the beds](${own})<!-- mila:image ${size} center --> here`;
+			expect(serializeComment(parseComment(before))).toBe(body);
 		}
-		// Its width alone: a side is read and left, written back in the middle.
+		// Its width alone: a side is read and left, written back without one.
 		const side = parseComment(`![b](${own})<!-- mila:image 40 right -->`);
 		expect(schema.nodeFromJSON(side).firstChild!.firstChild!.attrs).toEqual({
 			src: own,
 			alt: 'b',
 			size: 40
 		});
-		expect(serializeComment(side)).toBe(`![b](${own})<!-- mila:image 40 center -->`);
+		expect(serializeComment(side)).toBe(`![b](${own})<!-- mila:image 40 -->`);
+		// Neither a size nor a side: nothing to write.
+		expect(serializeComment(parseComment(`![b](${own})<!-- mila:image auto left -->`))).toBe(
+			`![b](${own})`
+		);
 		// Drawn at that share of the comment's width.
 		expect(drawnInline(`![b](${own})<!-- mila:image 40 center -->`)).toEqual([
 			'img',
@@ -416,7 +423,7 @@ describe('images in a comment', () => {
 	it('keeps the size in the words of an image it may not show', () => {
 		const doc = parseComment(`![b](${own})<!-- mila:image 30 center -->`);
 		expect(imagesShown(doc, () => false).content![0].content).toEqual([
-			{ type: 'text', text: `![b](${own})<!-- mila:image 30 center -->` }
+			{ type: 'text', text: `![b](${own})<!-- mila:image 30 -->` }
 		]);
 	});
 });

@@ -16,6 +16,7 @@ import {
 	PAGE_SIZES,
 	WORD_SIZES
 } from './formatting';
+import { parseMarkdown, writeMarkdown } from './vectors';
 
 describe('the formatting beyond Markdown', () => {
 	it("offers the fonts themes pick from, as they're written there", () => {
@@ -90,5 +91,53 @@ describe('the formatting beyond Markdown', () => {
 			];
 			expect(imageMarkers(content)).toEqual(content);
 		}
+	});
+
+	it('writes a size or a side alone, and auto for an image as it is', () => {
+		expect(imageExtras({ size: null, side: null })).toBe('');
+		expect(imageExtras({})).toBe('');
+		expect(imageExtras({ size: 50, side: null })).toBe('<!-- mila:image 50 -->');
+		expect(imageExtras({ size: null, side: 'left' })).toBe('<!-- mila:image auto left -->');
+		expect(imageExtras({ size: null, side: null, caption: 'Beds' })).toBe(
+			'<!-- mila:image auto -->'
+		);
+		expect(imageExtras({ size: null, side: null, caption: '  ' })).toBe('');
+		// Both set: the full form, as every document had it before.
+		expect(imageExtras({ size: 50, side: 'center' })).toBe('<!-- mila:image 50 center -->');
+		const img = { type: 'image', attrs: { src: '/a.png' } };
+		for (const [text, size, side] of [
+			['<!-- mila:image 50 -->', 50, null],
+			['<!-- mila:image auto right -->', null, 'right'],
+			['<!-- mila:image auto -->', null, null]
+		] as const)
+			expect(imageMarkers([img, { type: 'text', text }])).toEqual([
+				{ ...img, attrs: { src: '/a.png', size, side } }
+			]);
+	});
+
+	it('keeps every size, side and caption an image can have through Markdown', () => {
+		const sizes: (number | null)[] = [null];
+		for (let n = IMAGE_MIN; n <= 100; n++) sizes.push(n);
+		const content = [];
+		for (const size of sizes)
+			for (const side of [null, ...IMAGE_SIDES])
+				for (const caption of [null, 'A caption'])
+					content.push({
+						type: 'paragraph',
+						content: [
+							{
+								type: 'image',
+								attrs: { src: `/i${size}${side}.png`, alt: 'A', title: null, size, side, caption }
+							}
+						]
+					});
+		const doc = { type: 'doc', content };
+		const back = parseMarkdown(writeMarkdown(doc));
+		const attrs = (d: typeof doc) =>
+			d.content.map((p) => {
+				const a = p.content[0].attrs;
+				return [a.size ?? null, a.side ?? null, a.caption ?? null];
+			});
+		expect(attrs(back as typeof doc)).toEqual(attrs(doc));
 	});
 });

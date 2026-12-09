@@ -16,6 +16,7 @@ func TestThemeTokensMatchRegistry(t *testing.T) {
 	}
 	var registry struct {
 		Renamed map[string]string `json:"renamed"`
+		Retired map[string]string `json:"retired"`
 		Tokens  []struct {
 			Name      string   `json:"name"`
 			Type      string   `json:"type"`
@@ -58,5 +59,19 @@ func TestThemeTokensMatchRegistry(t *testing.T) {
 	}
 	if !reflect.DeepEqual(renamedTokens, registry.Renamed) {
 		t.Errorf("renamed: themetokens.go has %v, the registry %v", renamedTokens, registry.Renamed)
+	}
+	if registry.Retired == nil {
+		registry.Retired = map[string]string{}
+	}
+	if !reflect.DeepEqual(retiredTokens, registry.Retired) {
+		t.Errorf("retired: themetokens.go has %v, the registry %v", retiredTokens, registry.Retired)
+	}
+	for old, to := range retiredTokens {
+		if _, ok := themeTokens[old]; ok {
+			t.Errorf("%s is retired but still a token", old)
+		}
+		if _, ok := themeTokens[to]; !ok {
+			t.Errorf("%s is retired for %s, which is no token", old, to)
+		}
 	}
 }

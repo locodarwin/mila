@@ -13,6 +13,7 @@
 	import Captions from '@lucide/svelte/icons/captions';
 	import ChevronsDownUp from '@lucide/svelte/icons/chevrons-down-up';
 	import Columns2 from '@lucide/svelte/icons/columns-2';
+	import Check from '@lucide/svelte/icons/check';
 	import Highlighter from '@lucide/svelte/icons/highlighter';
 	import ListCollapse from '@lucide/svelte/icons/list-collapse';
 	import Scaling from '@lucide/svelte/icons/scaling';
@@ -20,7 +21,7 @@
 	import Type from '@lucide/svelte/icons/type';
 	import Ungroup from '@lucide/svelte/icons/ungroup';
 	import { Fragment } from '@tiptap/pm/model';
-	import { NodeSelection } from '@tiptap/pm/state';
+	import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 	import BetweenHorizontalEnd from '@lucide/svelte/icons/between-horizontal-end';
 	import BetweenVerticalEnd from '@lucide/svelte/icons/between-vertical-end';
 	import Code from '@lucide/svelte/icons/code';
@@ -86,7 +87,8 @@
 		WORD_SIZES
 	} from '../../docs/formatting';
 	import { stepSize, typedSize } from '../../docs/imageResize';
-	import { resizeSelected, shownPercent, sizedAttrs } from '../../docs/imageView';
+	import { putImageLines, type NewImage } from '../../docs/imageLines';
+	import { ownUndoStep, resizeSelected, shownPercent, sizedAttrs } from '../../docs/imageView';
 
 	interface Props {
 		ws: string;
@@ -484,8 +486,17 @@
 		insertLink(title, pageHref({ id, projectId }));
 	}
 
-	function insertImage(src: string, alt: string) {
-		editor.chain().focus().insertContent({ type: 'image', attrs: { src, alt } }).run();
+	/** Puts the images chosen in where the caret is, each with a line after it, the caret on the last. */
+	function insertImages(images: NewImage[]) {
+		if (!editor.isEditable) return;
+		editor.commands.focus();
+		const { state } = editor;
+		const tr = state.tr;
+		if (!tr.selection.empty) tr.deleteSelection();
+		const caret = putImageLines(tr, tr.selection.from, images);
+		if (caret == null) return;
+		tr.setSelection(TextSelection.create(tr.doc, caret)).scrollIntoView();
+		editor.view.dispatch(ownUndoStep(state, tr));
 	}
 	let pickingView = $state(false);
 	function insertView(id: string, name: string) {
@@ -897,9 +908,11 @@
 					id: d,
 					label: d === 'left' ? 'On the left' : d === 'right' ? 'On the right' : 'In the middle',
 					pressed: image().side === d,
+					// Its size stays as it is; the side chosen again takes it off, back
+					// to the left with the text around it.
 					run: pick(() =>
 						edit()
-							.updateAttributes('image', { side: d, size: image().size ?? 100 })
+							.updateAttributes('image', { side: image().side === d ? null : d })
 							.run()
 					)
 				}));
@@ -1109,11 +1122,7 @@
 	function applyCaption() {
 		const text = caption.trim();
 		run()
-			.updateAttributes('image', {
-				caption: text || null,
-				size: image().size ?? 100,
-				side: image().side ?? 'center'
-			})
+			.updateAttributes('image', { caption: text || null })
 			.run();
 		closeBar();
 	}
@@ -1246,6 +1255,17 @@
 		if (linking || captioning || (e.target as HTMLElement).tagName === 'INPUT') return;
 		const buttons = [...(bar?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
 		const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+		// A list one to a line (the fonts): Up and Down go through it, round from the ends.
+		const list = (document.activeElement as HTMLElement | null)?.closest('.choices.vertical');
+		if (list && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+			const items = [...list.querySelectorAll<HTMLButtonElement>('button')];
+			const i = items.indexOf(document.activeElement as HTMLButtonElement);
+			const to = items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length];
+			e.preventDefault();
+			current = buttons.indexOf(to);
+			to.focus();
+			return;
+		}
 		let next = -1;
 		if (e.key === 'ArrowRight') next = (at + 1) % buttons.length;
 		else if (e.key === 'ArrowLeft') next = (at - 1 + buttons.length) % buttons.length;
@@ -1378,8 +1398,10 @@
 				>{caption.trim() ? 'Apply' : 'Remove'}</button
 			>
 		{:else if choosing}
+			<!-- Fonts are a list, one to a line; the other choices sit side by side. -->
 			<div
 				class="choices"
+				class:vertical={choosing === 'font'}
 				role="group"
 				aria-label={choosing === 'highlight'
 					? 'Highlight color'
@@ -1403,7 +1425,10 @@
 						aria-label={c.label}
 						style={c.style}
 						onclick={c.run}
-						>{#if choosing !== 'highlight' || c.id === 'none'}{c.label}{/if}</button
+						>{#if choosing !== 'highlight' || c.id === 'none'}{c.label}{/if}{#if choosing === 'font' && c.pressed}<Check
+								size={14}
+								aria-hidden="true"
+							/>{/if}</button
 					>
 				{/each}
 				{#if choosing === 'image-size'}
@@ -1495,7 +1520,7 @@
 {/if}
 
 {#if picking}
-	<ImagePicker {ws} {target} bind:open={picking} onpick={insertImage} />
+	<ImagePicker {ws} {target} bind:open={picking} onpick={insertImages} />
 {/if}
 {#if pickingView}
 	<ViewPicker {ws} bind:open={pickingView} onpick={insertView} />
@@ -1562,6 +1587,20 @@
 		flex-wrap: wrap;
 		gap: 2px;
 		max-width: min(440px, calc(100vw - 48px));
+	}
+	/* One to a line, each in its own font, the one in use ticked at the end. */
+	.choices.vertical {
+		flex-direction: column;
+		flex-wrap: nowrap;
+		align-items: stretch;
+		min-width: 12em;
+		max-height: min(60vh, 400px);
+		overflow-y: auto;
+	}
+	.choices.vertical button.text {
+		justify-content: space-between;
+		gap: var(--space-3);
+		text-align: left;
 	}
 	.bar button.swatch {
 		min-width: max(var(--tap-min), 28px);

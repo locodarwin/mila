@@ -43,7 +43,7 @@ describe('drawings', () => {
 	it('color shapes by tokens, never colors', () => {
 		expect(fillToken(shape({}))).toBe('diagram-node-bg');
 		expect(fillToken(shape({ kind: 'sticky' }))).toBe('diagram-note-bg');
-		expect(fillToken(shape({ style: { fill: 'green' } }))).toBe('highlight-green');
+		expect(fillToken(shape({ style: { fill: 'green' } }))).toBe('palette-green-soft');
 		expect(fillToken(shape({ style: { fill: 'none' } }))).toBeNull();
 		expect(strokeToken(shape({ kind: 'arrow' }))).toBe('diagram-line');
 		expect(strokeToken(shape({ style: { stroke: '3' } }))).toBe('chart-series-3');

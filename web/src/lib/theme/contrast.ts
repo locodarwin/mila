@@ -38,18 +38,6 @@ const PANELS = ['panel-bg', 'card-bg', 'menu-bg', 'sidebar-bg', 'dialog-bg'];
 export const PAIRS: readonly Pair[] = [
 	{ fg: 'text-primary', bg: [...SURFACES, ...PANELS], min: 'text', label: 'Text' },
 	{ fg: 'text-secondary', bg: [...SURFACES, ...PANELS], min: 'text', label: 'Secondary text' },
-	{
-		fg: 'text-primary',
-		bg: [
-			'highlight-yellow',
-			'highlight-green',
-			'highlight-blue',
-			'highlight-pink',
-			'highlight-gray'
-		],
-		min: 'text',
-		label: 'Highlighted words'
-	},
 	{ fg: 'text-muted', bg: [...SURFACES, ...PANELS], min: 'text', label: 'Muted text' },
 	{ fg: 'accent-text', bg: [...SURFACES, 'accent-soft'], min: 'text', label: 'Accent text' },
 	{

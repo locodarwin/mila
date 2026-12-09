@@ -124,24 +124,24 @@ test('notes: an image is dragged to any size, snaps, undoes in one step, and rea
 		expect(box.height).toBeGreaterThanOrEqual(44);
 	}
 
-	// Never sized: dragged, it takes a size, in the middle, from what it showed.
+	// Never sized: dragged, it takes a size from what it showed, and stays at the left.
 	const column = await columnWidth(figure);
 	const before = await shownPercent(figure);
-	await drag(page, figure, 'edge', column * 0.05);
+	await drag(page, figure, 'edge', column * 0.1);
 	const first = await sizeOf(figure);
 	expect(Math.abs(first - (before + 10))).toBeLessThanOrEqual(1.5);
-	await expect(figure).toHaveAttribute('data-side', 'center');
+	await expect(figure).not.toHaveAttribute('data-side');
 	expect(Math.abs((await shownPercent(figure)) - first)).toBeLessThan(1);
 	await expect(handle(figure, 'edge')).toBeVisible();
 
 	// Close to a quick size, it takes it.
 	await page.waitForTimeout(700);
-	const toHalf = ((50 - first - 1) / 2 / 100) * column;
+	const toHalf = ((50 - first - 1) / 100) * column;
 	await drag(page, figure, 'edge', toHalf);
 	await expect(figure).toHaveAttribute('data-size', '50');
 	await expect
 		.poll(async () => (await apiCall(page, 'GET', `/workspaces/${ws}/tasks/${task}`)).body.notes)
-		.toContain(`![beds](${src})<!-- mila:image 50 center -->`);
+		.toContain(`![beds](${src})<!-- mila:image 50 -->`);
 
 	// Another tab of the same person sees it.
 	const other = await context.newPage();
@@ -152,7 +152,7 @@ test('notes: an image is dragged to any size, snaps, undoes in one step, and rea
 	await page.waitForTimeout(700);
 	const sent = pushes;
 	await img.click();
-	await drag(page, figure, 'se', column * 0.07);
+	await drag(page, figure, 'se', column * 0.14);
 	const dragged = await sizeOf(figure);
 	expect(Math.abs(dragged - 64)).toBeLessThanOrEqual(1);
 	await expect(notes(other).locator('.doc-image')).toHaveAttribute('data-size', String(dragged));
@@ -256,7 +256,7 @@ test("comments, a task's and a page's: images are resized in the box and shown a
 				(await apiCall(page, 'GET', `/workspaces/${ws}/comments?task_id=${task}`)).body.items[0]
 					?.body
 		)
-		.toBe(`The shed: ![shed](${src})<!-- mila:image ${size} center -->`);
+		.toBe(`The shed: ![shed](${src})<!-- mila:image ${size} -->`);
 
 	// A page's comment, sized from the bar.
 	await page.goto(`/projects/${project}?ws=${ws}&tab=wiki`);
@@ -294,5 +294,5 @@ test("comments, a task's and a page's: images are resized in the box and shown a
 			async () =>
 				(await apiCall(page, 'GET', `/workspaces/${ws}/page-comments`)).body.items[0]?.body
 		)
-		.toBe(`![reeds](${pageSrc})<!-- mila:image 50 center -->`);
+		.toBe(`![reeds](${pageSrc})<!-- mila:image 50 -->`);
 });

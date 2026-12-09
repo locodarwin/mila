@@ -45,7 +45,7 @@ The part's settings are on the right, a row each with its color or value and, fo
 
 To find a setting, click anything in the preview, which opens what draws it, or type in Find a setting, which looks through every part. Changed only shows just what your theme sets.
 
-Pages sets how task notes and wiki pages look: their font, size and line height, the highlight colors, and the colors of each heading level, links, list bullets and numbers, code, quotes, tables (their lines, header row and stripes) and dividers. Each starts as the color it has always been. The preview's sample of notes shows them all.
+Pages sets how task notes and wiki pages look: their font, size and line height, and the colors of each heading level, links, list bullets and numbers, code, quotes, tables (their lines, header row and stripes) and dividers. Each starts as the color it has always been. The preview's sample of notes shows them all. Highlights are not part of a theme: they are the same colors in every one.
 
 Colors and shadows can differ between light and dark. Corners, type, spacing and motion are the same in both. Choose Light or Dark under Editing to change that scheme. A setting marked Both schemes is the same in each.
 

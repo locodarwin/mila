@@ -30,8 +30,8 @@
 		target: DocTarget;
 		/** Whether the dialog is open; closing it sets this false. */
 		open: boolean;
-		/** Puts the image chosen in the document: its address and its alt text. */
-		onpick: (src: string, alt: string) => void;
+		/** Puts the images chosen in the document, in order: each one's address and alt text. */
+		onpick: (images: { src: string; alt: string }[]) => void;
 	}
 
 	let { ws, target, open = $bindable(), onpick }: Props = $props();
@@ -65,7 +65,7 @@
 
 	function pick(id: string, filename: string) {
 		open = false;
-		onpick(fileUrl(ws, id), altOf(filename));
+		onpick([{ src: fileUrl(ws, id), alt: altOf(filename) }]);
 	}
 
 	/** Uploads the images among `files`, in order, and puts in each one uploaded. */
@@ -75,7 +75,7 @@
 		const done = await uploadImages(ws, target, files).finally(() => (busy = false));
 		if (!done.length) return;
 		open = false;
-		for (const f of done) onpick(fileUrl(ws, f.id), altOf(f.name));
+		onpick(done.map((f) => ({ src: fileUrl(ws, f.id), alt: altOf(f.name) })));
 	}
 
 	/** A file in Files: its version as it is now, copied into the task's or page's files. */
@@ -97,7 +97,7 @@
 			const file = new File([await res.blob()], f.name, { type: v.mime });
 			const id = await uploadFile(ws, target, file);
 			open = false;
-			onpick(fileUrl(ws, id), altOf(f.name));
+			onpick([{ src: fileUrl(ws, id), alt: altOf(f.name) }]);
 		} catch (err) {
 			toasts.error(
 				err instanceof TypeError
@@ -124,7 +124,7 @@
 			const img = await fetchImage(ws, target, url);
 			address = '';
 			open = false;
-			onpick(fileUrl(ws, img.id), altOf(img.name));
+			onpick([{ src: fileUrl(ws, img.id), alt: altOf(img.name) }]);
 		} catch (err) {
 			problem = err instanceof Error ? err.message : 'The image could not be fetched.';
 		} finally {

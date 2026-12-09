@@ -37,6 +37,7 @@
 		endsOf,
 		extentOf,
 		FILLS,
+		FILL_TOKENS,
 		GRID,
 		heightFor,
 		inOrder,
@@ -1266,7 +1267,7 @@
 										aria-label="{f[0].toUpperCase()}{f.slice(1)} fill"
 										title="{f[0].toUpperCase()}{f.slice(1)}"
 										onclick={() => restyle({ fill: f }, `${f} fill`)}
-										style:background={tokenVar(`highlight-${f}`)}
+										style:background={tokenVar(FILL_TOKENS[f])}
 									></button>
 								{/each}
 								<button
@@ -1488,7 +1489,7 @@
 			{ws}
 			target={{ kind: 'page', id: pageId }}
 			bind:open={choosingPicture}
-			onpick={placePicture}
+			onpick={(images: { src: string }[]) => images.forEach((i) => placePicture(i.src))}
 		/>
 	{/if}
 	<Announcer inDialog />

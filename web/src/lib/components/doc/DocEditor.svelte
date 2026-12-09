@@ -744,8 +744,9 @@
 	.doc :global(.selectedCell) {
 		background: var(--accent-soft);
 	}
-	/* Images: inline, never wider than the text; given a size, a share of its width,
-	   and given a side, with text beside it, or in the middle where there's no room. */
+	/* Images: inline at the left, never wider than the text; given a size, a share
+	   of its width on a line of its own, still at the left; given a side, with text
+	   beside it, or in the middle where there's no room. */
 	.doc :global(img) {
 		max-width: 100%;
 		height: auto;
@@ -769,6 +770,8 @@
 		width: 100%;
 	}
 	.doc :global(.doc-image[data-side='center']) {
+		display: block;
+		width: fit-content;
 		margin-inline: auto;
 	}
 	.doc :global(.doc-image[data-side='left']) {
@@ -779,8 +782,10 @@
 		float: right;
 		margin: 0.2em 0 var(--space-2) var(--space-4);
 	}
+	/* As wide as the image, however long: it adds nothing to the width of one as it is. */
 	.doc :global(.doc-image-caption) {
 		display: block;
+		contain: inline-size;
 		margin-top: var(--space-1);
 		font-size: 0.85em;
 		color: var(--text-secondary);
@@ -790,12 +795,21 @@
 		display: block;
 		clear: both;
 	}
-	/* Highlights, in the theme's five colors. */
+	/* Highlights: fixed colors, the same in every theme, with the same dark text
+	   on each, so they read in a dark scheme too. A link or code in one takes
+	   that text color too, the link still underlined. */
 	.doc :global(mark.highlight) {
 		padding: 0 0.1em;
 		border-radius: var(--radius-sm);
 		background: var(--highlight-yellow);
-		color: inherit;
+		color: var(--highlight-text);
+	}
+	.doc :global(mark.highlight a),
+	.doc :global(mark.highlight code) {
+		color: var(--highlight-text);
+	}
+	.doc :global(mark.highlight code) {
+		background: transparent;
 	}
 	@media (forced-colors: active) {
 		.doc :global(mark.highlight) {
@@ -846,9 +860,12 @@
 		.doc :global(.columns[data-layout]) {
 			grid-template-columns: minmax(0, 1fr);
 		}
-		/* Too narrow for text beside it: in the middle, at its own share of the width. */
-		.doc :global(.doc-image[data-size]) {
+		/* Too narrow for text beside it: one on a side goes in the middle, at its own
+		   size. One with no side stays where it is, at the left. */
+		.doc :global(.doc-image:is([data-side='left'], [data-side='right'])) {
+			display: block;
 			float: none;
+			width: fit-content;
 			margin: 0 auto;
 		}
 	}

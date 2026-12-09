@@ -44,6 +44,12 @@ export const GROUPS: readonly Group[] = registry.groups;
 /** Old token names, mapped to their new ones, for themes saved before a rename. */
 export const RENAMED: Readonly<Record<string, string>> = registry.renamed;
 
+/**
+ * Tokens a theme no longer sets, each with the token it was made from: a
+ * value saved for one is left out, and a ref to one reads as a ref to that.
+ */
+export const RETIRED: Readonly<Record<string, string>> = registry.retired;
+
 const index = new Map(TOKENS.map((t) => [t.name, t]));
 
 /** A token by name, after any rename; undefined for a name Mila does not know. */
@@ -95,6 +101,10 @@ export const INTERNAL: ReadonlySet<string> = new Set([
 	// A note, tip or warning box's color and its tint, from the palette (DocEditor).
 	'box',
 	'box-soft',
+	// Highlighted words: fixed colors, the same in every theme, like a
+	// highlighter pen, and the dark text drawn on them (tokens.css).
+	...HIGHLIGHTS.map((c) => `highlight-${c}`),
+	'highlight-text',
 	// The scale pdf.js lays a PDF page's text out by, over its picture (PdfView).
 	'total-scale-factor',
 	'scale-round-x',

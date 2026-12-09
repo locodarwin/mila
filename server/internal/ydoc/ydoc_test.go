@@ -561,3 +561,46 @@ func TestMarkdownLeavesOutNULs(t *testing.T) {
 		t.Fatalf("Markdown = %q", got)
 	}
 }
+
+// Every size (none, or a whole percent from 10 to 100), side (none or one of
+// three) and caption an image can have comes back exactly from its Markdown.
+func TestImagesKeepTheirSizeSideAndCaption(t *testing.T) {
+	type look struct {
+		size    any
+		side    any
+		caption any
+	}
+	var want []look
+	doc := &ydoc.Node{Type: "doc"}
+	sizes := []any{nil}
+	for n := int64(ydoc.ImageMin); n <= 100; n++ {
+		sizes = append(sizes, n)
+	}
+	for _, size := range sizes {
+		for _, side := range []any{nil, "left", "center", "right"} {
+			for _, caption := range []any{nil, "A caption"} {
+				want = append(want, look{size, side, caption})
+				img := &ydoc.Node{Type: "image", Attrs: map[string]any{
+					"src": fmt.Sprintf("/i%v%v.png", size, side), "alt": "A",
+					"size": size, "side": side, "caption": caption,
+				}}
+				doc.Content = append(doc.Content, &ydoc.Node{Type: "paragraph", Content: []*ydoc.Node{img}})
+			}
+		}
+	}
+	md := ydoc.Markdown(doc)
+	back := ydoc.Parse(md)
+	if len(back.Content) != len(want) {
+		t.Fatalf("read back %d paragraphs, want %d", len(back.Content), len(want))
+	}
+	for i, p := range back.Content {
+		if len(p.Content) != 1 || p.Content[0].Type != "image" {
+			t.Fatalf("paragraph %d: %+v", i, p)
+		}
+		img := p.Content[0]
+		got := look{img.Attr("size"), img.Attr("side"), img.Attr("caption")}
+		if fmt.Sprint(got) != fmt.Sprint(want[i]) {
+			t.Errorf("image %d came back as %v, want %v", i, got, want[i])
+		}
+	}
+}

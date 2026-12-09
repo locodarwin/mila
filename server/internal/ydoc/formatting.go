@@ -18,7 +18,7 @@ import (
 // ImageSizes are a drawing's sizes; an image may be any whole percent from
 // ImageMin to 100 (ImageSize).
 var (
-	HighlightColors = []string{"yellow", "green", "blue", "pink", "gray"}
+	HighlightColors = []string{"yellow", "green", "blue", "pink", "red", "orange", "purple", "gray"}
 	PageFonts       = []string{"inter", "nunito", "source-serif", "jetbrains-mono", "system-sans", "system-serif", "system-mono"}
 	WordSizes       = []string{"small", "large", "huge"}
 	PageSizes       = []string{"small", "large"}
@@ -38,7 +38,7 @@ func ImageSize(size int64) bool {
 }
 
 var (
-	markOpen     = regexp.MustCompile(`^<mark data-color="(yellow|green|blue|pink|gray)">$`)
+	markOpen     = regexp.MustCompile(`^<mark data-color="(yellow|green|blue|pink|red|orange|purple|gray)">$`)
 	spanOpen     = regexp.MustCompile(`^<span(?: data-font="(inter|nunito|source-serif|jetbrains-mono|system-sans|system-serif|system-mono)")?(?: data-size="(small|large|huge)")?>$`)
 	columnsStart = regexp.MustCompile(`^<!-- mila:columns(?: (1:1|2:1|1:2|1:1:1))? -->$`)
 	foldStart    = regexp.MustCompile(`^<details( open)?>\n<summary>(.*)</summary>$`)
@@ -46,7 +46,8 @@ var (
 	// A chart's key is kept as written, known to this server or not.
 	reportMarker = regexp.MustCompile(`^<!-- mila:report ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}) ([a-z][a-z0-9-]{0,39}) -->$`)
 	pageMarker   = regexp.MustCompile(`^<!-- mila:page(?: font=(inter|nunito|source-serif|jetbrains-mono|system-sans|system-serif|system-mono))?(?: size=(small|large))? -->$`)
-	imageMarker  = regexp.MustCompile(`^<!-- mila:image (100|[1-9][0-9]) (left|center|right) -->`)
+	// An image's size (auto for "As it is") and its side, if it has one.
+	imageMarker = regexp.MustCompile(`^<!-- mila:image (100|[1-9][0-9]|auto)(?: (left|center|right))? -->`)
 	// A drawing in a page, at a share of the page's width (all of it when none).
 	drawingMarker = regexp.MustCompile(`^<!-- mila:drawing ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?: (25|50|75|100))? -->$`)
 )
@@ -365,8 +366,10 @@ func onlyLink(content []*Node, href string) (string, bool) {
 }
 
 // imageMarkers reads the marker after an image, its size and side, and the
-// italic line under an image alone in its paragraph, its caption.
+// italic line under an image alone in its paragraph that has a marker, its
+// caption.
 func imageMarkers(content []*Node) []*Node {
+	marked := map[*Node]bool{}
 	for i := 0; i+1 < len(content); i++ {
 		img, next := content[i], content[i+1]
 		if img.Type != "image" || !next.IsText() || len(next.Marks) > 0 {
@@ -376,14 +379,21 @@ func imageMarkers(content []*Node) []*Node {
 		if m == nil {
 			continue
 		}
-		size, _ := strconv.ParseInt(m[1], 10, 64)
-		img.Attrs = withAttrs(img.Attrs, map[string]any{"size": size, "side": m[2]})
+		var size, side any
+		if m[1] != "auto" {
+			size, _ = strconv.ParseInt(m[1], 10, 64)
+		}
+		if m[2] != "" {
+			side = m[2]
+		}
+		img.Attrs = withAttrs(img.Attrs, map[string]any{"size": size, "side": side})
+		marked[img] = true
 		next.Text = next.Text[len(m[0]):]
 		if next.Text == "" {
 			content = append(content[:i+1], content[i+2:]...)
 		}
 	}
-	if len(content) == 3 && content[0].Type == "image" && content[0].Attr("size") != nil &&
+	if len(content) == 3 && content[0].Type == "image" && marked[content[0]] &&
 		content[1].IsText() && content[1].Text == "\n" && len(content[1].Marks) == 0 &&
 		content[2].IsText() && len(content[2].Marks) == 1 && content[2].Marks[0].Type == "italic" {
 		content[0].Attrs = withAttrs(content[0].Attrs, map[string]any{"caption": content[2].Text})
@@ -502,22 +512,33 @@ func formatted(n *Node) (string, bool) {
 
 var htmlText = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
-// imageExtras is the marker after an image with a size or side.
+// imageExtras is the marker after an image: the size and side it gives,
+// either left out where the image has none ("auto" for no size, when it has
+// a side or a caption), as the editor writes it. Nothing for an image with
+// neither and no caption.
 func imageExtras(n *Node) string {
-	// Any value at all counts as given, as the editor has it; one an image
-	// can't have is written as the whole width.
-	if n.Attr("size") == nil && n.Attr("side") == nil {
+	caption, _ := n.Attr("caption").(string)
+	if n.Attr("size") == nil && n.Attr("side") == nil && strings.TrimSpace(caption) == "" {
 		return ""
 	}
-	size, _ := n.Attr("size").(int64)
-	side, _ := n.Attr("side").(string)
-	if !ImageSize(size) {
-		size = 100
+	// Any value at all counts as given, as the editor has it; one an image
+	// can't have is written as the whole width, or the middle.
+	s := "auto"
+	if n.Attr("size") != nil {
+		size, _ := n.Attr("size").(int64)
+		if !ImageSize(size) {
+			size = 100
+		}
+		s = strconv.FormatInt(size, 10)
 	}
-	if !slices.Contains(ImageSides, side) {
-		side = "center"
+	if n.Attr("side") != nil {
+		side, _ := n.Attr("side").(string)
+		if !slices.Contains(ImageSides, side) {
+			side = "center"
+		}
+		s += " " + side
 	}
-	return "<!-- mila:image " + strconv.FormatInt(size, 10) + " " + side + " -->"
+	return "<!-- mila:image " + s + " -->"
 }
 
 // caption is the line under an image alone in its paragraph.

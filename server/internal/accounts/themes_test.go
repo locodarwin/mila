@@ -308,3 +308,34 @@ func TestThemeUse(t *testing.T) {
 		wantKind(t, err, accounts.Forbidden)
 	})
 }
+
+// A theme saved while the highlight colors were tokens still loads: their
+// values are left out, and a ref to one reads as a ref to the color it was
+// made from.
+func TestThemeWithRetiredTokens(t *testing.T) {
+	raw, _ := json.Marshal(map[string]any{
+		"mila": "theme", "version": 1, "id": testThemeID(77), "name": "Old", "base": "standard",
+		"light": map[string]any{
+			"highlight-yellow": map[string]any{"oklch": []float64{0.9, 0.1, 95}},
+			"page-code-bg":     map[string]any{"ref": "highlight-blue"},
+		},
+		"dark": map[string]any{"highlight-gray": map[string]any{"ref": "surface-2"}},
+	})
+	v, err := accounts.ValidateTheme(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Light map[string]map[string]any `json:"light"`
+		Dark  map[string]map[string]any `json:"dark"`
+	}
+	if err := json.Unmarshal(v.Body, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := doc.Light["highlight-yellow"]; ok || len(doc.Dark) != 0 {
+		t.Errorf("a retired token was kept: %s", v.Body)
+	}
+	if got := doc.Light["page-code-bg"]["ref"]; got != "palette-blue-soft" {
+		t.Errorf("a ref to a retired token reads as %v, want palette-blue-soft", got)
+	}
+}

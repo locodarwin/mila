@@ -43,8 +43,16 @@ export interface Box {
 	h: number;
 }
 
-/** Fills are the page's highlight colors; lines the charts' series. */
+/** Fills are the theme's soft colors; lines the charts' series. */
 export const FILLS = ['yellow', 'green', 'blue', 'pink', 'gray'] as const;
+/** The token each fill is drawn in: the colors highlights had while themes set them. */
+export const FILL_TOKENS: Record<(typeof FILLS)[number], string> = {
+	yellow: 'palette-yellow-soft',
+	green: 'palette-green-soft',
+	blue: 'palette-blue-soft',
+	pink: 'palette-pink-soft',
+	gray: 'surface-3'
+};
 export type Fill = (typeof FILLS)[number] | 'none';
 export const STROKES = ['1', '2', '3', '4', '5', '6'] as const;
 export type Stroke = (typeof STROKES)[number];
@@ -147,7 +155,8 @@ export function fillToken(s: Shape): string | null {
 	if (s.kind === 'text' || isLine(s.kind) || s.kind === 'image') return null;
 	const fill = s.style.fill;
 	if (fill === 'none') return null;
-	if (fill && (FILLS as readonly string[]).includes(fill)) return `highlight-${fill}`;
+	if (fill && (FILLS as readonly string[]).includes(fill))
+		return FILL_TOKENS[fill as (typeof FILLS)[number]];
 	return s.kind === 'sticky' ? 'diagram-note-bg' : 'diagram-node-bg';
 }
 
@@ -169,7 +178,7 @@ export const DRAWING_TOKENS = [
 	'diagram-line',
 	'diagram-note-bg',
 	'surface-0',
-	...FILLS.map((f) => `highlight-${f}`),
+	...FILLS.map((f) => FILL_TOKENS[f]),
 	...STROKES.map((s) => `chart-series-${s}`)
 ];
 

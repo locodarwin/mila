@@ -20,9 +20,14 @@
 	bar; its lists of fonts, sizes and colors go with it. Select something else and it comes back.
 </p>
 <p>
-	The bar also changes the selected words' font and size, from the fonts themes use, and highlights
-	them in one of five colors. A highlight's colors come from your theme, so words stay readable in
-	every one.
+	The bar also changes the selected words' font and size, and highlights them in yellow, green,
+	blue, pink, red, orange, purple or gray. Highlights are the same colors in every theme, like a
+	highlighter pen, with dark words on them, so they read in a dark theme too.
+</p>
+<p>
+	Font lists the fonts themes use, one to a line, each written in its own font, with the one in use
+	ticked. The up and down arrows move through the list, Enter picks a font, and Escape goes back to
+	Font.
 </p>
 <p>
 	Markdown typed as you write works too: <code>**bold**</code>, <code>*italic*</code>,
@@ -198,10 +203,10 @@
 	shapes wherever they go. Drag either end of a picked line to join it somewhere else.
 </p>
 <p>
-	The panel at the side changes what is picked: its fill and edge color (from your theme's highlight
-	and chart colors), the size and weight of its words, a line's route (straight, elbow or curved),
-	its arrowheads and dashes. It also brings shapes to the front, sends them to the back, lines
-	several up and spaces them out.
+	The panel at the side changes what is picked: its fill and edge color (from your theme's soft
+	label colors and chart colors), the size and weight of its words, a line's route (straight, elbow
+	or curved), its arrowheads and dashes. It also brings shapes to the front, sends them to the back,
+	lines several up and spaces them out.
 </p>
 <p>
 	Shapes snap to the grid and to each other's edges and middles while they move. The magnet button
@@ -230,13 +235,19 @@
 	go in in the order you picked them. Images can be PNG, JPEG, GIF, WebP or SVG, up to 25 MB, and adding
 	one needs a connection.
 </p>
+<p>
+	However it goes in, an image arrives at its own size, at the left. Each image gets a line of its
+	own after it, and the cursor waits at the start of that line, so what you type or paste next goes
+	under the image. Words that were after the cursor move down to that line too.
+</p>
 <Shot
 	name="insert-image"
 	alt="Insert an image, open on Files: a search, then the Brand folder of Workspace Files with a picture to pick, and From a link and Upload an image under them."
 />
 <p>
 	Paste a picture, such as a screenshot, or drop image files straight into the text, and they are
-	attached and go in where the cursor is. Offline, Mila says so and leaves your text as it was.
+	attached and go in where the cursor is. If you have moved the cursor or typed while a picture
+	uploads, the cursor stays where you put it. Offline, Mila says so and leaves your text as it was.
 </p>
 <p>
 	Files, in the same window, shows the images in the workspace's Files and, for a task or page in a
@@ -251,10 +262,15 @@
 	site that is already in the text, from an import say, shows as a link with its words.
 </p>
 <p>
-	Click an image and the bar gives it a size, a place (Where it sits: the left or right, with the
-	text beside it, or the middle) and a caption under it. Image size has a quarter, half, three
-	quarters, the full width and As it is, and a Size field for any whole percent from 10 to 100: type
-	it and choose Set.
+	Click an image and the bar gives it a size, a place and a caption under it. Image size has a
+	quarter, half, three quarters, the full width and As it is, and a Size field for any whole percent
+	from 10 to 100: type it and choose Set. A new size leaves the image where it is, so one at the
+	left stays at the left.
+</p>
+<p>
+	Where it sits has On the left and On the right, with the text beside the image, and In the middle.
+	Choose the one already chosen to take it off, and the image goes back to the left with the text
+	above and below it. Changing the size, the place or the caption leaves the other two as they were.
 </p>
 <p>
 	A selected image also has handles on its corners and its outer edge. Drag one to make the image
@@ -275,7 +291,8 @@
 </p>
 <p>
 	A size is a share of the width the image sits in, a column or the page, so an image fits a phone
-	too. On a narrow screen an image on the left or right goes in the middle, with the text under it.
+	too. On a narrow screen an image On the left or On the right goes in the middle, with the text
+	under it. One with no place chosen stays at the left.
 </p>
 <p>
 	In a comment, paste or drop a picture, or paste an image's address, and it goes on the task's or
@@ -323,9 +340,9 @@
 <p>
 	What Markdown has no way to say is written so that other Markdown apps still show the words. A
 	foldable section is <code>&lt;details&gt;</code>, as the web writes one. Highlights, fonts and
-	sizes are a little HTML around the words. Columns, a view, an image's size and the page's font are
-	short notes such as <code>&lt;!-- mila:columns --&gt;</code>, which other apps leave out, so there
-	the columns are one under another and a view is a link to it.
+	sizes are a little HTML around the words. Columns, a view, an image's size and place and the
+	page's font are short notes such as <code>&lt;!-- mila:columns --&gt;</code>, which other apps
+	leave out, so there the columns are one under another and a view is a link to it.
 </p>
 <p>Other HTML typed into the text stays as text: nothing anyone writes is shown as HTML.</p>
 

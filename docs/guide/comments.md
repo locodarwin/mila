@@ -63,7 +63,7 @@ An address of this Mila, such as a project, a wiki page or a task copied from th
 
 ## Pictures
 
-Paste a picture, such as a screenshot, or drop image files in a comment. They are attached to the task, or to the page for a page's comment, and show in the comment. Paste an image's address and Mila keeps a copy of the image, as in [notes and pages](writing.md#images).
+Paste a picture, such as a screenshot, or drop image files in a comment. They are attached to the task, or to the page for a page's comment, and show in the comment at their own size, at the left, each with a new line after it for what you type next. Paste an image's address and Mila keeps a copy of the image, as in [notes and pages](writing.md#images).
 
 A comment shows only pictures attached to its own task or page. Any other image written in it stays as the words written, so no other site learns who reads the comment.
 

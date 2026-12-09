@@ -2704,7 +2704,7 @@
 		},
 		{
 			"name": "highlight in an unknown color stays text",
-			"md": "<mark data-color=\"red\">x</mark>",
+			"md": "<mark data-color=\"teal\">x</mark>",
 			"json": {
 				"type": "doc",
 				"content": [
@@ -2713,7 +2713,65 @@
 						"content": [
 							{
 								"type": "text",
-								"text": "<mark data-color=\"red\">x</mark>"
+								"text": "<mark data-color=\"teal\">x</mark>"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "highlight in red, orange and purple",
+			"md": "<mark data-color=\"red\">r</mark>, <mark data-color=\"orange\">o</mark> and <mark data-color=\"purple\">p</mark>",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "r",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "red"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": ", "
+							},
+							{
+								"type": "text",
+								"text": "o",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "orange"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " and "
+							},
+							{
+								"type": "text",
+								"text": "p",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "purple"
+										}
+									}
+								]
 							}
 						]
 					}
@@ -4587,6 +4645,238 @@
 			}
 		},
 		{
+			"name": "image size with no side",
+			"md": "![Beds](/b.png)<!-- mila:image 50 -->",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds",
+									"size": 50,
+									"side": null
+								}
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "image as it is on a side",
+			"md": "![Beds](/b.png)<!-- mila:image auto right -->",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds",
+									"size": null,
+									"side": "right"
+								}
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "image marker with neither",
+			"md": "![Beds](/b.png)<!-- mila:image auto -->",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds",
+									"size": null,
+									"side": null
+								}
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "image as it is with a caption",
+			"md": "![Beds](/b.png)<!-- mila:image auto -->\n*The beds*",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds",
+									"size": null,
+									"side": null,
+									"caption": "The beds"
+								}
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "image with a size alone and a caption",
+			"md": "![Beds](/b.png)<!-- mila:image 30 -->\n*The beds*",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds",
+									"size": 30,
+									"side": null,
+									"caption": "The beds"
+								}
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "image marker in text with a size alone",
+			"md": "Before ![a](/a.png)<!-- mila:image 25 --> after",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "Before "
+							},
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/a.png",
+									"title": null,
+									"alt": "a",
+									"size": 25,
+									"side": null
+								}
+							},
+							{
+								"type": "text",
+								"text": " after"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "an image side alone stays text",
+			"md": "![Beds](/b.png)<!-- mila:image left -->",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image left -->"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "an image side in other words stays text",
+			"md": "![Beds](/b.png)<!-- mila:image auto middle -->",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image auto middle -->"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "an image size in capitals stays text",
+			"md": "![Beds](/b.png)<!-- mila:image AUTO -->",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image AUTO -->"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
 			"name": "written by the editor: empty paragraphs",
 			"md": "a\n\n\n\n&nbsp;\n\nb",
 			"json": {
@@ -6226,6 +6516,148 @@
 			}
 		},
 		{
+			"name": "written by the editor: every highlight color",
+			"md": "<mark data-color=\"yellow\">yellow</mark> <mark data-color=\"green\">green</mark> <mark data-color=\"blue\">blue</mark> <mark data-color=\"pink\">pink</mark> <mark data-color=\"red\">red</mark> <mark data-color=\"orange\">orange</mark> <mark data-color=\"purple\">purple</mark> <mark data-color=\"gray\">gray</mark> end",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "yellow",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "yellow"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "green",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "green"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "blue",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "blue"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "pink",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "pink"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "red",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "red"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "orange",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "orange"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "purple",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "purple"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "gray",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "gray"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " end"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
 			"name": "written by the editor: highlights, fonts and sizes",
 			"md": "<mark data-color=\"green\">a **b**</mark> c <span data-font=\"source-serif\">serif</span> *<span data-size=\"huge\">huge</span>*",
 			"json": {
@@ -6744,6 +7176,138 @@
 							{
 								"type": "text",
 								"text": " here"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "written by the editor: images with a size or a side alone",
+			"md": "![B](/b.png)<!-- mila:image 50 -->\n\n![C](/c.png)<!-- mila:image auto right -->\n\n![D](/d.png)<!-- mila:image auto center -->\n*Dd*\n\n![E](/e.png)<!-- mila:image 40 -->\n*Ee*\n\nsee ![F](/f.png)<!-- mila:image 75 --> here",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "B",
+									"size": 50,
+									"side": null
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/c.png",
+									"title": null,
+									"alt": "C",
+									"size": null,
+									"side": "right"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/d.png",
+									"title": null,
+									"alt": "D",
+									"size": null,
+									"side": "center",
+									"caption": "Dd"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"title": null,
+									"alt": "E",
+									"size": 40,
+									"side": null,
+									"caption": "Ee"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "see "
+							},
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/f.png",
+									"title": null,
+									"alt": "F",
+									"size": 75,
+									"side": null
+								}
+							},
+							{
+								"type": "text",
+								"text": " here"
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "written by the editor: an image as it is with a caption",
+			"md": "![B](/b.png)<!-- mila:image auto -->\n*Beds*\n\n![C](/c.png)",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "B",
+									"size": null,
+									"side": null,
+									"caption": "Beds"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/c.png",
+									"title": null,
+									"alt": "C"
+								}
 							}
 						]
 					}
@@ -8558,6 +9122,152 @@
 			"md": "> \\[!NOTE\\]\n>\n> x"
 		},
 		{
+			"name": "every highlight color",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "yellow",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "yellow"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "green",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "green"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "blue",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "blue"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "pink",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "pink"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "red",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "red"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "orange",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "orange"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "purple",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "purple"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "gray",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "gray"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "end"
+							}
+						]
+					}
+				]
+			},
+			"md": "<mark data-color=\"yellow\">yellow</mark> <mark data-color=\"green\">green</mark> <mark data-color=\"blue\">blue</mark> <mark data-color=\"pink\">pink</mark> <mark data-color=\"red\">red</mark> <mark data-color=\"orange\">orange</mark> <mark data-color=\"purple\">purple</mark> <mark data-color=\"gray\">gray</mark> end"
+		},
+		{
 			"name": "highlights, fonts and sizes",
 			"json": {
 				"type": "doc",
@@ -9076,6 +9786,138 @@
 				]
 			},
 			"md": "![B](/b.png)<!-- mila:image 37 right -->\n*Beds*\n\n![C](/c.png)<!-- mila:image 10 left -->\n\nsee ![D](/d.png)<!-- mila:image 99 center --> here"
+		},
+		{
+			"name": "images with a size or a side alone",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"alt": "B",
+									"title": null,
+									"size": 50,
+									"side": null
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/c.png",
+									"alt": "C",
+									"title": null,
+									"size": null,
+									"side": "right"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/d.png",
+									"alt": "D",
+									"title": null,
+									"size": null,
+									"side": "center",
+									"caption": "Dd"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"alt": "E",
+									"title": null,
+									"size": 40,
+									"side": null,
+									"caption": "Ee"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "see "
+							},
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/f.png",
+									"alt": "F",
+									"title": null,
+									"size": 75,
+									"side": null
+								}
+							},
+							{
+								"type": "text",
+								"text": " here"
+							}
+						]
+					}
+				]
+			},
+			"md": "![B](/b.png)<!-- mila:image 50 -->\n\n![C](/c.png)<!-- mila:image auto right -->\n\n![D](/d.png)<!-- mila:image auto center -->\n*Dd*\n\n![E](/e.png)<!-- mila:image 40 -->\n*Ee*\n\nsee ![F](/f.png)<!-- mila:image 75 --> here"
+		},
+		{
+			"name": "an image as it is with a caption",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"alt": "B",
+									"title": null,
+									"size": null,
+									"side": null,
+									"caption": "Beds"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/c.png",
+									"alt": "C",
+									"title": null
+								}
+							}
+						]
+					}
+				]
+			},
+			"md": "![B](/b.png)<!-- mila:image auto -->\n*Beds*\n\n![C](/c.png)"
 		},
 		{
 			"name": "images of sizes they cannot have",
@@ -11797,13 +12639,71 @@
 						"content": [
 							{
 								"type": "text",
-								"text": "<mark data-color=\"red\">x</mark>"
+								"text": "<mark data-color=\"teal\">x</mark>"
 							}
 						]
 					}
 				]
 			},
-			"md": "&lt;mark data-color=\"red\">x&lt;/mark>"
+			"md": "&lt;mark data-color=\"teal\">x&lt;/mark>"
+		},
+		{
+			"name": "read from highlight in red, orange and purple",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "r",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "red"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": ", "
+							},
+							{
+								"type": "text",
+								"text": "o",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "orange"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " and "
+							},
+							{
+								"type": "text",
+								"text": "p",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "purple"
+										}
+									}
+								]
+							}
+						]
+					}
+				]
+			},
+			"md": "<mark data-color=\"red\">r</mark>, <mark data-color=\"orange\">o</mark> and <mark data-color=\"purple\">p</mark>"
 		},
 		{
 			"name": "read from font and size",
@@ -13672,6 +14572,238 @@
 			"md": "![Beds](/b.png)&lt;!-- mila:image 050 center -->"
 		},
 		{
+			"name": "read from image size with no side",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds",
+									"size": 50,
+									"side": null
+								}
+							}
+						]
+					}
+				]
+			},
+			"md": "![Beds](/b.png)<!-- mila:image 50 -->"
+		},
+		{
+			"name": "read from image as it is on a side",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds",
+									"size": null,
+									"side": "right"
+								}
+							}
+						]
+					}
+				]
+			},
+			"md": "![Beds](/b.png)<!-- mila:image auto right -->"
+		},
+		{
+			"name": "read from image marker with neither",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds",
+									"size": null,
+									"side": null
+								}
+							}
+						]
+					}
+				]
+			},
+			"md": "![Beds](/b.png)"
+		},
+		{
+			"name": "read from image as it is with a caption",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds",
+									"size": null,
+									"side": null,
+									"caption": "The beds"
+								}
+							}
+						]
+					}
+				]
+			},
+			"md": "![Beds](/b.png)<!-- mila:image auto -->\n*The beds*"
+		},
+		{
+			"name": "read from image with a size alone and a caption",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds",
+									"size": 30,
+									"side": null,
+									"caption": "The beds"
+								}
+							}
+						]
+					}
+				]
+			},
+			"md": "![Beds](/b.png)<!-- mila:image 30 -->\n*The beds*"
+		},
+		{
+			"name": "read from image marker in text with a size alone",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "Before "
+							},
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/a.png",
+									"title": null,
+									"alt": "a",
+									"size": 25,
+									"side": null
+								}
+							},
+							{
+								"type": "text",
+								"text": " after"
+							}
+						]
+					}
+				]
+			},
+			"md": "Before ![a](/a.png)<!-- mila:image 25 --> after"
+		},
+		{
+			"name": "read from an image side alone stays text",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image left -->"
+							}
+						]
+					}
+				]
+			},
+			"md": "![Beds](/b.png)&lt;!-- mila:image left -->"
+		},
+		{
+			"name": "read from an image side in other words stays text",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image auto middle -->"
+							}
+						]
+					}
+				]
+			},
+			"md": "![Beds](/b.png)&lt;!-- mila:image auto middle -->"
+		},
+		{
+			"name": "read from an image size in capitals stays text",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "Beds"
+								}
+							},
+							{
+								"type": "text",
+								"text": "<!-- mila:image AUTO -->"
+							}
+						]
+					}
+				]
+			},
+			"md": "![Beds](/b.png)&lt;!-- mila:image AUTO -->"
+		},
+		{
 			"name": "read from written by the editor: one empty paragraph",
 			"json": {
 				"type": "doc",
@@ -14656,6 +15788,148 @@
 			"md": "> [!NOTE]\n> Read this first.\n\n> [!TIP]\n> One\n>\n> - two\n\n> [!IMPORTANT]\n> x\n\n> [!WARNING]\n\n> [!CAUTION]\n> > quoted"
 		},
 		{
+			"name": "read from written by the editor: every highlight color",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "yellow",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "yellow"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "green",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "green"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "blue",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "blue"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "pink",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "pink"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "red",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "red"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "orange",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "orange"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "purple",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "purple"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " "
+							},
+							{
+								"type": "text",
+								"text": "gray",
+								"marks": [
+									{
+										"type": "highlight",
+										"attrs": {
+											"color": "gray"
+										}
+									}
+								]
+							},
+							{
+								"type": "text",
+								"text": " end"
+							}
+						]
+					}
+				]
+			},
+			"md": "<mark data-color=\"yellow\">yellow</mark> <mark data-color=\"green\">green</mark> <mark data-color=\"blue\">blue</mark> <mark data-color=\"pink\">pink</mark> <mark data-color=\"red\">red</mark> <mark data-color=\"orange\">orange</mark> <mark data-color=\"purple\">purple</mark> <mark data-color=\"gray\">gray</mark> end"
+		},
+		{
 			"name": "read from written by the editor: highlights, fonts and sizes",
 			"json": {
 				"type": "doc",
@@ -15110,6 +16384,138 @@
 				]
 			},
 			"md": "![B](/b.png)<!-- mila:image 37 right -->\n*Beds*\n\n![C](/c.png)<!-- mila:image 10 left -->\n\nsee ![D](/d.png)<!-- mila:image 99 center --> here"
+		},
+		{
+			"name": "read from written by the editor: images with a size or a side alone",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "B",
+									"size": 50,
+									"side": null
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/c.png",
+									"title": null,
+									"alt": "C",
+									"size": null,
+									"side": "right"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/d.png",
+									"title": null,
+									"alt": "D",
+									"size": null,
+									"side": "center",
+									"caption": "Dd"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/e.png",
+									"title": null,
+									"alt": "E",
+									"size": 40,
+									"side": null,
+									"caption": "Ee"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "text",
+								"text": "see "
+							},
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/f.png",
+									"title": null,
+									"alt": "F",
+									"size": 75,
+									"side": null
+								}
+							},
+							{
+								"type": "text",
+								"text": " here"
+							}
+						]
+					}
+				]
+			},
+			"md": "![B](/b.png)<!-- mila:image 50 -->\n\n![C](/c.png)<!-- mila:image auto right -->\n\n![D](/d.png)<!-- mila:image auto center -->\n*Dd*\n\n![E](/e.png)<!-- mila:image 40 -->\n*Ee*\n\nsee ![F](/f.png)<!-- mila:image 75 --> here"
+		},
+		{
+			"name": "read from written by the editor: an image as it is with a caption",
+			"json": {
+				"type": "doc",
+				"content": [
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/b.png",
+									"title": null,
+									"alt": "B",
+									"size": null,
+									"side": null,
+									"caption": "Beds"
+								}
+							}
+						]
+					},
+					{
+						"type": "paragraph",
+						"content": [
+							{
+								"type": "image",
+								"attrs": {
+									"src": "/c.png",
+									"title": null,
+									"alt": "C"
+								}
+							}
+						]
+					}
+				]
+			},
+			"md": "![B](/b.png)<!-- mila:image auto -->\n*Beds*\n\n![C](/c.png)"
 		},
 		{
 			"name": "read from written by the editor: images of sizes they cannot have",

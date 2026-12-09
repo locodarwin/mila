@@ -126,7 +126,11 @@ const HAND: [string, string][] = [
 		'A <mark data-color="green">green</mark> word and <mark data-color="yellow">**bold** one</mark>'
 	],
 	['highlight without its closing tag stays text', 'An <mark data-color="blue">open tag'],
-	['highlight in an unknown color stays text', '<mark data-color="red">x</mark>'],
+	['highlight in an unknown color stays text', '<mark data-color="teal">x</mark>'],
+	[
+		'highlight in red, orange and purple',
+		'<mark data-color="red">r</mark>, <mark data-color="orange">o</mark> and <mark data-color="purple">p</mark>'
+	],
 	[
 		'font and size',
 		'<span data-font="source-serif" data-size="large">Grandma</span> and <span data-size="huge">big</span> <span data-font="jetbrains-mono">mono</span>'
@@ -283,7 +287,16 @@ const HAND: [string, string][] = [
 	['an image size with a fraction stays text', '![Beds](/b.png)<!-- mila:image 50.5 center -->'],
 	['an image size of 0 stays text', '![Beds](/b.png)<!-- mila:image 0 center -->'],
 	['an image size in words stays text', '![Beds](/b.png)<!-- mila:image half center -->'],
-	['an image size with a leading zero stays text', '![Beds](/b.png)<!-- mila:image 050 center -->']
+	['an image size with a leading zero stays text', '![Beds](/b.png)<!-- mila:image 050 center -->'],
+	['image size with no side', '![Beds](/b.png)<!-- mila:image 50 -->'],
+	['image as it is on a side', '![Beds](/b.png)<!-- mila:image auto right -->'],
+	['image marker with neither', '![Beds](/b.png)<!-- mila:image auto -->'],
+	['image as it is with a caption', '![Beds](/b.png)<!-- mila:image auto -->\n*The beds*'],
+	['image with a size alone and a caption', '![Beds](/b.png)<!-- mila:image 30 -->\n*The beds*'],
+	['image marker in text with a size alone', 'Before ![a](/a.png)<!-- mila:image 25 --> after'],
+	['an image side alone stays text', '![Beds](/b.png)<!-- mila:image left -->'],
+	['an image side in other words stays text', '![Beds](/b.png)<!-- mila:image auto middle -->'],
+	['an image size in capitals stays text', '![Beds](/b.png)<!-- mila:image AUTO -->']
 ];
 
 // Documents as the notes editor makes them, written out by Tiptap: the
@@ -478,6 +491,18 @@ const EDITOR: [string, JSONContent[]][] = [
 	],
 	['box marker text in a quote', [{ type: 'blockquote', content: [p(t('[!NOTE]')), p(t('x'))] }]],
 	[
+		'every highlight color',
+		[
+			p(
+				...['yellow', 'green', 'blue', 'pink', 'red', 'orange', 'purple', 'gray'].flatMap((c) => [
+					t(c, [{ type: 'highlight', attrs: { color: c } }]),
+					t(' ')
+				]),
+				t('end')
+			)
+		]
+	],
+	[
 		'highlights, fonts and sizes',
 		[
 			p(
@@ -640,6 +665,42 @@ const EDITOR: [string, JSONContent[]][] = [
 				},
 				t(' here')
 			)
+		]
+	],
+	[
+		'images with a size or a side alone',
+		[
+			p({ type: 'image', attrs: { src: '/b.png', alt: 'B', title: null, size: 50, side: null } }),
+			p({
+				type: 'image',
+				attrs: { src: '/c.png', alt: 'C', title: null, size: null, side: 'right' }
+			}),
+			p({
+				type: 'image',
+				attrs: { src: '/d.png', alt: 'D', title: null, size: null, side: 'center', caption: 'Dd' }
+			}),
+			p({
+				type: 'image',
+				attrs: { src: '/e.png', alt: 'E', title: null, size: 40, side: null, caption: 'Ee' }
+			}),
+			p(
+				t('see '),
+				{
+					type: 'image',
+					attrs: { src: '/f.png', alt: 'F', title: null, size: 75, side: null }
+				},
+				t(' here')
+			)
+		]
+	],
+	[
+		'an image as it is with a caption',
+		[
+			p({
+				type: 'image',
+				attrs: { src: '/b.png', alt: 'B', title: null, size: null, side: null, caption: 'Beds' }
+			}),
+			p({ type: 'image', attrs: { src: '/c.png', alt: 'C', title: null } })
 		]
 	],
 	[
