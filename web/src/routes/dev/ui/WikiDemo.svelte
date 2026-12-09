@@ -98,8 +98,9 @@
 		/>
 	</div>
 	<p class="note">
-		The page's corner has a grip for its width. With 200 px left over beside the page, a panel there
-		switches between the wiki's pages and the page's contents, as below.
+		With 200 px left over beside the page, a panel there switches between the wiki's pages and the
+		page's contents, as below, and the page's edge drags to change its width. With the panel hidden,
+		as here, the page takes all the room and has no edge to drag.
 	</p>
 	<div class="contents-demo">
 		<div class="doc-body" bind:this={sampleDoc}>
