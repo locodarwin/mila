@@ -232,7 +232,7 @@ test('the page and the list of pages can be made wider, and stay that way', asyn
 	isMobile
 }) => {
 	test.skip(isMobile, 'A phone uses all of its width.');
-	await page.setViewportSize({ width: 1500, height: 900 });
+	await page.setViewportSize({ width: 1700, height: 900 });
 	await page.goto('/wiki');
 	const doc = page.locator('#wiki-page');
 	const pages = page.locator('#wiki-pages');
@@ -258,13 +258,14 @@ test('the page and the list of pages can be made wider, and stay that way', asyn
 	await page.keyboard.press('ArrowRight');
 	expect(await width(pages)).toBe(240 + 16);
 
-	// End goes as wide as the space there is, and no further off the screen.
+	// End goes as wide as leaves the panel beside it its room, and no further.
 	await edge.focus();
 	await page.keyboard.press('End');
 	const leaf = (await page.locator('.leaf').boundingBox())!;
 	const wide = (await doc.boundingBox())!;
-	expect(wide.x + wide.width).toBeLessThanOrEqual(leaf.x + leaf.width + 1);
-	expect(wide.width).toBeGreaterThan(950);
+	expect(wide.x + wide.width).toBeLessThanOrEqual(leaf.x + leaf.width - 200 + 1);
+	expect(wide.width).toBeGreaterThan(750);
+	await expect(page.getByRole('group', { name: 'Beside the page' })).toBeVisible();
 	await axe(page);
 
 	// This device remembers.
@@ -380,11 +381,11 @@ test('the panel beside a page shows its contents or the pages', async ({ page, i
 	await page.reload();
 	await expect(side.getByRole('tree', { name: 'Pages' })).toBeVisible();
 
-	// A page wide enough to take the space takes it; narrower, the panel is back.
+	// Dragged as wide as it goes, the page leaves the panel its room.
 	const edge = page.getByRole('separator', { name: 'Resize the page' });
 	await edge.focus();
 	await page.keyboard.press('End');
-	await expect(side).toBeHidden();
+	await expect(side).toBeVisible();
 	await page.keyboard.press('Enter');
 	await expect(side).toBeVisible();
 });
@@ -406,7 +407,7 @@ test('a page that fits does not scroll, and marks no heading as being read', asy
 	await expect(contents.locator('[aria-current]')).toHaveCount(0);
 });
 
-test('hiding the panel gives the page all the room, until it is dragged', async ({
+test('hiding the panel gives the page all the room, with no edge to drag', async ({
 	page,
 	isMobile
 }) => {
@@ -435,51 +436,43 @@ test('hiding the panel gives the page all the room, until it is dragged', async 
 	await expect(show).toBeFocused();
 	let now = await widths();
 	expect(now.doc).toBe(now.room);
+	await expect(edge).toHaveCount(0);
 	await axe(page);
 
 	// Folding the list of pages too gives it more.
 	const before = now.room;
 	await page.getByRole('button', { name: 'Hide pages' }).first().click();
 	await expect.poll(async () => (await widths()).room).toBeGreaterThan(before);
-	await expect
-		.poll(async () => {
-			const { doc, room } = await widths();
-			return doc === room;
-		})
-		.toBe(true);
-	await page.getByRole('button', { name: 'Show pages' }).first().click();
-
-	// Dragged narrower it stays there, and this device remembers.
-	await edge.focus();
-	await page.keyboard.press('Home');
-	await expect.poll(async () => (await widths()).doc).toBe(420);
-	await page.reload();
-	await expect(side).toBeHidden();
-	await expect.poll(async () => (await widths()).doc).toBe(420);
-
-	// Double-clicking gives it all the room again.
 	const fills = async () => {
 		const { doc, room } = await widths();
 		return doc === room;
 	};
-	await edge.dblclick();
 	await expect.poll(fills).toBe(true);
+	await page.getByRole('button', { name: 'Show pages' }).first().click();
+
+	// This device remembers.
 	await page.reload();
+	await expect(side).toBeHidden();
 	await expect(doc).toBeVisible();
 	await expect.poll(fills).toBe(true);
+	await expect(edge).toHaveCount(0);
 
-	// Back again, it is the width it had beside the panel.
+	// Back again, it is the width it had beside the panel, with its edge.
 	await show.click();
 	await expect(side).toBeVisible();
 	await expect(hide).toBeFocused();
 	expect((await widths()).doc).toBe(760);
+	await expect(edge).toBeVisible();
 
-	// Where the page leaves too little, showing the panel makes the room.
-	await edge.focus();
-	await page.keyboard.press('End');
+	// Where the window leaves too little room for both, the page has it all and
+	// no edge; showing the panel makes the room.
+	await page.setViewportSize({ width: 1300, height: 800 });
 	await expect(side).toBeHidden();
+	await expect.poll(fills).toBe(true);
+	await expect(edge).toHaveCount(0);
 	await show.click();
 	await expect(side).toBeVisible();
 	now = await widths();
 	expect(now.room - now.doc).toBeGreaterThanOrEqual(200);
+	await expect(edge).toBeVisible();
 });

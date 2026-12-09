@@ -81,15 +81,6 @@
 	// runs off the screen. A phone always uses all of it.
 	let leafWidth = $state(0);
 	const widest = $derived(Math.max(WIKI_PAGE.min, leafWidth || WIKI_PAGE.max));
-	// With the panel on its right hidden, all the room there is, until dragged.
-	const pageWidth = $derived(
-		Math.min(layout.wikiSideOpen ? layout.wikiPageWidth : (layout.wikiPageAlone ?? widest), widest)
-	);
-	function resizePage(px: number) {
-		const wanted = Math.min(px, widest);
-		if (layout.wikiSideOpen) layout.setWikiPageWidth(wanted);
-		else layout.setWikiPageAlone(wanted >= widest ? null : wanted);
-	}
 	let leafHeight = $state(0);
 	let barHeight = $state(0);
 	let leaf = $state<HTMLElement>();
@@ -172,8 +163,17 @@
 	});
 	// The panel on the page's right takes what is left over, if that is enough.
 	const sideShown = $derived(
-		!phone && layout.wikiSideOpen && leafWidth - pageWidth >= WIKI_SIDE_MIN
+		!phone &&
+			layout.wikiSideOpen &&
+			leafWidth - Math.min(layout.wikiPageWidth, widest) >= WIKI_SIDE_MIN
 	);
+	// Beside the panel, as dragged, up to what leaves the panel its room; with
+	// the panel hidden, all the room there is, and no edge to drag.
+	const besideWidest = $derived(Math.max(WIKI_PAGE.min, widest - WIKI_SIDE_MIN));
+	const pageWidth = $derived(sideShown ? Math.min(layout.wikiPageWidth, widest) : widest);
+	function resizePage(px: number) {
+		layout.setWikiPageWidth(Math.min(px, besideWidest));
+	}
 	// Offered whenever it is not showing and could: showing it makes the room.
 	const sideOffered = $derived(!phone && !sideShown && leafWidth >= WIKI_PAGE.min + WIKI_SIDE_MIN);
 	let showSideButton = $state<HTMLButtonElement>();
@@ -730,17 +730,17 @@
 				bind:this={doc}
 				style:flex={phone ? null : `0 1 ${pageWidth}px`}
 			>
-				{#if !phone}
+				{#if sideShown}
 					<div class="edge">
 						<Splitter
 							label="Resize the page"
 							controls="wiki-page"
 							value={pageWidth}
 							min={WIKI_PAGE.min}
-							max={widest}
+							max={besideWidest}
 							grows="right"
 							grip
-							reset={layout.wikiSideOpen ? WIKI_PAGE.initial : widest}
+							reset={WIKI_PAGE.initial}
 							onresize={resizePage}
 						/>
 					</div>

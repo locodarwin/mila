@@ -76,17 +76,18 @@
 </p>
 
 <p>
-	To give a page more room, drag the grip in its bottom right corner, or anywhere along its right
-	edge. The edge of the list of pages drags too. You can also focus an edge and use the arrow keys.
-	Double-click the page's grip, or press Enter on it, to go back to where it started. Each device
-	remembers its own widths.
+	Beside the panel on its right, a page can be made wider or narrower: drag the grip in its bottom
+	right corner, or anywhere along its right edge, as far as leaves the panel its room. The edge of
+	the list of pages drags too. You can also focus an edge and use the arrow keys. Double-click the
+	page's grip, or press Enter on it, to go back to where it started. Each device remembers its own
+	widths.
 </p>
 <p>
 	When there is room to the right of the page, a panel there shows the page's contents, its
 	headings, so you can jump to one. Choose Pages at the top of the panel to see the wiki's pages
 	instead, or Comments for the page's comments. The button beside them hides the panel, and the page
-	then takes all the room there is unless you drag it narrower. The same button at the top right of
-	the page brings the panel back.
+	then takes all the room there is, with no edge to drag. The same button at the top right of the
+	page brings the panel back.
 </p>
 
 <h2 id="comments" tabindex="-1">Comments on a page</h2>

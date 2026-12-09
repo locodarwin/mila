@@ -50,7 +50,7 @@ To move a page, drag it in the tree before, after or into another page. With the
 
 The tree folds away with its button, or `Ctrl+.`, and comes back the same way. On a phone, Show pages opens the tree as a sheet.
 
-To make a page wider or narrower, drag the grip in its bottom right corner, or anywhere along its right edge. The edge of the tree drags too. You can also focus an edge and use the arrow keys: `Shift` takes bigger steps, and `Home` and `End` go narrowest and widest. Double-click the page's grip, or press `Enter` on it, to put the page back to where it started.
+With the panel beside it showing, you can make a page wider or narrower: drag the grip in its bottom right corner, or anywhere along its right edge, as far as leaves the panel its room. The edge of the tree drags too. You can also focus an edge and use the arrow keys: `Shift` takes bigger steps, and `Home` and `End` go narrowest and widest. Double-click the page's grip, or press `Enter` on it, to put the page back to where it started.
 
 Each device remembers its own widths.
 
@@ -62,7 +62,7 @@ When there is room to the right of the page, a panel there has three tabs:
 - Pages shows the wiki's pages, the same as the tree.
 - Comments holds the page's comments. See [Comments on a page](#comments-on-a-page).
 
-The button at the top of the panel hides it, and the page then takes all the room there is unless you drag it narrower. Show contents and pages, at the top right of the page, brings the panel back.
+The button at the top of the panel hides it, and the page then takes all the room there is, with no edge to drag. Where the window is too narrow for both, the page takes it all the same. Show contents and pages, at the top right of the page, brings the panel back.
 
 ## Writing
 

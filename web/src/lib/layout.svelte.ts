@@ -36,7 +36,6 @@ const KEYS = {
 	wikiPage: 'mila.wiki.pageWidth',
 	wikiSide: 'mila.wiki.side',
 	wikiSideOpen: 'mila.wiki.sideOpen',
-	wikiPageAlone: 'mila.wiki.pageAloneWidth',
 	boardColumn: 'mila.board.columnWidth',
 	timelineNames: 'mila.timeline.namesWidth'
 };
@@ -131,10 +130,6 @@ class Layout {
 	/** What the panel beside a wiki page shows. */
 	wikiSide = $state<WikiSide>(readWikiSide());
 	wikiSideOpen = $state(read(KEYS.wikiSideOpen) !== 'closed');
-	/** The page's width with that panel hidden; null takes all the room there is. */
-	wikiPageAlone = $state<number | null>(
-		read(KEYS.wikiPageAlone) ? width(KEYS.wikiPageAlone, WIKI_PAGE) : null
-	);
 
 	toggleSidebar() {
 		this.collapsed = !this.collapsed;
@@ -180,11 +175,6 @@ class Layout {
 	setWikiSideOpen(open: boolean) {
 		this.wikiSideOpen = open;
 		write(KEYS.wikiSideOpen, open ? 'open' : 'closed');
-	}
-
-	setWikiPageAlone(px: number | null) {
-		this.wikiPageAlone = px === null ? null : clampWidth(px, WIKI_PAGE);
-		write(KEYS.wikiPageAlone, this.wikiPageAlone === null ? '' : String(this.wikiPageAlone));
 	}
 
 	/**
