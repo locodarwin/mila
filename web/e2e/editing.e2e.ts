@@ -106,7 +106,7 @@ test.describe('with WordCraft and GridCraft', () => {
 			polls += 1;
 			body.wordcraft.install =
 				polls < 3
-					? { state: 'running', message: 'Downloading WordCraft 0.20.2: 12 of 41 MB' }
+					? { state: 'running', message: 'Downloading WordCraft 0.21.0: 12 of 41 MB' }
 					: {
 							state: 'failed',
 							message: "Mila couldn't download the editors from GitHub: no route to host."

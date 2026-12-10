@@ -38,7 +38,7 @@ type Release struct {
 // release, change its version and sha256 here (from the release's
 // SHA256SUMS.txt) and try both editors.
 var Pinned = []Release{
-	{App: "wordcraft", Version: "0.20.2", SHA256: "c77ff469f15e4e998dabd7dfacd8f2b9b3cec2fdb88309b9dc3bd96dcfc6ad63"},
+	{App: "wordcraft", Version: "0.21.0", SHA256: "56bb1f196094694004d5439115df44375d40f852d810f1506e2b443fa4451b3f"},
 	{App: "gridcraft", Version: "0.20.0", SHA256: "0ae1cc078775c692fcdb1f034367024d56f41cd143d9e47086f1b63796f07e4e"},
 }
 
