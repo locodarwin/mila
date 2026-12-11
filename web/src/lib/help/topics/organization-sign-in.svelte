@@ -114,6 +114,11 @@
 	ID doesn't say an address is verified, and Mila won't sign anyone in with it.</Tip
 >
 <p>
+	The provider must be on the internet, not inside the network of the server Mila runs on. For a
+	provider there, such as your own Keycloak or Authentik, whoever runs the server turns on its
+	<code>MILA_OIDC_ALLOW_PRIVATE</code> setting; Try signing in says so when that's what's missing.
+</p>
+<p>
 	For Google Workspace, Mila signs in only accounts your Workspace manages: Google's hosted domain
 	for the account must be one of the domains entered.
 </p>

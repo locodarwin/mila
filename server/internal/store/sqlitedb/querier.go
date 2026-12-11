@@ -112,6 +112,8 @@ type Querier interface {
 	CreateUser(ctx context.Context, arg CreateUserParams) error
 	// Workspaces
 	CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams) error
+	// Every browser's subscription, made for a VAPID key this Mila no longer has.
+	DeleteAllPushSubscriptions(ctx context.Context) (int64, error)
 	DeleteAllSecondStepDue(ctx context.Context) error
 	DeleteApiTokenWorkspaces(ctx context.Context, tokenID string) error
 	DeleteAppCodeTries(ctx context.Context, email string) error
@@ -240,7 +242,9 @@ type Querier interface {
 	GetIcalTokenByHash(ctx context.Context, tokenHash string) (IcalToken, error)
 	GetImport(ctx context.Context, id string) (Import, error)
 	GetInboundAddress(ctx context.Context, arg GetInboundAddressParams) (InboundAddress, error)
-	GetInboundAddressByToken(ctx context.Context, token string) (InboundAddress, error)
+	// By the token's hash, or for an address whose token Mila hasn't sealed yet,
+	// by the token itself.
+	GetInboundAddressByToken(ctx context.Context, arg GetInboundAddressByTokenParams) (InboundAddress, error)
 	// One query file for both dialects. Parameters use sqlc.arg() so the SQL
 	// is the same for SQLite and Postgres; keep to syntax both understand.
 	// Times passed in are always UTC (see store.Now), which keeps SQLite's text
@@ -297,6 +301,7 @@ type Querier interface {
 	// Imports
 	InsertImport(ctx context.Context, arg InsertImportParams) error
 	// Email to task
+	// token is sealed, and token_hash what the address is found by.
 	InsertInboundAddress(ctx context.Context, arg InsertInboundAddressParams) error
 	InsertInboundMail(ctx context.Context, arg InsertInboundMailParams) error
 	InsertInstanceSettingIfAbsent(ctx context.Context, arg InsertInstanceSettingIfAbsentParams) error
@@ -393,6 +398,8 @@ type Querier interface {
 	ListImportIDs(ctx context.Context) ([]string, error)
 	// A user's imports, newest first.
 	ListImports(ctx context.Context, userID string) ([]ListImportsRow, error)
+	// The addresses whose tokens Mila hasn't sealed yet, from before it did.
+	ListInboundAddressTokens(ctx context.Context) ([]ListInboundAddressTokensRow, error)
 	ListInboundAddresses(ctx context.Context, arg ListInboundAddressesParams) ([]InboundAddress, error)
 	// Apart from what was refused, so that junk can never push tasks off the list.
 	ListInboundMailMade(ctx context.Context, arg ListInboundMailMadeParams) ([]InboundMail, error)
@@ -438,6 +445,8 @@ type Querier interface {
 	ListPendingInvites(ctx context.Context, arg ListPendingInvitesParams) ([]Invite, error)
 	// A workspace's guests, and whether each is given the project.
 	ListProjectGuests(ctx context.Context, arg ListProjectGuestsParams) ([]ListProjectGuestsRow, error)
+	// Every browser's keys, for sealing the ones from before.
+	ListPushSubscriptionKeys(ctx context.Context) ([]ListPushSubscriptionKeysRow, error)
 	ListSecondStepDue(ctx context.Context) ([]SecondStepDue, error)
 	ListSecondSteps(ctx context.Context, userID string) ([]SecondStep, error)
 	// A user's security log, newest first, a page at a time: IDs grow with
@@ -461,6 +470,8 @@ type Querier interface {
 	// Who holds a notification about a task or a page's thread, or about one in a project.
 	ListUsersNotifiedAbout(ctx context.Context, id string) ([]string, error)
 	ListWebhookDeliveries(ctx context.Context, arg ListWebhookDeliveriesParams) ([]WebhookDelivery, error)
+	// Every webhook's secret, for sealing the ones from before.
+	ListWebhookSecrets(ctx context.Context) ([]ListWebhookSecretsRow, error)
 	ListWebhookWorkspacesOf(ctx context.Context, createdBy string) ([]string, error)
 	ListWebhooks(ctx context.Context, workspaceID string) ([]Webhook, error)
 	ListWorkspaceThemeIDs(ctx context.Context, workspaceID string) ([]string, error)
@@ -569,6 +580,12 @@ type Querier interface {
 	// Ends a user's sessions made any way but method, except the one keep
 	// names, returning the sessions that ended.
 	RevokeUserSessionsByOthers(ctx context.Context, arg RevokeUserSessionsByOthersParams) ([]string, error)
+	// Seals a token from before, unless it changed meanwhile.
+	SealInboundAddressToken(ctx context.Context, arg SealInboundAddressTokenParams) (int64, error)
+	// Seals a browser's keys from before, unless they changed meanwhile.
+	SealPushSubscriptionKeys(ctx context.Context, arg SealPushSubscriptionKeysParams) (int64, error)
+	// Seals a secret from before, unless it changed meanwhile.
+	SealWebhookSecret(ctx context.Context, arg SealWebhookSecretParams) (int64, error)
 	SetApiTokenAllWorkspaces(ctx context.Context, arg SetApiTokenAllWorkspacesParams) error
 	SetBotOwner(ctx context.Context, arg SetBotOwnerParams) error
 	SetEmailServerSecret(ctx context.Context, arg SetEmailServerSecretParams) (int64, error)

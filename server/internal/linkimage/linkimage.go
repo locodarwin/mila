@@ -5,7 +5,7 @@
 //
 // Anyone who can write to a task or page can make the server fetch an
 // address, so the fetch is kept to web servers on the public internet, as
-// webhooks are (internal/webhooks/address.go): ports 80 and 443 only, never
+// webhooks are (internal/publicnet): ports 80 and 443 only, never
 // one of this server's own addresses; every address a name answers with is
 // checked before it is dialed, and the address dialed is the one checked;
 // each redirect is checked again, and only a few are followed. An address
@@ -33,7 +33,7 @@ import (
 	"time"
 
 	"github.com/locodarwin/mila/server/internal/files"
-	"github.com/locodarwin/mila/server/internal/webhooks"
+	"github.com/locodarwin/mila/server/internal/publicnet"
 )
 
 const (
@@ -176,7 +176,7 @@ func (f *Fetcher) allowed(ip netip.Addr, port uint16, direct bool) bool {
 	if f.internet[ap] || direct && f.allow[ap] {
 		return true
 	}
-	if !webPort(port) || !webhooks.IsPublic(ip) {
+	if !webPort(port) || !publicnet.IsPublic(ip) {
 		return false
 	}
 	for _, own := range f.own() {
@@ -243,7 +243,7 @@ func (f *Fetcher) check(u *url.URL, direct bool) (*url.URL, error) {
 		return nil, fail("invalid", "Leave the name and password out of the address.")
 	}
 	host := strings.ToLower(u.Hostname())
-	if webhooks.InsideName(host) {
+	if publicnet.InsideName(host) {
 		return nil, refused
 	}
 	portText := u.Port()

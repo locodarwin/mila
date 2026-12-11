@@ -9378,7 +9378,8 @@ components:
       required: [id, address, assignToMe, senders, createdAt]
       properties:
         id: { type: string }
-        address: { type: string, description: "The address to send mail to." }
+        address: { type: string, description: "The address to send mail to; empty when it can't be shown (see problem)." }
+        problem: { type: string, description: "Why the address can't be shown, such as a database restored without the key it was sealed with. Mail to it still makes tasks; making a new one shows it again." }
         projectId: { type: string, description: "The project its tasks go to; left out for the Inbox." }
         assignToMe: { type: boolean }
         senders:

@@ -72,7 +72,11 @@
 <ul>
 	<li>its sender isn't listed for that address</li>
 	<li>it was sent automatically, such as an out-of-office reply or a mailing list</li>
-	<li>the mail server called it spam, or said it failed its sender checks</li>
+	<li>the mail server called it spam</li>
+	<li>
+		it failed its sender checks: as the mail server that received it saw them, it must pass DMARC,
+		or without a DMARC answer, have SPF or a DKIM signature pass for the sender's own domain
+	</li>
 	<li>the address has already made 50 tasks, or taken 500 MB of mail, in a day</li>
 	<li>the address goes to a project that has been archived or deleted</li>
 </ul>

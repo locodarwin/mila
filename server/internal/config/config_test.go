@@ -250,6 +250,7 @@ func TestLocalModeStaysOnThisComputer(t *testing.T) {
 			c.IMAPURL, c.InboundAddress = "imaps://u:p@mail.example.com/INBOX", "tasks@example.com"
 		},
 		"webhooks to the inside":     func(c *Config) { c.WebhookAllowPrivate = "on" },
+		"a provider on the inside":   func(c *Config) { c.OIDCAllowPrivate = "on" },
 		"the Word and Excel editors": func(c *Config) { c.OfficeOrigin = "http://localhost:8790" },
 	} {
 		c := good()

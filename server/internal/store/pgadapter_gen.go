@@ -255,6 +255,10 @@ func (p pgQueries) CreateWorkspace(ctx context.Context, arg sqlitedb.CreateWorks
 	return p.q.CreateWorkspace(ctx, pgdb.CreateWorkspaceParams(arg))
 }
 
+func (p pgQueries) DeleteAllPushSubscriptions(ctx context.Context) (int64, error) {
+	return p.q.DeleteAllPushSubscriptions(ctx)
+}
+
 func (p pgQueries) DeleteAllSecondStepDue(ctx context.Context) error {
 	return p.q.DeleteAllSecondStepDue(ctx)
 }
@@ -679,8 +683,8 @@ func (p pgQueries) GetInboundAddress(ctx context.Context, arg sqlitedb.GetInboun
 	return sqlitedb.InboundAddress(v), err
 }
 
-func (p pgQueries) GetInboundAddressByToken(ctx context.Context, token string) (sqlitedb.InboundAddress, error) {
-	v, err := p.q.GetInboundAddressByToken(ctx, token)
+func (p pgQueries) GetInboundAddressByToken(ctx context.Context, arg sqlitedb.GetInboundAddressByTokenParams) (sqlitedb.InboundAddress, error) {
+	v, err := p.q.GetInboundAddressByToken(ctx, pgdb.GetInboundAddressByTokenParams(arg))
 	return sqlitedb.InboundAddress(v), err
 }
 
@@ -1183,6 +1187,15 @@ func (p pgQueries) ListImports(ctx context.Context, userID string) ([]sqlitedb.L
 	return out, err
 }
 
+func (p pgQueries) ListInboundAddressTokens(ctx context.Context) ([]sqlitedb.ListInboundAddressTokensRow, error) {
+	v, err := p.q.ListInboundAddressTokens(ctx)
+	out := make([]sqlitedb.ListInboundAddressTokensRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListInboundAddressTokensRow(v[i])
+	}
+	return out, err
+}
+
 func (p pgQueries) ListInboundAddresses(ctx context.Context, arg sqlitedb.ListInboundAddressesParams) ([]sqlitedb.InboundAddress, error) {
 	v, err := p.q.ListInboundAddresses(ctx, pgdb.ListInboundAddressesParams(arg))
 	out := make([]sqlitedb.InboundAddress, len(v))
@@ -1384,6 +1397,15 @@ func (p pgQueries) ListProjectGuests(ctx context.Context, arg sqlitedb.ListProje
 	return out, err
 }
 
+func (p pgQueries) ListPushSubscriptionKeys(ctx context.Context) ([]sqlitedb.ListPushSubscriptionKeysRow, error) {
+	v, err := p.q.ListPushSubscriptionKeys(ctx)
+	out := make([]sqlitedb.ListPushSubscriptionKeysRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListPushSubscriptionKeysRow(v[i])
+	}
+	return out, err
+}
+
 func (p pgQueries) ListSecondStepDue(ctx context.Context) ([]sqlitedb.SecondStepDue, error) {
 	v, err := p.q.ListSecondStepDue(ctx)
 	out := make([]sqlitedb.SecondStepDue, len(v))
@@ -1486,6 +1508,15 @@ func (p pgQueries) ListWebhookDeliveries(ctx context.Context, arg sqlitedb.ListW
 	out := make([]sqlitedb.WebhookDelivery, len(v))
 	for i := range v {
 		out[i] = sqlitedb.WebhookDelivery(v[i])
+	}
+	return out, err
+}
+
+func (p pgQueries) ListWebhookSecrets(ctx context.Context) ([]sqlitedb.ListWebhookSecretsRow, error) {
+	v, err := p.q.ListWebhookSecrets(ctx)
+	out := make([]sqlitedb.ListWebhookSecretsRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListWebhookSecretsRow(v[i])
 	}
 	return out, err
 }
@@ -1731,6 +1762,18 @@ func (p pgQueries) RevokeUserSessions(ctx context.Context, arg sqlitedb.RevokeUs
 
 func (p pgQueries) RevokeUserSessionsByOthers(ctx context.Context, arg sqlitedb.RevokeUserSessionsByOthersParams) ([]string, error) {
 	return p.q.RevokeUserSessionsByOthers(ctx, pgdb.RevokeUserSessionsByOthersParams(arg))
+}
+
+func (p pgQueries) SealInboundAddressToken(ctx context.Context, arg sqlitedb.SealInboundAddressTokenParams) (int64, error) {
+	return p.q.SealInboundAddressToken(ctx, pgdb.SealInboundAddressTokenParams(arg))
+}
+
+func (p pgQueries) SealPushSubscriptionKeys(ctx context.Context, arg sqlitedb.SealPushSubscriptionKeysParams) (int64, error) {
+	return p.q.SealPushSubscriptionKeys(ctx, pgdb.SealPushSubscriptionKeysParams(arg))
+}
+
+func (p pgQueries) SealWebhookSecret(ctx context.Context, arg sqlitedb.SealWebhookSecretParams) (int64, error) {
+	return p.q.SealWebhookSecret(ctx, pgdb.SealWebhookSecretParams(arg))
 }
 
 func (p pgQueries) SetApiTokenAllWorkspaces(ctx context.Context, arg sqlitedb.SetApiTokenAllWorkspacesParams) error {

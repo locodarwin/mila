@@ -2,6 +2,9 @@ package push
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"database/sql"
 	"errors"
 	"io"
@@ -22,6 +25,7 @@ import (
 	"github.com/locodarwin/mila/server/internal/db"
 	"github.com/locodarwin/mila/server/internal/dbtest"
 	"github.com/locodarwin/mila/server/internal/jobs"
+	"github.com/locodarwin/mila/server/internal/keyfile"
 	"github.com/locodarwin/mila/server/internal/notify"
 	"github.com/locodarwin/mila/server/internal/push/pushtest"
 	"github.com/locodarwin/mila/server/internal/store"
@@ -29,13 +33,14 @@ import (
 )
 
 type world struct {
-	t      *testing.T
-	ctx    context.Context
-	d      *db.DB
-	st     *store.Store
-	runner *jobs.Runner
-	svc    *Service
-	fake   *pushtest.Server
+	t       *testing.T
+	ctx     context.Context
+	d       *db.DB
+	st      *store.Store
+	runner  *jobs.Runner
+	svc     *Service
+	fake    *pushtest.Server
+	secrets *keyfile.Key
 
 	mu  sync.Mutex
 	now time.Time
@@ -46,7 +51,8 @@ func newWorld(t *testing.T, d *db.DB) *world {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	w.runner = jobs.New(w.st, log, w.clock)
 	w.fake = pushtest.New(t)
-	svc, err := New(w.ctx, w.st, log, w.runner, Options{Subject: "mailto:mila@example.com", Client: w.fake.Client(), AllowLocal: true})
+	w.secrets = keyfile.At(t.TempDir())
+	svc, err := New(w.ctx, w.st, log, w.runner, Options{Subject: "mailto:mila@example.com", Client: w.fake.Client(), AllowLocal: true, Secrets: w.secrets})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +126,7 @@ func (w *world) devices(userID string) int {
 func TestKeyIsMadeOnceAndKept(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
-		again, err := New(w.ctx, w.st, slog.New(slog.NewTextHandler(io.Discard, nil)), jobs.New(w.st, slog.Default(), nil), Options{})
+		again, err := New(w.ctx, w.st, slog.New(slog.NewTextHandler(io.Discard, nil)), jobs.New(w.st, slog.Default(), nil), Options{Secrets: w.secrets})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -620,4 +626,152 @@ func TestPublicClientRefusesPrivateAddresses(t *testing.T) {
 			t.Errorf("public(%s) = %v", addr, got)
 		}
 	}
+}
+
+// A browser's keys are kept sealed with the data directory's key. Keys
+// kept before Mila sealed them still reach the browser, and are sealed at
+// start. Restored without the key, a browser is forgotten until it
+// subscribes again, which the app does each time it starts.
+func TestKeysAreSealed(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		shawn, laptop := w.user("shawn")
+		w.subscribe(shawn, laptop, "laptop")
+		stored := func() []sqlitedb.ListPushSubscriptionKeysRow {
+			t.Helper()
+			rows, err := w.st.ListPushSubscriptionKeys(w.ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return rows
+		}
+		if rows := stored(); len(rows) != 1 || !keyfile.IsSealed(rows[0].P256dh) || !keyfile.IsSealed(rows[0].Auth) {
+			t.Fatalf("stored %+v", rows)
+		}
+		sendTest := func(svc *Service, want TestResult) {
+			t.Helper()
+			r, err := svc.SendTest(w.ctx, shawn)
+			if err != nil || r != want {
+				t.Fatalf("test push = %+v, %v; want %+v", r, err, want)
+			}
+		}
+		sendTest(w.svc, TestResult{Sent: 1})
+		if got := w.fake.Received(); len(got) != 1 || got[0].Title != "Mila test push" {
+			t.Fatalf("received %+v", got)
+		}
+
+		// A browser from before.
+		phone := w.fake.Subscribe("phone")
+		if err := w.st.UpsertPushSubscription(w.ctx, sqlitedb.UpsertPushSubscriptionParams{
+			ID: uuid.NewString(), UserID: shawn, SessionID: w.session(shawn), Endpoint: phone.Endpoint,
+			P256dh: phone.P256dh, Auth: phone.Auth, UserAgent: "Firefox", Now: store.Now(),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		sendTest(w.svc, TestResult{Sent: 2})
+		if n, err := w.svc.SealKeys(w.ctx); err != nil || n != 1 {
+			t.Fatalf("sealed %d, %v", n, err)
+		}
+		if n, err := w.svc.SealKeys(w.ctx); err != nil || n != 0 {
+			t.Fatalf("sealed again %d, %v", n, err)
+		}
+		for _, r := range stored() {
+			if !keyfile.IsSealed(r.P256dh) || !keyfile.IsSealed(r.Auth) || strings.Contains(r.P256dh+r.Auth, phone.Auth) {
+				t.Fatalf("stored %+v", r)
+			}
+		}
+		sendTest(w.svc, TestResult{Sent: 2})
+		if got := w.fake.Received(); len(got) != 4 {
+			t.Fatalf("received %d", len(got))
+		}
+
+		// Keys sealed with a key this Mila doesn't have: the browser is
+		// forgotten, to subscribe again.
+		other := keyfile.At(t.TempDir())
+		tablet := w.fake.Subscribe("tablet")
+		otherP, err := other.Seal(tablet.P256dh, "push.p256dh:"+tablet.Endpoint)
+		if err != nil {
+			t.Fatal(err)
+		}
+		otherA, err := other.Seal(tablet.Auth, "push.auth:"+tablet.Endpoint)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := w.st.UpsertPushSubscription(w.ctx, sqlitedb.UpsertPushSubscriptionParams{
+			ID: uuid.NewString(), UserID: shawn, SessionID: w.session(shawn), Endpoint: tablet.Endpoint,
+			P256dh: otherP, Auth: otherA, UserAgent: "Firefox", Now: store.Now(),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		sendTest(w.svc, TestResult{Sent: 2, Removed: 1})
+		if got := w.fake.Received(); len(got) != 2 || w.devices(shawn) != 2 {
+			t.Fatalf("received %+v", got)
+		}
+	})
+}
+
+// The VAPID private key is kept sealed: made sealed, and one kept from
+// before sealed on start, the same key. Restored without the data
+// directory's key, Mila makes a new one and forgets every browser, each of
+// which subscribes again for the new key.
+func TestVAPIDKeyIsSealed(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		log := slog.New(slog.NewTextHandler(io.Discard, nil))
+		stored := func() string {
+			t.Helper()
+			v, err := w.st.GetInstanceSetting(w.ctx, keySetting)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return v
+		}
+		start := func(secrets *keyfile.Key) *Service {
+			t.Helper()
+			svc, err := New(w.ctx, w.st, log, jobs.New(w.st, log, w.clock), Options{Client: w.fake.Client(), AllowLocal: true, Secrets: secrets})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return svc
+		}
+		if !keyfile.IsSealed(stored()) || start(w.secrets).PublicKey() != w.svc.PublicKey() {
+			t.Fatalf("stored %q", stored())
+		}
+
+		// A key from before.
+		old, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := old.Bytes()
+		if err != nil {
+			t.Fatal(err)
+		}
+		pub, err := old.PublicKey.Bytes()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := w.st.UpsertInstanceSetting(w.ctx, sqlitedb.UpsertInstanceSettingParams{Key: keySetting, Value: b64.EncodeToString(raw), UpdatedAt: store.Now()}); err != nil {
+			t.Fatal(err)
+		}
+		if got := start(w.secrets).PublicKey(); got != b64.EncodeToString(pub) || !keyfile.IsSealed(stored()) {
+			t.Fatalf("key from before: %q, stored %q", got, stored())
+		}
+		if got := start(w.secrets).PublicKey(); got != b64.EncodeToString(pub) {
+			t.Fatalf("once sealed: %q", got)
+		}
+
+		// The database on a server without the key.
+		shawn, laptop := w.user("shawn")
+		w.svc = start(w.secrets)
+		w.subscribe(shawn, laptop, "laptop")
+		elsewhere := keyfile.At(t.TempDir())
+		renewed := start(elsewhere)
+		if renewed.PublicKey() == b64.EncodeToString(pub) || w.devices(shawn) != 0 {
+			t.Fatalf("key %q, %d browsers kept", renewed.PublicKey(), w.devices(shawn))
+		}
+		if again := start(elsewhere); again.PublicKey() != renewed.PublicKey() {
+			t.Fatal("the new key wasn't kept")
+		}
+	})
 }

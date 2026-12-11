@@ -16,7 +16,8 @@ import (
 // giving the organization's addresses the email link back; status says so.
 func TestOIDCCommand(t *testing.T) {
 	p := oidctest.New(t)
-	flags := []string{"--data-dir", t.TempDir(), "--base-url", "http://localhost:8080"}
+	// The stand-in provider is on this computer.
+	flags := []string{"--data-dir", t.TempDir(), "--base-url", "http://localhost:8080", "--oidc-allow-private", "on"}
 	var out bytes.Buffer
 	if err := oidcRun(append([]string{"status"}, flags...), &out); err != nil || !strings.Contains(out.String(), "isn't set up") {
 		t.Fatalf("status before = %v, %q", err, out.String())

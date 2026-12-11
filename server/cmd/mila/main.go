@@ -266,12 +266,15 @@ func serve(args []string) error {
 	}
 	runner := jobs.New(st, log, nil)
 	notifier := notify.New(st, log, runner, sender, syncSvc, hub, notify.Config{BaseURL: cfg.BaseURL, EmailOn: sender.Sends})
-	hooks := webhooks.New(st, log, runner, notifier, webhooks.Options{BaseURL: cfg.BaseURL, AllowPrivate: cfg.WebhookAllowPrivate == "on"})
+	hooks := webhooks.New(st, log, runner, notifier, webhooks.Options{BaseURL: cfg.BaseURL, AllowPrivate: cfg.WebhookAllowPrivate == "on", Secrets: keyfile.At(cfg.DataDir)})
 	rules := automations.New(st, log, syncSvc, runner, notifier)
 	syncSvc.SetWatcher(syncer.Watchers{notifier, hooks, rules})
 	acc.SetNotices(notifier)
-	pusher, err := push.New(ctx, st, log, runner, push.Options{Subject: push.Subject(cfg.MailFrom, cfg.BaseURL)})
+	pusher, err := push.New(ctx, st, log, runner, push.Options{Subject: push.Subject(cfg.MailFrom, cfg.BaseURL), Secrets: keyfile.At(cfg.DataDir)})
 	if err != nil {
+		return err
+	}
+	if err := sealSecrets(ctx, log, acc, hooks, pusher); err != nil {
 		return err
 	}
 	notifier.SetPusher(pusher)
@@ -565,8 +568,32 @@ func newAccounts(cfg config.Config, st *store.Store, sender mail.Sender, log *sl
 	u, _ := url.Parse(cfg.BaseURL) // validated by config
 	return accounts.New(st, sender, log, accounts.Config{
 		BaseURL: cfg.BaseURL, Origin: cfg.Origin(), RPID: u.Hostname(), SignInMailAfter: true,
-		Secrets: keyfile.At(cfg.DataDir),
+		Secrets: keyfile.At(cfg.DataDir), OIDCAllowPrivate: cfg.OIDCAllowPrivate == "on",
 	})
+}
+
+// sealSecrets seals, once, what was kept in the database before Mila sealed
+// it with the data directory's key: webhook secrets, email-to-task address
+// tokens and browsers' push keys. Row by row, so a start cut short leaves
+// the rest for the next; until then each is read as it was kept.
+func sealSecrets(ctx context.Context, log *slog.Logger, acc *accounts.Service, hooks *webhooks.Service, pusher *push.Service) error {
+	for _, kind := range []struct {
+		what string
+		seal func(context.Context) (int, error)
+	}{
+		{"webhook secrets", hooks.SealSecrets},
+		{"email-to-task addresses", acc.SealEmailAddresses},
+		{"browsers' push keys", pusher.SealKeys},
+	} {
+		n, err := kind.seal(ctx)
+		if err != nil {
+			return fmt.Errorf("sealing %s: %w", kind.what, err)
+		}
+		if n > 0 {
+			log.Info("sealed "+kind.what+" kept before Mila sealed them", "rows", n)
+		}
+	}
+	return nil
 }
 
 // loginLink prints a sign-in link for an admin who cannot receive email.

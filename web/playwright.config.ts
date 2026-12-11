@@ -83,6 +83,8 @@ export default defineConfig({
 				'cd .. && make build && rm -rf tmp/e2e && mkdir -p tmp/e2e/inbound' + standIns,
 				`&& ./bin/mila serve --update-check off --listen 127.0.0.1:${PORT} --base-url ` + SERVER,
 				'--data-dir tmp/e2e/data --smtp-url file://$PWD/tmp/e2e/mail --sign-in-rate 1000 --invite-rate 10000 --oauth on',
+				// The organization sign-in's stand-in provider is on this computer.
+				'--oidc-allow-private on',
 				"--imap-url file://$PWD/tmp/e2e/inbound --inbound-address 'mila+{token}@example.test' --imap-poll 1",
 				`--image-link-allow 127.0.0.1:${Number(PORT) + 100} ${editorFlags}`,
 				'--log-format text 2>&1 | tee tmp/e2e/server.log'

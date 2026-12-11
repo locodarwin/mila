@@ -30,6 +30,7 @@ import (
 	"github.com/locodarwin/mila/server/internal/accounts"
 	"github.com/locodarwin/mila/server/internal/apperr"
 	"github.com/locodarwin/mila/server/internal/jobs"
+	"github.com/locodarwin/mila/server/internal/keyfile"
 	"github.com/locodarwin/mila/server/internal/notify"
 	"github.com/locodarwin/mila/server/internal/store"
 	"github.com/locodarwin/mila/server/internal/store/sqlitedb"
@@ -74,6 +75,9 @@ type Options struct {
 	AllowLocal bool
 	// Timeout bounds one send; zero means 10 seconds.
 	Timeout time.Duration
+	// Secrets seals the VAPID private key and browsers' keys in the
+	// database (keyfile, in the data directory). It is required.
+	Secrets *keyfile.Key
 }
 
 // Service keeps subscriptions and sends pushes.
@@ -85,6 +89,7 @@ type Service struct {
 	public  string // base64url, uncompressed point
 	subject string
 	client  *http.Client
+	secrets *keyfile.Key
 	local   bool
 	timeout time.Duration
 
@@ -99,8 +104,16 @@ type hostState struct {
 }
 
 // New loads the instance's VAPID key, making it on first start, and
-// registers the delivery job and the hourly tidy with the runner.
+// registers the delivery job and the hourly tidy with the runner. The key
+// is kept sealed with the data directory's key: one from before it was is
+// sealed here. One that can't be opened (a database restored without
+// secret.key) is replaced with a new one, and every browser's subscription,
+// made for the old key, forgotten: the app subscribes each browser again,
+// for the new key, the next time it starts there.
 func New(ctx context.Context, st *store.Store, log *slog.Logger, runner *jobs.Runner, opts Options) (*Service, error) {
+	if opts.Secrets == nil {
+		return nil, errors.New("push key: no key to seal it with")
+	}
 	fresh, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, err
@@ -109,12 +122,20 @@ func New(ctx context.Context, st *store.Store, log *slog.Logger, runner *jobs.Ru
 	if err != nil {
 		return nil, err
 	}
-	// Concurrent first starts agree on whichever key was stored first.
-	stored, err := st.InitInstanceSetting(ctx, keySetting, b64.EncodeToString(raw))
+	sealedFresh, err := opts.Secrets.Seal(b64.EncodeToString(raw), vapidPurpose)
 	if err != nil {
 		return nil, fmt.Errorf("push key: %w", err)
 	}
-	raw, err = decodeKey(stored)
+	// Concurrent first starts agree on whichever key was stored first.
+	stored, err := st.InitInstanceSetting(ctx, keySetting, sealedFresh)
+	if err != nil {
+		return nil, fmt.Errorf("push key: %w", err)
+	}
+	plain, err := openVAPID(ctx, st, log, opts.Secrets, stored, sealedFresh)
+	if err != nil {
+		return nil, fmt.Errorf("push key: %w", err)
+	}
+	raw, err = decodeKey(plain)
 	if err != nil {
 		return nil, fmt.Errorf("push key: %w", err)
 	}
@@ -127,7 +148,7 @@ func New(ctx context.Context, st *store.Store, log *slog.Logger, runner *jobs.Ru
 		return nil, err
 	}
 	s := &Service{st: st, log: log, jobs: runner, key: key, public: b64.EncodeToString(pub),
-		subject: opts.Subject, client: opts.Client, local: opts.AllowLocal, timeout: opts.Timeout, hosts: map[string]hostState{}}
+		subject: opts.Subject, client: opts.Client, secrets: opts.Secrets, local: opts.AllowLocal, timeout: opts.Timeout, hosts: map[string]hostState{}}
 	if s.client == nil {
 		s.client = publicClient()
 	}
@@ -138,6 +159,52 @@ func New(ctx context.Context, st *store.Store, log *slog.Logger, runner *jobs.Ru
 	runner.Every("push-tidy", time.Hour, s.tidy)
 	runner.Every("push-lapse", time.Hour, s.warnLapsing)
 	return s, nil
+}
+
+// vapidPurpose is what the VAPID private key is sealed for.
+const vapidPurpose = "push.vapid"
+
+// openVAPID is the stored VAPID private key, open (base64url). One kept from
+// before it was sealed is sealed now. One sealed with a key this Mila doesn't
+// have gives way to fresh, sealed, and the subscriptions made for it go with
+// it, in one transaction.
+func openVAPID(ctx context.Context, st *store.Store, log *slog.Logger, secrets *keyfile.Key, stored, fresh string) (string, error) {
+	if !keyfile.IsSealed(stored) {
+		sealed, err := secrets.Seal(stored, vapidPurpose)
+		if err != nil {
+			return "", err
+		}
+		if _, err := st.ReplaceInstanceSetting(ctx, sqlitedb.ReplaceInstanceSettingParams{
+			Key: keySetting, Was: stored, Value: sealed, UpdatedAt: store.Now(),
+		}); err != nil {
+			return "", err
+		}
+		return stored, nil
+	}
+	plain, err := secrets.Open(stored, vapidPurpose)
+	if !errors.Is(err, keyfile.ErrUnreadable) {
+		return plain, err
+	}
+	var forgot int64
+	err = st.InTx(ctx, func(q store.Queries) error {
+		n, err := q.ReplaceInstanceSetting(ctx, sqlitedb.ReplaceInstanceSettingParams{
+			Key: keySetting, Was: stored, Value: fresh, UpdatedAt: store.Now(),
+		})
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return errors.New("the key changed while being replaced; start again")
+		}
+		forgot, err = q.DeleteAllPushSubscriptions(ctx)
+		return err
+	})
+	if err != nil {
+		return "", err
+	}
+	log.Error("push: the push key was sealed with a key this Mila does not have ("+keyfile.Name+" in its data directory), as when the database is restored on another server; made a new one and forgot every browser's subscription, and each subscribes again the next time Mila starts in it",
+		"browsers", forgot)
+	return secrets.Open(fresh, vapidPurpose)
 }
 
 // Subject is the contact for push services: the sender's address when it
@@ -176,16 +243,92 @@ func (s *Service) Subscribe(ctx context.Context, userID, sessionID, userAgent st
 	if utf8.RuneCountInString(userAgent) > 300 {
 		userAgent = string([]rune(userAgent)[:300])
 	}
+	p256dh, auth, err := s.sealKeys(sub.Endpoint, sub.P256dh, sub.Auth)
+	if err != nil {
+		return err
+	}
 	return s.st.InTx(ctx, func(q store.Queries) error {
 		err := q.UpsertPushSubscription(ctx, sqlitedb.UpsertPushSubscriptionParams{
 			ID: uuid.Must(uuid.NewV7()).String(), UserID: userID, SessionID: sessionID, Endpoint: sub.Endpoint,
-			P256dh: sub.P256dh, Auth: sub.Auth, UserAgent: userAgent, Now: s.jobs.Now(),
+			P256dh: p256dh, Auth: auth, UserAgent: userAgent, Now: s.jobs.Now(),
 		})
 		if err != nil {
 			return err
 		}
 		return q.TrimPushSubscriptions(ctx, sqlitedb.TrimPushSubscriptionsParams{OwnerID: userID, Keep: maxDevices})
 	})
+}
+
+// sealKeys are a browser's keys as the database keeps them, sealed for its
+// endpoint, which a browser subscribing again keeps.
+func (s *Service) sealKeys(endpoint, p256dh, auth string) (string, string, error) {
+	if s.secrets == nil {
+		return "", "", apperr.New(apperr.Unavailable, "This server has no key to seal the browser's push keys with.")
+	}
+	sp, err := s.secrets.Seal(p256dh, "push.p256dh:"+endpoint)
+	if err != nil {
+		return "", "", fmt.Errorf("sealing push keys: %w", err)
+	}
+	sa, err := s.secrets.Seal(auth, "push.auth:"+endpoint)
+	if err != nil {
+		return "", "", fmt.Errorf("sealing push keys: %w", err)
+	}
+	return sp, sa, nil
+}
+
+// errKeysUnreadable is a browser whose keys this Mila can't open.
+var errKeysUnreadable = errors.New("push: keys sealed with a key this Mila does not have")
+
+// keysOf are a browser's keys, open. Keys from before they were sealed are
+// as they were kept.
+func (s *Service) keysOf(sub sqlitedb.PushSubscription) (string, string, error) {
+	open := func(v, purpose string) (string, error) {
+		if !keyfile.IsSealed(v) {
+			return v, nil
+		}
+		if s.secrets == nil {
+			return "", errKeysUnreadable
+		}
+		plain, err := s.secrets.Open(v, purpose)
+		if errors.Is(err, keyfile.ErrUnreadable) {
+			return "", errKeysUnreadable
+		}
+		return plain, err
+	}
+	p256dh, err := open(sub.P256dh, "push.p256dh:"+sub.Endpoint)
+	if err != nil {
+		return "", "", err
+	}
+	auth, err := open(sub.Auth, "push.auth:"+sub.Endpoint)
+	return p256dh, auth, err
+}
+
+// SealKeys seals the keys of browsers that subscribed before keys were kept
+// sealed, at start. Each is sealed on its own, unless it changed meanwhile,
+// so a start cut short leaves the rest for the next.
+func (s *Service) SealKeys(ctx context.Context) (int, error) {
+	rows, err := s.st.ListPushSubscriptionKeys(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, r := range rows {
+		if keyfile.IsSealed(r.P256dh) && keyfile.IsSealed(r.Auth) {
+			continue
+		}
+		p256dh, auth, err := s.sealKeys(r.Endpoint, r.P256dh, r.Auth)
+		if err != nil {
+			return n, err
+		}
+		done, err := s.st.SealPushSubscriptionKeys(ctx, sqlitedb.SealPushSubscriptionKeysParams{
+			ID: r.ID, P256dh: r.P256dh, Auth: r.Auth, SealedP256dh: p256dh, SealedAuth: auth,
+		})
+		if err != nil {
+			return n, err
+		}
+		n += int(done)
+	}
+	return n, nil
 }
 
 // pushServices are the push services browsers use, by the end of their
@@ -368,6 +511,12 @@ func (s *Service) deliver(ctx context.Context, sub sqlitedb.PushSubscription, m 
 		s.log.Info("push: subscription expired", "user", sub.UserID)
 		return false, s.st.DeletePushSubscription(ctx, sub.ID)
 	}
+	// Of no use without its keys: the browser subscribes again, and seals
+	// them afresh, the next time Mila starts in it.
+	if errors.Is(err, errKeysUnreadable) {
+		s.log.Error("push: a browser's keys were sealed with a key this Mila does not have ("+keyfile.Name+" in its data directory), as when the database is restored on another server; forgetting it until it subscribes again", "user", sub.UserID)
+		return false, s.st.DeletePushSubscription(ctx, sub.ID)
+	}
 	if err != nil {
 		return false, err
 	}
@@ -375,11 +524,15 @@ func (s *Service) deliver(ctx context.Context, sub sqlitedb.PushSubscription, m 
 }
 
 func (s *Service) post(ctx context.Context, sub sqlitedb.PushSubscription, plaintext []byte, urgent bool) error {
-	p256dh, err := decodeKey(sub.P256dh)
+	rawP256dh, rawAuth, err := s.keysOf(sub)
 	if err != nil {
 		return err
 	}
-	secret, err := decodeKey(sub.Auth)
+	p256dh, err := decodeKey(rawP256dh)
+	if err != nil {
+		return err
+	}
+	secret, err := decodeKey(rawAuth)
 	if err != nil {
 		return err
 	}

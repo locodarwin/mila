@@ -25,6 +25,7 @@ import (
 	"github.com/locodarwin/mila/server/internal/apperr"
 	"github.com/locodarwin/mila/server/internal/authz"
 	"github.com/locodarwin/mila/server/internal/keyfile"
+	"github.com/locodarwin/mila/server/internal/publicnet"
 	"github.com/locodarwin/mila/server/internal/store"
 	"github.com/locodarwin/mila/server/internal/store/sqlitedb"
 )
@@ -153,8 +154,10 @@ func (c orgConn) fingerprint() string {
 // keys, which go-oidc fetches and refreshes) for sign-ins.
 type orgProviders struct {
 	client *http.Client
-	mu     sync.Mutex
-	kept   map[string]keptProvider
+	// allowPrivate lets the provider be inside this server's network.
+	allowPrivate bool
+	mu           sync.Mutex
+	kept         map[string]keptProvider
 }
 
 type keptProvider struct {
@@ -162,11 +165,56 @@ type keptProvider struct {
 	at time.Time
 }
 
-func newOrgProviders(client *http.Client) *orgProviders {
-	if client == nil {
+func newOrgProviders(client *http.Client, allowPrivate bool) *orgProviders {
+	if client == nil && allowPrivate {
 		client = &http.Client{Timeout: 15 * time.Second}
 	}
-	return &orgProviders{client: client, kept: map[string]keptProvider{}}
+	if client == nil {
+		client = publicClient()
+	}
+	return &orgProviders{client: client, allowPrivate: allowPrivate, kept: map[string]keptProvider{}}
+}
+
+// publicClient reaches a provider only on the public internet. An admin
+// who isn't the person running the server chooses the issuer, and the
+// discovery document names the keys' address and the token endpoint, so
+// none of them may be a way to send requests to what sits beside Mila on its
+// network. Each connection's address is checked as it opens, after the name
+// was looked up, and no redirect is followed, as for webhooks; and no proxy
+// is used, whose address would be the one checked.
+func publicClient() *http.Client {
+	dialer := &net.Dialer{Timeout: 5 * time.Second, Control: publicnet.Control}
+	return &http.Client{
+		Timeout: 15 * time.Second,
+		Transport: &http.Transport{
+			DialContext:         dialer.DialContext,
+			TLSHandshakeTimeout: 5 * time.Second,
+			MaxIdleConns:        4,
+			IdleConnTimeout:     90 * time.Second,
+			ForceAttemptHTTP2:   true,
+		},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+}
+
+// allowPrivateHint is how a provider inside this server's network is let
+// through, for the admin.
+const allowPrivateHint = "The server's MILA_OIDC_ALLOW_PRIVATE setting allows a provider there, such as your own Keycloak or Authentik."
+
+// insideError is an address of the provider's refused for being inside
+// this server's network, by its name or as an IP address written out.
+type insideError struct{ what, address string }
+
+func (e insideError) Error() string {
+	return "the provider's " + e.what + ", " + clip(e.address, 200) + ", is inside this server's network"
+}
+
+func (e insideError) Unwrap() error { return publicnet.ErrRefused }
+
+// refusedInside says an error is a connection refused for an address
+// inside this server's network, even where a library kept only its words.
+func refusedInside(err error) bool {
+	return errors.Is(err, publicnet.ErrRefused) || strings.Contains(err.Error(), publicnet.ErrRefused.Error())
 }
 
 // get is issuer's provider, read afresh when fresh is set or the one kept is
@@ -278,8 +326,9 @@ func domainWords(domains []string) string {
 var domainPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
 
 // cleanOrg checks settings an admin entered, and fills in the button's
-// words when left empty. The secret is left as it came.
-func cleanOrg(in OrgSettings) (orgConn, error) {
+// words when left empty. The secret is left as it came. allowPrivate lets
+// the issuer be inside this server's network.
+func cleanOrg(in OrgSettings, allowPrivate bool) (orgConn, error) {
 	var c orgConn
 	c.Provider = strings.TrimSpace(in.Provider)
 	label, ok := OrgProviders[c.Provider]
@@ -298,7 +347,7 @@ func cleanOrg(in OrgSettings) (orgConn, error) {
 	}
 	c.Button = button
 	c.Issuer = strings.TrimSpace(in.Issuer)
-	if err := checkIssuer(c.Issuer); err != nil {
+	if err := checkIssuer(c.Issuer, allowPrivate); err != nil {
 		return c, err
 	}
 	c.ClientID = strings.TrimSpace(in.ClientID)
@@ -332,8 +381,11 @@ func cleanOrg(in OrgSettings) (orgConn, error) {
 func isControl(r rune) bool { return r < 0x20 || r == 0x7f }
 
 // checkIssuer wants an https address with no query or fragment; plain http
-// only on this computer, where the tests' stand-in provider runs.
-func checkIssuer(raw string) error {
+// only on this computer, where the tests' stand-in provider runs. Unless
+// allowPrivate is set, an address inside this server's network is refused
+// here when its name or IP address says so, and as the connection opens
+// otherwise (publicClient).
+func checkIssuer(raw string, allowPrivate bool) error {
 	bad := fail(Invalid, "The issuer is the provider's https address, such as https://your-org.okta.com.")
 	if raw == "" || len(raw) > 500 {
 		return bad
@@ -341,6 +393,9 @@ func checkIssuer(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return bad
+	}
+	if !allowPrivate && publicnet.InsideHost(u.Hostname()) {
+		return fail(Invalid, "The issuer, %s, is inside this server's network. %s", clip(raw, 200), allowPrivateHint)
 	}
 	if u.Scheme == "https" {
 		return nil
@@ -419,6 +474,13 @@ func providerProblem(issuer string, err error) string {
 	if errors.As(err, &mismatch) {
 		return fmt.Sprintf("The provider at that address calls itself %s. Enter that as the issuer, exactly.", mismatch.Discovered)
 	}
+	var inside insideError
+	if errors.As(err, &inside) {
+		return "The provider's " + inside.what + ", " + clip(inside.address, 200) + ", is inside this server's network. " + allowPrivateHint
+	}
+	if refusedInside(err) {
+		return "The issuer, " + clip(issuer, 200) + ", leads inside this server's network. " + allowPrivateHint
+	}
 	return fmt.Sprintf("Mila couldn't read the provider's settings from %s/.well-known/openid-configuration: %s", strings.TrimSuffix(issuer, "/"), shortError(err))
 }
 
@@ -456,7 +518,28 @@ func checkTokenEndpoint(issuer string, p *oidc.Provider) error {
 	return fmt.Errorf("the provider's token endpoint, %s, is neither https nor on the issuer's host, so Mila won't send it the client secret", clip(p.Endpoint().TokenURL, 200))
 }
 
-// orgProvider is the issuer's provider, with its token endpoint checked.
+// checkInside refuses a provider whose discovery document names an address
+// for its keys or token endpoint that is inside this server's network by
+// its name or IP address, so the admin's try says which. A name looked up
+// to an inside address is refused as the connection opens.
+func checkInside(p *oidc.Provider) error {
+	var named struct {
+		Keys string `json:"jwks_uri"`
+	}
+	if err := p.Claims(&named); err != nil {
+		return err
+	}
+	for _, e := range []insideError{{"token endpoint", p.Endpoint().TokenURL}, {"keys (jwks_uri)", named.Keys}} {
+		if u, err := url.Parse(e.address); err == nil && publicnet.InsideHost(u.Hostname()) {
+			return e
+		}
+	}
+	return nil
+}
+
+// orgProvider is the issuer's provider, with its token endpoint checked,
+// and unless the provider may be inside this server's network, the
+// addresses its discovery document names.
 func (s *Service) orgProvider(ctx context.Context, issuer string, fresh bool) (*oidc.Provider, error) {
 	p, err := s.org.get(ctx, issuer, fresh)
 	if err != nil {
@@ -464,6 +547,11 @@ func (s *Service) orgProvider(ctx context.Context, issuer string, fresh bool) (*
 	}
 	if err := checkTokenEndpoint(issuer, p); err != nil {
 		return nil, err
+	}
+	if !s.org.allowPrivate {
+		if err := checkInside(p); err != nil {
+			return nil, err
+		}
 	}
 	return p, nil
 }
@@ -538,7 +626,7 @@ func (s *Service) TryOrgSignIn(ctx context.Context, adminID string, in OrgSettin
 	if s.cfg.Secrets == nil {
 		return "", "", fail(apperr.Unavailable, "This server has no key to seal the client secret with.")
 	}
-	c, err := cleanOrg(in)
+	c, err := cleanOrg(in, s.cfg.OIDCAllowPrivate)
 	if err != nil {
 		return "", "", err
 	}
@@ -810,6 +898,9 @@ func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row s
 	tok, err := s.orgOAuth(p, c).Exchange(oidc.ClientContext(ctx, s.org.client), code, oauth2.VerifierOption(row.Verifier))
 	if err != nil {
 		// What the provider said, without its answer's body.
+		if refusedInside(err) {
+			return "", "", "", broken("The provider's token endpoint, " + clip(p.Endpoint().TokenURL, 200) + ", leads inside this server's network. " + allowPrivateHint), nil
+		}
 		var re *oauth2.RetrieveError
 		why := shortError(err)
 		if errors.As(err, &re) {
@@ -907,6 +998,8 @@ func tokenProblem(err error) string {
 	var expired *oidc.TokenExpiredError
 	msg := err.Error()
 	switch {
+	case refusedInside(err):
+		return "Mila couldn't fetch the provider's keys: their address leads inside this server's network. " + allowPrivateHint
 	case errors.As(err, &expired):
 		return "The ID token had expired (at " + expired.Expiry.UTC().Format(time.RFC3339) + "). Check that this server's clock and the provider's are right."
 	case strings.Contains(msg, "issued by a different provider"):
@@ -934,7 +1027,7 @@ func (s *Service) SaveOrgSignIn(ctx context.Context, adminID, keep string, in Or
 	if s.cfg.Secrets == nil {
 		return OrgSignIn{}, fail(apperr.Unavailable, "This server has no key to seal the client secret with.")
 	}
-	conn, err := cleanOrg(in)
+	conn, err := cleanOrg(in, s.cfg.OIDCAllowPrivate)
 	if err != nil {
 		return OrgSignIn{}, err
 	}

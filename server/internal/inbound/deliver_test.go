@@ -2,6 +2,7 @@ package inbound_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/locodarwin/mila/server/internal/accounts"
 	"github.com/locodarwin/mila/server/internal/db"
 	"github.com/locodarwin/mila/server/internal/dbtest"
 	"github.com/locodarwin/mila/server/internal/files"
@@ -71,14 +73,27 @@ func newWorld(t *testing.T, d *db.DB) *world {
 
 var tokenCount int
 
-// address makes an address with a token of its own.
+// address makes an address with a token of its own, kept as Mila keeps
+// them: found by the token's hash, the token itself sealed (here, only
+// something else, since delivering never opens it).
 func (w *world) address(project string, assign bool, senders ...string) (id, token string) {
+	w.t.Helper()
+	return w.addressKept(true, project, assign, senders...)
+}
+
+// addressKept is address, or with hashed false, one kept as before Mila
+// sealed them: the token as it is, with no hash.
+func (w *world) addressKept(hashed bool, project string, assign bool, senders ...string) (id, token string) {
 	w.t.Helper()
 	tokenCount++
 	token = strings.Repeat("a", 22) + strings.Map(func(r rune) rune { return 'a' + r - '0' }, fmt.Sprintf("%04d", tokenCount))
 	id = uuid.NewString()
 	raw, _ := json.Marshal(append([]string{}, senders...))
 	params := sqlitedb.InsertInboundAddressParams{ID: id, UserID: w.user, WorkspaceID: w.ws, Token: token, AssignSelf: assign, Senders: string(raw), Now: store.Now()}
+	if hashed {
+		params.Token = "sealed:v1:" + uuid.NewString()
+		params.TokenHash = sql.NullString{String: accounts.InboundTokenHash(token), Valid: true}
+	}
 	if project != "" {
 		params.ProjectID.String, params.ProjectID.Valid = project, true
 	}
@@ -258,6 +273,26 @@ func TestItGoesToTheProjectAndItsFirstOpenStatus(t *testing.T) {
 	})
 }
 
+// An address is found by its token's hash, and one kept from before Mila
+// sealed them, by the token itself, until Mila seals it at start.
+func TestAnAddressIsFoundByItsTokensHash(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		_, token := w.address("", true)
+		_, old := w.addressKept(false, "", true)
+		for _, tok := range []string{token, old} {
+			named, err := w.send(tok, w.email, "Subject: Paint the porch "+tok+"\n", "Hello.\n")
+			must(t, err)
+			if !named {
+				t.Fatalf("%s: not found", tok)
+			}
+		}
+		if n := len(w.tasks()); n != 2 {
+			t.Fatalf("%d tasks", n)
+		}
+	})
+}
+
 func TestWhatIsRefused(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
@@ -270,6 +305,9 @@ func TestWhatIsRefused(t *testing.T) {
 			{w.email, "Subject: News\nList-Id: <n.example.com>\n", inbound.RefusedAuto},
 			{w.email, "Subject: Junk\nX-Spam-Flag: YES\n", inbound.RefusedSpam},
 			{w.email, "Subject: Faked\nAuthentication-Results: mx; dmarc=fail\n", inbound.RefusedForged},
+			// From the person's domain, which has no DMARC record, through a
+			// server of someone else's that SPF lets send for its own.
+			{w.email, "Subject: Faked again\nAuthentication-Results: spf=pass (sender IP is 203.0.113.9)\n smtp.mailfrom=evil.example; dkim=none (message not signed) header.d=none;\n dmarc=none action=none header.from=example.com;compauth=fail reason=001\n", inbound.RefusedForged},
 		}
 		for _, c := range cases {
 			w.told.notices = nil

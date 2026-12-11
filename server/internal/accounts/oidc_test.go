@@ -22,16 +22,62 @@ import (
 
 func orgFixture(t *testing.T, d *db.DB) (*fixture, *oidctest.Provider) {
 	t.Helper()
+	// The stand-in provider is on this computer.
+	return orgService(t, d, t.TempDir(), true), oidctest.New(t)
+}
+
+// orgService is a service on d with its secrets in keys, which may reach a
+// provider inside this server's network when allowPrivate is set.
+func orgService(t *testing.T, d *db.DB, keys string, allowPrivate bool) *fixture {
+	t.Helper()
 	st := store.New(d)
 	box := &outbox{}
 	svc, err := accounts.New(st, box, slog.New(slog.NewTextHandler(io.Discard, nil)), accounts.Config{
 		BaseURL: "http://localhost:8080", Origin: "http://localhost:8080", RPID: "localhost",
-		Secrets: keyfile.At(t.TempDir()),
+		Secrets: keyfile.At(keys), OIDCAllowPrivate: allowPrivate,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fixture{svc: svc, st: st, d: d, mail: box}, oidctest.New(t)
+	return &fixture{svc: svc, st: st, d: d, mail: box}
+}
+
+// Unless MILA_OIDC_ALLOW_PRIVATE is on, the provider must be on the public
+// internet: an issuer inside this server's network is refused when tried
+// or saved, with the setting named, and settings saved with it on stop
+// reaching the provider once it is off. With it on, the same provider works.
+func TestOrgProviderInsideTheNetwork(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		keys := t.TempDir()
+		f := orgService(t, d, keys, false)
+		p := oidctest.New(t) // on 127.0.0.1
+		owner := f.setup(t)
+		in := orgSettings(p, "acme.test")
+
+		_, _, err := f.svc.TryOrgSignIn(ctx, owner.User.ID, in)
+		wantKind(t, err, accounts.Invalid)
+		wantMessage(t, err, "MILA_OIDC_ALLOW_PRIVATE")
+		for _, issuer := range []string{"https://10.0.0.5/realms/acme", "https://192.168.1.20", "https://[::1]:8443",
+			"https://keycloak.internal", "https://sso.local/application/o/mila/", "https://169.254.169.254"} {
+			in := in
+			in.Issuer = issuer
+			_, _, err := f.svc.TryOrgSignIn(ctx, owner.User.ID, in)
+			wantMessage(t, err, "MILA_OIDC_ALLOW_PRIVATE")
+			_, err = f.svc.SaveOrgSignIn(ctx, owner.User.ID, "", in, accounts.Client{})
+			wantMessage(t, err, "MILA_OIDC_ALLOW_PRIVATE")
+		}
+
+		// With the setting on, it is set up; turned off again, sign-ins
+		// can't reach it, though the settings name it.
+		allowed := orgService(t, d, keys, true)
+		turnOn(t, allowed, p, *owner, in)
+		if _, _, err := allowed.svc.BeginOrgSignIn(ctx, "/"); err != nil {
+			t.Fatalf("begin with the setting on: %v", err)
+		}
+		_, _, err = f.svc.BeginOrgSignIn(ctx, "/")
+		wantKind(t, err, apperr.Unavailable)
+	})
 }
 
 func orgSettings(p *oidctest.Provider, domain string) accounts.OrgSettings {

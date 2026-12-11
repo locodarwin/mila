@@ -1100,6 +1100,19 @@ func (q *Queries) CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams
 	return err
 }
 
+const deleteAllPushSubscriptions = `-- name: DeleteAllPushSubscriptions :execrows
+DELETE FROM push_subscriptions
+`
+
+// Every browser's subscription, made for a VAPID key this Mila no longer has.
+func (q *Queries) DeleteAllPushSubscriptions(ctx context.Context) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteAllPushSubscriptions)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteAllSecondStepDue = `-- name: DeleteAllSecondStepDue :exec
 DELETE FROM second_step_due
 `
@@ -2453,7 +2466,7 @@ func (q *Queries) GetImport(ctx context.Context, id string) (Import, error) {
 }
 
 const getInboundAddress = `-- name: GetInboundAddress :one
-SELECT id, user_id, workspace_id, token, project_id, assign_self, senders, created_at FROM inbound_addresses
+SELECT id, user_id, workspace_id, token, project_id, assign_self, senders, created_at, token_hash FROM inbound_addresses
 WHERE id = ?1 AND user_id = ?2 AND workspace_id = ?3
 `
 
@@ -2475,16 +2488,25 @@ func (q *Queries) GetInboundAddress(ctx context.Context, arg GetInboundAddressPa
 		&i.AssignSelf,
 		&i.Senders,
 		&i.CreatedAt,
+		&i.TokenHash,
 	)
 	return i, err
 }
 
 const getInboundAddressByToken = `-- name: GetInboundAddressByToken :one
-SELECT id, user_id, workspace_id, token, project_id, assign_self, senders, created_at FROM inbound_addresses WHERE token = ?1
+SELECT id, user_id, workspace_id, token, project_id, assign_self, senders, created_at, token_hash FROM inbound_addresses
+WHERE token_hash = ?1 OR (token_hash IS NULL AND token = ?2)
 `
 
-func (q *Queries) GetInboundAddressByToken(ctx context.Context, token string) (InboundAddress, error) {
-	row := q.db.QueryRowContext(ctx, getInboundAddressByToken, token)
+type GetInboundAddressByTokenParams struct {
+	TokenHash sql.NullString
+	Token     string
+}
+
+// By the token's hash, or for an address whose token Mila hasn't sealed yet,
+// by the token itself.
+func (q *Queries) GetInboundAddressByToken(ctx context.Context, arg GetInboundAddressByTokenParams) (InboundAddress, error) {
+	row := q.db.QueryRowContext(ctx, getInboundAddressByToken, arg.TokenHash, arg.Token)
 	var i InboundAddress
 	err := row.Scan(
 		&i.ID,
@@ -2495,6 +2517,7 @@ func (q *Queries) GetInboundAddressByToken(ctx context.Context, token string) (I
 		&i.AssignSelf,
 		&i.Senders,
 		&i.CreatedAt,
+		&i.TokenHash,
 	)
 	return i, err
 }
@@ -3476,9 +3499,9 @@ func (q *Queries) InsertImport(ctx context.Context, arg InsertImportParams) erro
 
 const insertInboundAddress = `-- name: InsertInboundAddress :exec
 
-INSERT INTO inbound_addresses (id, user_id, workspace_id, token, project_id, assign_self, senders, created_at)
+INSERT INTO inbound_addresses (id, user_id, workspace_id, token, project_id, assign_self, senders, created_at, token_hash)
 VALUES (?1, ?2, ?3, ?4, ?5,
-        ?6, ?7, ?8)
+        ?6, ?7, ?8, ?9)
 `
 
 type InsertInboundAddressParams struct {
@@ -3490,9 +3513,11 @@ type InsertInboundAddressParams struct {
 	AssignSelf  bool
 	Senders     string
 	Now         time.Time
+	TokenHash   sql.NullString
 }
 
 // Email to task
+// token is sealed, and token_hash what the address is found by.
 func (q *Queries) InsertInboundAddress(ctx context.Context, arg InsertInboundAddressParams) error {
 	_, err := q.db.ExecContext(ctx, insertInboundAddress,
 		arg.ID,
@@ -3503,6 +3528,7 @@ func (q *Queries) InsertInboundAddress(ctx context.Context, arg InsertInboundAdd
 		arg.AssignSelf,
 		arg.Senders,
 		arg.Now,
+		arg.TokenHash,
 	)
 	return err
 }
@@ -5376,8 +5402,41 @@ func (q *Queries) ListImports(ctx context.Context, userID string) ([]ListImports
 	return items, nil
 }
 
+const listInboundAddressTokens = `-- name: ListInboundAddressTokens :many
+SELECT id, token FROM inbound_addresses WHERE token_hash IS NULL ORDER BY id
+`
+
+type ListInboundAddressTokensRow struct {
+	ID    string
+	Token string
+}
+
+// The addresses whose tokens Mila hasn't sealed yet, from before it did.
+func (q *Queries) ListInboundAddressTokens(ctx context.Context) ([]ListInboundAddressTokensRow, error) {
+	rows, err := q.db.QueryContext(ctx, listInboundAddressTokens)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListInboundAddressTokensRow
+	for rows.Next() {
+		var i ListInboundAddressTokensRow
+		if err := rows.Scan(&i.ID, &i.Token); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listInboundAddresses = `-- name: ListInboundAddresses :many
-SELECT id, user_id, workspace_id, token, project_id, assign_self, senders, created_at FROM inbound_addresses WHERE user_id = ?1 AND workspace_id = ?2
+SELECT id, user_id, workspace_id, token, project_id, assign_self, senders, created_at, token_hash FROM inbound_addresses WHERE user_id = ?1 AND workspace_id = ?2
 ORDER BY created_at, id
 `
 
@@ -5404,6 +5463,7 @@ func (q *Queries) ListInboundAddresses(ctx context.Context, arg ListInboundAddre
 			&i.AssignSelf,
 			&i.Senders,
 			&i.CreatedAt,
+			&i.TokenHash,
 		); err != nil {
 			return nil, err
 		}
@@ -6461,6 +6521,46 @@ func (q *Queries) ListProjectGuests(ctx context.Context, arg ListProjectGuestsPa
 	return items, nil
 }
 
+const listPushSubscriptionKeys = `-- name: ListPushSubscriptionKeys :many
+SELECT id, endpoint, p256dh, auth FROM push_subscriptions ORDER BY id
+`
+
+type ListPushSubscriptionKeysRow struct {
+	ID       string
+	Endpoint string
+	P256dh   string
+	Auth     string
+}
+
+// Every browser's keys, for sealing the ones from before.
+func (q *Queries) ListPushSubscriptionKeys(ctx context.Context) ([]ListPushSubscriptionKeysRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPushSubscriptionKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPushSubscriptionKeysRow
+	for rows.Next() {
+		var i ListPushSubscriptionKeysRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Endpoint,
+			&i.P256dh,
+			&i.Auth,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSecondStepDue = `-- name: ListSecondStepDue :many
 SELECT user_id, since, reminded_at FROM second_step_due
 `
@@ -6994,6 +7094,39 @@ func (q *Queries) ListWebhookDeliveries(ctx context.Context, arg ListWebhookDeli
 			&i.AttemptedAt,
 			&i.NextAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWebhookSecrets = `-- name: ListWebhookSecrets :many
+SELECT id, secret FROM webhooks ORDER BY id
+`
+
+type ListWebhookSecretsRow struct {
+	ID     string
+	Secret string
+}
+
+// Every webhook's secret, for sealing the ones from before.
+func (q *Queries) ListWebhookSecrets(ctx context.Context) ([]ListWebhookSecretsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWebhookSecrets)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWebhookSecretsRow
+	for rows.Next() {
+		var i ListWebhookSecretsRow
+		if err := rows.Scan(&i.ID, &i.Secret); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -8077,6 +8210,79 @@ func (q *Queries) RevokeUserSessionsByOthers(ctx context.Context, arg RevokeUser
 	return items, nil
 }
 
+const sealInboundAddressToken = `-- name: SealInboundAddressToken :execrows
+UPDATE inbound_addresses SET token = ?1, token_hash = ?2
+WHERE id = ?3 AND token = ?4 AND token_hash IS NULL
+`
+
+type SealInboundAddressTokenParams struct {
+	Sealed    string
+	TokenHash sql.NullString
+	ID        string
+	Token     string
+}
+
+// Seals a token from before, unless it changed meanwhile.
+func (q *Queries) SealInboundAddressToken(ctx context.Context, arg SealInboundAddressTokenParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, sealInboundAddressToken,
+		arg.Sealed,
+		arg.TokenHash,
+		arg.ID,
+		arg.Token,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const sealPushSubscriptionKeys = `-- name: SealPushSubscriptionKeys :execrows
+UPDATE push_subscriptions SET p256dh = ?1, auth = ?2
+WHERE id = ?3 AND p256dh = ?4 AND auth = ?5
+`
+
+type SealPushSubscriptionKeysParams struct {
+	SealedP256dh string
+	SealedAuth   string
+	ID           string
+	P256dh       string
+	Auth         string
+}
+
+// Seals a browser's keys from before, unless they changed meanwhile.
+func (q *Queries) SealPushSubscriptionKeys(ctx context.Context, arg SealPushSubscriptionKeysParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, sealPushSubscriptionKeys,
+		arg.SealedP256dh,
+		arg.SealedAuth,
+		arg.ID,
+		arg.P256dh,
+		arg.Auth,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const sealWebhookSecret = `-- name: SealWebhookSecret :execrows
+UPDATE webhooks SET secret = ?1 WHERE id = ?2 AND secret = ?3
+`
+
+type SealWebhookSecretParams struct {
+	Sealed string
+	ID     string
+	Secret string
+}
+
+// Seals a secret from before, unless it changed meanwhile.
+func (q *Queries) SealWebhookSecret(ctx context.Context, arg SealWebhookSecretParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, sealWebhookSecret, arg.Sealed, arg.ID, arg.Secret)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setApiTokenAllWorkspaces = `-- name: SetApiTokenAllWorkspaces :exec
 UPDATE api_tokens SET all_workspaces = ?1 WHERE id = ?2
 `
@@ -8153,16 +8359,17 @@ func (q *Queries) SetEmailServerSecretIf(ctx context.Context, arg SetEmailServer
 }
 
 const setInboundAddressToken = `-- name: SetInboundAddressToken :exec
-UPDATE inbound_addresses SET token = ?1 WHERE id = ?2
+UPDATE inbound_addresses SET token = ?1, token_hash = ?2 WHERE id = ?3
 `
 
 type SetInboundAddressTokenParams struct {
-	Token string
-	ID    string
+	Token     string
+	TokenHash sql.NullString
+	ID        string
 }
 
 func (q *Queries) SetInboundAddressToken(ctx context.Context, arg SetInboundAddressTokenParams) error {
-	_, err := q.db.ExecContext(ctx, setInboundAddressToken, arg.Token, arg.ID)
+	_, err := q.db.ExecContext(ctx, setInboundAddressToken, arg.Token, arg.TokenHash, arg.ID)
 	return err
 }
 

@@ -111,7 +111,9 @@ func (s *Service) Screen(ctx context.Context, m *Message) (*screened, bool, erro
 	if token == "" {
 		return nil, false, nil
 	}
-	addr, err := s.st.GetInboundAddressByToken(ctx, token)
+	addr, err := s.st.GetInboundAddressByToken(ctx, sqlitedb.GetInboundAddressByTokenParams{
+		TokenHash: sql.NullString{String: accounts.InboundTokenHash(token), Valid: true}, Token: token,
+	})
 	if errors.Is(err, sql.ErrNoRows) {
 		// A deleted address and one that never existed are the same to a sender.
 		return nil, true, nil

@@ -61,8 +61,12 @@
 	aria-label={`Address going to ${place ? (projects.find((p) => p.id === place)?.name ?? 'a project') : 'the Inbox'}`}
 >
 	<div class="top">
-		<code class="address">{address.address}</code>
-		<Button size="sm" title="Copy this address" onclick={copy}>Copy</Button>
+		{#if address.problem}
+			<p class="problem">{address.problem}</p>
+		{:else}
+			<code class="address">{address.address}</code>
+			<Button size="sm" title="Copy this address" onclick={copy}>Copy</Button>
+		{/if}
 		<Button
 			size="sm"
 			title="Give this a new address. Mail to the old one is refused from then on."
@@ -146,6 +150,13 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
+	}
+	.problem {
+		flex: 1;
+		margin: 0;
+		color: var(--danger);
+		font-size: var(--text-sm);
+		overflow-wrap: anywhere;
 	}
 	.address {
 		flex: 1;

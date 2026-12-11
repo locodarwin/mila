@@ -6236,8 +6236,10 @@ export interface components {
 		};
 		EmailAddress: {
 			id: string;
-			/** @description The address to send mail to. */
+			/** @description The address to send mail to; empty when it can't be shown (see problem). */
 			address: string;
+			/** @description Why the address can't be shown, such as a database restored without the key it was sealed with. Mail to it still makes tasks; making a new one shows it again. */
+			problem?: string;
 			/** @description The project its tasks go to; left out for the Inbox. */
 			projectId?: string;
 			assignToMe: boolean;

@@ -17,6 +17,7 @@ import (
 	_ "github.com/emersion/go-message/charset"
 	"github.com/emersion/go-message/mail"
 	"golang.org/x/net/html"
+	"golang.org/x/net/publicsuffix"
 )
 
 const (
@@ -317,49 +318,102 @@ func (m *Message) Spam() bool {
 		strings.HasPrefix(strings.ToLower(strings.TrimSpace(h.Get("X-Spam-Status"))), "yes")
 }
 
-// Forged says the sender's domain checks failed, as the receiving server saw it.
-// Its header comes first, and anything below it may be the sender's own, so a
-// sender can add nothing to get past this. No results at all pass: not every
-// server writes them. DMARC decides where it ran; without it, SPF failing,
-// softly or not, is forgery unless a DKIM signature of the From address's own
-// domain passed: anyone can sign with a domain of their own.
+// Forged says the mail didn't prove it comes from its From address's domain,
+// as the server that received it saw it. That server's Authentication-Results
+// header comes first, and anything below it may be the sender's own, so it is
+// the only one read. DMARC decides where it ran (Microsoft 365's bestguesspass
+// is its pass for a domain without a DMARC record). Without a DMARC result,
+// the mail needs what DMARC would have wanted: SPF passing for an envelope
+// sender at the From address's organizational domain, or a DKIM signature of
+// that domain that passed. SPF on its own says nothing, since the sender
+// chooses the envelope sender, and anyone can sign with a domain of their own.
+// A server that writes no results at all leaves nothing to go on, and the mail
+// passes; behind such a server a sender's own header would be read instead, so
+// the secret address remains the real gate.
 func (m *Message) Forged() bool {
 	header := m.header.Get("Authentication-Results")
 	results := authResults(header)
 	switch results["dmarc"] {
 	case "fail":
 		return true
-	case "pass":
+	case "pass", "bestguesspass":
 		return false
 	}
-	if spf := results["spf"]; spf != "fail" && spf != "softfail" {
+	if len(results) == 0 {
 		return false
 	}
 	_, domain, _ := strings.Cut(m.From, "@")
-	return !signedBy(header, domain)
+	return !mailedFrom(header, domain) && !signedBy(header, domain)
 }
 
-var dkimDomain = regexp.MustCompile(`header\.d\s*=\s*([a-z0-9.-]+)`)
+var (
+	// dkimDomain is the signing domain, header.d; Gmail gives header.i, an
+	// address at that domain or one of its subdomains, instead.
+	dkimDomain   = regexp.MustCompile(`header\.d\s*=\s*([a-z0-9.-]+)`)
+	dkimIdentity = regexp.MustCompile(`header\.i\s*=\s*[^\s;@]*@([a-z0-9.-]+)`)
+	// envelopeDomain is the envelope sender's domain: Gmail gives the whole
+	// address, Microsoft 365 the domain alone.
+	envelopeDomain = regexp.MustCompile(`smtp\.mailfrom\s*=\s*(?:[^\s;@]*@)?([a-z0-9.-]+)`)
+)
 
-// signedBy says a DKIM signature passed for the domain, or one it is part
-// of or that is part of it (relaxed alignment, as DMARC has it).
-func signedBy(header, domain string) bool {
-	if domain == "" {
-		return false
-	}
+// authParts are an Authentication-Results header's checks, lowercased, with
+// quoted strings and comments taken out: each one's method, result and what
+// follows them.
+func authParts(header string) [][]string {
+	var out [][]string
 	for _, part := range strings.Split(quotedOrComment.ReplaceAllString(strings.ToLower(header), ""), ";") {
-		found := authMethod.FindStringSubmatch(part)
-		if found == nil || found[1] != "dkim" || found[2] != "pass" {
+		if found := authMethod.FindStringSubmatch(part); found != nil {
+			out = append(out, []string{found[1], found[2], part})
+		}
+	}
+	return out
+}
+
+// mailedFrom says SPF passed for an envelope sender at the domain's
+// organizational domain. Only the first SPF result counts, as in authResults.
+func mailedFrom(header, domain string) bool {
+	for _, part := range authParts(header) {
+		if part[0] != "spf" {
 			continue
 		}
-		if d := dkimDomain.FindStringSubmatch(part); d != nil {
-			signer := strings.TrimSuffix(d[1], ".")
-			if signer == domain || strings.HasSuffix(domain, "."+signer) || strings.HasSuffix(signer, "."+domain) {
-				return true
-			}
+		d := envelopeDomain.FindStringSubmatch(part[2])
+		return part[1] == "pass" && d != nil && aligned(d[1], domain)
+	}
+	return false
+}
+
+// signedBy says a DKIM signature passed for the domain's organizational
+// domain.
+func signedBy(header, domain string) bool {
+	for _, part := range authParts(header) {
+		if part[0] != "dkim" || part[1] != "pass" {
+			continue
+		}
+		d := dkimDomain.FindStringSubmatch(part[2])
+		if d == nil {
+			d = dkimIdentity.FindStringSubmatch(part[2])
+		}
+		if d != nil && aligned(d[1], domain) {
+			return true
 		}
 	}
 	return false
+}
+
+// aligned says two domains are one, or share their organizational domain (the
+// one under a public suffix, such as example.co.uk for mail.example.co.uk):
+// DMARC's relaxed alignment.
+func aligned(a, b string) bool {
+	a, b = strings.TrimSuffix(strings.ToLower(a), "."), strings.TrimSuffix(strings.ToLower(b), ".")
+	if a == "" || b == "" {
+		return false
+	}
+	if a == b {
+		return true
+	}
+	orgA, errA := publicsuffix.EffectiveTLDPlusOne(a)
+	orgB, errB := publicsuffix.EffectiveTLDPlusOne(b)
+	return errA == nil && errB == nil && orgA == orgB
 }
 
 var (
@@ -372,11 +426,9 @@ var (
 // mail claims to be from, is often quoted further along and must not count.
 func authResults(header string) map[string]string {
 	out := map[string]string{}
-	for _, part := range strings.Split(quotedOrComment.ReplaceAllString(strings.ToLower(header), ""), ";") {
-		if found := authMethod.FindStringSubmatch(part); found != nil {
-			if _, seen := out[found[1]]; !seen {
-				out[found[1]] = found[2]
-			}
+	for _, part := range authParts(header) {
+		if _, seen := out[part[0]]; !seen {
+			out[part[0]] = part[1]
 		}
 	}
 	return out

@@ -976,6 +976,15 @@ ORDER BY p.created_at, p.id;
 SELECT p.* FROM push_subscriptions p JOIN sessions s ON s.id = p.session_id
 WHERE p.id = sqlc.arg(id) AND s.revoked_at IS NULL AND s.expires_at > sqlc.arg(now);
 
+-- name: ListPushSubscriptionKeys :many
+-- Every browser's keys, for sealing the ones from before.
+SELECT id, endpoint, p256dh, auth FROM push_subscriptions ORDER BY id;
+
+-- name: SealPushSubscriptionKeys :execrows
+-- Seals a browser's keys from before, unless they changed meanwhile.
+UPDATE push_subscriptions SET p256dh = sqlc.arg(sealed_p256dh), auth = sqlc.arg(sealed_auth)
+WHERE id = sqlc.arg(id) AND p256dh = sqlc.arg(p256dh) AND auth = sqlc.arg(auth);
+
 -- name: TouchPushSubscription :exec
 UPDATE push_subscriptions SET last_used_at = sqlc.arg(now) WHERE id = sqlc.arg(id);
 
@@ -1264,6 +1273,10 @@ DELETE FROM weekly_reports WHERE user_id = sqlc.arg(user_id);
 
 -- name: DeleteUserDueNotices :exec
 DELETE FROM due_notices WHERE user_id = sqlc.arg(user_id);
+
+-- name: DeleteAllPushSubscriptions :execrows
+-- Every browser's subscription, made for a VAPID key this Mila no longer has.
+DELETE FROM push_subscriptions;
 
 -- name: DeleteUserPushSubscriptions :exec
 DELETE FROM push_subscriptions WHERE user_id = sqlc.arg(user_id);
@@ -1614,6 +1627,14 @@ WHERE id = sqlc.arg(id);
 -- name: SetWebhookSecret :exec
 UPDATE webhooks SET secret = sqlc.arg(secret) WHERE id = sqlc.arg(id);
 
+-- name: ListWebhookSecrets :many
+-- Every webhook's secret, for sealing the ones from before.
+SELECT id, secret FROM webhooks ORDER BY id;
+
+-- name: SealWebhookSecret :execrows
+-- Seals a secret from before, unless it changed meanwhile.
+UPDATE webhooks SET secret = sqlc.arg(sealed) WHERE id = sqlc.arg(id) AND secret = sqlc.arg(secret);
+
 -- name: SetWebhookFailing :exec
 UPDATE webhooks SET failing_since = sqlc.narg(failing_since), disabled_at = sqlc.narg(disabled_at)
 WHERE id = sqlc.arg(id);
@@ -1676,9 +1697,10 @@ DELETE FROM webhook_deliveries WHERE webhook_deliveries.webhook_id = sqlc.arg(we
 -- Email to task
 
 -- name: InsertInboundAddress :exec
-INSERT INTO inbound_addresses (id, user_id, workspace_id, token, project_id, assign_self, senders, created_at)
+-- token is sealed, and token_hash what the address is found by.
+INSERT INTO inbound_addresses (id, user_id, workspace_id, token, project_id, assign_self, senders, created_at, token_hash)
 VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(workspace_id), sqlc.arg(token), sqlc.narg(project_id),
-        sqlc.arg(assign_self), sqlc.arg(senders), sqlc.arg(now));
+        sqlc.arg(assign_self), sqlc.arg(senders), sqlc.arg(now), sqlc.arg(token_hash));
 
 -- name: ListInboundAddresses :many
 SELECT * FROM inbound_addresses WHERE user_id = sqlc.arg(user_id) AND workspace_id = sqlc.arg(workspace_id)
@@ -1688,7 +1710,10 @@ ORDER BY created_at, id;
 SELECT COUNT(*) FROM inbound_addresses WHERE user_id = sqlc.arg(user_id) AND workspace_id = sqlc.arg(workspace_id);
 
 -- name: GetInboundAddressByToken :one
-SELECT * FROM inbound_addresses WHERE token = sqlc.arg(token);
+-- By the token's hash, or for an address whose token Mila hasn't sealed yet,
+-- by the token itself.
+SELECT * FROM inbound_addresses
+WHERE token_hash = sqlc.arg(token_hash) OR (token_hash IS NULL AND token = sqlc.arg(token));
 
 -- name: GetInboundAddress :one
 SELECT * FROM inbound_addresses
@@ -1699,7 +1724,16 @@ UPDATE inbound_addresses SET project_id = sqlc.narg(project_id), assign_self = s
 WHERE id = sqlc.arg(id);
 
 -- name: SetInboundAddressToken :exec
-UPDATE inbound_addresses SET token = sqlc.arg(token) WHERE id = sqlc.arg(id);
+UPDATE inbound_addresses SET token = sqlc.arg(token), token_hash = sqlc.arg(token_hash) WHERE id = sqlc.arg(id);
+
+-- name: ListInboundAddressTokens :many
+-- The addresses whose tokens Mila hasn't sealed yet, from before it did.
+SELECT id, token FROM inbound_addresses WHERE token_hash IS NULL ORDER BY id;
+
+-- name: SealInboundAddressToken :execrows
+-- Seals a token from before, unless it changed meanwhile.
+UPDATE inbound_addresses SET token = sqlc.arg(sealed), token_hash = sqlc.arg(token_hash)
+WHERE id = sqlc.arg(id) AND token = sqlc.arg(token) AND token_hash IS NULL;
 
 -- name: DeleteInboundAddress :exec
 DELETE FROM inbound_addresses WHERE id = sqlc.arg(id);

@@ -379,6 +379,7 @@ type InboundAddress struct {
 	AssignSelf  bool
 	Senders     string
 	CreatedAt   time.Time
+	TokenHash   sql.NullString
 }
 
 type InboundMail struct {

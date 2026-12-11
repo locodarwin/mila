@@ -97,8 +97,8 @@ func Open(ctx context.Context, rawURL string) (*DB, error) {
 }
 
 // ownersOnly keeps a SQLite database, its write-ahead log and its shared
-// memory file from other users of the computer: they hold everything,
-// webhook secrets in plain text among it. SQLite makes them as the umask
+// memory file from other users of the computer: they hold everything
+// people keep in Mila. SQLite makes them as the umask
 // allows, often readable by all, and the log and memory file take the
 // database's mode, so a database made before this is put right as it opens.
 func ownersOnly(path string) error {

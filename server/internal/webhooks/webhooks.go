@@ -30,6 +30,7 @@ import (
 	"github.com/locodarwin/mila/server/internal/apperr"
 	"github.com/locodarwin/mila/server/internal/authz"
 	"github.com/locodarwin/mila/server/internal/jobs"
+	"github.com/locodarwin/mila/server/internal/keyfile"
 	"github.com/locodarwin/mila/server/internal/ratelimit"
 	"github.com/locodarwin/mila/server/internal/store"
 	"github.com/locodarwin/mila/server/internal/store/sqlitedb"
@@ -84,6 +85,7 @@ type Service struct {
 	notices      Notices
 	baseURL      string
 	allowPrivate bool
+	secrets      *keyfile.Key
 	client       *http.Client
 	limit        int
 	mu           sync.Mutex
@@ -102,13 +104,16 @@ type Options struct {
 	AllowPrivate bool
 	// PerWorkspace is how many a workspace sends at once; 0 for the usual.
 	PerWorkspace int
+	// Secrets seals the webhooks' secrets in the database (keyfile, in the
+	// data directory). Without it no webhook can be made.
+	Secrets *keyfile.Key
 }
 
 // New makes the service and registers its jobs.
 func New(st *store.Store, log *slog.Logger, runner *jobs.Runner, notices Notices, o Options) *Service {
 	s := &Service{
 		st: st, log: log, jobs: runner, notices: notices, baseURL: strings.TrimRight(o.BaseURL, "/"),
-		allowPrivate: o.AllowPrivate, client: newClient(o.AllowPrivate),
+		allowPrivate: o.AllowPrivate, secrets: o.Secrets, client: newClient(o.AllowPrivate),
 		limit: cmp.Or(o.PerWorkspace, perWorkspace), sending: map[string]int{},
 		sends: ratelimit.NewPerHour(sendsAnHour, sendsAnHour/4),
 	}
@@ -190,6 +195,66 @@ func newSecret() string {
 	return "whsec_" + base64.RawURLEncoding.EncodeToString(b)
 }
 
+// secretPurpose is what a webhook's secret is sealed for.
+func secretPurpose(id string) string { return "webhook.secret:" + id }
+
+// seal is a webhook's secret as the database keeps it.
+func (s *Service) seal(id, secret string) (string, error) {
+	if s.secrets == nil {
+		return "", apperr.New(apperr.Unavailable, "This server has no key to seal the webhook's secret with.")
+	}
+	sealed, err := s.secrets.Seal(secret, secretPurpose(id))
+	if err != nil {
+		return "", fmt.Errorf("sealing a webhook's secret: %w", err)
+	}
+	return sealed, nil
+}
+
+// errSecretUnreadable is a webhook whose secret this Mila can't open.
+var errSecretUnreadable = errors.New("webhook secret unreadable")
+
+// secretOf is a webhook's secret, open. One from before secrets were sealed
+// is as it was kept.
+func (s *Service) secretOf(h sqlitedb.Webhook) (string, error) {
+	if !keyfile.IsSealed(h.Secret) {
+		return h.Secret, nil
+	}
+	if s.secrets == nil {
+		return "", errSecretUnreadable
+	}
+	plain, err := s.secrets.Open(h.Secret, secretPurpose(h.ID))
+	if errors.Is(err, keyfile.ErrUnreadable) {
+		return "", errSecretUnreadable
+	}
+	return plain, err
+}
+
+// SealSecrets seals the secrets of webhooks from before they were kept
+// sealed, at start. Each is sealed on its own, unless it changed meanwhile,
+// so a start cut short leaves the rest for the next.
+func (s *Service) SealSecrets(ctx context.Context) (int, error) {
+	rows, err := s.st.ListWebhookSecrets(ctx)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, r := range rows {
+		if keyfile.IsSealed(r.Secret) {
+			continue
+		}
+		sealed, err := s.seal(r.ID, r.Secret)
+		if err != nil {
+			return n, err
+		}
+		done, err := s.st.SealWebhookSecret(ctx, sqlitedb.SealWebhookSecretParams{ID: r.ID, Secret: r.Secret, Sealed: sealed})
+		if err != nil {
+			return n, err
+		}
+		n += int(done)
+	}
+	return n, nil
+}
+
 // Input is what a new webhook is to be.
 type Input struct {
 	URL       string
@@ -218,7 +283,12 @@ func (s *Service) Create(ctx context.Context, userID, workspaceID string, in Inp
 	if err != nil {
 		return sqlitedb.Webhook{}, err
 	}
-	var id string
+	id := uuid.Must(uuid.NewV7()).String()
+	secret := newSecret()
+	sealed, err := s.seal(id, secret)
+	if err != nil {
+		return sqlitedb.Webhook{}, err
+	}
 	err = s.st.InTx(ctx, func(q store.Queries) error {
 		n, err := q.CountWebhooks(ctx, workspaceID)
 		if err != nil {
@@ -227,16 +297,17 @@ func (s *Service) Create(ctx context.Context, userID, workspaceID string, in Inp
 		if n >= maxWebhooks {
 			return apperr.New(apperr.Invalid, "A workspace can have 10 webhooks at most.")
 		}
-		id = uuid.Must(uuid.NewV7()).String()
 		return q.InsertWebhook(ctx, sqlitedb.InsertWebhookParams{
-			ID: id, WorkspaceID: workspaceID, CreatedBy: userID, Url: address, Secret: newSecret(), Events: events,
+			ID: id, WorkspaceID: workspaceID, CreatedBy: userID, Url: address, Secret: sealed, Events: events,
 			ProjectID: sql.NullString{String: in.ProjectID, Valid: in.ProjectID != ""}, Now: s.jobs.Now(),
 		})
 	})
 	if err != nil {
 		return sqlitedb.Webhook{}, err
 	}
-	return s.st.GetWebhook(ctx, id)
+	h, err := s.st.GetWebhook(ctx, id)
+	h.Secret = secret
+	return h, err
 }
 
 // Patch is what a change names; nil leaves a thing as it is.
@@ -322,12 +393,16 @@ func (s *Service) RotateSecret(ctx context.Context, userID, workspaceID, id stri
 		return h, err
 	}
 	h.Secret = newSecret()
+	sealed, err := s.seal(id, h.Secret)
+	if err != nil {
+		return h, err
+	}
 	had := h.CreatedBy
 	// Whoever knows its secret could sign deliveries of their own to its
 	// address, so it is theirs, as with a new address.
 	h.CreatedBy = userID
 	err = s.st.InTx(ctx, func(q store.Queries) error {
-		if err := q.SetWebhookSecret(ctx, sqlitedb.SetWebhookSecretParams{ID: id, Secret: h.Secret}); err != nil {
+		if err := q.SetWebhookSecret(ctx, sqlitedb.SetWebhookSecretParams{ID: id, Secret: sealed}); err != nil {
 			return err
 		}
 		return q.UpdateWebhook(ctx, sqlitedb.UpdateWebhookParams{
@@ -565,6 +640,14 @@ func (s *Service) failing(ctx context.Context, h sqlitedb.Webhook, now time.Time
 
 // send makes one try. An answer other than 2xx is an error, with its code.
 func (s *Service) send(ctx context.Context, h sqlitedb.Webhook, d sqlitedb.WebhookDelivery, now time.Time) (int, string, error) {
+	secret, err := s.secretOf(h)
+	if errors.Is(err, errSecretUnreadable) {
+		s.log.Error("webhook not sent: its secret was sealed with a key this Mila does not have ("+keyfile.Name+" in its data directory)", "webhook", h.ID)
+		return 0, "Not sent: Mila can't open this webhook's secret, which was sealed with a key this server does not have (" + keyfile.Name + " in its data directory), as when the database is restored on another server. Make a new secret, or put the key back.", err
+	}
+	if err != nil {
+		return 0, "Not sent: Mila can't open this webhook's secret.", err
+	}
 	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.Url, bytes.NewReader([]byte(d.Body)))
@@ -575,7 +658,7 @@ func (s *Service) send(ctx context.Context, h sqlitedb.Webhook, d sqlitedb.Webho
 	req.Header.Set("User-Agent", "Mila-Webhooks")
 	req.Header.Set("X-Mila-Event", d.Event)
 	req.Header.Set("X-Mila-Delivery", d.ID)
-	req.Header.Set("X-Mila-Signature", Sign(h.Secret, now, []byte(d.Body)))
+	req.Header.Set("X-Mila-Signature", Sign(secret, now, []byte(d.Body)))
 	res, err := s.client.Do(req)
 	if err != nil {
 		// Only the reason: an address can hold a secret in its query, and errors quote it.

@@ -7,13 +7,16 @@ import (
 
 	"github.com/locodarwin/mila/server/internal/accounts"
 	"github.com/locodarwin/mila/server/internal/httpapi/api"
-	"github.com/locodarwin/mila/server/internal/store/sqlitedb"
 )
 
-func (h *handlers) emailAddressJSON(a sqlitedb.InboundAddress) api.EmailAddress {
+func (h *handlers) emailAddressJSON(a accounts.EmailAddress) api.EmailAddress {
 	out := api.EmailAddress{
-		Id: a.ID, Address: strings.Replace(h.inboundTemplate(), "{token}", a.Token, 1),
-		AssignToMe: a.AssignSelf, Senders: []string{}, CreatedAt: a.CreatedAt,
+		Id: a.ID, AssignToMe: a.AssignSelf, Senders: []string{}, CreatedAt: a.CreatedAt,
+	}
+	if a.Problem != "" {
+		out.Problem = &a.Problem
+	} else {
+		out.Address = strings.Replace(h.inboundTemplate(), "{token}", a.Token, 1)
 	}
 	_ = json.Unmarshal([]byte(a.Senders), &out.Senders)
 	if a.ProjectID.Valid {

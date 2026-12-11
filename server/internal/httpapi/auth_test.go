@@ -97,7 +97,9 @@ func newServerWith(t *testing.T, d *db.DB, change func(*Deps)) *testServer {
 	box := &outbox{}
 	srv := httptest.NewUnstartedServer(nil)
 	origin := "http://" + srv.Listener.Addr().String()
-	acc, err := accounts.New(st, box, log, accounts.Config{BaseURL: origin, Origin: origin, RPID: "localhost", Secrets: keyfile.At(t.TempDir())})
+	// The organization sign-in's stand-in provider is on this computer.
+	secrets := keyfile.At(t.TempDir())
+	acc, err := accounts.New(st, box, log, accounts.Config{BaseURL: origin, Origin: origin, RPID: "localhost", Secrets: secrets, OIDCAllowPrivate: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +116,7 @@ func newServerWith(t *testing.T, d *db.DB, change func(*Deps)) *testServer {
 	syncSvc.SetWatcher(notifier)
 	acc.SetNotices(notifier)
 	fake := pushtest.New(t)
-	pusher, err := push.New(context.Background(), st, log, runner, push.Options{Subject: "mailto:mila@example.com", Client: fake.Client(), AllowLocal: true})
+	pusher, err := push.New(context.Background(), st, log, runner, push.Options{Subject: "mailto:mila@example.com", Client: fake.Client(), AllowLocal: true, Secrets: secrets})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +128,7 @@ func newServerWith(t *testing.T, d *db.DB, change func(*Deps)) *testServer {
 		t.Fatal(err)
 	}
 	backups := backup.New(st, log, runner, backup.Config{Dir: t.TempDir(), Hour: 3})
-	hooks := webhooks.New(st, log, runner, notifier, webhooks.Options{BaseURL: origin, AllowPrivate: true})
+	hooks := webhooks.New(st, log, runner, notifier, webhooks.Options{BaseURL: origin, AllowPrivate: true, Secrets: secrets})
 	syncSvc.SetWatcher(syncer.Watchers{notifier, hooks})
 	deps := Deps{Log: log, DB: fakeDB{}, Web: web, Accounts: acc, Origin: origin, Webhooks: hooks,
 		Sync: syncSvc, Hub: hub, Files: store, Notify: notifier, Push: pusher, Calendar: ical.New(st, syncSvc, log, origin), Data: data,

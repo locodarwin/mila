@@ -202,6 +202,59 @@ func TestSenderChecksTrustOnlyTheReceivingServer(t *testing.T) {
 	}
 }
 
+// Without a DMARC result, mail needs SPF or DKIM to pass for its From
+// address's organizational domain, as DMARC would have. The headers are the
+// shapes Microsoft 365 (Exchange Online, which names no server first and adds
+// compauth) and Gmail write, folded as they arrive; the From address is at
+// example.com.
+func TestSenderChecksWantAnAlignedPass(t *testing.T) {
+	cases := []struct {
+		name, results string
+		want          bool
+	}{
+		// Microsoft 365.
+		{"365: dmarc passed", "spf=pass (sender IP is 209.85.128.41)\n smtp.mailfrom=example.com; dkim=pass (signature was verified)\n header.d=example.com;dmarc=pass action=none\n header.from=example.com;compauth=pass reason=100", false},
+		{"365: no DMARC record, but it would have passed", "spf=pass (sender IP is 209.85.128.41)\n smtp.mailfrom=example.com; dkim=none (message not signed)\n header.d=none;dmarc=bestguesspass action=none\n header.from=example.com;compauth=pass reason=109", false},
+		{"365: no DMARC, SPF for the sender's own domain", "spf=pass (sender IP is 203.0.113.9)\n smtp.mailfrom=evil.example; dkim=none (message not signed)\n header.d=none;dmarc=none action=none header.from=example.com;compauth=fail\n reason=001", true},
+		{"365: no DMARC, no SPF record", "spf=none (sender IP is 203.0.113.9)\n smtp.mailfrom=example.com; dkim=none (message not signed)\n header.d=none;dmarc=none action=none header.from=example.com;compauth=fail\n reason=001", true},
+		{"365: no DMARC, SPF aligned with a subdomain", "spf=pass (sender IP is 198.2.180.1)\n smtp.mailfrom=bounce.example.com; dkim=none (message not signed)\n header.d=none;dmarc=none action=none header.from=example.com;compauth=pass\n reason=102", false},
+		{"365: no DMARC, signed by the domain", "spf=softfail (sender IP is 203.0.113.9)\n smtp.mailfrom=forwarder.example; dkim=pass (signature was verified)\n header.d=example.com;dmarc=none action=none header.from=example.com;compauth=pass\n reason=101", false},
+		{"365: no DMARC, signed by someone else", "spf=pass (sender IP is 203.0.113.9)\n smtp.mailfrom=evil.example; dkim=pass (signature was verified)\n header.d=evil.example;dmarc=none action=none header.from=example.com;compauth=fail\n reason=001", true},
+		{"365: dmarc failed", "spf=fail (sender IP is 203.0.113.9)\n smtp.mailfrom=example.com; dkim=none (message not signed)\n header.d=none;dmarc=fail action=oreject header.from=example.com;compauth=fail\n reason=000", true},
+		// Gmail.
+		{"gmail: dmarc passed", "mx.google.com;\n       dkim=pass header.i=@example.com header.s=s1 header.b=Xq3+aB/c;\n       spf=pass (google.com: domain of bounce@em.example.com designates 198.2.180.1 as permitted sender) smtp.mailfrom=bounce@em.example.com;\n       dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=example.com", false},
+		{"gmail: no DMARC, signed by the domain", "mx.google.com;\n       dkim=pass header.i=@example.com header.s=s1 header.b=Xq3+aB/c;\n       spf=softfail (google.com: domain of transitioning a@forwarder.example does not designate 203.0.113.9 as permitted sender) smtp.mailfrom=a@forwarder.example", false},
+		{"gmail: no DMARC, signed by a subdomain's address", "mx.google.com;\n       dkim=pass header.i=@mail.example.com header.s=s1 header.b=Xq3+aB/c;\n       spf=neutral (google.com: 203.0.113.9 is neither permitted nor denied by best guess record for domain of a@other.example) smtp.mailfrom=a@other.example", false},
+		{"gmail: no DMARC, SPF aligned", "mx.google.com;\n       spf=pass (google.com: domain of a@example.com designates 198.51.100.7 as permitted sender) smtp.mailfrom=a@example.com", false},
+		{"gmail: no DMARC, SPF for the sender's own domain", "mx.google.com;\n       spf=pass (google.com: domain of x@evil.example designates 203.0.113.9 as permitted sender) smtp.mailfrom=x@evil.example", true},
+		{"gmail: no DMARC, signed by someone else", "mx.google.com;\n       dkim=pass header.i=@evil.example header.s=s1 header.b=Xq3+aB/c;\n       spf=pass (google.com: domain of x@evil.example designates 203.0.113.9 as permitted sender) smtp.mailfrom=x@evil.example", true},
+		{"gmail: no DMARC, no SPF record", "mx.google.com;\n       spf=none (google.com: example.com does not designate permitted sender hosts) smtp.mailfrom=a@example.com", true},
+		// Alignment is by organizational domain, not by text.
+		{"a sibling subdomain", "mx; spf=pass smtp.mailfrom=bounce.example.com; dkim=pass header.d=news.example.com", false},
+		{"a domain ending the same way", "mx; spf=pass smtp.mailfrom=notexample.com; dkim=pass header.d=badexample.com", true},
+		{"only a public suffix in common", "mx; dkim=pass header.d=co.uk", true},
+		{"a failed signature of the domain", "mx; spf=pass smtp.mailfrom=evil.example; dkim=fail (bad signature) header.d=example.com", true},
+		{"spf's domain in a quoted address", `mx; spf=pass smtp.mailfrom="a@example.com"@evil.example`, true},
+		{"spf's domain in a comment", "mx; spf=pass (smtp.mailfrom=example.com) smtp.mailfrom=evil.example", true},
+		{"the first spf result counts", "mx; spf=pass smtp.mailfrom=evil.example; spf=pass smtp.mailfrom=example.com", true},
+		// A server that checked nothing gives nothing to go on.
+		{"no checks named", "mx.example; none", false},
+	}
+	for _, c := range cases {
+		if got := parse(t, "From: a@example.com\nAuthentication-Results: "+c.results+"\n\nHi\n").Forged(); got != c.want {
+			t.Errorf("%s: %v", c.name, got)
+		}
+	}
+	// Under a public suffix of more than one label.
+	uk := "mx; spf=pass smtp.mailfrom=bounce.shop.co.uk; dkim=none"
+	if parse(t, "From: a@mail.shop.co.uk\nAuthentication-Results: "+uk+"\n\nHi\n").Forged() {
+		t.Error("shop.co.uk: refused")
+	}
+	if !parse(t, "From: a@other.co.uk\nAuthentication-Results: "+uk+"\n\nHi\n").Forged() {
+		t.Error("another .co.uk: passed")
+	}
+}
+
 const token = "abcdefghijklmnopqrstuvwxyz"
 
 func TestFindingAnAddress(t *testing.T) {

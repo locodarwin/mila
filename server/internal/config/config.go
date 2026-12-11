@@ -70,6 +70,9 @@ type Config struct {
 	InviteRate string `toml:"invite_rate"`
 	// WebhookAllowPrivate lets webhooks reach inside this server's network: on or off.
 	WebhookAllowPrivate string `toml:"webhook_allow_private"`
+	// OIDCAllowPrivate lets the organization sign-in reach a provider inside
+	// this server's network, such as a self-hosted Keycloak: on or off.
+	OIDCAllowPrivate string `toml:"oidc_allow_private"`
 	// ImageLinkAllow lists addresses inside this server's network (IP and
 	// port, separated by commas) that images put in by their link may be
 	// fetched from all the same; any other inside address is refused.
@@ -151,6 +154,7 @@ var settings = []setting{
 	{"backup-dir", "MILA_BACKUP_DIR", "directory for backups; defaults to backups in the data directory", func(c *Config) *string { return &c.BackupDir }},
 	{"backup-hour", "MILA_BACKUP_HOUR", "hour of the day, UTC, from 0 to 23, at which the nightly backup is made", func(c *Config) *string { return &c.BackupHour }},
 	{"webhook-allow-private", "MILA_WEBHOOK_ALLOW_PRIVATE", "let webhooks reach addresses inside this server's network, and plain http: on or off", func(c *Config) *string { return &c.WebhookAllowPrivate }},
+	{"oidc-allow-private", "MILA_OIDC_ALLOW_PRIVATE", "let the organization sign-in reach a provider inside this server's network, such as a self-hosted Keycloak or Authentik: on or off", func(c *Config) *string { return &c.OIDCAllowPrivate }},
 	{"image-link-allow", "MILA_IMAGE_LINK_ALLOW", "addresses inside this server's network, as IP:port separated by commas, that images put in by their link may still be fetched from", func(c *Config) *string { return &c.ImageLinkAllow }},
 	{"oauth", "MILA_OAUTH", "let apps connect to the MCP endpoint by OAuth, once a person says yes: on or off", func(c *Config) *string { return &c.OAuth }},
 	{"tls-domain", "MILA_TLS_DOMAIN", "a domain to get Mila's own HTTPS certificate for, from Let's Encrypt; empty leaves HTTPS to a proxy", func(c *Config) *string { return &c.TLSDomain }},
@@ -177,6 +181,7 @@ func Defaults() Config {
 		SignInRate:          "10",
 		InviteRate:          "2",
 		WebhookAllowPrivate: "off",
+		OIDCAllowPrivate:    "off",
 		OAuth:               "off",
 		ImportMaxMB:         "256",
 		IMAPPoll:            "60",
@@ -312,6 +317,9 @@ func (c Config) validateLocal() error {
 	}
 	if c.WebhookAllowPrivate == "on" {
 		return errors.New("local: there are no webhooks on this computer, so webhook_allow_private must be off")
+	}
+	if c.OIDCAllowPrivate == "on" {
+		return errors.New("local: nobody signs in with an organization on this computer, so oidc_allow_private must be off")
 	}
 	if c.OfficeOrigin != "" || c.OfficeListen != "" {
 		return errors.New("local: the Word and Excel editors are not offered on this computer, so office_origin and office_listen must be empty")
@@ -619,6 +627,11 @@ func (c Config) Validate() error {
 	case "on", "off":
 	default:
 		return fmt.Errorf("webhook_allow_private: %q is not on or off", c.WebhookAllowPrivate)
+	}
+	switch c.OIDCAllowPrivate {
+	case "on", "off":
+	default:
+		return fmt.Errorf("oidc_allow_private: %q is not on or off", c.OIDCAllowPrivate)
 	}
 	if _, err := c.ImageLinkAddresses(); err != nil {
 		return err

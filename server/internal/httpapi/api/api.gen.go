@@ -4815,11 +4815,14 @@ type EditorInstallState string
 
 // EmailAddress defines model for EmailAddress.
 type EmailAddress struct {
-	// Address The address to send mail to.
+	// Address The address to send mail to; empty when it can't be shown (see problem).
 	Address    string    `json:"address"`
 	AssignToMe bool      `json:"assignToMe"`
 	CreatedAt  time.Time `json:"createdAt"`
 	Id         string    `json:"id"`
+
+	// Problem Why the address can't be shown, such as a database restored without the key it was sealed with. Mail to it still makes tasks; making a new one shows it again.
+	Problem *string `json:"problem,omitempty"`
 
 	// ProjectId The project its tasks go to; left out for the Inbox.
 	ProjectId *string `json:"projectId,omitempty"`

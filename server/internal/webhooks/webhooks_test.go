@@ -21,6 +21,7 @@ import (
 	"github.com/locodarwin/mila/server/internal/db"
 	"github.com/locodarwin/mila/server/internal/dbtest"
 	"github.com/locodarwin/mila/server/internal/jobs"
+	"github.com/locodarwin/mila/server/internal/keyfile"
 	"github.com/locodarwin/mila/server/internal/store"
 	"github.com/locodarwin/mila/server/internal/store/sqlitedb"
 	"github.com/locodarwin/mila/server/internal/syncer"
@@ -61,6 +62,7 @@ type world struct {
 	sync    *syncer.Service
 	runner  *jobs.Runner
 	svc     *webhooks.Service
+	secrets *keyfile.Key
 	notices *stopped
 	clock   time.Time
 	ws      string
@@ -81,7 +83,8 @@ func newWorld(t *testing.T, d *db.DB) *world {
 	w := &world{t: t, ctx: ctx, st: st, ws: uuid.NewString(), clock: time.Now().UTC(), status: 200, notices: &stopped{}}
 	w.runner = jobs.New(st, log, func() time.Time { return w.clock })
 	w.sync = syncer.New(st, log, nil)
-	w.svc = webhooks.New(st, log, w.runner, w.notices, webhooks.Options{BaseURL: "https://mila.example.com", AllowPrivate: true, PerWorkspace: 100})
+	w.secrets = keyfile.At(t.TempDir())
+	w.svc = webhooks.New(st, log, w.runner, w.notices, webhooks.Options{BaseURL: "https://mila.example.com", AllowPrivate: true, PerWorkspace: 100, Secrets: w.secrets})
 	w.sync.SetWatcher(w.svc)
 	w.server = httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
@@ -411,7 +414,7 @@ func TestInsideAddressesAreRefused(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := newWorld(t, d)
 		log := slog.New(slog.NewTextHandler(io.Discard, nil))
-		strict := webhooks.New(w.st, log, jobs.New(w.st, log, func() time.Time { return w.clock }), w.notices, webhooks.Options{})
+		strict := webhooks.New(w.st, log, jobs.New(w.st, log, func() time.Time { return w.clock }), w.notices, webhooks.Options{Secrets: w.secrets})
 		for _, address := range []string{
 			"http://example.com/hook", "ftp://example.com", "https://localhost/hook", "https://nas.local/hook",
 			"https://127.0.0.1/hook", "https://10.0.0.5/hook", "https://192.168.1.2/hook", "https://169.254.169.254/latest",
@@ -432,7 +435,7 @@ func TestANameInsideIsRefusedAtTheConnection(t *testing.T) {
 		w := newWorld(t, d)
 		log := slog.New(slog.NewTextHandler(io.Discard, nil))
 		runner := jobs.New(w.st, log, func() time.Time { return w.clock })
-		strict := webhooks.New(w.st, log, runner, w.notices, webhooks.Options{})
+		strict := webhooks.New(w.st, log, runner, w.notices, webhooks.Options{Secrets: w.secrets})
 		// As if a name had looked fine when added and now answers with an inside
 		// address: the stored address goes straight to the connection's check.
 		h, err := strict.Create(w.ctx, w.owner, w.ws, webhooks.Input{URL: "https://hooks.example.com", Events: []string{"task"}})
@@ -533,7 +536,7 @@ func TestOneWorkspaceCannotTakeEveryWorker(t *testing.T) {
 		w := newWorld(t, d)
 		log := slog.New(slog.NewTextHandler(io.Discard, nil))
 		runner := jobs.New(w.st, log, func() time.Time { return w.clock })
-		limited := webhooks.New(w.st, log, runner, w.notices, webhooks.Options{AllowPrivate: true, PerWorkspace: 1})
+		limited := webhooks.New(w.st, log, runner, w.notices, webhooks.Options{AllowPrivate: true, PerWorkspace: 1, Secrets: w.secrets})
 		var mu sync.Mutex
 		now, most, sent := 0, 0, 0
 		slow := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
@@ -641,6 +644,96 @@ func TestWhoSetsAWebhooksAddressHasIt(t *testing.T) {
 		must(t, err)
 		if n != 2 {
 			t.Errorf("paused %d webhooks as the admin left, want 2", n)
+		}
+	})
+}
+
+// signedWith says the newest delivery received was signed with secret.
+func (w *world) signedWith(secret string) bool {
+	w.t.Helper()
+	w.mu.Lock()
+	r := w.got[len(w.got)-1]
+	w.mu.Unlock()
+	parts := strings.FieldsFunc(r.signature, func(c rune) bool { return c == ',' || c == '=' })
+	if len(parts) != 4 {
+		return false
+	}
+	at, err := strconv.ParseInt(parts[1], 10, 64)
+	must(w.t, err)
+	return webhooks.Sign(secret, time.Unix(at, 0), r.body) == r.signature
+}
+
+// A webhook's secret is kept sealed with the data directory's key: shown
+// when made or made anew, signing every delivery, never in the database as
+// it is. One kept before Mila sealed them still signs, and is sealed at
+// start. Restored without the key, a delivery isn't sent and says why.
+func TestSecretsAreSealed(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		stored := func(id string) string {
+			t.Helper()
+			h, err := w.st.GetWebhook(w.ctx, id)
+			must(t, err)
+			return h.Secret
+		}
+		h := w.hook("task")
+		if !strings.HasPrefix(h.Secret, "whsec_") || stored(h.ID) == h.Secret || !keyfile.IsSealed(stored(h.ID)) {
+			t.Fatalf("made %q, stored %q", h.Secret, stored(h.ID))
+		}
+		w.push("task", uuid.NewString(), map[string]any{"title": "Paint", "sort_key": "a0"})
+		w.run()
+		if !w.signedWith(h.Secret) {
+			t.Fatal("not signed with the secret shown")
+		}
+		rotated, err := w.svc.RotateSecret(w.ctx, w.owner, w.ws, h.ID)
+		must(t, err)
+		if rotated.Secret == h.Secret || !keyfile.IsSealed(stored(h.ID)) || strings.Contains(stored(h.ID), rotated.Secret) {
+			t.Fatalf("made anew %q, stored %q", rotated.Secret, stored(h.ID))
+		}
+		must(t, w.svc.Test(w.ctx, w.owner, w.ws, h.ID))
+		w.run()
+		if !w.signedWith(rotated.Secret) {
+			t.Fatal("not signed with the new secret")
+		}
+
+		// One from before: read as it was kept, then sealed once at start.
+		old := uuid.NewString()
+		must(t, w.st.InsertWebhook(w.ctx, sqlitedb.InsertWebhookParams{
+			ID: old, WorkspaceID: w.ws, CreatedBy: w.owner, Url: w.server.URL, Secret: "whsec_from-before", Events: "task", Now: w.clock,
+		}))
+		must(t, w.svc.Test(w.ctx, w.owner, w.ws, old))
+		w.run()
+		if !w.signedWith("whsec_from-before") {
+			t.Fatal("one from before isn't signed with its secret")
+		}
+		if n, err := w.svc.SealSecrets(w.ctx); err != nil || n != 1 {
+			t.Fatalf("sealed %d, %v", n, err)
+		}
+		if n, err := w.svc.SealSecrets(w.ctx); err != nil || n != 0 {
+			t.Fatalf("sealed again %d, %v", n, err)
+		}
+		if !keyfile.IsSealed(stored(old)) || stored(h.ID) == "" {
+			t.Fatalf("stored %q", stored(old))
+		}
+		must(t, w.svc.Test(w.ctx, w.owner, w.ws, old))
+		w.run()
+		if !w.signedWith("whsec_from-before") {
+			t.Fatal("not signed with its secret once sealed")
+		}
+
+		// The database on a server without the key.
+		elsewhere := webhooks.New(w.st, slog.New(slog.NewTextHandler(io.Discard, nil)), w.runner, w.notices,
+			webhooks.Options{AllowPrivate: true, Secrets: keyfile.At(t.TempDir())})
+		sent := len(w.events())
+		must(t, elsewhere.Test(w.ctx, w.owner, w.ws, old))
+		w.run()
+		if len(w.events()) != sent {
+			t.Fatal("sent without its secret")
+		}
+		list, err := elsewhere.Deliveries(w.ctx, w.owner, w.ws, old)
+		must(t, err)
+		if !strings.Contains(list[0].ResponseBody, "secret.key") || list[0].Status != "pending" {
+			t.Fatalf("log = %+v", list[0])
 		}
 	})
 }

@@ -54,7 +54,8 @@ Mail is refused when:
 
 - its sender is not listed for that address
 - it was sent automatically, such as an out-of-office reply or a mailing list
-- the mail server marked it as spam, or it failed its sender checks
+- the mail server marked it as spam
+- it failed its sender checks, as the mail server that received it saw them: it must pass DMARC, or where the sender's domain gives no DMARC answer, have SPF or a DKIM signature pass for the sender's own domain (or another part of the same organization's domain, such as mail.example.com for example.com)
 - the address has already made 50 tasks that day
 - the address goes to a project that has been archived or deleted
 - it is too large, over 64 MB
