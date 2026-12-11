@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, newMember, OWNER, pngBuffer, SIGNED_OUT, newPerson } from './helpers';
+import { apiCall, newMember, newOwner, OWNER, pngBuffer, SIGNED_OUT, newPerson } from './helpers';
 
 // People's pictures. Each test signs up someone new for the picture it
 // changes, so no other test sees it.
@@ -212,10 +212,9 @@ test("an admin removes someone's picture", async ({ page, browser }) => {
 	await context.close();
 });
 
-test('someone made a guest keeps names and pictures, and no addresses', async ({
-	page,
-	browser
-}) => {
+test('someone made a guest keeps names and pictures, and no addresses', async ({ browser }) => {
+	// An owner signed in just now: changing a role asks for that.
+	const { context: ownerContext, page } = await newOwner(browser);
 	const {
 		context,
 		page: mel,
@@ -258,4 +257,5 @@ test('someone made a guest keeps names and pictures, and no addresses', async ({
 	await expect.poll(async () => (await kept())?.length ?? 0).toBeGreaterThan(1);
 	expect(await addresses()).toBe(0);
 	await context.close();
+	await ownerContext.close();
 });

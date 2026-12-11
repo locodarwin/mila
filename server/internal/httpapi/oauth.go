@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -41,6 +42,9 @@ func (h *handlers) oauthRoutes(mux *http.ServeMux) {
 				return
 			}
 			// Apps in a browser may ask too; none of this uses a cookie.
+			// Registering from another site's page is refused all the
+			// same (fromAnotherSite): a browser on this computer, as an MCP
+			// inspector runs, needs the header to read the answer.
 			w.Header().Set("Access-Control-Allow-Origin", "*")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, MCP-Protocol-Version")
@@ -132,6 +136,12 @@ func (h *handlers) registerApp(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	// A page on another site could otherwise have each visitor's browser
+	// register apps for it, a plain-text POST needing no preflight.
+	if h.fromAnotherSite(r) {
+		oauthFail(w, http.StatusForbidden, "invalid_client_metadata", "Apps register from the app itself, not from a web page on another site.")
+		return
+	}
 	if !h.oauthRegister.Allow(wideRateKey(r)) {
 		w.Header().Set("Retry-After", "3600")
 		oauthFail(w, http.StatusTooManyRequests, "temporarily_unavailable", "Too many apps registered from here. Try again later.")
@@ -177,6 +187,32 @@ func (h *handlers) registerApp(w http.ResponseWriter, r *http.Request) {
 		"response_types":             []string{"code"},
 		"token_endpoint_auth_method": "none",
 	})
+}
+
+// fromAnotherSite says whether a request came from a web page of another
+// site, by the Origin a browser sends with every cross-site POST. An app
+// registering from a program sends none. One running in a browser on this
+// computer (an MCP inspector on localhost) or in a window of its own
+// (vscode-file:, tauri:) has an origin no website can take, so it may
+// register; "null", which a sandboxed frame or a file sends, may not.
+func (h *handlers) fromAnotherSite(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" || origin == h.origin {
+		return false
+	}
+	u, err := url.Parse(origin)
+	if err != nil || origin == "null" || u.Host == "" {
+		return true
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return false
+	}
+	host := u.Hostname()
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return false
+	}
+	ip := net.ParseIP(host)
+	return ip == nil || !ip.IsLoopback()
 }
 
 func (h *handlers) oauthToken(w http.ResponseWriter, r *http.Request) {

@@ -502,6 +502,9 @@ paths:
     post:
       tags: [auth]
       operationId: beginPasskeySignIn
+      description: >-
+        Starts a sign-in with a passkey. The authenticator must verify the person
+        (userVerification required): a PIN, fingerprint or face.
       security: []
       responses:
         "200": { $ref: "#/components/responses/Ceremony" }
@@ -1211,7 +1214,8 @@ paths:
       description: |
         Starts adding a passkey. Adding one needs a sign-in from the last 10
         minutes, here and when finishing: an older session gets 403 with
-        the code sign_in_again.
+        the code sign_in_again. The authenticator must verify the person
+        (userVerification required).
       responses:
         "200": { $ref: "#/components/responses/Ceremony" }
         default: { $ref: "#/components/responses/Error" }
@@ -1529,6 +1533,9 @@ paths:
     delete:
       tags: [workspaces]
       operationId: deleteWorkspace
+      description: >-
+        Deletes the workspace, for its owners. Needs a sign-in from the last ten
+        minutes (403 sign_in_again).
       parameters:
         - { $ref: "#/components/parameters/WorkspaceId" }
       responses:
@@ -1693,6 +1700,9 @@ paths:
     patch:
       tags: [workspaces]
       operationId: changeMemberRole
+      description: >-
+        Changes a member's role. Needs a sign-in from the last ten minutes (403
+        sign_in_again).
       parameters:
         - { $ref: "#/components/parameters/WorkspaceId" }
         - { $ref: "#/components/parameters/UserId" }
@@ -1711,7 +1721,10 @@ paths:
     delete:
       tags: [workspaces]
       operationId: removeMember
-      description: Removes a member, or leaves the workspace when the user is the caller.
+      description: >-
+        Removes a member, or leaves the workspace when the user is the caller.
+        Removing someone else needs a sign-in from the last ten minutes (403
+        sign_in_again); leaving doesn't.
       parameters:
         - { $ref: "#/components/parameters/WorkspaceId" }
         - { $ref: "#/components/parameters/UserId" }
@@ -1737,6 +1750,9 @@ paths:
     post:
       tags: [workspaces]
       operationId: createInvite
+      description: >-
+        Invites someone by email. Inviting an owner needs a sign-in from the last
+        ten minutes (403 sign_in_again).
       parameters:
         - { $ref: "#/components/parameters/WorkspaceId" }
       requestBody:

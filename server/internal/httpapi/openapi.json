@@ -719,6 +719,7 @@
           "auth"
         ],
         "operationId": "beginPasskeySignIn",
+        "description": "Starts a sign-in with a passkey. The authenticator must verify the person (userVerification required): a PIN, fingerprint or face.",
         "security": [],
         "responses": {
           "200": {
@@ -1977,7 +1978,7 @@
           "me"
         ],
         "operationId": "beginPasskeyRegistration",
-        "description": "Starts adding a passkey. Adding one needs a sign-in from the last 10\nminutes, here and when finishing: an older session gets 403 with\nthe code sign_in_again.\n",
+        "description": "Starts adding a passkey. Adding one needs a sign-in from the last 10\nminutes, here and when finishing: an older session gets 403 with\nthe code sign_in_again. The authenticator must verify the person\n(userVerification required).\n",
         "responses": {
           "200": {
             "$ref": "#/components/responses/Ceremony"
@@ -2570,6 +2571,7 @@
           "workspaces"
         ],
         "operationId": "deleteWorkspace",
+        "description": "Deletes the workspace, for its owners. Needs a sign-in from the last ten minutes (403 sign_in_again).",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkspaceId"
@@ -2851,6 +2853,7 @@
           "workspaces"
         ],
         "operationId": "changeMemberRole",
+        "description": "Changes a member's role. Needs a sign-in from the last ten minutes (403 sign_in_again).",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkspaceId"
@@ -2891,7 +2894,7 @@
           "workspaces"
         ],
         "operationId": "removeMember",
-        "description": "Removes a member, or leaves the workspace when the user is the caller.",
+        "description": "Removes a member, or leaves the workspace when the user is the caller. Removing someone else needs a sign-in from the last ten minutes (403 sign_in_again); leaving doesn't.",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkspaceId"
@@ -2945,6 +2948,7 @@
           "workspaces"
         ],
         "operationId": "createInvite",
+        "description": "Invites someone by email. Inviting an owner needs a sign-in from the last ten minutes (403 sign_in_again).",
         "parameters": [
           {
             "$ref": "#/components/parameters/WorkspaceId"

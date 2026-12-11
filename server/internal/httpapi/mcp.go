@@ -95,6 +95,17 @@ func (h *handlers) mcpChallenge(r *http.Request) string {
 	return `Bearer realm="Mila", resource_metadata="` + meta + `"`
 }
 
+// deadToken answers a token that has ended or never was. On the MCP
+// endpoint it carries the same pointer an agent with no token gets, so an
+// app signs in again rather than sending the dead token over and over
+// (RFC 6750 section 3.1).
+func (h *handlers) deadToken(w http.ResponseWriter, r *http.Request, message string) {
+	if r.URL.Path == mcpPath {
+		w.Header().Set("WWW-Authenticate", h.mcpChallenge(r)+`, error="invalid_token"`)
+	}
+	writeError(w, http.StatusUnauthorized, "invalid_token", message)
+}
+
 type insideKey struct{}
 
 // fromInside says a request is one the server made of itself, for the MCP

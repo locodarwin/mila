@@ -1,4 +1,11 @@
-import { expect, request, test, type BrowserContext, type Page } from '@playwright/test';
+import {
+	expect,
+	request,
+	test,
+	type Browser,
+	type BrowserContext,
+	type Page
+} from '@playwright/test';
 import { execFile } from 'node:child_process';
 import { readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -232,6 +239,17 @@ export async function newPerson(
 	await api.dispose();
 	const joined = await accept(newContext, email, name, role);
 	return { ...joined, email, workspace };
+}
+
+/**
+ * Someone new, signed in just now, to own a test's workspace (pass their
+ * page to newMember): changing a member's role, removing a member and
+ * deleting a workspace need a sign-in from the last ten minutes, which the
+ * shared owner's session, made when the run began, may no longer be, and
+ * signing the shared owner in again would use up its address's links.
+ */
+export async function newOwner(browser: Browser, name = 'Owen') {
+	return newPerson(() => browser.newContext(SIGNED_OUT), name);
 }
 
 /** Opens an invitation's link in a new browser context and joins. */

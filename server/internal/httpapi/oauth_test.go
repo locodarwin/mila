@@ -449,20 +449,27 @@ func TestLongUnusedAppsAreCleared(t *testing.T) {
 	})
 }
 
-// A full registry makes room by dropping apps nobody said yes to within an
-// hour, so filling it once doesn't block every new app for a day. One that
-// is full of apps that registered just now still refuses.
+// A full registry makes room by dropping the app left waiting longest for
+// anyone to say yes to it, so filling it blocks no new app. Apps said yes
+// to are never dropped for it: a registry full of those still refuses.
 func TestAFullRegistryMakesRoom(t *testing.T) {
 	dbtest.Each(t, func(t *testing.T, d *db.DB) {
 		w := oauthWorld(t, d)
 		ctx := context.Background()
-		fill := func(prefix string, at time.Time) {
-			t.Helper()
-			for i := range 1000 {
-				if _, err := d.ExecContext(ctx, dollars(d, "INSERT INTO oauth_clients (id, name, redirect_uris, created_at) VALUES (?, 'Filler', '[]', ?)"), fmt.Sprintf("%s%d", prefix, i), at); err != nil {
-					t.Fatal(err)
-				}
+		start := store.Now().Add(-time.Hour)
+		for i := range 1000 {
+			if _, err := d.ExecContext(ctx, dollars(d, "INSERT INTO oauth_clients (id, name, redirect_uris, created_at) VALUES (?, 'Filler', '[]', ?)"),
+				fmt.Sprintf("app%04d", i), start.Add(time.Duration(i)*time.Second)); err != nil {
+				t.Fatal(err)
 			}
+		}
+		there := func(id string) bool {
+			t.Helper()
+			var n int
+			if err := d.QueryRowContext(ctx, dollars(d, "SELECT COUNT(*) FROM oauth_clients WHERE id = ?"), id).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n == 1
 		}
 		count := func() (n int) {
 			t.Helper()
@@ -471,16 +478,96 @@ func TestAFullRegistryMakesRoom(t *testing.T) {
 			}
 			return n
 		}
-		fill("old", store.Now().Add(-2*time.Hour))
-		if code, out := postJSON(t, w.s, registerPath, map[string]any{"redirect_uris": []string{"https://app.example/cb"}}); code != 201 {
-			t.Fatalf("register into a registry full of apps left waiting = %d %v", code, out)
+		for i := range 2 {
+			if code, out := postJSON(t, w.s, registerPath, map[string]any{"redirect_uris": []string{"https://app.example/cb"}}); code != 201 {
+				t.Fatalf("register %d into a full registry = %d %v", i, code, out)
+			}
 		}
-		if n := count(); n != 1 {
-			t.Fatalf("apps after making room = %d, want 1", n)
+		if n := count(); n != 1000 {
+			t.Fatalf("apps after making room = %d, want 1000", n)
 		}
-		fill("new", store.Now())
+		if there("app0000") || there("app0001") || !there("app0002") {
+			t.Fatal("the apps left waiting longest weren't the ones dropped")
+		}
+		if _, err := d.ExecContext(ctx, dollars(d, "UPDATE oauth_clients SET used_at = ?"), store.Now()); err != nil {
+			t.Fatal(err)
+		}
 		if code, out := postJSON(t, w.s, registerPath, map[string]any{"redirect_uris": []string{"https://app.example/cb"}}); code != 400 || out["error"] != "temporarily_unavailable" {
-			t.Fatalf("register into a registry full of new apps = %d %v", code, out)
+			t.Fatalf("register into a registry full of apps said yes to = %d %v", code, out)
+		}
+	})
+}
+
+// A page on another site can't have its visitors' browsers register apps:
+// a browser sends the page's Origin with the POST, even a plain-text one
+// that needs no preflight. Programs send none, and a browser on this
+// computer or an app's own window has an origin no website can take.
+func TestRegisteringFromAnotherSiteIsRefused(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := oauthWorld(t, d)
+		register := func(origin string) (int, map[string]any) {
+			t.Helper()
+			req, err := http.NewRequest("POST", w.s.URL+registerPath, strings.NewReader(`{"client_name":"Filler","redirect_uris":["https://app.example/cb"]}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("Content-Type", "text/plain")
+			if origin != "" {
+				req.Header.Set("Origin", origin)
+			}
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = resp.Body.Close() }()
+			out := map[string]any{}
+			_ = json.NewDecoder(resp.Body).Decode(&out)
+			return resp.StatusCode, out
+		}
+		for _, origin := range []string{"https://evil.example", "http://evil.example:8080", "null", "http://127.0.0.1.evil.example", "https://localhost.evil.example"} {
+			if code, out := register(origin); code != 403 || out["error"] != "invalid_client_metadata" {
+				t.Errorf("registering from %s = %d %v", origin, code, out)
+			}
+		}
+		if apps, err := w.s.acc.OAuthApps(context.Background()); err != nil || len(apps) != 0 {
+			t.Fatalf("apps registered from other sites = %v, %v", apps, err)
+		}
+		for _, origin := range []string{"", w.s.URL, "http://localhost:6274", "http://127.0.0.1:6274", "http://[::1]:6274", "vscode-file://vscode-app", "tauri://localhost"} {
+			if code, out := register(origin); code != 201 {
+				t.Errorf("registering from %q = %d %v", origin, code, out)
+			}
+		}
+	})
+}
+
+// A token that has ended is told where to sign in, as no token is, so an
+// app starts its sign-in again instead of sending the dead token over and
+// over.
+func TestAnEndedTokenIsToldWhereToSignIn(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := oauthWorld(t, d)
+		resp, made := w.owner.do("POST", "/me/tokens", map[string]any{"name": "Agent", "canWrite": true, "workspaceId": w.ws})
+		if resp.StatusCode != 201 {
+			t.Fatalf("token = %d %v", resp.StatusCode, made)
+		}
+		if resp, out := w.owner.do("DELETE", "/me/tokens/"+made["token"].(map[string]any)["id"].(string), nil); resp.StatusCode != 204 {
+			t.Fatalf("revoke = %d %v", resp.StatusCode, out)
+		}
+		for _, secret := range []string{made["secret"].(string), "mila_never"} {
+			req, err := http.NewRequest("POST", w.s.URL+mcpPath, strings.NewReader(`{}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Header.Set("Authorization", "Bearer "+secret)
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = resp.Body.Close()
+			got := resp.Header.Get("WWW-Authenticate")
+			if resp.StatusCode != 401 || !strings.Contains(got, `resource_metadata="`+w.s.URL+prmPath+mcpPath+`"`) || !strings.Contains(got, `error="invalid_token"`) {
+				t.Fatalf("an ended token = %d, WWW-Authenticate %q", resp.StatusCode, got)
+			}
 		}
 	})
 }

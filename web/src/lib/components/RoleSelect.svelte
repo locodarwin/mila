@@ -7,7 +7,11 @@
 		/** Roles to offer; the caller leaves out what the viewer cannot grant. */
 		roles?: Role[];
 		disabled?: boolean;
-		onchange?: (role: Role) => void;
+		/**
+		 * The role chosen, and the select, which the caller puts back on the
+		 * role as it stands if the change is refused.
+		 */
+		onchange?: (role: Role, select: HTMLSelectElement) => void;
 	}
 
 	let {
@@ -26,7 +30,12 @@
 	};
 </script>
 
-<select aria-label={label} bind:value {disabled} onchange={() => onchange?.(value)}>
+<select
+	aria-label={label}
+	bind:value
+	{disabled}
+	onchange={(e) => onchange?.(value, e.currentTarget)}
+>
 	{#each roles as role (role)}
 		<option value={role}>{names[role]}</option>
 	{/each}

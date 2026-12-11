@@ -15,6 +15,7 @@
 		invitableRoles
 	} from '#lib/roles.js';
 	import { session } from '#lib/session.svelte.js';
+	import { showFailure } from '#lib/signInAgain.js';
 	import { relative } from '#lib/time.js';
 	import { toasts } from '#lib/toasts.svelte.js';
 
@@ -50,15 +51,24 @@
 		load().catch((err) => toasts.error(messageOf(err)));
 	});
 
+	/** Does a change, then shows the list as it stands; false if refused. */
 	async function act(work: () => Promise<unknown>, done?: string) {
 		try {
 			await work();
-			if (done) toasts.show(done);
+		} catch (err) {
+			// Changing a role, removing someone and inviting an owner need a
+			// recent sign-in, which this offers.
+			showFailure(err);
+			return false;
+		}
+		if (done) toasts.show(done);
+		try {
 			await session.loadWorkspaces();
 			await load();
 		} catch (err) {
 			toasts.error(messageOf(err));
 		}
+		return true;
 	}
 
 	const wsPath = () => ({ params: { path: { workspaceId: ws!.id } } });
@@ -88,8 +98,8 @@
 		);
 	}
 
-	function changeRole(userId: string, to: Role) {
-		act(() =>
+	async function changeRole(userId: string, to: Role, select: HTMLSelectElement) {
+		const done = await act(() =>
 			call(
 				api.PATCH('/workspaces/{workspaceId}/members/{userId}', {
 					params: { path: { workspaceId: ws!.id, userId } },
@@ -97,6 +107,9 @@
 				})
 			)
 		);
+		// Refused, the member is as they were, so the select goes back.
+		const now = members.find((m) => m.userId === userId);
+		if (!done && now && select.isConnected) select.value = now.role;
 	}
 
 	function removeMember(userId: string) {
@@ -148,7 +161,7 @@
 								label={`Role for ${m.name}`}
 								value={m.role}
 								roles={options}
-								onchange={(to) => changeRole(m.userId, to)}
+								onchange={(to, select) => void changeRole(m.userId, to, select)}
 							/>
 						{:else}
 							<span class="sub">{m.role}</span>
@@ -180,7 +193,7 @@
 									label={`Role for ${m.name}`}
 									value={m.role}
 									roles={options}
-									onchange={(to) => changeRole(m.userId, to)}
+									onchange={(to, select) => void changeRole(m.userId, to, select)}
 								/>
 							{:else}
 								<span class="sub">{m.role}</span>

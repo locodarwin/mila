@@ -37,9 +37,6 @@ const (
 	// oauthIdle is how long an app may stay registered with nobody saying
 	// yes to it.
 	oauthIdle = 24 * time.Hour
-	// oauthIdleWhenFull is the same while the registry is full: a person
-	// says yes within minutes of their app registering.
-	oauthIdleWhenFull = time.Hour
 	// oauthUnused is how long an app said yes to, whose tokens have all
 	// ended, stays registered.
 	oauthUnused  = 30 * 24 * time.Hour
@@ -228,10 +225,11 @@ func (s *Service) RegisterOAuthClient(ctx context.Context, name string, redirect
 			return err
 		}
 		if n >= oauthClientsMax {
-			// Full: make room from the apps nobody said yes to within the
-			// hour, which an app in use is long past, so that filling the
-			// registry once blocks nobody for a day.
-			if err := q.DeleteIdleOAuthClients(ctx, now.Add(-oauthIdleWhenFull)); err != nil {
+			// Full: make room by dropping the app left waiting longest for
+			// anyone to say yes to it, so that filling the registry blocks
+			// no new app. An app said yes to stays, and a person says yes
+			// within minutes of their app registering.
+			if err := q.DeleteLongestWaitingOAuthClients(ctx, n-oauthClientsMax+1); err != nil {
 				return err
 			}
 			if n, err = q.CountOAuthClients(ctx); err != nil {

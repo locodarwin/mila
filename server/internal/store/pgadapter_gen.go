@@ -319,6 +319,10 @@ func (p pgQueries) DeleteInstanceSetting(ctx context.Context, key string) error 
 	return p.q.DeleteInstanceSetting(ctx, key)
 }
 
+func (p pgQueries) DeleteLongestWaitingOAuthClients(ctx context.Context, maxRows int64) error {
+	return p.q.DeleteLongestWaitingOAuthClients(ctx, maxRows)
+}
+
 func (p pgQueries) DeleteMagicLinks(ctx context.Context, email string) error {
 	return p.q.DeleteMagicLinks(ctx, email)
 }

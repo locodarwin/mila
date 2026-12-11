@@ -2,19 +2,14 @@ package accounts_test
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
 	"net/url"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/google/uuid"
 
 	"github.com/locodarwin/mila/server/internal/accounts"
@@ -717,79 +712,6 @@ func TestAPasskeyAddedEndsAReset(t *testing.T) {
 			t.Fatalf("with the new passkey removed, open = %v, %v", open, err)
 		}
 	})
-}
-
-// registerPasskey adds a passkey the way a browser does, through the
-// registration ceremony, as a software authenticator with no attestation.
-func registerPasskey(t *testing.T, f *fixture, u store.User, name string) store.Passkey {
-	t.Helper()
-	ctx := context.Background()
-	c, err := f.svc.BeginPasskeyRegistration(ctx, u)
-	if err != nil {
-		t.Fatal(err)
-	}
-	options, ok := c.Options.(*protocol.CredentialCreation)
-	if !ok {
-		t.Fatalf("options = %T", c.Options)
-	}
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pub, err := key.PublicKey.ECDH()
-	if err != nil {
-		t.Fatal(err)
-	}
-	point := pub.Bytes() // 0x04, X, Y
-	credID := []byte(uuid.NewString())[:16]
-
-	// CBOR, by hand: the COSE key (EC2, ES256, P-256, x, y), then the
-	// attestation object.
-	cose := []byte{0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21}
-	cose = append(append(cose, cborBytes(point[1:33])...), 0x22)
-	cose = append(cose, cborBytes(point[33:])...)
-	rp := sha256.Sum256([]byte(options.Response.RelyingParty.ID))
-	auth := append([]byte{}, rp[:]...)
-	auth = append(auth, 0x45, 0, 0, 0, 0)    // user present and verified, attested data; count 0
-	auth = append(auth, make([]byte, 16)...) // no AAGUID
-	auth = append(auth, 0, byte(len(credID)))
-	auth = append(append(auth, credID...), cose...)
-	att := []byte{0xa3, 0x63, 'f', 'm', 't', 0x64, 'n', 'o', 'n', 'e', 0x67, 'a', 't', 't', 'S', 't', 'm', 't', 0xa0,
-		0x68, 'a', 'u', 't', 'h', 'D', 'a', 't', 'a'}
-	att = append(att, cborBytes(auth)...)
-
-	client, err := json.Marshal(map[string]string{
-		"type":      "webauthn.create",
-		"challenge": base64.RawURLEncoding.EncodeToString(options.Response.Challenge),
-		"origin":    "http://localhost:8080",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	b64 := base64.RawURLEncoding.EncodeToString
-	response, err := json.Marshal(map[string]any{
-		"id": b64(credID), "rawId": b64(credID), "type": "public-key",
-		"response": map[string]any{"clientDataJSON": b64(client), "attestationObject": b64(att), "transports": []string{"internal"}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	k, err := f.svc.FinishPasskeyRegistration(ctx, u, c.ID, response, name, accounts.Client{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return k
-}
-
-// cborBytes is a CBOR byte string of b.
-func cborBytes(b []byte) []byte {
-	switch {
-	case len(b) < 24:
-		return append([]byte{0x40 | byte(len(b))}, b...)
-	case len(b) < 256:
-		return append([]byte{0x58, byte(len(b))}, b...)
-	}
-	return append([]byte{0x59, byte(len(b) >> 8), byte(len(b))}, b...)
 }
 
 // The client secret goes only to a token endpoint on the issuer's host or

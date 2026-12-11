@@ -55,7 +55,8 @@
 <p>
 	A key that can hold passkeys, such as a YubiKey 5, can sign you in on its own instead: add it
 	under Passkeys, not Security keys. Then Sign in with a passkey asks you to touch it and type its
-	PIN, with no email link at all.
+	PIN, with no email link at all. A passkey has to check it's you, so a key with no PIN can't be
+	added or sign in this way: sign in with an email link and set a PIN on the key first.
 </p>
 
 <h2 id="using-it" tabindex="-1">Signing in with it</h2>

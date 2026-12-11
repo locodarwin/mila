@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, newMember, OWNER, SIGNED_OUT } from './helpers';
+import { apiCall, newMember, newOwner, OWNER, SIGNED_OUT } from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -360,8 +360,9 @@ test.describe('a filtered table', () => {
 		expect(middle, 'cells in view').toBeGreaterThan(3);
 	});
 
-	test('names someone in a person field after they leave', async ({ page, browser }) => {
-		await page.goto('/');
+	test('names someone in a person field after they leave', async ({ browser }) => {
+		// An owner signed in just now: removing someone asks for that.
+		const { context: ownerContext, page } = await newOwner(browser);
 		const {
 			workspace,
 			context,
@@ -391,6 +392,7 @@ test.describe('a filtered table', () => {
 		const lead = page.getByRole('combobox', { name: 'Lead' });
 		await expect(lead).toHaveValue(lea);
 		await expect(lead.locator('option:checked')).toHaveText('Lea');
+		await ownerContext.close();
 	});
 });
 

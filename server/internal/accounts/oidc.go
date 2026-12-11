@@ -582,13 +582,46 @@ func (s *Service) begin(ctx context.Context, p *oidc.Provider, c orgConn, next s
 	return s.orgOAuth(p, c).AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), browser, nil
 }
 
+// nextBase stands for this site when a page to go to is resolved.
+var nextBase = &url.URL{Scheme: "https", Host: "mila.invalid", Path: "/"}
+
 // safeNextPath keeps a page to go to after signing in only when it is a path
-// on this site.
+// on this site: its path, query and fragment, else "/". It follows the rule
+// of the app's safeNext, which resolves the address as the browser would
+// follow it and wants it on the same site. Browsers drop a tab, CR or LF,
+// read a backslash in the path as a slash, and resolve dot segments (%2e
+// included) in ways Go's resolving does not copy, any of which can make a
+// path start // and so name another host. So control characters are
+// refused, and so is a path with an empty or dot segment once backslashes
+// are read as slashes; no page of Mila's has one.
 func safeNextPath(raw string) string {
-	if !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") || strings.HasPrefix(raw, "/\\") || len(raw) > 2000 || strings.ContainsFunc(raw, isControl) {
+	if !strings.HasPrefix(raw, "/") || len(raw) > 2000 || strings.ContainsFunc(raw, isControl) {
 		return "/"
 	}
-	return raw
+	path := raw
+	if i := strings.IndexAny(raw, "?#"); i >= 0 {
+		path = raw[:i]
+	}
+	segments := strings.Split(strings.ReplaceAll(path, "\\", "/"), "/")[1:]
+	for i, seg := range segments {
+		seg = strings.ReplaceAll(strings.ToLower(seg), "%2e", ".")
+		if (seg == "" && i < len(segments)-1) || seg == "." || seg == ".." {
+			return "/"
+		}
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "/"
+	}
+	u = nextBase.ResolveReference(u)
+	if u.Scheme != nextBase.Scheme || u.Host != nextBase.Host || u.User != nil {
+		return "/"
+	}
+	out := u.RequestURI()
+	if u.Fragment != "" {
+		out += "#" + u.EscapedFragment()
+	}
+	return out
 }
 
 // BeginOrgSignIn starts signing someone in with the organization: the

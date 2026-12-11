@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { apiCall, newMember, newPerson, OWNER, SIGNED_OUT } from './helpers';
+import { apiCall, newMember, newOwner, newPerson, OWNER, SIGNED_OUT } from './helpers';
 
 test.use({ storageState: OWNER });
 test.skip(({ isMobile }) => isMobile, 'offline files work the same on a phone');
@@ -85,9 +85,10 @@ test('a file opened once still opens offline; another says it needs a connection
 });
 
 test('removed from a workspace while closed, a device lets go of it on opening', async ({
-	page,
 	browser
 }) => {
+	// An owner signed in just now: removing someone asks for that.
+	const { context: ownerContext, page } = await newOwner(browser);
 	const {
 		page: own,
 		context,
@@ -137,4 +138,5 @@ test('removed from a workspace while closed, a device lets go of it on opening',
 		.poll(() => back.evaluate(async (url) => Boolean(await caches.match(url)), url))
 		.toBe(false);
 	await context.close();
+	await ownerContext.close();
 });

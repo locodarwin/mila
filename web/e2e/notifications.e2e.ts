@@ -1,6 +1,15 @@
 import { expect, request, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, emailTo, INVITER, newMember, OWNER, SIGNED_OUT, newPerson } from './helpers';
+import {
+	apiCall,
+	emailTo,
+	INVITER,
+	newMember,
+	newOwner,
+	OWNER,
+	SIGNED_OUT,
+	newPerson
+} from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -213,11 +222,12 @@ test('notification settings save, and the test email arrives', async ({ browser 
 });
 
 test('unread notifications go when what they are about is removed, and come back with it', async ({
-	page,
 	browser,
 	isMobile
 }) => {
 	test.skip(isMobile, 'the bell behaves the same on a phone; this checks the count');
+	// An owner signed in just now: deleting the workspace asks for that.
+	const { context: ownerContext, page } = await newOwner(browser);
 	const {
 		page: dana,
 		email,
@@ -254,6 +264,7 @@ test('unread notifications go when what they are about is removed, and come back
 	// As with a workspace, for everyone in it.
 	expect((await apiCall(page, 'DELETE', `/workspaces/${ws}`)).status).toBeLessThan(300);
 	await expect(bell).not.toHaveAccessibleName(/unread/);
+	await ownerContext.close();
 });
 
 test('a long list scrolls under the panel heading, never over it', async ({ browser }) => {

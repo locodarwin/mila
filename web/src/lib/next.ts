@@ -1,8 +1,23 @@
-// Where to go after signing in. Only same-site paths are accepted, so a
-// crafted ?next= cannot send someone to another site.
-export function safeNext(raw: string | null): string {
-	if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.startsWith('/\\')) return '/';
-	return raw;
+const appOrigin = () => (typeof location === 'undefined' ? 'http://mila.invalid' : location.origin);
+
+/**
+ * Where to go after signing in: a path on this site, with its query and
+ * fragment, else "/". The address is resolved as the browser would follow
+ * it, so `//host`, `/\host` and a tab, CR or LF inside (which the browser
+ * drops, making `/<tab>/host` into `//host`) cannot send someone to another
+ * site. A path that resolves to one starting `//` (`/a/..//host`) is
+ * refused too: given to the browser again, it would be read as a host.
+ */
+export function safeNext(raw: string | null, here: string = appOrigin()): string {
+	if (!raw || !raw.startsWith('/')) return '/';
+	let u: URL;
+	try {
+		u = new URL(raw, `${here}/`);
+	} catch {
+		return '/';
+	}
+	if (u.origin !== here || u.pathname.startsWith('//')) return '/';
+	return u.pathname + u.search + u.hash;
 }
 
 const REMEMBERED = 'mila.next';

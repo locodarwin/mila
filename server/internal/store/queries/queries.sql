@@ -1546,6 +1546,13 @@ SELECT COUNT(*) FROM oauth_clients;
 -- Apps that registered and were never said yes to.
 DELETE FROM oauth_clients WHERE used_at IS NULL AND created_at < sqlc.arg(before);
 
+-- name: DeleteLongestWaitingOAuthClients :exec
+-- While the registry is full: the apps left waiting longest for anyone to
+-- say yes to them, to make room for a new one.
+DELETE FROM oauth_clients WHERE id IN (
+    SELECT id FROM oauth_clients WHERE used_at IS NULL
+    ORDER BY created_at, id LIMIT CAST(sqlc.arg(max_rows) AS BIGINT));
+
 -- name: DeleteUnusedOAuthClients :exec
 -- Apps said yes to long ago that hold no token that works any more: kept,
 -- one person could fill the registry by saying yes to their own apps.

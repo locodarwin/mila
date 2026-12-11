@@ -221,7 +221,7 @@ func (h *handlers) authenticate(next http.Handler) http.Handler {
 		if secret, ok := bearerToken(r); ok && strings.HasPrefix(r.URL.Path, "/api/") {
 			auth, err := h.acc.AuthenticateToken(r.Context(), secret)
 			if accounts.KindOf(err) == accounts.Unauthenticated {
-				writeError(w, http.StatusUnauthorized, "invalid_token", err.Error())
+				h.deadToken(w, r, err.Error())
 				return
 			}
 			if err != nil {
@@ -248,7 +248,7 @@ func (h *handlers) authenticate(next http.Handler) http.Handler {
 			// may connect.
 			if auth.Token.OauthClientID.Valid {
 				if !h.oauth {
-					writeError(w, http.StatusUnauthorized, "invalid_token", "This server no longer lets apps connect by OAuth.")
+					h.deadToken(w, r, "This server no longer lets apps connect by OAuth.")
 					return
 				}
 				if r.URL.Path != mcpPath && !fromInside(r.Context()) {
@@ -938,9 +938,15 @@ func (h *handlers) RenameWorkspace(w http.ResponseWriter, r *http.Request, works
 	noContent(w)
 }
 
+// Deleting a workspace, changing a member's role, removing a member and
+// inviting someone as an owner need a recent sign-in, as an instance
+// admin's changes to people do: a stolen owner session alone must not be
+// enough to demote or remove the other owners, hand the workspace to
+// someone, or delete it. Leaving it yourself needs none.
+
 func (h *handlers) DeleteWorkspace(w http.ResponseWriter, r *http.Request, workspaceID api.WorkspaceId) {
 	a := h.requireUser(w, r)
-	if a == nil {
+	if a == nil || !h.requireRecentSignIn(w, r, a) {
 		return
 	}
 	if err := h.acc.DeleteWorkspace(r.Context(), a.User.ID, workspaceID); err != nil {
@@ -979,7 +985,7 @@ func (h *handlers) ListMembers(w http.ResponseWriter, r *http.Request, workspace
 func (h *handlers) ChangeMemberRole(w http.ResponseWriter, r *http.Request, workspaceID api.WorkspaceId, userID api.UserId) {
 	a := h.requireUser(w, r)
 	var body api.ChangeMemberRoleJSONBody
-	if a == nil || !h.decode(w, r, &body) {
+	if a == nil || !h.decode(w, r, &body) || !h.requireRecentSignIn(w, r, a) {
 		return
 	}
 	if err := h.acc.ChangeRole(r.Context(), a.User.ID, workspaceID, userID, authz.Role(body.Role)); err != nil {
@@ -991,7 +997,7 @@ func (h *handlers) ChangeMemberRole(w http.ResponseWriter, r *http.Request, work
 
 func (h *handlers) RemoveMember(w http.ResponseWriter, r *http.Request, workspaceID api.WorkspaceId, userID api.UserId) {
 	a := h.requireUser(w, r)
-	if a == nil {
+	if a == nil || userID != a.User.ID && !h.requireRecentSignIn(w, r, a) {
 		return
 	}
 	if err := h.acc.RemoveMember(r.Context(), a.User.ID, workspaceID, userID); err != nil {
@@ -1025,7 +1031,7 @@ func (h *handlers) ListInvites(w http.ResponseWriter, r *http.Request, workspace
 func (h *handlers) CreateInvite(w http.ResponseWriter, r *http.Request, workspaceID api.WorkspaceId) {
 	a := h.requireUser(w, r)
 	var body api.CreateInviteJSONBody
-	if a == nil || !h.decode(w, r, &body) {
+	if a == nil || !h.decode(w, r, &body) || body.Role == api.RoleOwner && !h.requireRecentSignIn(w, r, a) {
 		return
 	}
 	if !h.inviteLimit.Allow(a.User.ID) {

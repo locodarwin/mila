@@ -2,6 +2,9 @@ package accounts_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
 	"strings"
 	"testing"
 
@@ -99,6 +102,57 @@ func TestEmailChangeEndsWithItsSession(t *testing.T) {
 		}
 		if u, err := f.svc.ConfirmEmailChange(ctx, f.mail.lastToken(t), accounts.Client{}); err != nil || u.Email != "new@example.com" {
 			t.Fatalf("a change from a live session = %+v, %v", u, err)
+		}
+	})
+}
+
+// An app's code not yet traded for a token ends too: whoever took the
+// account could have said yes to an app of their own and kept its code.
+func TestSignOutEverywhereEndsAppCodes(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d)
+		owner := f.setup(t).User
+		dana := f.member(t, owner, "dana@example.com", "Dana")
+		spaces, err := f.svc.Workspaces(ctx, dana.ID)
+		if err != nil || len(spaces) == 0 {
+			t.Fatalf("Dana's workspaces = %v, %v", spaces, err)
+		}
+		app, err := f.svc.RegisterOAuthClient(ctx, "Taker's app", []string{"http://127.0.0.1:9/cb"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		verifier := strings.Repeat("v", 43)
+		sum := sha256.Sum256([]byte(verifier))
+		grant := accounts.OAuthGrant{
+			ClientID: app.ID, RedirectURI: "http://127.0.0.1:9/cb", Challenge: base64.RawURLEncoding.EncodeToString(sum[:]),
+			WorkspaceID: spaces[0].ID, ExpiresInDays: 365,
+		}
+		code, err := f.svc.GrantOAuth(ctx, dana.ID, grant)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mine, err := f.svc.Workspaces(ctx, owner.ID)
+		if err != nil || len(mine) == 0 {
+			t.Fatalf("the owner's workspaces = %v, %v", mine, err)
+		}
+		ownerGrant := grant
+		ownerGrant.WorkspaceID = mine[0].ID
+		kept, err := f.svc.GrantOAuth(ctx, owner.ID, ownerGrant)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
+		var refused *accounts.OAuthError
+		if _, _, err := f.svc.ExchangeOAuthCode(ctx, app.ID, code, grant.RedirectURI, verifier, accounts.Client{}); !errors.As(err, &refused) || refused.Code != "invalid_grant" {
+			t.Fatalf("Dana's code after signing her out everywhere: %v", err)
+		}
+		// Someone else's code is theirs still.
+		if _, _, err := f.svc.ExchangeOAuthCode(ctx, app.ID, kept, grant.RedirectURI, verifier, accounts.Client{}); err != nil {
+			t.Fatalf("the owner's code: %v", err)
 		}
 	})
 }

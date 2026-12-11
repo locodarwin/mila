@@ -243,3 +243,89 @@ func rebindQ(d *db.DB, q string) string {
 	}
 	return b.String()
 }
+
+// A workspace's owner changes need a recent sign-in, as an instance admin's
+// changes to people do: changing a role, removing someone, inviting an
+// owner and deleting the workspace. A stolen owner session alone can't
+// demote or remove the other owners, hand the workspace over, or delete
+// it. Leaving, and inviting a member, need none.
+func TestOwnerChangesNeedRecentSignIn(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		s := newServerOn(t, d)
+		owner := s.browser(t)
+		s.setup(t, owner)
+		_, made := owner.do("POST", "/workspaces", map[string]string{"name": "Team"})
+		ws := "/workspaces/" + made["id"].(string)
+		dana := s.join(t, owner, made["id"].(string), "dana@example.com", "Dana", "owner")
+		eve := s.join(t, owner, made["id"].(string), "eve@example.com", "Eve", "member")
+		danaID, eveID := dana.userID(), eve.userID()
+		role := func(id string) string {
+			t.Helper()
+			_, members := owner.doList("GET", ws+"/members")
+			for _, m := range members {
+				if m["userId"] == id {
+					return m["role"].(string)
+				}
+			}
+			return ""
+		}
+
+		q := "UPDATE sessions SET created_at = ?"
+		if d.Dialect == db.Postgres {
+			q = "UPDATE sessions SET created_at = $1"
+		}
+		if _, err := d.ExecContext(context.Background(), q, time.Now().Add(-11*time.Minute).UTC()); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range []struct {
+			method, path string
+			body         any
+		}{
+			{"PATCH", ws + "/members/" + danaID, map[string]string{"role": "member"}},
+			{"PATCH", ws + "/members/" + eveID, map[string]string{"role": "admin"}},
+			{"DELETE", ws + "/members/" + danaID, nil},
+			{"POST", ws + "/invites", map[string]string{"email": "new@example.com", "role": "owner"}},
+			{"DELETE", ws, nil},
+		} {
+			if resp, body := owner.do(c.method, c.path, c.body); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
+				t.Errorf("%s %s %v with an old sign-in = %d %v", c.method, c.path, c.body, resp.StatusCode, body)
+			}
+		}
+		if role(danaID) != "owner" || role(eveID) != "member" {
+			t.Fatalf("roles after refused changes: Dana %q, Eve %q", role(danaID), role(eveID))
+		}
+		if resp, _ := owner.do("GET", ws+"/members", nil); resp.StatusCode != 200 {
+			t.Fatalf("the workspace after a refused delete = %d", resp.StatusCode)
+		}
+
+		// Inviting a member, and leaving, need no recent sign-in.
+		if resp, body := owner.do("POST", ws+"/invites", map[string]string{"email": "member@example.com", "role": "member"}); resp.StatusCode != 201 {
+			t.Errorf("invite a member with an old sign-in = %d %v", resp.StatusCode, body)
+		}
+		if resp, body := eve.do("DELETE", ws+"/members/"+eveID, nil); resp.StatusCode != 204 {
+			t.Errorf("Eve leaving with an old sign-in = %d %v", resp.StatusCode, body)
+		}
+
+		// Signed in again, each goes through.
+		if resp, _ := owner.do("POST", "/auth/magic-link", map[string]string{"email": "shawn@example.com"}); resp.StatusCode != 204 {
+			t.Fatalf("magic link = %d", resp.StatusCode)
+		}
+		if resp, body := owner.do("POST", "/auth/magic-link/verify", map[string]string{"token": s.mail.token(t)}); resp.StatusCode != 200 {
+			t.Fatalf("verify = %d %v", resp.StatusCode, body)
+		}
+		for _, c := range []struct {
+			method, path string
+			body         any
+			want         int
+		}{
+			{"PATCH", ws + "/members/" + danaID, map[string]string{"role": "member"}, 204},
+			{"DELETE", ws + "/members/" + danaID, nil, 204},
+			{"POST", ws + "/invites", map[string]string{"email": "new@example.com", "role": "owner"}, 201},
+			{"DELETE", ws, nil, 204},
+		} {
+			if resp, body := owner.do(c.method, c.path, c.body); resp.StatusCode != c.want {
+				t.Errorf("%s %s %v signed in again = %d %v", c.method, c.path, c.body, resp.StatusCode, body)
+			}
+		}
+	})
+}

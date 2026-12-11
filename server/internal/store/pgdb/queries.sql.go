@@ -1298,6 +1298,19 @@ func (q *Queries) DeleteInstanceSetting(ctx context.Context, key string) error {
 	return err
 }
 
+const deleteLongestWaitingOAuthClients = `-- name: DeleteLongestWaitingOAuthClients :exec
+DELETE FROM oauth_clients WHERE id IN (
+    SELECT id FROM oauth_clients WHERE used_at IS NULL
+    ORDER BY created_at, id LIMIT CAST($1 AS BIGINT))
+`
+
+// While the registry is full: the apps left waiting longest for anyone to
+// say yes to them, to make room for a new one.
+func (q *Queries) DeleteLongestWaitingOAuthClients(ctx context.Context, maxRows int64) error {
+	_, err := q.db.ExecContext(ctx, deleteLongestWaitingOAuthClients, maxRows)
+	return err
+}
+
 const deleteMagicLinks = `-- name: DeleteMagicLinks :exec
 DELETE FROM magic_links WHERE email = $1
 `

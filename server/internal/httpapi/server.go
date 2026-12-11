@@ -267,9 +267,11 @@ func New(d Deps) (http.Handler, error) {
 		// The desktop app's mode lets no app connect, whatever it was started with.
 		oauth: d.OAuth && d.LocalKey == "",
 		// Twenty at once, then five an hour, from one network (wideRateKey).
-		// A full registry drops apps left waiting over an hour, so keeping
-		// it full takes a thousand registrations an hour: two hundred
-		// networks at this rate.
+		// A full registry drops the app left waiting longest, so filling it
+		// blocks no new app; this keeps one network from pushing out, by
+		// itself, the apps people are in the middle of connecting. Web
+		// pages of other sites can't register through their visitors'
+		// browsers (fromAnotherSite).
 		oauthRegister: ratelimit.NewPerHour(5, 20),
 		// A minute's sixty, after a hundred and twenty at once.
 		oauthTokens: ratelimit.New(60, 120),

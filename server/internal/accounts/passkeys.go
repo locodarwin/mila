@@ -102,8 +102,15 @@ func (s *Service) BeginPasskeyRegistration(ctx context.Context, user store.User)
 	for i := range wu.creds {
 		exclude[i] = wu.creds[i].Descriptor()
 	}
+	// A passkey signs in alone and counts as a recent sign-in, so the
+	// authenticator must check it is the person (a PIN, a fingerprint, a
+	// face), not only that someone holds it.
 	options, data, err := s.webauthn.BeginRegistration(wu,
-		webauthn.WithResidentKeyRequirement(protocol.ResidentKeyRequirementRequired),
+		webauthn.WithAuthenticatorSelection(protocol.AuthenticatorSelection{
+			ResidentKey:        protocol.ResidentKeyRequirementRequired,
+			RequireResidentKey: protocol.ResidentKeyRequired(),
+			UserVerification:   protocol.VerificationRequired,
+		}),
 		webauthn.WithExclusions(exclude),
 	)
 	if err != nil {
@@ -147,6 +154,9 @@ func (s *Service) FinishPasskeyRegistration(ctx context.Context, user store.User
 	cred, err := s.webauthn.CreateCredential(wu, data, parsed)
 	if err != nil {
 		s.log.Info("passkey registration rejected", "user", user.ID, "err", err)
+		if !parsed.Response.AttestationObject.AuthData.Flags.HasUserVerified() {
+			return store.Passkey{}, fail(Invalid, "This passkey didn't check it's you with a PIN, fingerprint or face, which a passkey needs. Set a PIN on the security key, then add it again.")
+		}
 		return store.Passkey{}, fail(Invalid, "The passkey could not be verified.")
 	}
 	raw, err := json.Marshal(cred)
@@ -193,7 +203,7 @@ func (s *Service) BeginPasskeyLogin(ctx context.Context) (*Ceremony, error) {
 	if err := s.requirePasskeys(); err != nil {
 		return nil, err
 	}
-	options, data, err := s.webauthn.BeginDiscoverableLogin()
+	options, data, err := s.webauthn.BeginDiscoverableLogin(webauthn.WithUserVerification(protocol.VerificationRequired))
 	if err != nil {
 		return nil, err
 	}
@@ -234,6 +244,11 @@ func (s *Service) FinishPasskeyLogin(ctx context.Context, ceremonyID string, res
 	_, cred, err := s.webauthn.ValidatePasskeyLogin(handler, data, parsed)
 	if err != nil {
 		s.log.Info("passkey sign-in rejected", "err", err)
+		// A passkey made before Mila asked for this, on a security key with
+		// no PIN, can no longer sign in alone.
+		if !parsed.Response.AuthenticatorData.Flags.HasUserVerified() {
+			return nil, fail(Unauthenticated, "Signing in with a passkey needs it to check it's you, with a PIN, fingerprint or face, and this one didn't. Sign in with an email link instead, and set a PIN on the security key to use it again.")
+		}
 		return nil, fail(Unauthenticated, "That passkey is not registered here, or could not be verified.")
 	}
 	// An address at the organization's domains signs in with it alone, so

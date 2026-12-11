@@ -32,7 +32,7 @@ If the browser is already signed in to a different account, the page asks "Switc
 
 ## Passkeys
 
-A passkey lets a device sign you in with your fingerprint, face or screen lock. Once you have one, Sign in with a passkey shows on the sign-in page.
+A passkey lets a device sign you in with your fingerprint, face or screen lock. Once you have one, Sign in with a passkey shows on the sign-in page. A passkey always checks it's you this way, so a security key used as a passkey needs a PIN: one with no PIN can't be added or sign in until you sign in with an email link and set a PIN on the key.
 
 To add one, go to Settings, Security and choose Add a passkey. The same page lets you rename or remove your passkeys. Removing one takes a second click to confirm, needs a recent sign-in (see [Signing in again for sensitive changes](#signing-in-again-for-sensitive-changes)), and sends you an email saying it is gone.
 
@@ -153,6 +153,7 @@ Some actions need a sign-in from the last 10 minutes:
 - making an email-to-task address, giving it a new one, or adding senders to it
 - signing in the [desktop app](desktop-app.md)
 - making someone an instance admin, or signing someone out everywhere
+- changing someone's role in a workspace, removing someone from it, inviting someone as an owner, or deleting a workspace
 - changing the second step rule, or resetting someone's second step
 - unlinking someone from their account at your organization
 - changing the email servers in Settings, Admin, Email
@@ -182,7 +183,7 @@ Recent activity on the same page lists sign-ins and changes to how you sign in, 
 
 The [desktop app](desktop-app.md) shows in the list like any other device.
 
-If an instance admin signs you out everywhere, every session ends at once. So do your API tokens and your [bots](bots.md)' tokens, calendar feeds and email-to-task addresses, any change of address or sign-in link you had asked for, your passkeys and your second step. Mila emails you to say so. Sign in again with an email link, then add your passkeys and second step again.
+If an instance admin signs you out everywhere, every session ends at once. So do your API tokens and your [bots](bots.md)' tokens, calendar feeds and email-to-task addresses, any change of address or sign-in link you had asked for, any app's sign-in you said yes to that it hasn't finished, your passkeys and your second step. Mila emails you to say so. Sign in again with an email link, then add your passkeys and second step again.
 
 ## Your name, picture and address
 

@@ -133,6 +133,9 @@ type Querier interface {
 	DeleteIdleOAuthClients(ctx context.Context, before time.Time) error
 	DeleteInboundAddress(ctx context.Context, id string) error
 	DeleteInstanceSetting(ctx context.Context, key string) error
+	// While the registry is full: the apps left waiting longest for anyone to
+	// say yes to them, to make room for a new one.
+	DeleteLongestWaitingOAuthClients(ctx context.Context, maxRows int64) error
 	DeleteMagicLinks(ctx context.Context, email string) error
 	// Takes a workspace someone leaves out of what their tokens reach, so a
 	// token does not come back to life there if they join it again.

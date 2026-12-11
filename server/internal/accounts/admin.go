@@ -262,6 +262,10 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string
 		if err := q.DeleteUserDesktopCodes(ctx, targetID); err != nil {
 			return err
 		}
+		// An app's code not yet traded would still become a token.
+		if err := q.DeleteUserOAuthCodes(ctx, targetID); err != nil {
+			return err
+		}
 		// An address outlives sessions as a token does, so a leaked one would too.
 		if err := q.DeleteUserInboundAddresses(ctx, targetID); err != nil {
 			return err

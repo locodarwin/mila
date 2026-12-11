@@ -301,6 +301,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
+		/** @description Starts a sign-in with a passkey. The authenticator must verify the person (userVerification required): a PIN, fingerprint or face. */
 		post: operations['beginPasskeySignIn'];
 		delete?: never;
 		options?: never;
@@ -963,7 +964,8 @@ export interface paths {
 		/**
 		 * @description Starts adding a passkey. Adding one needs a sign-in from the last 10
 		 *     minutes, here and when finishing: an older session gets 403 with
-		 *     the code sign_in_again.
+		 *     the code sign_in_again. The authenticator must verify the person
+		 *     (userVerification required).
 		 */
 		post: operations['beginPasskeyRegistration'];
 		delete?: never;
@@ -1265,6 +1267,7 @@ export interface paths {
 		get?: never;
 		put?: never;
 		post?: never;
+		/** @description Deletes the workspace, for its owners. Needs a sign-in from the last ten minutes (403 sign_in_again). */
 		delete: operations['deleteWorkspace'];
 		options?: never;
 		head?: never;
@@ -1400,10 +1403,11 @@ export interface paths {
 		get?: never;
 		put?: never;
 		post?: never;
-		/** @description Removes a member, or leaves the workspace when the user is the caller. */
+		/** @description Removes a member, or leaves the workspace when the user is the caller. Removing someone else needs a sign-in from the last ten minutes (403 sign_in_again); leaving doesn't. */
 		delete: operations['removeMember'];
 		options?: never;
 		head?: never;
+		/** @description Changes a member's role. Needs a sign-in from the last ten minutes (403 sign_in_again). */
 		patch: operations['changeMemberRole'];
 		trace?: never;
 	};
@@ -1416,6 +1420,7 @@ export interface paths {
 		};
 		get: operations['listInvites'];
 		put?: never;
+		/** @description Invites someone by email. Inviting an owner needs a sign-in from the last ten minutes (403 sign_in_again). */
 		post: operations['createInvite'];
 		delete?: never;
 		options?: never;

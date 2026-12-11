@@ -1,6 +1,6 @@
-// Adding or removing a passkey, changing the email address and deleting
-// the account need a sign-in from the last 10 minutes (the server's
-// sign_in_again).
+// Adding or removing a passkey, changing the email address, deleting the
+// account, and a workspace's roles, removals and deletion need a sign-in
+// from the last 10 minutes (the server's sign_in_again).
 // A failure that asks for one offers to sign in again and come back.
 
 import { goto } from '$app/navigation';

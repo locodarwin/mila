@@ -7,6 +7,7 @@
 	import { canDelete, canRename, canViewMembers } from '#lib/roles.js';
 	import { session } from '#lib/session.svelte.js';
 	import { settingsWorkspace } from '#lib/settingsWorkspace.svelte.js';
+	import { showFailure } from '#lib/signInAgain.js';
 	import { toasts } from '#lib/toasts.svelte.js';
 
 	const ws = $derived(settingsWorkspace());
@@ -59,7 +60,8 @@
 			await session.loadWorkspaces();
 			await goto(resolve('/(app)/settings'), { replaceState: true });
 		} catch (err) {
-			toasts.error(messageOf(err));
+			// Deleting a workspace needs a recent sign-in, which this offers.
+			showFailure(err);
 		}
 	}
 

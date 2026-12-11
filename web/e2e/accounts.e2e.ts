@@ -6,6 +6,7 @@ import {
 	emailTo,
 	linkFromEmail,
 	newMember,
+	newOwner,
 	OWNER,
 	SIGNED_OUT,
 	uniqueEmail,
@@ -188,7 +189,9 @@ async function signOut(page: Page) {
 	await expect(page).toHaveURL(/\/login/);
 }
 
-test('owners manage members and invitations', async ({ page, browser }) => {
+test('owners manage members and invitations', async ({ browser }) => {
+	// An owner signed in just now: changing a role and removing someone ask for that.
+	const { context: ownerContext, page } = await newOwner(browser);
 	const { context, workspace } = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Ari');
 	await page.goto(`/settings/w/${workspace.id}/people`);
 
@@ -208,6 +211,45 @@ test('owners manage members and invitations', async ({ page, browser }) => {
 	await ari.getByRole('button', { name: 'Remove' }).click();
 	await expect(ari).toBeHidden();
 	await context.close();
+	await ownerContext.close();
+});
+
+test("a workspace's owner changes offer to sign in again when they ask for that", async ({
+	browser
+}) => {
+	const { context: ownerContext, page } = await newOwner(browser);
+	const { context, workspace } = await newMember(page, () => browser.newContext(SIGNED_OUT), 'Ira');
+	const refuse = (message: string) => ({
+		status: 403,
+		contentType: 'application/json',
+		body: JSON.stringify({ error: 'sign_in_again', message })
+	});
+	await page.route(/\/api\/v1\/workspaces\/[^/]+\/members\/[^/]+$/, (route) => {
+		const method = route.request().method();
+		if (method === 'PATCH') return route.fulfill(refuse('Sign in again to change a role.'));
+		if (method === 'DELETE') return route.fulfill(refuse('Sign in again to remove someone.'));
+		return route.continue();
+	});
+	await page.goto(`/settings/w/${workspace.id}/people`);
+	const toast = (text: string) => page.locator('.toast').filter({ hasText: text });
+	const members = page.getByRole('list', { name: 'Members' });
+	const ira = members.getByRole('listitem').filter({ hasText: 'Ira' });
+
+	// The role goes back, since nothing changed.
+	await members.getByLabel('Role for Ira').selectOption('admin');
+	await expect(
+		toast('Sign in again to change a role.').getByRole('button', { name: 'Sign in again' })
+	).toBeVisible();
+	await expect(members.getByLabel('Role for Ira')).toHaveValue('member');
+
+	await ira.getByRole('button', { name: 'Remove' }).click();
+	await toast('Sign in again to remove someone.')
+		.getByRole('button', { name: 'Sign in again' })
+		.click();
+	await expect(page.getByRole('heading', { name: 'Sign in again' })).toBeVisible();
+	await expect(page).toHaveURL(/[?&]next=%2Fsettings%2Fw%2F/);
+	await context.close();
+	await ownerContext.close();
 });
 
 test('signing out another device ends its session', async ({ browser }) => {
