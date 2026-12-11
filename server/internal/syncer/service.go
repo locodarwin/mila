@@ -38,6 +38,10 @@ type Row struct {
 	ID     string            `json:"id"`
 	Fields map[string]any    `json:"fields"`
 	Clocks map[string]string `json:"clocks"`
+	// TrashedAt is, in the trash's list alone, the server's own time of
+	// its last write to the row (its deletion, as a rule), which Purge
+	// counts from; deleted_at is whatever the deleting device sent.
+	TrashedAt *time.Time `json:"trashedAt,omitempty"`
 }
 
 // Change is one accepted op from the log: the fields it changed, their

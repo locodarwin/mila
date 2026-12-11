@@ -1,21 +1,11 @@
 import { expect, request, test, type Page } from '@playwright/test';
-import { axeViolations } from './axe';
+import { axe } from './axe';
 import { docx } from './fixtures/documents';
 import { INVITER, newPerson, SIGNED_OUT } from './helpers';
 
 // Checking a file out and in, on the desktop path: Check out and download
 // for Word, the file held from everyone else, and Check in with the copy
 // edited; then someone else's check-out, as the one who doesn't have it.
-
-/**
- * axe on a page showing a Word file. The Word viewer draws Word's heading
- * styles as styled paragraphs, which axe's p-as-heading flags; that is the
- * viewer's, and this test is about what surrounds it.
- */
-async function axeAroundWord(page: Page) {
-	const found = await axeViolations(page);
-	expect(found.filter((v) => !v.startsWith('p-as-heading: .docx_'))).toEqual([]);
-}
 
 /** A file's row in the list, by its name (the button says more after it). */
 const row = (page: Page, name: string) =>
@@ -93,14 +83,14 @@ test('a Word file is checked out, held, and checked in with the copy edited', as
 	const status = page.getByRole('status').filter({ hasText: 'You have this checked out' });
 	await expect(status).toContainText("can't save over it until you check it in");
 	await expect(page.getByRole('definition').filter({ hasText: /^By you, / })).toBeVisible();
-	await axeAroundWord(page);
+	await axe(page);
 
 	// Check in with the copy edited in Word: it becomes version 2.
 	await status.getByRole('button', { name: 'Check in' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Check in Proposal.docx' });
 	await expect(dialog).toContainText('when version 1 was current');
 	await expect(dialog.getByRole('radio', { name: /Upload the copy I edited/ })).toBeChecked();
-	await axeAroundWord(page);
+	await axe(page);
 	await dialog.getByLabel('The copy you edited').setInputFiles({
 		name: 'Proposal.docx',
 		mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -111,7 +101,9 @@ test('a Word file is checked out, held, and checked in with the copy edited', as
 	await expect(dialog).toBeHidden();
 	await expect(page.getByText('Checked in Proposal.docx as version 2')).toBeVisible();
 	await expect(page.getByText('You have this checked out')).toBeHidden();
-	await expect(page.getByText('Version two, from Word.')).toBeVisible();
+	await expect(
+		page.frameLocator('iframe[title="Proposal.docx"]').getByText('Version two, from Word.')
+	).toBeVisible();
 
 	// Checked out by someone else: it says who, and new versions wait.
 	const held = await owner.post(`/api/v1/workspaces/${ws}/actions/check-out-file`, {
@@ -128,7 +120,7 @@ test('a Word file is checked out, held, and checked in with the copy edited', as
 		page.getByText(`Checked out by ${ownerName}. A new version can be added once it's checked in.`)
 	).toBeVisible();
 	await expect(page.getByRole('button', { name: /^Delete version/ })).toHaveCount(0);
-	await axeAroundWord(page);
+	await axe(page);
 
 	// Checked in again, it's free, and Check in without changes leaves the version.
 	await owner.post(`/api/v1/workspaces/${ws}/actions/check-in-file`, { data: { file: id } });

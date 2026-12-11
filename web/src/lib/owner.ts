@@ -48,6 +48,21 @@ export function saysNobody(state: unknown): boolean {
 }
 
 /**
+ * What an answer to GET /auth/state says of the session the browser holds
+ * now: someone's (whoever's), nobody's, which only the server's own word
+ * (`saysNobody`) can say, or nothing to go by: a proxy's refusal or error
+ * page, or no answer at all, for which the copy here stays.
+ */
+export function sessionSays(ok: boolean, state: unknown): 'someone' | 'nobody' | 'unknown' {
+	if (!ok) return 'unknown';
+	if (saysNobody(state)) return 'nobody';
+	const { setupRequired, user } = (state ?? {}) as Record<string, unknown>;
+	return typeof setupRequired === 'boolean' && typeof user === 'object' && user !== null
+		? 'someone'
+		: 'unknown';
+}
+
+/**
  * Whether the copy here outlived its session: someone's copy is on this
  * device, and the server said nobody is signed in (`saysNobody`). Where
  * nobody signed in yet, or the copy went already, there is nothing to end.

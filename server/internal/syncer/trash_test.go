@@ -190,6 +190,11 @@ func TestUndoingARestoreKeepsTheTrashTime(t *testing.T) {
 			if len(trash) != 1 || trash[0].ID != task {
 				t.Fatalf("trash at %s = %+v", at, trash)
 			}
+			// The trash says when the server took it, which the purge goes
+			// by, not the deleted_at the device sent.
+			if trash[0].TrashedAt == nil || !trash[0].TrashedAt.Equal(undone) {
+				t.Fatalf("trashed at %v, want %s", trash[0].TrashedAt, undone)
+			}
 			if n, err := w.svc.Purge(ctx); err != nil || n != 0 {
 				t.Fatalf("purge at %s: %d, %v", at, n, err)
 			}

@@ -157,7 +157,7 @@ func TestTheMCPToolsWorkAndASessionUndoesAsOne(t *testing.T) {
 		if failed || out["undone"] == float64(0) || len(out["put_back"].([]any)) != int(out["undone"].(float64)) {
 			t.Fatalf("undo = %v", out)
 		}
-		if out, _ := call(t, cs, "list_trash", nil); len(out["trash"].([]any)) != 1 || named(out["trash"].([]any)[0], "id") != id {
+		if out, _ := call(t, cs, "list_trash", nil); len(out["trash"].([]any)) != 1 || named(out["trash"].([]any)[0], "id") != id || named(out["trash"].([]any)[0], "trashed_at") == "" {
 			t.Fatalf("list_trash = %v", out)
 		}
 		if out, _ := call(t, cs, "get_task", map[string]any{"task": id}); out["in_trash"] != true {

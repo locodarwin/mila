@@ -298,8 +298,9 @@ test('each kind of file opens in its viewer', async ({ browser, isMobile }) => {
 	await axe(page);
 
 	await open('Roadmap.docx');
-	await expect(page.getByText('Mila roadmap')).toBeVisible();
-	await expect(page.getByRole('cell', { name: 'MS02' })).toBeVisible();
+	const roadmap = page.frameLocator('iframe[title="Roadmap.docx"]');
+	await expect(roadmap.getByText('Mila roadmap')).toBeVisible();
+	await expect(roadmap.getByRole('cell', { name: 'MS02' })).toBeVisible();
 
 	await open('Checklist.xlsx');
 	await expect(page.getByRole('cell', { name: 'Run the nightly' })).toBeVisible();
@@ -329,6 +330,56 @@ test('each kind of file opens in its viewer', async ({ browser, isMobile }) => {
 	await expect(
 		page.getByRole('region', { name: 'backup.bin' }).getByRole('button', { name: 'Download' })
 	).toBeVisible();
+	await page.close();
+});
+
+test("a Word document's styles stay inside its viewer", async ({ browser, isMobile }) => {
+	test.skip(isMobile, 'the viewer is the same on a phone');
+	const { page, workspace } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Wren');
+	const ws = workspace.id;
+	// docx-preview writes a style's ID into its CSS as it is, so this one
+	// closes its rule and adds one for the whole page, then opens another.
+	const styled = docx('Styled', ['Words of a crafted document.'], [], {
+		styles:
+			'<w:style w:type="paragraph" w:styleId="x{}body{letter-spacing:7px}y"><w:name w:val="crafted"/><w:rPr><w:b/></w:rPr></w:style>',
+		links: [
+			['Mila on the web', 'https://example.com/mila'],
+			['A script', 'javascript:alert(1)']
+		]
+	});
+	await put(page, ws, 'Styled.docx', styled);
+	await page.goto(`/files?ws=${ws}`);
+	await row(page, 'Styled.docx').getByRole('button', { name: 'Styled.docx' }).click();
+	await expect(page.getByRole('heading', { name: 'Styled.docx', level: 1 })).toBeVisible();
+
+	const frame = page.frameLocator('iframe[title="Styled.docx"]');
+	await expect(frame.getByText('Words of a crafted document.')).toBeVisible();
+	// The rule reaches nothing of Mila's around the document...
+	await expect(page.locator('body')).toHaveCSS('letter-spacing', 'normal');
+	await expect(page.getByRole('toolbar', { name: 'Document' })).toHaveCSS(
+		'letter-spacing',
+		'normal'
+	);
+	// ...only the document's own page, which is its to style.
+	await expect(frame.locator('body')).toHaveCSS('letter-spacing', '7px');
+	// Links still go only to the web, in a tab of their own.
+	const web = frame.getByRole('link', { name: 'Mila on the web' });
+	await expect(web).toHaveAttribute('href', 'https://example.com/mila');
+	await expect(web).toHaveAttribute('target', '_blank');
+	await expect(frame.getByText('A script')).toBeVisible();
+	await expect(frame.getByRole('link', { name: 'A script' })).toHaveCount(0);
+	// Keys pressed in the document still reach the app.
+	await frame.getByText('Words of a crafted document.').click();
+	await page.keyboard.press('?');
+	const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+	await expect(sheet).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(sheet).toBeHidden();
+	// Page view off and on draws it again in the same frame.
+	await page.getByRole('button', { name: 'Page view' }).click();
+	await expect(frame.getByText('Words of a crafted document.')).toBeVisible();
+	await expect(page.locator('body')).toHaveCSS('letter-spacing', 'normal');
+	await axe(page);
 	await page.close();
 });
 

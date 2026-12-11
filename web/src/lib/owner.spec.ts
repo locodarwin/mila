@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { outlived, saysNobody } from './owner';
+import { outlived, saysNobody, sessionSays } from './owner';
 
 describe('an ended session', () => {
 	const state = { setupRequired: false, passkeys: true };
@@ -24,6 +24,18 @@ describe('an ended session', () => {
 		expect(saysNobody({ error: 'unauthenticated', message: 'Sign in first.' })).toBe(false);
 		expect(saysNobody({ setupRequired: 'false', passkeys: true })).toBe(false);
 		expect(saysNobody({ setupRequired: false })).toBe(false);
+	});
+
+	it("is said by the open app's check only on the server's own word", () => {
+		expect(sessionSays(true, state)).toBe('nobody');
+		expect(sessionSays(true, { ...state, user: { id: 'u1', name: 'Sam' } })).toBe('someone');
+		// A proxy's own sign-in or error page, whatever its status, or an
+		// answer of another shape: the copy stays.
+		expect(sessionSays(false, { error: 'unauthenticated' })).toBe('unknown');
+		expect(sessionSays(false, state)).toBe('unknown');
+		expect(sessionSays(true, '<html>Sign in to the proxy</html>')).toBe('unknown');
+		expect(sessionSays(true, null)).toBe('unknown');
+		expect(sessionSays(true, { user: { id: 'u1' } })).toBe('unknown');
 	});
 
 	it('ends the copy only where there is one and the server said so', () => {

@@ -1515,7 +1515,7 @@ export interface paths {
 			path?: never;
 			cookie?: never;
 		};
-		/** @description Projects, tasks, wiki pages and templates deleted in the last 30 days, newest first. Restore one by syncing deleted_at back to null. */
+		/** @description Projects, tasks, wiki pages, templates, folders and files in the trash, the one the server took last first. Each stays 30 days from when the server took its deletion (trashedAt, the server's last change to it), whatever its deleted_at, which the deleting device or script sent. Restore one by syncing deleted_at back to null. */
 		get: operations['listTrash'];
 		put?: never;
 		post?: never;
@@ -5489,6 +5489,11 @@ export interface components {
 			clocks: {
 				[key: string]: string;
 			};
+			/**
+			 * Format: date-time
+			 * @description In the trash's list only, when the server took the last change to it (its deletion, as a rule), by its own clock. The trash keeps it 30 days from then.
+			 */
+			trashedAt?: string;
 		};
 		ActivityEvent: {
 			id: string;

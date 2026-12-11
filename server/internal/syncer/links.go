@@ -102,8 +102,12 @@ func (s *Service) renameLinks(ctx context.Context, q store.Queries, tx *sql.Tx, 
 			if err != nil {
 				return err
 			}
-			if seen, err := seenByReaders(ctx, tx, d.Dialect, workspaceID, docScope, scope); err != nil || !seen {
+			seen, err := seenByReaders(ctx, tx, d.Dialect, workspaceID, docScope, scope)
+			if err != nil {
 				return err
+			}
+			if !seen {
+				continue
 			}
 			rows, err := loadDoc(ctx, tx, d.Dialect, k, id)
 			if err != nil {
@@ -112,8 +116,11 @@ func (s *Service) renameLinks(ctx context.Context, q store.Queries, tx *sql.Tx, 
 			if len(rows) == 0 {
 				// Text from before live documents, which the server has yet
 				// to make one of: it makes it now.
-				if rows, err = s.seedDoc(ctx, q, tx, v, workspaceID, k, id, now); err != nil || len(rows) == 0 {
+				if rows, err = s.seedDoc(ctx, q, tx, v, workspaceID, k, id, now); err != nil {
 					return err
+				}
+				if len(rows) == 0 {
+					continue
 				}
 			}
 			doc, err := ydoc.Read(updatesOf(rows)...)
@@ -125,8 +132,11 @@ func (s *Service) renameLinks(ctx context.Context, q store.Queries, tx *sql.Tx, 
 				continue
 			}
 			update, err := ydoc.Replace(updatesOf(rows), next, freshClient())
-			if err != nil || update == nil {
+			if err != nil {
 				return err
+			}
+			if update == nil {
+				continue
 			}
 			if err := s.derivedOp(ctx, q, tx, v, workspaceID, k.entity, uuid.Must(uuid.NewV7()).String(), serverHLC(now), map[string]any{
 				k.parentField: id, "data": base64.StdEncoding.EncodeToString(update), "deleted_at": nil,

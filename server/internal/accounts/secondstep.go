@@ -142,16 +142,18 @@ func (r SecondStepRule) String() string {
 
 func (s *Service) secondStepRule(ctx context.Context, q store.Queries) (SecondStepRule, error) {
 	rule := SecondStepRule{Who: RequireNobody, Days: DefaultSecondStepDays}
+	// With no rule saved, or one that can't be read, it is nobody; the
+	// organization's domains count all the same.
 	raw, err := q.GetInstanceSetting(ctx, secondStepRuleKey)
-	if errors.Is(err, sql.ErrNoRows) {
-		return rule, nil
-	}
-	if err != nil {
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+	case err != nil:
 		return rule, err
-	}
-	if err := json.Unmarshal([]byte(raw), &rule); err != nil {
-		s.log.Warn("the second step rule can't be read; taking it as nobody", "err", err)
-		return SecondStepRule{Who: RequireNobody, Days: DefaultSecondStepDays}, nil
+	default:
+		if err := json.Unmarshal([]byte(raw), &rule); err != nil {
+			s.log.Warn("the second step rule can't be read; taking it as nobody", "err", err)
+			rule = SecondStepRule{Who: RequireNobody, Days: DefaultSecondStepDays}
+		}
 	}
 	org, ok, err := s.loadOrg(ctx, q)
 	if err != nil {

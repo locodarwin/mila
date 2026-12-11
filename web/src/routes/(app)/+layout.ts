@@ -9,6 +9,7 @@ import { preferences } from '#lib/preferences.svelte.js';
 import { isWorkspaceTheme } from '#lib/theme/follow.svelte.js';
 import { isPreset } from '#lib/theme/presetId.js';
 import { themes } from '#lib/theme/themes.svelte.js';
+import { sessionSays } from '#lib/owner.js';
 import { session } from '#lib/session.svelte.js';
 import { OWNER_KEY, claimDevice, forgetEnded, releaseHeld, sessionEnded } from '#lib/signout.js';
 import { engine } from '#lib/sync/engine.svelte.js';
@@ -18,13 +19,16 @@ import type { LayoutLoad } from './$types';
 let started = false;
 let ending = false;
 
-/** Whether the browser holds a live session now, whoever's. Offline, no. */
-async function someoneSignedIn(): Promise<boolean> {
+/**
+ * What the server says of the session the browser holds now (`sessionSays`):
+ * someone's, nobody's, or, offline or from something in between, unknown.
+ */
+async function sessionNow(): Promise<'someone' | 'nobody' | 'unknown'> {
 	try {
 		const res = await fetch('/api/v1/auth/state', { cache: 'no-store' });
-		return res.ok && Boolean(((await res.json()) as { user?: unknown }).user);
+		return sessionSays(res.ok, await res.json().catch(() => null));
 	} catch {
-		return false;
+		return 'unknown';
 	}
 }
 
@@ -66,15 +70,23 @@ export const load: LayoutLoad = async ({ url }) => {
 		await session.loadWorkspaces();
 		engine.onSignedOut = async () => {
 			// A push and a check of the session can both find out.
-			if (ending) return;
+			if (ending) return true;
 			ending = true;
+			const now = await sessionNow();
 			// The refusal may answer a request sent before another tab signed
 			// in, as someone else or the same person again: the session the
 			// browser holds now is not this tab's to end. It starts again as
 			// whoever that is.
-			if (await someoneSignedIn()) {
+			if (now === 'someone') {
 				location.reload();
-				return;
+				return true;
+			}
+			// Only the server's own word ends the copy, as at start
+			// (forgetEnded): a refusal from a proxy in between, with no answer
+			// of Mila's behind it, leaves it, and the engine tries again.
+			if (now === 'unknown') {
+				ending = false;
+				return false;
 			}
 			started = false;
 			// The session is gone already; the server's answer still tells
@@ -85,6 +97,7 @@ export const load: LayoutLoad = async ({ url }) => {
 			await sessionEnded();
 			await goto(resolve('/(auth)/login'), { replaceState: true });
 			ending = false;
+			return true;
 		};
 		engine.onWorkspacesChanged = async () => {
 			// A workspace gone or back takes its notifications with it.

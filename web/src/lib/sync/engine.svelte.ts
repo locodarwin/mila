@@ -53,8 +53,12 @@ class SyncEngine {
 					: 'synced'
 	);
 
-	/** Called when the server says this device is no longer signed in. */
-	onSignedOut: () => void = () => {};
+	/**
+	 * Called when a request is refused as not signed in. It resolves to
+	 * whether the session has ended; false when the refusal was not the
+	 * server's own (a proxy's), and the engine tries again later.
+	 */
+	onSignedOut: () => Promise<boolean> = async () => true;
 
 	/**
 	 * Called when the server refuses to sync with this version of the app.
@@ -625,7 +629,11 @@ class SyncEngine {
 
 	#failed(err: unknown) {
 		if (err instanceof ApiError && err.status === 401) {
-			this.onSignedOut();
+			void this.onSignedOut().then((ended) => {
+				if (ended) return;
+				this.#online = false;
+				this.#reconnect();
+			});
 			return;
 		}
 		if (err instanceof ApiError && err.code === 'other_user') {

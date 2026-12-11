@@ -34,6 +34,12 @@
 			]
 		},
 		{
+			"description": "Mila's own image and Collabora's stay by tag in the self-hosting files, so docker compose pull updates them; Caddy and Postgres are pinned by digest",
+			"matchDatasources": ["docker"],
+			"matchPackageNames": ["ghcr.io/locodarwin/mila", "docker.io/collabora/code", "collabora/code"],
+			"pinDigests": false
+		},
+		{
 			"description": "The Playwright image is updated with @playwright/test, not on its own",
 			"matchDatasources": ["docker"],
 			"matchPackageNames": ["mcr.microsoft.com/playwright"],

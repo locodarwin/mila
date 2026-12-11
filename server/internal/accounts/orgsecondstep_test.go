@@ -16,6 +16,32 @@ import (
 	"github.com/locodarwin/mila/server/internal/store/sqlitedb"
 )
 
+// Settings, Admin, Sign-in marks who signs in with the organization even
+// when no second step rule was ever saved.
+func TestOrgSignInMarkedWithNoRuleSaved(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f, p := orgFixture(t, d)
+		owner := f.setup(t)
+		ws, _ := f.svc.CreateWorkspace(ctx, owner.User.ID, "Team")
+		in, _, err := f.svc.AcceptInvite(ctx, f.invite(t, owner.User, ws.ID, "dana@acme.test", authz.Member), nil, "Dana", accounts.Client{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.Set(func(p *oidctest.Provider) { p.Email = "shawn@example.com" })
+		turnOn(t, f, p, *owner, orgSettings(p, "acme.test"))
+		people, err := f.svc.SecondStepPeople(ctx, owner.User.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, person := range people {
+			if atOrg := person.User.ID == in.User.ID; person.Organization != atOrg {
+				t.Errorf("%s: Organization = %v", person.User.Email, person.Organization)
+			}
+		}
+	})
+}
+
 // The second step and the organization's sign-in together: a sign-in with
 // the organization never meets the second step, a rule asks nothing of the
 // addresses that sign in with it, and turning it off gives those people

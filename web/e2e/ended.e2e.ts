@@ -194,6 +194,36 @@ test('a session that ended keeps its copy while the server cannot be asked', asy
 	await context.close();
 });
 
+test("a proxy's refusal leaves the open app's copy, and it syncs once let through", async ({
+	browser
+}) => {
+	const { page, context, workspace } = await withCopy(() => browser.newContext(SIGNED_OUT), 'Pia');
+	// A proxy in front of Mila asks for its own sign-in: every call, the
+	// check of the session included, is refused with its page, not Mila's.
+	let asked = 0;
+	await context.unroute(PUSH);
+	await context.route('**/api/v1/**', (route) => {
+		if (new URL(route.request().url()).pathname === '/api/v1/auth/state') asked++;
+		return route.fulfill({
+			status: 401,
+			contentType: 'text/html',
+			body: '<h1>Sign in to the proxy</h1>'
+		});
+	});
+	// The edit kept goes again, is refused, and the app asks twice.
+	await expect.poll(() => asked, { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
+	await expect(page).not.toHaveURL(/\/login/);
+	expect(await copyOf(page, workspace.id)).toMatchObject({ synced: true, outbox: 1, files: true });
+
+	// Let through, the app sends what it kept.
+	await context.unroute('**/api/v1/**');
+	await expect
+		.poll(() => copyOf(page, workspace.id), { timeout: 40_000 })
+		.toMatchObject({ synced: true, outbox: 0 });
+	await expect(page.getByText('Pia wrote this').first()).toBeVisible();
+	await context.close();
+});
+
 test('a sign-in page opened while signed in, or never signed in, forgets nothing', async ({
 	browser
 }) => {

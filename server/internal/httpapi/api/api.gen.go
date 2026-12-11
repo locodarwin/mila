@@ -6917,6 +6917,9 @@ type SyncChange struct {
 	Fields map[string]interface{} `json:"fields"`
 	Id     string                 `json:"id"`
 	Seq    int64                  `json:"seq"`
+
+	// TrashedAt In the trash's list only, when the server took the last change to it (its deletion, as a rule), by its own clock. The trash keeps it 30 days from then.
+	TrashedAt *time.Time `json:"trashedAt,omitempty"`
 }
 
 // SyncChangeEntity defines model for SyncChange.Entity.
@@ -6967,6 +6970,9 @@ type SyncRow struct {
 	Entity SyncRowEntity          `json:"entity"`
 	Fields map[string]interface{} `json:"fields"`
 	Id     string                 `json:"id"`
+
+	// TrashedAt In the trash's list only, when the server took the last change to it (its deletion, as a rule), by its own clock. The trash keeps it 30 days from then.
+	TrashedAt *time.Time `json:"trashedAt,omitempty"`
 }
 
 // SyncRowEntity defines model for SyncRow.Entity.

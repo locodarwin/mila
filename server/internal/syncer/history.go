@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -191,8 +190,9 @@ func (s *Service) Activity(ctx context.Context, userID, workspaceID, taskID stri
 
 // Trash returns the projects, tasks, pages, templates, folders and files
 // deleted that the user may see and Purge has not yet removed, the one the
-// server took last first. Restoring one is an ordinary op setting
-// deleted_at back to null.
+// server took last first, each with the time the server took it
+// (TrashedAt). Restoring one is an ordinary op setting deleted_at back to
+// null.
 func (s *Service) Trash(ctx context.Context, userID, workspaceID string) ([]Row, error) {
 	v, err := s.viewer(ctx, s.st, userID, workspaceID)
 	if err != nil {
@@ -208,12 +208,15 @@ func (s *Service) Trash(ctx context.Context, userID, workspaceID string) ([]Row,
 			return nil, err
 		}
 		for _, r := range rows {
-			project, err := projectOf(ctx, d, d.Dialect, e, r)
+			project, err := projectOf(ctx, d, d.Dialect, e, r.row)
 			if err != nil {
 				return nil, err
 			}
 			if v.sees(project) {
-				out = append(out, r.snapshot(e))
+				snap := r.row.snapshot(e)
+				at := r.updated.UTC()
+				snap.TrashedAt = &at
+				out = append(out, snap)
 			}
 		}
 	}
@@ -397,22 +400,9 @@ func (s *Service) CanEditPage(ctx context.Context, userID, workspaceID, pageID s
 }
 
 // listDeleted reads the deleted rows the server last wrote since a time,
-// the newest first: what Purge keeps, by the same time it goes by.
-func listDeleted(ctx context.Context, q querier, dialect db.Dialect, e *entity, workspaceID string, since time.Time) ([]*row, error) {
-	query := rebind(dialect, "SELECT "+strings.Join(columns(e), ", ")+" FROM "+e.table+
-		" WHERE workspace_id = ? AND deleted_at IS NOT NULL AND updated_at >= ? ORDER BY updated_at DESC")
-	rows, err := q.QueryContext(ctx, query, workspaceID, since)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	var out []*row
-	for rows.Next() {
-		r, err := scanRow(e, rows.Scan)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, r)
-	}
-	return out, rows.Err()
+// the newest first, with that time: what Purge keeps, by the same time it
+// goes by.
+func listDeleted(ctx context.Context, q querier, dialect db.Dialect, e *entity, workspaceID string, since time.Time) ([]record, error) {
+	return queryColumns(ctx, q, dialect, e, restColumns(e),
+		" WHERE workspace_id = ? AND deleted_at IS NOT NULL AND updated_at >= ? ORDER BY updated_at DESC", workspaceID, since)
 }

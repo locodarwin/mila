@@ -34,6 +34,8 @@ Caddy comes along and gets the HTTPS certificate. Ports 80 and 443 must be free 
 
 4. Open the setup link from Mila's log (see [The first account](#the-first-account)).
 
+`compose.yaml` puts Mila and Caddy on a network of their own, `172.30.80.0/24`, with Caddy at `172.30.80.200`, the one address Mila believes about where visitors come from. Other containers on the network get addresses from `172.30.80.0/25` only, so none can take Caddy's. Should the network clash with one already on the machine, set `MILA_SUBNET`, `MILA_IP_RANGE` and `MILA_CADDY_ADDRESS` in `.env`, with Caddy's address inside the subnet and outside the range.
+
 Editing Word and Excel files in the browser is optional and off by default; to add an editor, see [Compose with Caddy](#compose-with-caddy-option-1).
 
 ## Option 2: behind a proxy you already run
@@ -661,7 +663,7 @@ Each setting is an environment variable, a flag of the same name to `mila serve`
 | `MILA_OFFICE_LISTEN` | `--office-listen` | none | A second address to listen on that serves only WordCraft and GridCraft, for a `MILA_OFFICE_ORIGIN` on a port of its own, such as `:8081`. |
 | `MILA_COLLABORA_URL` | `--collabora-url` | none | With `collabora`, the Collabora Online server, such as `https://office.example.com`, as both browsers and Mila reach it. |
 | `MILA_UPDATE_CHECK` | `--update-check` | `on` | Ask GitHub once a day whether a newer Mila is out, for Settings, Admin, sending nothing else. Always off in the desktop app. |
-| `MILA_TRUSTED_PROXIES` | `--trusted-proxies` | none (`compose.proxy.yaml` sets its network's gateway, `172.30.80.1`) | Comma-separated addresses or networks, such as `172.18.0.5` or `10.0.0.0/24`, whose `X-Forwarded-For` Mila believes. An address alone is that one machine. |
+| `MILA_TRUSTED_PROXIES` | `--trusted-proxies` | none (`compose.yaml` sets Caddy's address, `172.30.80.200`, and `compose.proxy.yaml` its network's gateway, `172.30.80.1`) | Comma-separated addresses or networks, such as `172.18.0.5` or `10.0.0.0/24`, whose `X-Forwarded-For` Mila believes. An address alone is that one machine. |
 | `MILA_SIGN_IN_RATE` | `--sign-in-rate` | `10` | Sign-in attempts a minute from one address, after a burst of twice as many. |
 | `MILA_INVITE_RATE` | `--invite-rate` | `2` | Invitations a person may send an hour, after a burst of ten times as many (at least 20). |
 | `MILA_WEBHOOK_ALLOW_PRIVATE` | `--webhook-allow-private` | `off` | `on` lets webhooks reach addresses inside this server's own network, and plain http. Off, one can only reach the public internet, so nobody who can add a webhook can use it to probe what sits beside Mila. |
@@ -729,6 +731,8 @@ docker compose up -d
 ```
 
 A new version updates the database when it starts, after backing it up. Mila refuses to start on a database a newer version has updated, so going back means restoring the backup made just before. To choose when to upgrade, name a version in `.env`, such as `MILA_IMAGE=ghcr.io/locodarwin/mila:1.0.0`, and change it when you are ready. Open apps notice a new version and offer to reload.
+
+The compose files name Caddy and Postgres by their exact image (`caddy:2-alpine@sha256:...`), so `docker compose pull` leaves them as they are, and an image changed upstream never arrives unseen. Newer images come with newer copies of the compose files: copy `compose.yaml` from the release you upgrade to, keeping your `.env`. Postgres stays on its major version (17) until you move its data yourself.
 
 Installed with the install script, run it again. Installed with a package, install the new release's package. Installed by hand, replace the program and restart Mila.
 

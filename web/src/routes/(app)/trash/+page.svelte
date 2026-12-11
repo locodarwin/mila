@@ -13,6 +13,7 @@
 	import { restore, restorePage } from '#lib/sync/data.js';
 	import { engine } from '#lib/sync/engine.svelte.js';
 	import { relative } from '#lib/time.js';
+	import { deletedWhen } from '#lib/trash.js';
 	import { toasts } from '#lib/toasts.svelte.js';
 
 	const ws = $derived(session.workspace?.id ?? '');
@@ -127,7 +128,9 @@
 						size={16}
 					/>{:else if row.entity === 'file'}<FileIcon size={16} />{:else}<ListTodo size={16} />{/if}
 				<span class="name">{nameOf(row)}</span>
-				<span class="when">deleted {relative(String(row.fields.deleted_at))}</span>
+				<span class="when"
+					>deleted {relative(deletedWhen(row.fields.deleted_at, row.trashedAt))}</span
+				>
 				<Button title="Bring this back from the trash" size="sm" onclick={() => bringBack(row)}
 					>Restore</Button
 				>

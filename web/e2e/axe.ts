@@ -55,7 +55,12 @@ export async function axeViolations(page: Page, options: AxeOptions = {}): Promi
 	const rules =
 		options.rules ??
 		(options.structure === false ? axeCore.getRules(WCAG).map((r) => r.ruleId) : RULES);
-	const results = await new AxeBuilder({ page }).withRules(rules).analyze();
+	// A frame that runs no script (the Word viewer's) can't run axe either,
+	// and waiting on it never ends; what it shows is the file's own.
+	const results = await new AxeBuilder({ page })
+		.withRules(rules)
+		.exclude('iframe[sandbox]:not([sandbox~="allow-scripts"])')
+		.analyze();
 	return results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`);
 }
 

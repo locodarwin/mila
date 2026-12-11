@@ -1,10 +1,15 @@
 <script lang="ts">
-	// A Word document, read only, drawn in the page with docx-preview
-	// (Apache-2.0), which reads the file with JSZip (MIT, of its MIT or
-	// GPL-3.0 choice); both load with this component alone. The document's
-	// own colors and layout stay, on its own paper; nothing it holds runs
-	// (embedded HTML is left out) and its links go only to web pages, email
-	// and its own headings.
+	// A Word document, read only, drawn with docx-preview (Apache-2.0),
+	// which reads the file with JSZip (MIT, of its MIT or GPL-3.0 choice);
+	// both load with this component alone. The document's own colors and
+	// layout stay, on its own paper; nothing it holds runs (embedded HTML
+	// is left out) and its links go only to web pages, email and its own
+	// headings.
+	//
+	// It is drawn inside a frame of its own, which runs no script: the
+	// library writes the document's style names, fonts and colors into CSS
+	// as they are, so a crafted file could otherwise add rules for Mila's
+	// whole page. In the frame its rules reach only the document.
 	import Button from '../../Button.svelte';
 
 	let { src, name, onfail }: { src: string; name: string; onfail?: () => void } = $props();
@@ -12,10 +17,18 @@
 	let paged = $state(true);
 	let failed = $state('');
 	let ready = $state(false);
-	let body = $state<HTMLDivElement>();
-	let styles = $state<HTMLDivElement>();
+	let frame = $state<HTMLIFrameElement>();
+	let loaded = $state(false);
+	let probe = $state<HTMLDivElement>();
 	let bytes: ArrayBuffer | null = null;
 	let from = '';
+
+	// What the frame starts as: a place for the library's styles and one for
+	// the document. Same origin, so this page can draw into it, and no
+	// allow-scripts, so nothing in it can run.
+	const SHELL =
+		'<!doctype html><html><head><meta charset="utf-8"><title></title><style id="own"></style></head>' +
+		'<body><div id="styles"></div><main id="doc"></main></body></html>';
 
 	/** Keeps a link only to the web, email, or a place in the document. */
 	function safeLinks(root: HTMLElement) {
@@ -39,12 +52,47 @@
 		}
 	}
 
+	/**
+	 * The frame's own rules: the pages on the app's backdrop (the frame's
+	 * background, drawn by this page) with the app's font, spacing and
+	 * shadow, as the probe beside the frame resolves them for the theme in
+	 * use.
+	 */
+	function ownStyles(probe: HTMLElement): string {
+		const cs = getComputedStyle(probe);
+		const gap = cs.paddingTop;
+		const side = cs.paddingLeft;
+		return `html, body { margin: 0; background: transparent; }
+body { font-family: ${cs.fontFamily}; }
+body .docx-wrapper { background: none; padding: ${gap}; }
+body .docx-wrapper > section.docx { box-shadow: ${cs.boxShadow}; margin-bottom: ${gap}; }
+body.flowing section.docx { box-sizing: border-box; max-width: 100%; min-height: 100vh; margin: 0; padding: ${gap} ${side}; }
+body.flowing img { max-width: 100%; height: auto; }`;
+	}
+
+	/**
+	 * Keys pressed while the document has focus go on to the page around it,
+	 * as they did when it was drawn in the page: the app's shortcuts still
+	 * work, and the frame still scrolls with the keys the app leaves alone.
+	 */
+	function forwardKeys(doc: Document, to: HTMLIFrameElement) {
+		doc.addEventListener('keydown', (e) => {
+			const copy = new KeyboardEvent('keydown', e);
+			if (!to.dispatchEvent(copy)) e.preventDefault();
+		});
+	}
+
 	$effect(() => {
 		const url = src;
 		const page = paged;
-		const into = body;
-		const styleInto = styles;
-		if (!into || !styleInto) return;
+		const into = frame;
+		const shown = loaded;
+		const look = probe;
+		if (!into || !shown || !look) return;
+		const doc = into.contentDocument;
+		const body = doc?.getElementById('doc');
+		const styleInto = doc?.getElementById('styles');
+		if (!doc || !body || !styleInto) return;
 		let stale = false;
 		failed = '';
 		ready = false;
@@ -58,7 +106,7 @@
 				}
 				const { renderAsync } = await import('docx-preview');
 				if (stale) return;
-				await renderAsync(bytes, into, styleInto, {
+				await renderAsync(bytes, body, styleInto, {
 					className: 'docx',
 					inWrapper: page,
 					breakPages: page,
@@ -76,11 +124,18 @@
 					renderEndnotes: true
 				});
 				if (stale) return;
-				safeLinks(into);
+				safeLinks(body);
+				doc.documentElement.lang = document.documentElement.lang;
+				doc.documentElement.style.colorScheme = getComputedStyle(into).colorScheme;
+				doc.title = name;
+				doc.body.classList.toggle('flowing', !page);
+				const own = doc.getElementById('own');
+				if (own) own.textContent = ownStyles(look);
 				ready = true;
 			} catch {
 				if (stale) return;
-				into.replaceChildren();
+				body.replaceChildren();
+				styleInto.replaceChildren();
 				failed = "Mila couldn't read this document.";
 				onfail?.();
 			}
@@ -89,6 +144,13 @@
 			stale = true;
 		};
 	});
+
+	function onload() {
+		const doc = frame?.contentDocument;
+		if (!frame || !doc?.getElementById('doc')) return;
+		forwardKeys(doc, frame);
+		loaded = true;
+	}
 </script>
 
 <div class="docx-view">
@@ -106,18 +168,16 @@
 	{:else if !ready}
 		<p class="loading">Reading {name}…</p>
 	{/if}
-	<div class="styles" bind:this={styles}></div>
-	<!-- It scrolls, so it takes the keys that scroll it. -->
-	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<div
+	<div class="probe" bind:this={probe} aria-hidden="true"></div>
+	<iframe
 		class="body"
-		class:flowing={!paged}
 		class:hidden={!!failed}
-		bind:this={body}
-		role="document"
-		aria-label={name}
-		tabindex="0"
-	></div>
+		bind:this={frame}
+		title={name}
+		srcdoc={SHELL}
+		sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-top-navigation-to-custom-protocols"
+		{onload}
+	></iframe>
 </div>
 
 <style>
@@ -143,13 +203,18 @@
 	.failed {
 		color: var(--text-primary);
 	}
-	.styles {
+	/* Never shown: it resolves the font, spacing and shadow the frame's pages use. */
+	.probe {
 		display: none;
+		padding: var(--space-5) var(--space-6);
+		box-shadow: var(--shadow-md);
 	}
 	.body {
 		flex: 1;
 		min-height: 0;
-		overflow: auto;
+		width: 100%;
+		border: 0;
+		display: block;
 		background: var(--surface-2);
 	}
 	.body.hidden {
@@ -158,26 +223,5 @@
 	.body:focus-visible {
 		outline: none;
 		box-shadow: inset var(--focus-ring);
-	}
-	/* The pages, on the app's own backdrop rather than the library's. */
-	.body :global(.docx-wrapper) {
-		background: none;
-		padding: var(--space-5);
-	}
-	.body :global(.docx-wrapper > section.docx) {
-		box-shadow: var(--shadow-md);
-		margin-bottom: var(--space-5);
-	}
-	/* The text across the view: one sheet of paper, as wide as there is room. */
-	.body.flowing :global(section.docx) {
-		box-sizing: border-box;
-		max-width: 100%;
-		min-height: 100%;
-		margin: 0;
-		padding: var(--space-5) var(--space-6);
-	}
-	.body.flowing :global(img) {
-		max-width: 100%;
-		height: auto;
 	}
 </style>

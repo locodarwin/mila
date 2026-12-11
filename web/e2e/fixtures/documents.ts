@@ -40,8 +40,17 @@ export function pdf(pages: string[]): Buffer {
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** A Word document: a heading, then paragraphs, then a table of the rows given. */
-export function docx(heading: string, paragraphs: string[], table: string[][] = []): Buffer {
+/**
+ * A Word document: a heading, then paragraphs, then a table of the rows
+ * given. `styles` is more of styles.xml, after the heading's style, and
+ * `links` are paragraphs that each link their words to an address.
+ */
+export function docx(
+	heading: string,
+	paragraphs: string[],
+	table: string[][] = [],
+	{ styles = '', links = [] }: { styles?: string; links?: [string, string][] } = {}
+): Buffer {
 	const p = (text: string, style?: string) =>
 		`<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}<w:r><w:t xml:space="preserve">${escape(text)}</w:t></w:r></w:p>`;
 	const tbl = table.length
@@ -49,14 +58,27 @@ export function docx(heading: string, paragraphs: string[], table: string[][] = 
 				.map((row) => `<w:tr>${row.map((c) => `<w:tc>${p(c)}</w:tc>`).join('')}</w:tr>`)
 				.join('')}</w:tbl>`
 		: '';
-	const body = `${p(heading, 'Heading1')}${paragraphs.map((t) => p(t)).join('')}${tbl}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr>`;
+	const attr = (s: string) => escape(s).replace(/"/g, '&quot;');
+	const linked = links
+		.map(
+			([text], i) =>
+				`<w:p><w:hyperlink r:id="rLink${i}"><w:r><w:t xml:space="preserve">${escape(text)}</w:t></w:r></w:hyperlink></w:p>`
+		)
+		.join('');
+	const linkRels = links
+		.map(
+			([, url], i) =>
+				`<Relationship Id="rLink${i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${attr(url)}" TargetMode="External"/>`
+		)
+		.join('');
+	const body = `${p(heading, 'Heading1')}${paragraphs.map((t) => p(t)).join('')}${linked}${tbl}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr>`;
 	return Buffer.from(
 		zip({
 			'[Content_Types].xml': `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`,
 			'_rels/.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
-			'word/_rels/document.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`,
-			'word/styles.xml': `${XML}<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:rPr><w:b/><w:sz w:val="36"/></w:rPr></w:style></w:styles>`,
-			'word/document.xml': `${XML}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`
+			'word/_rels/document.xml.rels': `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${linkRels}</Relationships>`,
+			'word/styles.xml': `${XML}<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:rPr><w:b/><w:sz w:val="36"/></w:rPr></w:style>${styles}</w:styles>`,
+			'word/document.xml': `${XML}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body}</w:body></w:document>`
 		})
 	);
 }

@@ -76,7 +76,7 @@ func newServer(c *milaclient.Client, perCall bool) *mcp.Server {
 	mcp.AddTool(s, read("get_task", "Read a task", "A task with its notes, its status, project, labels and assignees named, its checklist in order (with each line's ID, for check_item), its comments oldest first, and its subtasks. A task in the trash is read too, with in_trash true."), t.getTask)
 	mcp.AddTool(s, read("list_labels", "List labels", "The workspace's labels."), t.listLabels)
 	mcp.AddTool(s, read("list_people", "List people", "The people you can see in the workspace, and whether each is a guest or a bot (with its owner). Not who owns it or is an admin: ask the person whom to assign."), t.listPeople)
-	mcp.AddTool(s, read("list_trash", "List the trash", "Projects, tasks, wiki pages and templates deleted in the last 30 days, newest first. restore_task brings a task back."), t.listTrash)
+	mcp.AddTool(s, read("list_trash", "List the trash", "Projects, tasks, wiki pages, templates, folders and files in the trash, the one the server took last first. Each stays 30 days from trashed_at, when the server took its deletion. restore_task brings a task back."), t.listTrash)
 	mcp.AddTool(s, read("list_projects", "List projects", "The projects you can see, each with its statuses in order."), t.listProjects)
 	mcp.AddTool(s, read("list_pages", "List wiki pages", "The wiki pages you can see: the workspace's wiki and each project's. Titles only, and for a locked page who locked it and since when; read one with read_page."), t.listPages)
 	mcp.AddTool(s, read("read_page", "Read a wiki page", "A wiki page's title and its body, in Markdown, and for a locked page who locked it and since when."), t.readPage)
@@ -271,9 +271,10 @@ func (t tools) listPeople(ctx context.Context, _ *mcp.CallToolRequest, _ none) (
 
 func (t tools) listTrash(ctx context.Context, _ *mcp.CallToolRequest, _ none) (*mcp.CallToolResult, any, error) {
 	var rows []struct {
-		Entity string         `json:"entity"`
-		ID     string         `json:"id"`
-		Fields map[string]any `json:"fields"`
+		Entity    string         `json:"entity"`
+		ID        string         `json:"id"`
+		Fields    map[string]any `json:"fields"`
+		TrashedAt string         `json:"trashedAt"`
 	}
 	if err := t.c.Get(ctx, t.c.In("/trash"), &rows); err != nil {
 		return failed(err)
@@ -284,7 +285,7 @@ func (t tools) listTrash(ctx context.Context, _ *mcp.CallToolRequest, _ none) (*
 		if name == nil {
 			name = r.Fields["name"]
 		}
-		out[i] = map[string]any{"entity": r.Entity, "id": r.ID, "name": name, "deleted_at": r.Fields["deleted_at"]}
+		out[i] = map[string]any{"entity": r.Entity, "id": r.ID, "name": name, "deleted_at": r.Fields["deleted_at"], "trashed_at": r.TrashedAt}
 	}
 	return answer(map[string]any{"trash": out})
 }
