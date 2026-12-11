@@ -48,4 +48,9 @@ describe('addableTo', () => {
 		];
 		expect(addableTo(mine, { workspaces: [place('e', 'e')] }).map((w) => w.id)).toEqual(['a', 'b']);
 	});
+
+	it('takes Personal too on this computer, where nobody else is', () => {
+		const mine = [ws('personal', 'owner', true), ws('a', 'owner')];
+		expect(addableTo(mine, { workspaces: [] }, true).map((w) => w.id)).toEqual(['personal', 'a']);
+	});
 });

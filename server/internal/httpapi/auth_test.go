@@ -92,6 +92,13 @@ func newServerOn(t *testing.T, d *db.DB) *testServer {
 // limits, say).
 func newServerWith(t *testing.T, d *db.DB, change func(*Deps)) *testServer {
 	t.Helper()
+	return newServerLocal(t, d, "", change)
+}
+
+// newServerLocal is newServerWith in the desktop app's mode when local is its
+// key, with the accounts side in that mode too, as main sets both from MILA_LOCAL.
+func newServerLocal(t *testing.T, d *db.DB, local string, change func(*Deps)) *testServer {
+	t.Helper()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	st := store.New(d)
 	box := &outbox{}
@@ -99,7 +106,7 @@ func newServerWith(t *testing.T, d *db.DB, change func(*Deps)) *testServer {
 	origin := "http://" + srv.Listener.Addr().String()
 	// The organization sign-in's stand-in provider is on this computer.
 	secrets := keyfile.At(t.TempDir())
-	acc, err := accounts.New(st, box, log, accounts.Config{BaseURL: origin, Origin: origin, RPID: "localhost", Secrets: secrets, OIDCAllowPrivate: true})
+	acc, err := accounts.New(st, box, log, accounts.Config{BaseURL: origin, Origin: origin, RPID: "localhost", Secrets: secrets, OIDCAllowPrivate: true, Local: local != ""})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,6 +140,7 @@ func newServerWith(t *testing.T, d *db.DB, change func(*Deps)) *testServer {
 	deps := Deps{Log: log, DB: fakeDB{}, Web: web, Accounts: acc, Origin: origin, Webhooks: hooks,
 		Sync: syncSvc, Hub: hub, Files: store, Notify: notifier, Push: pusher, Calendar: ical.New(st, syncSvc, log, origin), Data: data,
 		Backup: backups, Schema: d, Dialect: string(d.Dialect), MailMode: "file", BaseURL: origin, Actions: actions.New(st, syncSvc, acc)}
+	deps.LocalKey = local
 	if change != nil {
 		change(&deps)
 	}

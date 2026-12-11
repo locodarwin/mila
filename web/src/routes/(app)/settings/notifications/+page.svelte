@@ -306,7 +306,7 @@
 		</section>
 	{/if}
 
-	{#if !session.local && settings.bots !== undefined}
+	{#if settings.bots !== undefined}
 		<section class="half" aria-labelledby="bots-heading">
 			<h2 id="bots-heading">Your bots</h2>
 			<Checkbox

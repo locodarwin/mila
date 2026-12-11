@@ -56,21 +56,11 @@ export function settingsNav({ workspace: w, local, instanceAdmin }: NavFor): Nav
 			icon: 'notifications',
 			href: resolve('/(app)/settings/notifications')
 		},
-		...(local
-			? []
-			: [
-					{
-						label: 'Security',
-						icon: 'security' as const,
-						href: resolve('/(app)/settings/security')
-					}
-				]),
-		...(local
-			? []
-			: [
-					{ label: 'API tokens', icon: 'tokens' as const, href: resolve('/(app)/settings/tokens') },
-					{ label: 'Bots', icon: 'bots' as const, href: resolve('/(app)/settings/bots') }
-				])
+		// On this computer, Security is its Recent activity alone: tokens and bots
+		// made and revoked, for an agent working there.
+		{ label: 'Security', icon: 'security', href: resolve('/(app)/settings/security') },
+		{ label: 'API tokens', icon: 'tokens', href: resolve('/(app)/settings/tokens') },
+		{ label: 'Bots', icon: 'bots', href: resolve('/(app)/settings/bots') }
 	];
 	const groups: NavGroup[] = [{ id: 'you', label: 'You', items: you }];
 	if (w) {

@@ -14,6 +14,8 @@ A token lets something else use Mila as you.
 
 Making a token needs a sign-in from the last 10 minutes, with a passkey if you have one. It goes in your security log, with an email to you. You can have 20 tokens.
 
+In a place the desktop app keeps on this computer, there is no sign-in to ask for and no email: a token is simply made, and goes in Recent activity, in Settings, Security. Settings, API tokens there also shows the place's address, for an agent on the same computer. See [An agent on this computer](desktop-app.md#an-agent-on-this-computer).
+
 A token's name shows in task history beside its changes, so it cannot be "email" or start with "automation", which history uses for changes made by [email to task](email-to-task.md) and by [automations](automations.md).
 
 Send it with each request, as a header:

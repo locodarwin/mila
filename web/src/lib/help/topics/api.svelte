@@ -89,6 +89,28 @@
 	with a token for that workspace alone. Its changes then carry its own name.
 </Tip>
 
+<h2 id="this-computer" tabindex="-1">An agent on this computer</h2>
+<p>
+	In a place the desktop app keeps on this computer, a script or an agent on the same computer can
+	use Mila too, with a token of yours or a bot's. Settings, API tokens there shows the place's
+	address, with a line to copy for <code>mila mcp</code>, <code>mila api</code> and
+	<code>mila queue</code>, and one for an agent that takes tools by address.
+</p>
+<p>
+	Making a token there doesn't ask you to sign in again, and nothing is emailed. Making, changing
+	and revoking one goes in Recent activity, in Settings, Security.
+</p>
+<p>
+	The address works only while the app is open. The app keeps the same port each time, unless
+	another program has taken it by then; it then picks another, so look at the address again if an
+	agent can't reach Mila. Use it as it is, with <code>127.0.0.1</code>: the place answers to no
+	other name.
+</p>
+<Tip>
+	A website can't use a token through your browser, but any program running as you can use a token
+	it can read, as it can read the place's folder. Keep tokens in files only you can read.
+</Tip>
+
 <h2 id="webhooks" tabindex="-1">Webhooks</h2>
 <p>
 	Owners and admins add them in Settings, Webhooks, a page of the workspace picked under Workspace

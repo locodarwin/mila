@@ -28,7 +28,8 @@
 		magic_link: 'with an email link',
 		setup: 'while setting up Mila',
 		invite: 'by accepting an invitation',
-		desktop: 'in the desktop app'
+		desktop: 'in the desktop app',
+		local: 'as the desktop app opened this place'
 	};
 
 	/** What a sign-in by email link used as its second step: its detail is the kind, then a name. */

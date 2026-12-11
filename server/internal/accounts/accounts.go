@@ -96,6 +96,12 @@ type Config struct {
 	// this server's network (MILA_OIDC_ALLOW_PRIVATE), such as a
 	// self-hosted Keycloak or Authentik.
 	OIDCAllowPrivate bool
+	// Local is the desktop app's mode on this computer (MILA_LOCAL): one
+	// person, no email and nobody to ask. Bots count as allowed, since no
+	// admin is there to turn them on, a bot joins only as a member, since
+	// there are no guests, and may join the Personal workspace, since nobody
+	// else is there; and nothing about tokens is emailed.
+	Local bool
 }
 
 // Events hears about account changes that other parts of the server act

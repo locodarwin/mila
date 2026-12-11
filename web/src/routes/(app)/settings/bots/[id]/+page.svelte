@@ -36,7 +36,7 @@
 	const places = $derived(
 		(bot?.workspaces ?? []).map((w) => ({ id: w.workspaceId, name: w.name }))
 	);
-	const addable = $derived(bot ? addableTo(session.workspaces, bot) : []);
+	const addable = $derived(bot ? addableTo(session.workspaces, bot, session.local) : []);
 	const workspaceName = (wsId: string) =>
 		places.find((w) => w.id === wsId)?.name ?? 'A workspace it left';
 
@@ -186,10 +186,12 @@
 					<option value="" disabled>Choose a workspace</option>
 					{#each addable as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
 				</select>
-				<select aria-label="Its role there" bind:value={addAs}>
-					<option value="member">Member</option>
-					<option value="guest">Guest</option>
-				</select>
+				{#if !session.local}
+					<select aria-label="Its role there" bind:value={addAs}>
+						<option value="member">Member</option>
+						<option value="guest">Guest</option>
+					</select>
+				{/if}
 				<Button type="submit" size="sm" variant="primary" disabled={!addTo}>Add</Button>
 			</form>
 		{/if}

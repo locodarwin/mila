@@ -759,6 +759,11 @@ export const HELP: Topic[] = [
 				keywords: ['agent', 'batch', 'undo', 'find', 'names']
 			},
 			{
+				id: 'this-computer',
+				title: 'An agent on this computer',
+				keywords: ['desktop', 'local', 'address', 'port', 'mcp', 'agent', '127.0.0.1']
+			},
+			{
 				id: 'webhooks',
 				title: 'Webhooks',
 				keywords: ['events', 'post', 'json', 'project', 'pause', 'send a test']

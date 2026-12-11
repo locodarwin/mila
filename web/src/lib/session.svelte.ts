@@ -349,16 +349,19 @@ class Session {
 			.catch(() => this.#loaded.delete(ws));
 	}
 
-	/** Whether the user may list a workspace's members, addresses included: a shared one they are more than a guest in. */
+	/**
+	 * Whether the user may list a workspace's members, addresses included: a shared one they are
+	 * more than a guest in, or on this computer Personal too, where their bots may be.
+	 */
 	#seesMembers(ws: string): boolean {
 		const w = this.workspaces.find((x) => x.id === ws);
-		return !!w && !w.isPersonal && w.role !== 'guest';
+		return !!w && (!w.isPersonal || this.local) && w.role !== 'guest';
 	}
 
-	/** Whether a workspace has other people the user may know of: any shared one they are in. */
+	/** Whether a workspace has others the user may know of: any shared one, or on this computer any (their bots). */
 	#seesPeople(ws: string): boolean {
 		const w = this.workspaces.find((x) => x.id === ws);
-		return !!w && !w.isPersonal;
+		return !!w && (!w.isPersonal || this.local);
 	}
 
 	/** Forgets a workspace's people, here and on the device: they left it. */

@@ -104,20 +104,31 @@
 	{/if}
 </section>
 
-<section class="half">
-	<h2>Who sees a bot</h2>
-	<p class="hint">
-		Everyone in a workspace it belongs to, with a Bot badge beside its name. Only you manage it: its
-		name, picture, workspaces and tokens.
-	</p>
-</section>
-<section class="half">
-	<h2>Already have an account for an agent?</h2>
-	<p class="hint">
-		An instance admin can turn it into a bot owned by you, in Settings, Admin, keeping its name,
-		history and workspaces.
-	</p>
-</section>
+{#if session.local}
+	<section class="half">
+		<h2>A bot on this computer</h2>
+		<p class="hint">
+			A bot joins any of your workspaces as a member, Personal included, since nobody else is here.
+			Give an agent on this computer one of its tokens, and what it does shows under the bot's name.
+			The address to give it is in Settings, API tokens.
+		</p>
+	</section>
+{:else}
+	<section class="half">
+		<h2>Who sees a bot</h2>
+		<p class="hint">
+			Everyone in a workspace it belongs to, with a Bot badge beside its name. Only you manage it:
+			its name, picture, workspaces and tokens.
+		</p>
+	</section>
+	<section class="half">
+		<h2>Already have an account for an agent?</h2>
+		<p class="hint">
+			An instance admin can turn it into a bot owned by you, in Settings, Admin, keeping its name,
+			history and workspaces.
+		</p>
+	</section>
+{/if}
 
 {#if making}
 	{#await import('#lib/components/bots/NewBot.svelte') then { default: NewBot }}

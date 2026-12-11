@@ -17,10 +17,12 @@ import (
 // localClosed lists what makes no sense for one person with nobody else, no email
 // and no way to sign in again: refusing it is the rule, and hiding it is only
 // manners. Reading a workspace's people stays, since the app reads its own name there.
+// API tokens, the person's bots (/bots) and the MCP endpoint stay open, for an agent
+// on this computer; the instance's admin side of bots stays closed with the rest of
+// /admin, since the bots setting counts as on here (accounts.Config.Local).
 var localClosed = regexp.MustCompile(`^/api/v1/(` +
 	`auth/(magic-link|app-code|setup|passkey|desktop|email|sign-out|second-step|oidc)` +
-	`|me/(email|passkeys|tokens|delete|push|sessions|second-step|settings/notifications/test-email)` +
-	`|bots` +
+	`|me/(email|passkeys|delete|push|sessions|second-step|settings/notifications/test-email)` +
 	`|invites` +
 	`|admin` +
 	`|workspaces/[^/]+/(invites|webhooks|email-to-task|join)` +

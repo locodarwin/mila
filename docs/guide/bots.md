@@ -10,7 +10,7 @@ Anyone who is a member of a shared workspace can make bots, up to 25. A guest ca
 
 1. Open Settings, Bots, and choose New bot.
 2. Give it a name.
-3. Under Workspaces, tick the ones it joins, and choose Member or Guest for each. Only workspaces where you may add people are offered, so those where you are an owner or admin, and never a Personal workspace.
+3. Under Workspaces, tick the ones it joins, and choose Member or Guest for each. Only workspaces where you may add people are offered, so those where you are an owner or admin, and never a Personal workspace (except on this computer, below).
 4. Leave Make a token now ticked, choose Read only or Read and write, and choose Make bot.
 5. Copy the token: Mila shows it only this once.
 
@@ -46,6 +46,10 @@ An admin signing you out everywhere ends your bots' tokens as well.
 Everyone in a workspace the bot is in sees it, with a Bot badge beside its name wherever people are shown: assignees, the `@` list, comments and task history among them. Settings, People lists bots under their own heading, with their owner. A bot's owner is named only where the owner is in that workspace too.
 
 Only its owner manages a bot: its name, picture, workspaces and tokens. A workspace's owners and admins can remove it from their workspace, as they remove anyone, and change its role between member and guest. A bot is never an admin or an owner.
+
+## Bots on this computer
+
+A place the [desktop app](desktop-app.md#an-agent-on-this-computer) keeps on this computer has bots too, for an agent working there. A bot joins as a member, since there are no guests there, and may join Personal too, since nobody else is there. Making its tokens asks for no sign-in and emails nothing, and each still goes in Recent activity, in Settings, Security. Settings, API tokens shows the address an agent uses to reach the place.
 
 ## Hearing about your bots
 

@@ -15,7 +15,8 @@
 <p>
 	Make one in Settings, Bots, with New bot. Give it a name, and choose the workspaces it joins and
 	its role in each: Member, Guest, or Not added. You can add it only to workspaces where you may add
-	people, which means you are an owner or admin there; never to a Personal workspace.
+	people, which means you are an owner or admin there; never to a Personal workspace, except on this
+	computer.
 </p>
 <p>
 	As a guest, a bot sees only the projects shared with it, as any guest does. Share one from the
@@ -24,6 +25,12 @@
 <p>
 	The bot is yours: only you change its name, picture, workspaces and tokens, on its page in
 	Settings, Bots. You can have up to 25.
+</p>
+<p>
+	In a place the desktop app keeps on this computer, a bot joins as a member, since there are no
+	guests, and it may join Personal too, since nobody else is there. Making its tokens there asks for
+	no sign-in and emails nothing. See
+	<HelpLink topic="api" section="this-computer">an agent on this computer</HelpLink>.
 </p>
 <Shot
 	name="bots"
@@ -44,8 +51,8 @@
 <p>
 	On the bot's page, each token is read only or read and write, and reaches all the bot's workspaces
 	(and any it joins later), or just the ones you choose. Change sets which, without a new token;
-	reaching more than before asks for a recent sign-in and emails you, as making one does. Revoke one
-	and it stops at once; the bot and everything it did stay.
+	reaching more than before asks for a recent sign-in and emails you, as making one does, except on
+	this computer. Revoke one and it stops at once; the bot and everything it did stay.
 </p>
 <Shot
 	name="bot-page"

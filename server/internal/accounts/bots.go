@@ -89,6 +89,11 @@ func (s *Service) notBot(ctx context.Context, userID string) error {
 // botsAllowed reports whether the instance lets people make bots, and
 // bots' tokens work.
 func (s *Service) botsAllowed(ctx context.Context, q store.Queries) (bool, error) {
+	// On this computer there is no admin to ask, and Settings, Admin is
+	// closed: bots are simply on.
+	if s.cfg.Local {
+		return true, nil
+	}
 	v, err := q.GetInstanceSetting(ctx, botsKey)
 	if errors.Is(err, sql.ErrNoRows) {
 		return true, nil
@@ -259,8 +264,9 @@ func (s *Service) canMakeBot(ctx context.Context, q store.Queries, userID string
 	}
 	best := authz.Guest
 	for _, w := range spaces {
-		// Everyone owns their Personal workspace; it says nothing.
-		if r := authz.Role(w.Role); !w.IsPersonal && authz.Can(r, authz.EditContent) {
+		// Everyone owns their Personal workspace; it says nothing, except on
+		// this computer, where a bot may join it.
+		if r := authz.Role(w.Role); (!w.IsPersonal || s.cfg.Local) && authz.Can(r, authz.EditContent) {
 			best = authz.Member
 		}
 	}
@@ -353,11 +359,18 @@ func (s *Service) addBot(ctx context.Context, q store.Queries, owner, bot store.
 	if err != nil {
 		return err
 	}
-	if ws.IsPersonal {
+	// A Personal workspace is one person's alone; on this computer, where
+	// nobody else is, their bots may join it too.
+	if ws.IsPersonal && !s.cfg.Local {
 		return fail(Invalid, "A bot can't join a Personal workspace. Add it to a shared one.")
 	}
 	if !authz.BotRole(role) {
 		return fail(Invalid, "A bot joins a workspace as a member or a guest.")
+	}
+	// Nobody shares a project with a guest on this computer, so a guest
+	// would see nothing.
+	if s.cfg.Local && role != authz.Member {
+		return fail(Invalid, "On this computer a bot joins a workspace as a member.")
 	}
 	if !authz.CanAddBotAs(actor, role) {
 		return fail(Forbidden, "Only the owners and admins of %s can add a bot to it, as they add people.", ws.Name)

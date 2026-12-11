@@ -194,6 +194,10 @@ func reservedTokenName(name string) bool {
 // tokenMail tells the person a token was made, or an app connected; for a
 // bot's token, its owner, as owner.
 func (s *Service) tokenMail(ctx context.Context, user store.User, t sqlitedb.ApiToken, bot *store.User) {
+	// On this computer there is no mailbox: the security log has it.
+	if s.cfg.Local {
+		return
+	}
 	if bot != nil {
 		m := mailer.Message{
 			To:      user.Email,
@@ -355,6 +359,9 @@ func (s *Service) grows(ctx context.Context, q store.Queries, t sqlitedb.ApiToke
 // reachMail tells someone that one of their tokens, or their bot's, now
 // reaches more workspaces than before, as making one tells them.
 func (s *Service) reachMail(ctx context.Context, user store.User, t Token, bot *store.User) {
+	if s.cfg.Local {
+		return
+	}
 	whose, where := "your account", s.cfg.BaseURL+"/settings/tokens"
 	if bot != nil {
 		whose, where = "your bot "+bot.Name, s.cfg.BaseURL+"/settings/bots/"+bot.ID

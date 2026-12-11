@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { settingsWorkspace } from '#lib/settingsWorkspace.svelte.js';
 	import { api, call, messageOf, type Role, type Schemas } from '#lib/api/client.js';
 	import Button from '#lib/components/Button.svelte';
@@ -148,7 +149,7 @@
 			<h2>Members of {ws.name}</h2>
 			<ul class="rows" aria-label="Members">
 				{#each grouped.people as m (m.userId)}
-					{@const options = assignableRoles(role, m.role)}
+					{@const options = session.local ? [] : assignableRoles(role, m.role)}
 					<li>
 						<Avatar name={m.name} src={m.avatar} size={28} />
 						<span class="grow">
@@ -166,7 +167,7 @@
 						{:else}
 							<span class="sub">{m.role}</span>
 						{/if}
-						{#if m.userId !== me?.id && canRemove(role, m.role)}
+						{#if m.userId !== me?.id && canRemove(role, m.role) && !session.local}
 							<Button size="sm" variant="danger" onclick={() => removeMember(m.userId)}
 								>Remove</Button
 							>
@@ -178,7 +179,8 @@
 				<h3>Bots</h3>
 				<ul class="rows" aria-label="Bots">
 					{#each grouped.bots as m (m.userId)}
-						{@const options = assignableRoles(role, m.role, true)}
+						<!-- On this computer a bot's workspaces change on its own page. -->
+						{@const options = session.local ? [] : assignableRoles(role, m.role, true)}
 						<li>
 							<Avatar name={m.name} src={m.avatar} size={28} />
 							<span class="grow">
@@ -198,7 +200,13 @@
 							{:else}
 								<span class="sub">{m.role}</span>
 							{/if}
-							{#if canRemove(role, m.role)}
+							{#if session.local}
+								<a
+									class="link"
+									href={resolve('/(app)/settings/bots/[id]', { id: m.userId })}
+									title={`Change ${m.name}'s workspaces and tokens`}>Its page</a
+								>
+							{:else if canRemove(role, m.role)}
 								<Button
 									size="sm"
 									variant="danger"

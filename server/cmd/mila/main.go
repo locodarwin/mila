@@ -578,6 +578,7 @@ func newAccounts(cfg config.Config, st *store.Store, sender mail.Sender, log *sl
 	return accounts.New(st, sender, log, accounts.Config{
 		BaseURL: cfg.BaseURL, Origin: cfg.Origin(), RPID: u.Hostname(), SignInMailAfter: true,
 		Secrets: keyfile.At(cfg.DataDir), OIDCAllowPrivate: cfg.OIDCAllowPrivate == "on",
+		Local: cfg.Local == "on",
 	})
 }
 

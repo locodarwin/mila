@@ -127,7 +127,9 @@ func (t inProcess) RoundTrip(req *http.Request) (*http.Response, error) {
 	if in.Body == nil {
 		in.Body = http.NoBody
 	}
-	in.Host = req.URL.Host
+	// The Host the agent's request came with, which reached this server: the
+	// desktop app's mode answers to its own Host alone (localOnly).
+	in.Host = t.outer.Host
 	in.RequestURI = req.URL.RequestURI()
 	in.RemoteAddr = t.outer.RemoteAddr
 	in.Header.Del("X-Forwarded-For")

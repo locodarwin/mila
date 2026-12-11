@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HelpLink from '../../components/help/HelpLink.svelte';
 	import Keys from '../../components/help/Keys.svelte';
 </script>
 
@@ -73,6 +74,11 @@
 	With this, there is no server and no account, and nothing leaves your computer. The app runs Mila
 	privately from when you first open the place until you quit the app. It's just you, so there are
 	no invitations, and nothing that needs email.
+</p>
+<p>
+	API tokens and <HelpLink topic="bots">bots</HelpLink> are there, for an agent or a script on this computer.
+	Settings, API tokens shows the place's address to give it. See
+	<HelpLink topic="api" section="this-computer">an agent on this computer</HelpLink>.
 </p>
 <p>
 	You can have more than one, each with its own name and its own folder, for work you'd rather keep

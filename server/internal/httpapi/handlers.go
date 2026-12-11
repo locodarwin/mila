@@ -767,9 +767,17 @@ var strongSignIn = map[string]bool{
 	accounts.MethodPasskey: true, accounts.MethodSecondStep: true, accounts.MethodOrganization: true,
 }
 
+// localWindow says the request comes from the desktop app's window in its mode
+// on this computer: a session the window's key started. Nobody signs in there,
+// so there is no sign-in to make recent: the computer is the door, and that
+// session counts as recent. Nothing else does, and never on a server.
+func (h *handlers) localWindow(a *accounts.Authenticated) bool {
+	return h.local && a.Token == nil && a.Session.Method == accounts.MethodLocal
+}
+
 func (h *handlers) requireRecent(w http.ResponseWriter, r *http.Request, a *accounts.Authenticated, setup bool) bool {
-	if h.local {
-		return true // Nobody signs in here: the computer is the door.
+	if h.localWindow(a) {
+		return true
 	}
 	if a.Session.Method == accounts.MethodAppCode {
 		writeError(w, http.StatusForbidden, "sign_in_again",

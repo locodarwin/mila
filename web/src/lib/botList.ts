@@ -20,11 +20,17 @@ export const tokensLine = (bot: Pick<Bot, 'tokens'>): string =>
 
 /**
  * The workspaces someone may add a bot to: shared ones where they may add
- * people (owners and admins), that it is not in already.
+ * people (owners and admins), that it is not in already. On this computer
+ * (`local`), where nobody else is, Personal too.
  */
-export function addableTo(workspaces: Workspace[], bot: Pick<Bot, 'workspaces'>): Workspace[] {
+export function addableTo(
+	workspaces: Workspace[],
+	bot: Pick<Bot, 'workspaces'>,
+	local = false
+): Workspace[] {
 	const inside = new Set(bot.workspaces.map((w) => w.workspaceId));
 	return workspaces.filter(
-		(w) => !w.isPersonal && (w.role === 'owner' || w.role === 'admin') && !inside.has(w.id)
+		(w) =>
+			(local || !w.isPersonal) && (w.role === 'owner' || w.role === 'admin') && !inside.has(w.id)
 	);
 }

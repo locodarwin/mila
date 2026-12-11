@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { resolve } from '$app/paths';
+	import Copy from '@lucide/svelte/icons/copy';
+	import { copyText } from '#lib/clipboard.js';
 	import { api, call, type Schemas } from '#lib/api/client.js';
 	import Button from '#lib/components/Button.svelte';
 	import ShownOnce from '#lib/components/api/ShownOnce.svelte';
@@ -79,6 +81,31 @@
 		}
 	}
 
+	// On this computer: where an agent here finds this place, which is this
+	// window's own address.
+	const here = typeof location === 'undefined' ? '' : location.origin;
+	const agentLines = [
+		{
+			id: 'agent-server',
+			label: 'For mila mcp, mila api and mila queue',
+			value: `MILA_SERVER=${here}`
+		},
+		{
+			id: 'agent-mcp',
+			label: 'For an agent that takes MCP by address',
+			value: `${here}/api/v1/mcp`
+		}
+	];
+	let copied = $state('');
+
+	async function copyLine(value: string, input: HTMLInputElement | null) {
+		if (await copyText(value, input)) copied = 'Copied';
+		else {
+			input?.select();
+			copied = 'Copying did not work here. It is selected; copy it from the field.';
+		}
+	}
+
 	async function revoke(t: Schemas['ApiToken']) {
 		try {
 			await call(api.DELETE('/me/tokens/{tokenId}', { params: { path: { tokenId: t.id } } }));
@@ -148,6 +175,54 @@
 	{/if}
 </section>
 
+{#if session.local}
+	<section aria-labelledby="agent-here">
+		<h2 id="agent-here">An agent on this computer</h2>
+		<p class="hint">
+			A script or agent on this computer reaches this place at its address, with a token from here
+			or one of a bot's. Give it the token in a file only you can read.
+		</p>
+		{#each agentLines as line (line.id)}
+			<div class="line">
+				<label for={line.id}>{line.label}</label>
+				<div class="row">
+					<input
+						id={line.id}
+						readonly
+						value={line.value}
+						spellcheck="false"
+						onfocus={(e) => e.currentTarget.select()}
+					/>
+					<Button
+						title="Copy it"
+						onclick={() =>
+							copyLine(line.value, document.getElementById(line.id) as HTMLInputElement | null)}
+						><Copy size={15} />Copy</Button
+					>
+				</div>
+			</div>
+		{/each}
+		<p class="status" role="status">{copied}</p>
+		<p class="hint">
+			The address works only while the Mila app is open. The app keeps this place on the same port
+			each time it starts, unless another program has taken that port by then: it then picks another
+			and keeps that one, so look here again if an agent can no longer reach it. Use the address as
+			it is, with 127.0.0.1: this place answers to no other name, not even localhost.
+		</p>
+		<p class="hint">
+			Nothing outside this computer can reach it, and a website can't use a token through your
+			browser. But any program running as you can use a token it can read, just as it can read this
+			place's folder.
+		</p>
+		<p class="hint">
+			While the app is closed, another program on this computer could take the port and receive a
+			token an agent sends. On a computer shared with other people, give agents' tokens no more than
+			they need, and stop agents when you close the app. A token lasts until it expires or you
+			revoke it, and a bot's first token never expires, so revoke the ones you no longer use.
+		</p>
+	</section>
+{/if}
+
 <section>
 	<h2>Your tokens</h2>
 	<TokenList {tokens} {workspaceName} onrevoke={revoke} onreach={(t) => (changing = t)} />
@@ -162,16 +237,57 @@
 			/>
 		{/await}
 	{/if}
-	<p class="hint">
-		Each change a token makes is yours in a task's history, marked with the token's name. Change
-		picks the workspaces a token reaches without a new secret. Making a token asks for a recent
-		sign-in, and it goes in your security log, with an email to you. An app you connected by OAuth
-		has a token here too, named after it, which reaches only the agents' tools. For an agent, make a
-		bot in Settings, Bots instead: its work shows under its own name.
-	</p>
+	{#if session.local}
+		<p class="hint">
+			Each change a token makes is yours in a task's history, marked with the token's name. Change
+			picks the workspaces a token reaches without a new secret. Making, changing and revoking a
+			token go in Recent activity, in Settings, Security. For an agent, make a bot in Settings, Bots
+			instead: its work shows under its own name.
+		</p>
+	{:else}
+		<p class="hint">
+			Each change a token makes is yours in a task's history, marked with the token's name. Change
+			picks the workspaces a token reaches without a new secret. Making a token asks for a recent
+			sign-in, and it goes in your security log, with an email to you. An app you connected by OAuth
+			has a token here too, named after it, which reaches only the agents' tools. For an agent, make
+			a bot in Settings, Bots instead: its work shows under its own name.
+		</p>
+	{/if}
 </section>
 
 <style>
+	.line {
+		display: grid;
+		gap: var(--space-1);
+		max-width: 40rem;
+		margin-bottom: var(--space-2);
+		font-size: var(--text-sm);
+	}
+	.line > label {
+		font-size: var(--text-xs);
+		font-weight: 600;
+		color: var(--text-secondary);
+	}
+	.row {
+		display: flex;
+		gap: var(--space-2);
+	}
+	.row > input {
+		flex: 1;
+		min-width: 0;
+		height: calc(32px * var(--control-scale));
+		padding: 0 calc(var(--space-2) - 1px);
+		border: var(--border-width) solid var(--border-control);
+		border-radius: var(--radius-md);
+		background: var(--surface-1);
+		font-family: var(--font-mono);
+		font-size: var(--text-sm);
+	}
+	.status {
+		min-height: 1.2em;
+		font-size: var(--text-xs);
+		color: var(--text-secondary);
+	}
 	.new {
 		display: grid;
 		gap: var(--space-3);

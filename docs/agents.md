@@ -8,7 +8,7 @@ The API reference is at `/api/docs` on any Mila server, and the spec at `/api/v1
 
 Give each agent a bot of its own rather than a person's token:
 
-1. In Settings, Bots, press New bot. Name it after what the agent does, and tick the workspace it works in as a **guest** (you must be an owner or admin there). Leave Make a token now ticked, **read only** if the agent only reads, and press Make bot.
+1. In Settings, Bots, press New bot. Name it after what the agent does, and tick the workspace it works in as a **guest** (you must be an owner or admin there). In a place on this computer it joins as a member; see [A place on this computer](#a-place-on-this-computer). Leave Make a token now ticked, **read only** if the agent only reads, and press Make bot.
 2. Share with it only the projects it works in, from each project's Share button. A guest sees nothing else in the workspace.
 3. Copy the token Mila shows once. On the bot's page you can make more tokens, choose which of its workspaces each reaches, and revoke them; the bot and its history stay the same when its tokens change.
 4. Keep the token in a file only you can read (`chmod 600`) or in the agent's secret store. Never put it in a command line, a repository or a chat.
@@ -80,6 +80,36 @@ Hosted assistants and some harnesses connect to an MCP server by its address alo
 - The server must be reachable from wherever the app runs, which for a hosted assistant means the internet. Turning `MILA_OAUTH` off stops every app's token at once.
 - At the server, `mila oauth list` shows the apps registered, when each was last said yes to and how many of its tokens still work, and `mila oauth delete <app ID>` removes one, ending its tokens. Each person whose token ends sees it in their security log. Apps nobody said yes to within a day are removed on their own, the next time another registers; while the registry is full (1,000 apps), a new one pushes out the app left waiting longest. Registering is limited for each network (an IPv4 /24 or an IPv6 /48): 20 at once, then 5 an hour. A registration from a web page on another site (a browser's `Origin` of another http or https site) is refused; programs send no `Origin`, and a browser tool on the same computer (`localhost`) may register.
 - A token that has ended (revoked, expired, or OAuth turned off) gets 401 from the MCP endpoint with the same `WWW-Authenticate` pointer to Mila's sign-in as no token gets, so the app sends you to say yes again.
+
+## A place on this computer
+
+The desktop app can keep work in a place on this computer, with no server. An agent on the same computer works there as it would on a server, with the same tools, tokens and bots, while the app is open:
+
+```json
+{
+  "mcpServers": {
+    "mila": {
+      "command": "mila",
+      "args": ["mcp"],
+      "env": {
+        "MILA_SERVER": "http://127.0.0.1:52817",
+        "MILA_TOKEN_FILE": "/home/you/.config/mila/garden-bot",
+        "MILA_WORKSPACE": "Garden"
+      }
+    }
+  }
+}
+```
+
+- The address is the place's own, `http://127.0.0.1:<port>`. Settings, API tokens there shows it, with lines to copy: `MILA_SERVER=...` for `mila mcp`, `mila api` and `mila queue`, and `.../api/v1/mcp` for a harness that takes MCP servers by address. Use it as it is: the place answers only to `127.0.0.1` and its port, not even to `localhost`, so no website can reach it under a name of its own.
+- It works only while the app is open; the place stops when you quit the app. The app gives the place the same port each time it starts it, unless another program has taken that port by then: it then picks another and keeps that one from then on. If the agent can't connect, look at the address again.
+- Give the agent a bot. There are no guests on this computer, so a bot joins a workspace as a member, and it may join Personal too, since nobody else is there (on a server a bot never joins a Personal workspace). Making a token, the bot's or your own, asks for no recent sign-in and emails nothing; it goes in Recent activity, in Settings, Security.
+- The `mila` program is a release's (the server program for Linux or Windows); the desktop app's own copy is for running its places.
+- OAuth, webhooks, email to task and invitations are not there.
+
+The place listens on this computer alone and answers only to its own address, and Mila sends no CORS headers, so a web page can't send a token through your browser. But any program running as you can use a token it can read, as it can already read the place's folder. Keep the token in a file only you can read, and give the agent a bot with no more than it needs.
+
+While the app is closed, another program on the computer could take the place's port and receive a token an agent sends. On a computer shared with other people, keep agents' tokens to what they need and stop agents when the app is closed. A token lasts until it expires or is revoked, and a bot's first token never expires, so revoke the ones no longer used.
 
 ## A work queue: `mila queue`
 

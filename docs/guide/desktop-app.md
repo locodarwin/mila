@@ -67,7 +67,9 @@ Signing out and removing show the server's own page for a moment, which does the
 
 ## Keeping it on this computer
 
-With this, there is no server and no account. The app runs Mila privately from when you first open the place until you quit the app. It is just you, so there are no invitations, no guests, and nothing that needs email: no sign-in links, digest, email to task, calendar feeds, API tokens or webhooks. Settings leaves those out.
+With this, there is no server and no account. The app runs Mila privately from when you first open the place until you quit the app. It is just you, so there are no invitations, no guests, and nothing that needs email: no sign-in links, digest, email to task, calendar feeds or webhooks. Settings leaves those out.
+
+API tokens and [bots](bots.md) are there, for an agent or a script on this computer, such as an AI agent working through your tasks. See [An agent on this computer](#an-agent-on-this-computer) below.
 
 You can have more than one, each with its own name and folder, for work you would rather keep apart. "New place on this computer" on the list makes another.
 
@@ -83,6 +85,21 @@ Each place after it has a folder in `places` there. Show its folder, in the plac
 Removing a place from the app keeps its work in its folder, unless you tick "Also delete its work", type the place's name, and then choose "Delete its work" again in the box your system shows (OK on Windows). Deleting also clears what the window kept of it, and cannot be undone. Removing the app itself keeps every folder.
 
 To move a workspace to a server, export it in Settings, Import and export, and bring it back on the server. See [Exports and imports](exports-and-imports.md). The two are not kept in step afterward.
+
+### An agent on this computer
+
+A program on this computer can work in a place here as it would on a server: with an API token, through `mila mcp`, `mila api` or `mila queue`, or through the place's own MCP endpoint. Give it a [bot](bots.md) of its own, and what it does shows under the bot's name rather than yours.
+
+1. In Settings, Bots, press New bot, tick the workspaces it works in, and leave Make a token now ticked. Here a bot joins as a member, since there are no guests, and it may join Personal too, since nobody else is there. Copy the token Mila shows once into a file only you can read.
+2. Settings, API tokens shows the place's address, such as `http://127.0.0.1:52817`, with a line to copy for each way in: `MILA_SERVER=http://127.0.0.1:52817` for `mila mcp`, `mila api` and `mila queue`, and `http://127.0.0.1:52817/api/v1/mcp` for an agent that takes MCP servers by address. [The guide for agents](../agents.md) shows how to set one up.
+
+Making a token here doesn't ask you to sign in again, and nothing is emailed. Making, changing and revoking tokens and bots go in Recent activity, in Settings, Security, which here shows only that.
+
+The address works only while the app is open. The app gives the place the same port each time it starts it, unless another program has taken that port by then: it then picks another, and keeps that one from then on. If an agent can no longer reach Mila, look at the address in Settings, API tokens again. Use it as it is, with `127.0.0.1`: the place answers to no other name, not even `localhost`.
+
+Nothing outside this computer can reach the place, and a website you visit can't use a token through your browser. But any program running as you can use a token it can read, just as it can already read the place's folder. Keep tokens in files only you can read.
+
+While the app is closed, another program on this computer could take the place's port and receive a token an agent sends. On a computer shared with other people, give agents' tokens no more than they need, and stop agents when you close the app. A token lasts until it expires or you revoke it, and a bot's first token never expires, so revoke the ones you no longer use.
 
 ## Quick add from anywhere
 

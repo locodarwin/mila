@@ -16,7 +16,7 @@
 	let { onmade, onclose }: Props = $props();
 	const uid = $props.id();
 
-	const offered = $derived(addableTo(session.workspaces, { workspaces: [] }));
+	const offered = $derived(addableTo(session.workspaces, { workspaces: [] }, session.local));
 	let name = $state('');
 	let picked = $state<Record<string, Role | undefined>>({});
 	let token = $state(true);
@@ -63,7 +63,9 @@
 	<fieldset>
 		<legend>Workspaces</legend>
 		<span class="note"
-			>Only workspaces where you may add people. It joins with the role you pick.</span
+			>{session.local
+				? 'Any of your workspaces, Personal too. It joins as a member.'
+				: 'Only workspaces where you may add people. It joins with the role you pick.'}</span
 		>
 		{#each offered as w (w.id)}
 			<div class="place">
@@ -75,7 +77,10 @@
 					/>
 					{w.name}
 				</label>
-				{#if picked[w.id]}
+				{#if picked[w.id] && session.local}
+					<!-- No guests on this computer: nobody would share a project with it. -->
+					<span class="note">As a member</span>
+				{:else if picked[w.id]}
 					<select
 						aria-label={`Role in ${w.name}`}
 						value={picked[w.id]}
