@@ -6,7 +6,10 @@
 #   MILA_COLLABORA_DOMAIN  the collabora profile's server, WebSockets
 #                          included.
 {$MILA_DOMAIN} {$MILA_OFFICE_DOMAIN} {$MILA_COLLABORA_DOMAIN} {
-	@collabora host {$MILA_COLLABORA_DOMAIN:collabora.invalid}
+	# Caddy's default applies only to an unset variable, and an empty host
+	# matcher stops Caddy starting, so compose passes the Collabora name, or
+	# collabora.invalid when there is none, as MILA_COLLABORA_HOST.
+	@collabora host {$MILA_COLLABORA_HOST:collabora.invalid}
 	handle @collabora {
 		reverse_proxy collabora:9980
 	}

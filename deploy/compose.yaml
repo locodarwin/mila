@@ -72,6 +72,8 @@ services:
       MILA_DOMAIN: ${MILA_DOMAIN}
       MILA_OFFICE_DOMAIN: ${MILA_OFFICE_DOMAIN:-}
       MILA_COLLABORA_DOMAIN: ${MILA_COLLABORA_DOMAIN:-}
+      # The Caddyfile's Collabora matcher: never empty, which Caddy refuses.
+      MILA_COLLABORA_HOST: ${MILA_COLLABORA_DOMAIN:-collabora.invalid}
     volumes:
       # Z relabels it for SELinux (Fedora, RHEL); elsewhere it is ignored.
       - ./Caddyfile:/etc/caddy/Caddyfile:ro,Z
