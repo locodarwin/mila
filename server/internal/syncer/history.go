@@ -213,7 +213,7 @@ func (s *Service) Trash(ctx context.Context, userID, workspaceID string) ([]Row,
 				return nil, err
 			}
 			if v.sees(project) {
-				snap := r.row.snapshot(e)
+				snap := r.snapshot(e)
 				at := r.updated.UTC()
 				snap.TrashedAt = &at
 				out = append(out, snap)
