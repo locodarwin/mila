@@ -14,6 +14,7 @@ import { forgetFiles } from '../fileCache';
 import { markSynced } from '../perf';
 import { toasts } from '../toasts.svelte';
 import { Replica, type Op, type OpResult, type Row } from './replica.svelte';
+import { docRefusal } from './docRefusal';
 
 const DEVICE_KEY = 'mila.device';
 const PUSH_BATCH = 200;
@@ -493,9 +494,9 @@ class SyncEngine {
 		);
 		const replica = this.replicas.get(ws);
 		const refused: string[] = [];
-		// Documents whose typing was refused, for a lock or for their size, by
-		// `page:<id>` or `task:<id>`: their rows as this device had them, before
-		// the typing was taken back.
+		// Documents whose typing was refused (docRefusal: for a lock, for their
+		// size, or for what a row held), by `page:<id>` or `task:<id>`: their rows
+		// as this device had them, before the typing was taken back.
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- local to this push
 		const lockedOut = new Map<string, string[]>();
 		await local.transaction('rw', local.rows, local.outbox, async () => {
@@ -503,14 +504,10 @@ class SyncEngine {
 				const result = results[i] as OpResult;
 				if (result.status === 'rejected') refused.push(result.message ?? '');
 				const op = sent[i];
-				// page_locked (LOCKED_CODE in pageLock.ts) and doc_full, kept out of
-				// what every page loads.
-				const doc = op.entity === 'page_update' ? 'page' : op.entity === 'doc_update' ? 'task' : '';
-				if (
-					doc &&
-					replica &&
-					(result.code === 'doc_full' || (result.code === 'page_locked' && doc === 'page'))
-				) {
+				// Typing refused in a document; what is done about it (lockedOut.ts)
+				// is kept out of what every page loads.
+				const doc = docRefusal(op.entity, result.code);
+				if (doc && replica) {
 					const field = `${doc}_id`;
 					const id = String(op.fields[field] ?? replica.get(op.entity, op.id)?.values[field]);
 					const rows = doc === 'page' ? replica.pageUpdates(id) : replica.docUpdates(id);
@@ -530,7 +527,7 @@ class SyncEngine {
 			await local.outbox.bulkDelete(batch.map((p) => p.n!));
 		});
 		// The edit showed at once and has just been taken back: say so, and
-		// for typing refused for a lock or a document's size, keep it to copy.
+		// for typing refused in a document, keep it to copy.
 		if (lockedOut.size) {
 			void import('./lockedOut').then((m) => m.lockedOut(lockedOut, refused[0]));
 		} else if (refused.length) {

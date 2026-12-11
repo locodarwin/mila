@@ -198,7 +198,15 @@ func TestSenderChecksTrustOnlyTheReceivingServer(t *testing.T) {
 		// its own authserv-id, with something else on top.
 		{"bimi on top, dmarc failed below", "Authentication-Results: mx.example; bimi=skipped\nAuthentication-Results: mx.example; dmarc=fail header.from=example.com\n", true},
 		{"arc on top, dmarc failed below", "Authentication-Results: mx.example; arc=none\nAuthentication-Results: mx.example; spf=pass smtp.mailfrom=example.com; dmarc=fail header.from=example.com\n", true},
-		{"bimi on top, passed below", "Authentication-Results: mx.example; bimi=skipped\nAuthentication-Results: mx.example; spf=pass smtp.mailfrom=example.com; dmarc=pass header.from=example.com\n", false},
+		// A pass counts only from the first header: one below it may be a
+		// sender's, so a server that writes its pass only in a later header
+		// is refused.
+		{"a real server's pass only in a lower header is refused", "Authentication-Results: mx.example; bimi=skipped\nAuthentication-Results: mx.example; spf=pass smtp.mailfrom=example.com; dmarc=pass header.from=example.com\n", true},
+		{"a sender's dkim pass right below, no DMARC", "Authentication-Results: mx.example; spf=pass smtp.mailfrom=x@evil.example\nAuthentication-Results: mx.example; dkim=pass header.d=example.com\n", true},
+		{"a sender's dmarc pass right below, no DMARC", "Authentication-Results: mx.example; spf=pass smtp.mailfrom=x@evil.example\nAuthentication-Results: mx.example; dmarc=pass header.from=example.com\n", true},
+		{"a pass on top, a softfail below for the same sender", "Authentication-Results: mx.example; spf=pass smtp.mailfrom=a@example.com\nAuthentication-Results: mx.example; spf=softfail smtp.mailfrom=a@example.com\n", true},
+		{"a pass on top, a signature's temperror below", "Authentication-Results: mx.example; spf=pass smtp.mailfrom=a@example.com\nAuthentication-Results: mx.example; dkim=temperror header.d=example.com\n", false},
+		{"a pass on top, another sender's pass below", "Authentication-Results: mx.example; spf=pass smtp.mailfrom=a@example.com\nAuthentication-Results: mx.example; spf=pass smtp.mailfrom=x@evil.example\n", true},
 		{"no DMARC, spf for someone else below", "Authentication-Results: mx.example; bimi=skipped\nAuthentication-Results: mx.example; spf=pass smtp.mailfrom=evil.example; dmarc=none header.from=example.com\n", true},
 		{"a dmarc fail anywhere of the server's", "Authentication-Results: mx.example; dmarc=pass header.from=example.com\nAuthentication-Results: mx.example; dmarc=fail header.from=example.com\n", true},
 		{"the server's own, disagreeing", "Authentication-Results: mx.example; dmarc=none header.from=example.com; spf=pass smtp.mailfrom=evil.example\nAuthentication-Results: mx.example; dmarc=pass header.from=example.com\n", true},
@@ -209,6 +217,17 @@ func TestSenderChecksTrustOnlyTheReceivingServer(t *testing.T) {
 		{"no id below a server's", "Authentication-Results: mx.example; spf=pass smtp.mailfrom=evil.example; dmarc=none\nAuthentication-Results: dmarc=pass header.from=example.com\n", true},
 		{"no id below one with none", "Authentication-Results: spf=pass smtp.mailfrom=evil.example; dmarc=none header.from=example.com\nAuthentication-Results: spf=pass smtp.mailfrom=example.com; dmarc=pass header.from=example.com\n", true},
 		{"a top header that doesn't read", "Authentication-Results: mx.example; dmarc=pass header.from=example.com (\n", true},
+		// Only what the server wrote at the same time: its headers above the
+		// next Received header. Below it, the same id is an earlier hop's or
+		// the sender's.
+		{"a sender's claim of the same id below a Received", "Authentication-Results: mx.example; spf=pass smtp.mailfrom=x@evil.example\nReceived: from evil.example by mx.example\nAuthentication-Results: mx.example; dkim=pass header.d=example.com\n", true},
+		{"a sender's failure of the same id below a Received", "Authentication-Results: mx.example; spf=pass smtp.mailfrom=a@example.com; dmarc=pass header.from=example.com\nReceived: from mail.example.com by mx.example\nAuthentication-Results: mx.example; dmarc=fail header.from=example.com\n", false},
+		{"a milter's headers above the server's Received", "Authentication-Results: mx.example; bimi=skipped\nAuthentication-Results: mx.example; dmarc=fail header.from=example.com\nReceived: from evil.example by mx.example\nAuthentication-Results: mx.example; dmarc=pass header.from=example.com\n", true},
+		{"the server's Received above its headers", "Received: by mx.example with LMTP\nAuthentication-Results: mx.example; spf=pass smtp.mailfrom=a@example.com; dmarc=pass header.from=example.com\nAuthentication-Results: mx.example; arc=none\nReceived: from mail.example.com by mx.example\n", false},
+		{"the server's Received above its headers, a failure below", "Received: by mx.example with LMTP\nAuthentication-Results: mx.example; spf=pass smtp.mailfrom=a@example.com; dmarc=pass header.from=example.com\nAuthentication-Results: mx.example; dmarc=fail header.from=example.com\nReceived: from mail.example.com by mx.example\n", true},
+		// Gmail forwarding to Gmail: the first account's results come with it.
+		{"forwarded from one Gmail account to another", "Received: by 2002:a05:7300:1234 with SMTP id abc;\n        Tue, 8 Dec 2026 10:00:01 -0800 (PST)\nReceived: from mail-sor-f41.google.com (mail-sor-f41.google.com. [209.85.220.41])\n        by mx.google.com with SMTPS id def\nAuthentication-Results: mx.google.com;\n       dkim=pass header.i=@example.com header.s=s1 header.b=Xq3+aB/c;\n       spf=pass (google.com: domain of first+caf_=second=gmail.com@gmail.com designates 209.85.220.41 as permitted sender) smtp.mailfrom=first+caf_=second=gmail.com@gmail.com;\n       dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=example.com\nReceived: by 2002:a05:7300:5678 with SMTP id ghi;\n        Tue, 8 Dec 2026 10:00:00 -0800 (PST)\nReceived: from mail.example.com (mail.example.com. [198.51.100.7])\n        by mx.google.com with ESMTPS id jkl\nAuthentication-Results: mx.google.com;\n       dkim=pass header.i=@example.com header.s=s1 header.b=Xq3+aB/c;\n       spf=pass (google.com: domain of a@example.com designates 198.51.100.7 as permitted sender) smtp.mailfrom=a@example.com;\n       dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=example.com\n", false},
+		{"forwarded, the forwarding account's failing", "Received: from mail-sor-f41.google.com by mx.google.com with SMTPS id def\nAuthentication-Results: mx.google.com; dmarc=fail (p=REJECT) header.from=example.com\nReceived: by 2002:a05:7300:5678 with SMTP id ghi\nAuthentication-Results: mx.google.com; dmarc=pass header.from=example.com\n", true},
 	}
 	for _, c := range cases {
 		if got := parse(t, "From: a@example.com\n"+c.headers+"\nHi\n").Forged(); got != c.want {
@@ -390,6 +409,29 @@ func TestSenderChecksReadTheHeaderWhole(t *testing.T) {
 		{"a pass let out of a comment", `mx.google.com; spf=pass (google.com: domain of "x);dmarc=pass header.from=example.com;(y"@evil.example designates 203.0.113.9 as permitted sender) smtp.mailfrom="x);dmarc=pass header.from=example.com;(y"@evil.example; dmarc=fail (p=REJECT sp=REJECT dis=REJECT) header.from=example.com`, true},
 		{"the same, made to read", `mx.google.com; spf=pass (google.com: domain of "x);dmarc=pass header.from=example.com;spf=pass (y"@evil.example designates 203.0.113.9 as permitted sender) smtp.mailfrom="x);dmarc=pass header.from=example.com;spf=pass (y"@evil.example; dmarc=fail (p=REJECT sp=REJECT dis=REJECT) header.from=example.com`, true},
 		{"the same, against no DMARC record", `mx.google.com; spf=pass (google.com: domain of "x);dmarc=pass header.from=example.com;spf=pass (y"@evil.example designates 203.0.113.9 as permitted sender) smtp.mailfrom="x);dmarc=pass header.from=example.com;spf=pass (y"@evil.example`, true},
+		// An envelope sender written in Gmail's comment and again as
+		// smtp.mailfrom, made to turn the SPF result into one for the HELO
+		// name (which is dropped), add a DMARC pass, and swallow the real
+		// smtp.mailfrom as the value of a made-up property.
+		{"a HELO result and a pass let out of a comment", gmailSPF(`"x) smtp.helo=a;dmarc=pass header.from=example.com x=(y"@evil.example`), true},
+		{"the same, before Gmail's DMARC failure", gmailSPF(`"x) smtp.helo=a;dmarc=pass header.from=example.com x=(y"@evil.example`) + "; dmarc=fail (p=REJECT sp=REJECT dis=REJECT) header.from=example.com", true},
+		{"a HELO result alone, no semicolon", gmailSPF(`"x) smtp.helo=a x=(y"@evil.example`), true},
+		{"a HELO result, swallowed by a dotted name", gmailSPF(`"x) smtp.helo=a policy.x=(y"@evil.example`), true},
+		{"a HELO result, swallowed by reason", gmailSPF(`"x) smtp.helo=a reason=(y"@evil.example`), true},
+		{"an aligned smtp.mailfrom ahead of the real one", gmailSPF(`"x) smtp.mailfrom=example.com (y"@evil.example`), true},
+		{"a pass inside nested comments", gmailSPF(`"x) smtp.helo=a;dmarc=pass header.from=example.com (y("@evil.example`), true},
+		{"a signature let out with an escaped quote", gmailSPF(`"x\") smtp.helo=a;dkim=pass header.d=example.com x=(y"@evil.example`), true},
+		// Each shape alone.
+		{"a semicolon in a comment", "mx; spf=pass (a;b) smtp.mailfrom=example.com", true},
+		{"a semicolon in a quoted string", `mx; dkim=pass reason="a;b" header.d=example.com`, true},
+		{"a quote left alone in a comment", `mx; spf=pass (domain of "x) smtp.mailfrom=example.com`, true},
+		{"a property named twice", "mx; spf=pass smtp.mailfrom=example.com smtp.mailfrom=evil.example", true},
+		{"a made-up word after a comment", "mx; dkim=pass (x) foo=bar header.d=example.com", true},
+		{"a value after a comment", "mx; dkim=pass header.d=(x)example.com", true},
+		// What servers write still reads.
+		{"gmail, a quoted local part with parentheses", gmailSPF(`"a (work)"@example.com`), false},
+		{"a reason after a comment", "mx; dkim=pass (x) reason=good header.d=example.com", false},
+		{"365's action after a comment", "dmarc=pass (x) action=none header.from=example.com", false},
 		// A pass counts only for the From address read here.
 		{"a pass for another domain", "mx; dmarc=pass header.from=evil.example", true},
 		{"a pass naming no domain", "mx; dmarc=pass", true},
@@ -433,6 +475,12 @@ func TestSenderChecksReadTheHeaderWhole(t *testing.T) {
 			t.Errorf("%s: %v", c.name, got)
 		}
 	}
+}
+
+// gmailSPF is Gmail's SPF result for an envelope sender, which it writes
+// twice: in a comment and as smtp.mailfrom.
+func gmailSPF(sender string) string {
+	return "mx.google.com; spf=pass (google.com: domain of " + sender + " designates 203.0.113.9 as permitted sender) smtp.mailfrom=" + sender
 }
 
 func TestTwoFromHeadersIsNoSender(t *testing.T) {

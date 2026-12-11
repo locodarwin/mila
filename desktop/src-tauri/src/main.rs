@@ -1201,7 +1201,8 @@ const HELD_KEYS: &[(&str, &str)] = &[
 /// the key is a letter, a digit or Space, never one that HELD_KEYS names. Ctrl is Mod, as
 /// the system's shortcut reads it on Windows and Linux, and a modifier named twice is no
 /// binding the app writes. The shortcut is made from what was understood, never from the
-/// page's own words.
+/// page's own words. Meta is Super there (global-hotkey 0.8 knows no Meta), the Command
+/// key on a Mac, where Mod is Command too, so the two together are one modifier there.
 fn accelerator(binding: &str) -> Option<String> {
     if binding.contains(' ') {
         return None;
@@ -1230,8 +1231,15 @@ fn accelerator(binding: &str) -> Option<String> {
     if HELD_KEYS.iter().any(|(m, k)| *m == held.join("+") && k.eq_ignore_ascii_case(&key)) {
         return None;
     }
+    if cfg!(target_os = "macos") && held.contains(&"Mod") && held.contains(&"Meta") {
+        return None;
+    }
     let key = if key == "SPACE" { "Space".to_string() } else { key };
-    let held = held.iter().map(|m| if *m == "Mod" { "CmdOrCtrl" } else { *m });
+    let held = held.iter().map(|m| match *m {
+        "Mod" => "CmdOrCtrl",
+        "Meta" => "Super",
+        m => m,
+    });
     Some(held.chain([key.as_str()]).collect::<Vec<_>>().join("+"))
 }
 
@@ -1592,7 +1600,14 @@ mod tests {
         assert_eq!(accelerator("Ctrl+Alt+k").as_deref(), Some("CmdOrCtrl+Alt+K"));
         assert_eq!(accelerator("Shift+Mod+k").as_deref(), Some("CmdOrCtrl+Shift+K"));
         assert_eq!(accelerator("Alt+Shift+7").as_deref(), Some("Alt+Shift+7"));
-        assert_eq!(accelerator("Mod+Meta+space").as_deref(), Some("CmdOrCtrl+Meta+Space"));
+        // The system's shortcuts know Meta as Super.
+        if cfg!(target_os = "macos") {
+            assert_eq!(accelerator("Mod+Meta+space"), None, "both are Command on a Mac");
+        } else {
+            assert_eq!(accelerator("Mod+Meta+space").as_deref(), Some("CmdOrCtrl+Super+Space"));
+        }
+        assert_eq!(accelerator("Alt+Meta+k").as_deref(), Some("Alt+Super+K"));
+        assert_eq!(accelerator("Meta+Shift+1").as_deref(), Some("Shift+Super+1"));
         for bad in ["Mod+x+Shift+k", "Mod+Shift+k+k", "Mod+Super+k", "mod+shift+k", "Mod+Shift+", "+Mod+Shift+k", "Mod++Shift+k", "Mod+Shift+F1"] {
             assert_eq!(accelerator(bad), None, "{bad}");
         }

@@ -16,7 +16,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -281,11 +280,12 @@ func (r reason) plain() string {
 		func(title string) string { return fmt.Sprintf("%q", title) })
 }
 
-// markdown is a reason as a clause for a comment: the person a mention by
-// their user ID, which the app shows by their name as it is now, and a
-// title as words, never Markdown.
+// markdown is a reason as a clause for a comment: the person and a title as
+// words, never Markdown. The person is not mentioned, which would tell them
+// of every task handed back for them, and whoever is untrusted is the one
+// who chooses that name.
 func (r reason) markdown() string {
-	return r.clause(mention, func(title string) string { return `"` + escape(title) + `"` })
+	return r.clause(byName, func(title string) string { return `"` + escape(title) + `"` })
 }
 
 func (r reason) clause(who func(id, name string) string, title func(string) string) string {
@@ -305,15 +305,11 @@ func (r reason) clause(who func(id, name string) string, title func(string) stri
 	}
 }
 
-// userID is what a mention may hold as a user's ID (notify's mentionPattern).
-var userID = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
-
-// mention is someone mentioned in a comment, @[Name](user:<id>), with the
-// name made one plain line without brackets, as the app writes it. Without
-// an ID it is their name as words.
-func mention(id, name string) string {
+// byName is someone named in a comment: their name as plain words on one
+// line, at most 100 characters of it, or Someone.
+func byName(_, name string) string {
 	name = strings.TrimSpace(strings.Map(func(r rune) rune {
-		if r == '[' || r == ']' || unicode.IsControl(r) {
+		if unicode.IsControl(r) {
 			return ' '
 		}
 		return r
@@ -324,10 +320,7 @@ func mention(id, name string) string {
 	if name == "" {
 		name = "Someone"
 	}
-	if !userID.MatchString(id) {
-		return escape(name)
-	}
-	return "@[" + name + "](user:" + id + ")"
+	return escape(name)
 }
 
 // escape makes text a comment shows as it is: every ASCII punctuation mark

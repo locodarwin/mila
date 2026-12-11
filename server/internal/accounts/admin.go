@@ -220,11 +220,6 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string
 	var keys []sqlitedb.Passkey
 	steps, botTokens := 0, 0
 	var invites int64
-	defer func() {
-		for _, ws := range pausedIn {
-			s.notices.WebhooksPaused(ctx, ws)
-		}
-	}()
 	err := s.st.InTx(ctx, func(q store.Queries) error {
 		var err error
 		actor, err = s.admin(ctx, q, userID, authz.ManageUsers)
@@ -337,6 +332,7 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string
 	if err != nil {
 		return 0, err
 	}
+	s.webhooksPaused(ctx, pausedIn)
 	for _, id := range ended {
 		s.events.SessionEnded(id)
 	}

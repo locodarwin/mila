@@ -6955,7 +6955,7 @@ type SyncOp struct {
 
 // SyncResult defines model for SyncResult.
 type SyncResult struct {
-	// Code Tells some rejections apart. page_locked is a change to a locked wiki page; doc_full is a row of a document (task notes or a page) too large to take more.
+	// Code Tells some rejections apart. page_locked is a change to a locked wiki page; doc_full is a row of a document (task notes or a page) too large to take more; doc_refused is a row of a document refused for what it holds (an update the server can't read, or one building on edits it doesn't have), which the app answers by building the document again from its rows.
 	Code    *string          `json:"code,omitempty"`
 	Message *string          `json:"message,omitempty"`
 	OpId    string           `json:"opId"`

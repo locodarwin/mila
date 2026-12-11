@@ -162,6 +162,15 @@ func (noNotices) EmailChanged(context.Context, store.User, string, SecurityEvent
 func (noNotices) PasskeyAdded(context.Context, store.User, SecurityEvent)         {}
 func (noNotices) BotConverted(context.Context, string, string, string, string)    {}
 
+// webhooksPaused tells of webhooks paused in each workspace, once the
+// transaction that paused them has committed: told any sooner, a rollback
+// would leave each workspace's admins told of a pause that never happened.
+func (s *Service) webhooksPaused(ctx context.Context, workspaces []string) {
+	for _, ws := range workspaces {
+		s.notices.WebhooksPaused(ctx, ws)
+	}
+}
+
 // Service is the accounts API used by the HTTP handlers and the CLI.
 type Service struct {
 	st       *store.Store

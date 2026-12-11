@@ -120,7 +120,10 @@ export interface OpResult {
 	opId: string;
 	status: 'applied' | 'duplicate' | 'rejected';
 	message?: string;
-	/** Tells some refusals apart: page_locked for a change to a locked page. */
+	/**
+	 * Tells some refusals apart: page_locked for a change to a locked page,
+	 * doc_full and doc_refused for a row of a document (docRefusal.ts).
+	 */
 	code?: string;
 	row?: { entity: string; id: string; fields: Values; clocks: Record<string, string> };
 }

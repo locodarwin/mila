@@ -1,6 +1,7 @@
 // Typing refused and taken back by the engine (#push): in a page that was
-// locked before it reached the server, or in a document too large to take
-// more. The document's editor builds it again from its rows, and a message
+// locked before it reached the server, in a document too large to take
+// more, or in a row the server refused for what it held (docRefusal.ts).
+// The document's editor builds it again from its rows, and a message
 // offers what was typed, as Markdown, to copy. Loaded only when that happens.
 import { copyText } from '../clipboard';
 import { toasts } from '../toasts.svelte';

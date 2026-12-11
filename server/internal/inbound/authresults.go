@@ -12,6 +12,15 @@ import (
 // malformed, and the sender checks fail closed on it: a value a sender chose
 // and a server echoed (an envelope address, inside a comment or not) can
 // break the header's shape, and what reads after the break can't be trusted.
+//
+// Some shapes read but are taken for such a break all the same, since no
+// server writes them and a sender's words can: a semicolon inside a comment
+// or quoted string (a result cut in two), a comment holding an odd number of
+// quote marks (a quoted address that a parenthesis inside it cut short), a
+// property named twice in one result (the first, the sender's, would count),
+// and after a comment, a property's value or a name that is neither
+// ptype.property nor reason or Microsoft 365's action (the start of the
+// address's second copy, swallowed as a value).
 
 // errMalformed says an Authentication-Results header doesn't read.
 var errMalformed = errors.New("malformed Authentication-Results")
@@ -36,6 +45,8 @@ type authHeader struct {
 type arScanner struct {
 	s string
 	i int
+	// comment says the last cfws skipped a comment.
+	comment bool
 }
 
 func (p *arScanner) done() bool { return p.i >= len(p.s) }
@@ -48,15 +59,17 @@ func (p *arScanner) peek() byte {
 }
 
 // cfws skips folding white space and comments, which nest and may hold
-// quoted pairs. Inside a comment a quote mark is only a character. It fails
-// on a comment left open.
+// quoted pairs. Inside a comment a quote mark is only a character, but one
+// left without its pair, or a semicolon, fails, as does a comment left open.
 func (p *arScanner) cfws() error {
+	p.comment = false
 	for !p.done() {
 		switch p.peek() {
 		case ' ', '\t', '\r', '\n':
 			p.i++
 		case '(':
-			depth := 0
+			p.comment = true
+			depth, quotes := 0, 0
 			for {
 				if p.done() {
 					return errMalformed
@@ -73,12 +86,19 @@ func (p *arScanner) cfws() error {
 					depth++
 				case c == ')':
 					depth--
+				case c == '"':
+					quotes++
+				case c == ';':
+					return errMalformed
 				case c < 0x20 && c != '\t' && c != '\r' && c != '\n' || c == 0x7f:
 					return errMalformed
 				}
 				if depth == 0 {
 					break
 				}
+			}
+			if quotes%2 != 0 {
+				return errMalformed
 			}
 		default:
 			return nil
@@ -155,7 +175,7 @@ func (p *arScanner) value() (string, error) {
 						return "", errMalformed
 					}
 					p.i++
-				} else if c < 0x20 && c != '\t' || c == 0x7f {
+				} else if c == ';' || c < 0x20 && c != '\t' || c == 0x7f {
 					return "", errMalformed
 				}
 			}
@@ -287,8 +307,12 @@ func (p *arScanner) result() (authCheck, error) {
 			return c, nil
 		}
 		// Anything else glued on (a mark, a quote) is no name.
+		afterComment := p.comment
 		name := p.name()
 		if name == "" {
+			return c, errMalformed
+		}
+		if afterComment && !strings.Contains(name, ".") && name != "reason" && name != "action" {
 			return c, errMalformed
 		}
 		if err := p.cfws(); err != nil {
@@ -301,34 +325,58 @@ func (p *arScanner) result() (authCheck, error) {
 		if err := p.cfws(); err != nil {
 			return c, err
 		}
+		if p.comment {
+			return c, errMalformed
+		}
 		v, err := p.value()
 		if err != nil {
 			return c, err
 		}
-		if _, seen := c.props[name]; !seen {
-			c.props[name] = v
+		if _, seen := c.props[name]; seen {
+			return c, errMalformed
 		}
+		c.props[name] = v
 	}
 }
 
 // receivedChecks are the results of the server that received the mail: its
-// Authentication-Results header, which comes first, and every other one
-// carrying the same authserv-id (some servers write a header for each kind
-// of check). A header with another id, or none, below the first may be the
-// sender's own and is left out, unless it can't be read as far as its id.
-// ok is false when one of the server's own doesn't read whole.
-func (m *Message) receivedChecks() (checks []authCheck, ok bool) {
-	fields := m.header.FieldsByKey("Authentication-Results")
+// Authentication-Results header, which comes first (top), and the others it
+// wrote at the same time with the same authserv-id (below; some servers
+// write a header for each kind of check): those above the next Received
+// header, which is the receiving server's own (a milter's headers go above
+// it) or one from before it reached that server. Everything below that came
+// with the mail: an earlier hop's results (mail forwarded from one Gmail
+// account to another carries the first one's mx.google.com header) or the
+// sender's own words, whatever id they claim. A header with another id, or
+// none, is left out, unless it can't be read as far as its id. ok is false
+// when one of the server's own doesn't read whole.
+//
+// Even above that Received, a sender who hands mail straight to a server
+// that writes its header below its own Received (as Gmail does) can put a
+// header of the same id right under it, so what is below is only ever taken
+// against the mail (Forged).
+func (m *Message) receivedChecks() (top, below []authCheck, ok bool) {
+	fields := m.header.Fields() // from the top
 	first := true
 	var id string
 	for fields.Next() {
+		switch fields.Key() {
+		case "Received":
+			if !first {
+				return top, below, true
+			}
+			continue
+		case "Authentication-Results":
+		default:
+			continue
+		}
 		h, err := readAuthHeader(fields.Value())
 		if first {
 			if err != nil {
-				return nil, false
+				return nil, nil, false
 			}
 			first, id = false, h.id
-			checks = h.checks
+			top = h.checks
 			continue
 		}
 		// Without an id of its own, a header can't be told to be the
@@ -337,9 +385,9 @@ func (m *Message) receivedChecks() (checks []authCheck, ok bool) {
 			continue
 		}
 		if err != nil {
-			return nil, false
+			return nil, nil, false
 		}
-		checks = append(checks, h.checks...)
+		below = append(below, h.checks...)
 	}
-	return checks, true
+	return top, below, true
 }

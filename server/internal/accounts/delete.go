@@ -35,11 +35,6 @@ const DeletedName = "Deleted user"
 // never stops it. Every session ends.
 func (s *Service) DeleteAccount(ctx context.Context, userID, typedEmail string) error {
 	var pausedIn []string
-	defer func() {
-		for _, ws := range pausedIn {
-			s.notices.WebhooksPaused(ctx, ws)
-		}
-	}()
 	user, err := s.st.GetUser(ctx, userID)
 	if err != nil {
 		return err
@@ -185,6 +180,7 @@ func (s *Service) DeleteAccount(ctx context.Context, userID, typedEmail string) 
 	if err != nil {
 		return err
 	}
+	s.webhooksPaused(ctx, pausedIn)
 	for _, sess := range sessions {
 		s.events.SessionEnded(sess.ID)
 	}

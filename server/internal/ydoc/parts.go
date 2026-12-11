@@ -3,6 +3,9 @@ package ydoc
 import (
 	"encoding/json"
 	"errors"
+	"regexp"
+	"strings"
+	"unicode/utf8"
 )
 
 // maxParts is how many structs and delete ranges one update may hold. In
@@ -183,7 +186,7 @@ func (r *partReader) item(info byte) {
 		r.str()
 	case 6: // format: its mark's name, and its attributes as JSON
 		name, attrs := r.text(), r.text()
-		if string(name) == "link" && !r.bad && !linkAttrs(attrs) {
+		if markName(string(name)) == "link" && !r.bad && !linkAttrs(attrs) {
 			r.badLink = true
 		}
 	case 7: // type
@@ -239,6 +242,26 @@ func (r *partReader) any(depth int) {
 	default:
 		r.bad = true
 	}
+}
+
+// hashedMark is the end of a format's key that y-tiptap gives a mark which
+// may overlap another of its kind, and takes off again to find the mark.
+var hashedMark = regexp.MustCompile(`--[a-zA-Z0-9+/=]{8}$`)
+
+// markName is the mark a format's key names, as y-tiptap reads it
+// (yattr2markname): without a hashed ending (link--Ab12+/=x is a link), and
+// since JavaScript's . stops at a line end there, only what follows the
+// last line end before it.
+func markName(key string) string {
+	if !hashedMark.MatchString(key) {
+		return key
+	}
+	name := key[:len(key)-len("--")-8]
+	if i := strings.LastIndexAny(name, "\n\r\u2028\u2029"); i >= 0 {
+		_, size := utf8.DecodeRuneInString(name[i:])
+		name = name[i+size:]
+	}
+	return name
 }
 
 // linkAttrs says whether a link mark's attributes, as JSON, are what the

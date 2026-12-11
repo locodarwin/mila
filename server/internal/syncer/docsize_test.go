@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -208,6 +209,95 @@ func TestADocumentPastItsBoundIsMergedToTakeEditsAgain(t *testing.T) {
 	})
 }
 
+// Rows pushed to one document at once take turns at weighing it: with
+// room for one of them, one is taken and the rest are refused, rather than
+// each seeing room for itself (on Postgres, where pushes run side by side),
+// and none fails for another holding what it waits for.
+func TestRowsPushedAtOnceTakeTurnsAtTheBound(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		task := uuid.NewString()
+		wantStatus(t, w.push("owner", op("task", task, hlcAt(time.Now(), "a"), newTask(nil, nil, "Beds")))[0], "applied")
+		// A page of three rows of about 88,000 parts.
+		t.Run("page", func(t *testing.T) {
+			md := ""
+			var updates [][]byte
+			for i := range 3 {
+				md += paragraphs(i*22, 22)
+				updates = append(updates, edit(t, uint64(200+i), md, updates...))
+			}
+			takeTurns(t, w, d, "page_update", "page_updates", "page_id", newBigPage(t, w).id, pageRow, updates)
+		})
+		// Notes may say less than a page, so theirs are rows of deletions of
+		// what never came, which show nothing and merge into no row.
+		t.Run("notes", func(t *testing.T) {
+			var updates [][]byte
+			for i := range 3 {
+				updates = append(updates, deletions(999, 2*88_000*i, 88_000))
+			}
+			takeTurns(t, w, d, "doc_update", "doc_updates", "task_id", task, docRow, updates)
+		})
+	})
+}
+
+// takeTurns writes rows of a document straight to the database, then
+// pushes, all at once, rows that each fit in the room left but no two do.
+func takeTurns(t *testing.T, w *world, d *db.DB, entity, table, parentField, parent string, row func(string, []byte) map[string]any, updates [][]byte) {
+	held := 0
+	ctx := context.Background()
+	for _, u := range updates {
+		held += ydoc.Parts(u, 1<<30)
+		_, err := d.ExecContext(ctx, rebind(d, `INSERT INTO `+table+` (id, workspace_id, `+parentField+`, data, deleted_at, clocks, created_at, updated_at)
+			VALUES (?, ?, ?, ?, NULL, '{}', ?, ?)`), uuid.NewString(), w.ws, parent, encode(u), time.Now(), time.Now())
+		must(t, err)
+	}
+	room := syncer.MaxDocParts - held
+	if room <= 0 || room > syncer.MaxDocParts/4 {
+		t.Fatalf("%d parts held, of %d", held, syncer.MaxDocParts)
+	}
+	// Rows of a paragraph each, from clients of their own that saw none of
+	// the others, each taking three quarters of the room left.
+	paragraph := func(client uint64, words int) []byte {
+		return edit(t, client, "q:"+strings.Repeat(" **a** b", words))
+	}
+	words := room * 3 / 4 * 1000 / ydoc.Parts(paragraph(1, 1000), 1<<30)
+	const pushes = 4
+	ops := make([]syncer.Op, pushes)
+	for i := range ops {
+		u := paragraph(uint64(500+i), words)
+		if n := ydoc.Parts(u, 1<<30); n > room || 2*n <= room {
+			t.Fatalf("a row of %d parts, with room for %d", n, room)
+		}
+		ops[i] = op(entity, uuid.NewString(), hlcAt(time.Now(), "b"), row(parent, u))
+	}
+	results := make([]syncer.Result, pushes)
+	errs := make([]error, pushes)
+	var wg sync.WaitGroup
+	for i := range ops {
+		wg.Go(func() {
+			var res []syncer.Result
+			res, _, errs[i] = w.svc.Push(ctx, w.users["member"], w.ws, ops[i:i+1])
+			if len(res) == 1 {
+				results[i] = res[0]
+			}
+		})
+	}
+	wg.Wait()
+	applied := 0
+	for i, res := range results {
+		must(t, errs[i])
+		switch {
+		case res.Status == "applied":
+			applied++
+		case res.Code != syncer.FullCode:
+			t.Fatalf("refused with %q: %s", res.Code, res.Message)
+		}
+	}
+	if applied != 1 {
+		t.Fatalf("%d rows taken, with room for one", applied)
+	}
+}
+
 // A merge that cannot be made (what the document holds is more than one
 // row may) never fails the edit it follows, and is not tried again on
 // every edit after it.
@@ -248,6 +338,10 @@ func TestARowNamingWhatTheDocumentLacksIsRefused(t *testing.T) {
 		wantStatus(t, w.push("owner", op("doc_update", uuid.NewString(), hlcAt(now, "a"), docRow(task, first)))[0], "applied")
 		res := w.push("member", op("doc_update", uuid.NewString(), hlcAt(now, "b"), docRow(task, deletions(999, 1, 1000))))[0]
 		wantStatus(t, res, "rejected")
+		// Named, so the device builds its copy again from the rows.
+		if res.Code != syncer.RefusedCode {
+			t.Fatalf("code %q", res.Code)
+		}
 		if n := w.count("doc_updates", "task_id = ?", task); n != 1 {
 			t.Fatalf("%d rows", n)
 		}
@@ -274,8 +368,18 @@ func TestARowWithALinkToANumberIsRefused(t *testing.T) {
 		must(t, err)
 		res := w.push("member", op("doc_update", uuid.NewString(), hlcAt(now, "b"), docRow(task, u)))[0]
 		wantStatus(t, res, "rejected")
-		if !strings.Contains(res.Message, "link") {
-			t.Fatalf("message %q", res.Message)
+		if !strings.Contains(res.Message, "link") || res.Code != syncer.RefusedCode {
+			t.Fatalf("message %q, code %q", res.Message, res.Code)
+		}
+		// So is a row the server can't read at all, but not a refusal
+		// of another field.
+		res = w.push("member", op("doc_update", uuid.NewString(), hlcAt(now, "b"), map[string]any{"task_id": task, "data": "////", "deleted_at": nil}))[0]
+		if res.Status != "rejected" || res.Code != syncer.RefusedCode {
+			t.Fatalf("unreadable: %s, code %q", res.Status, res.Code)
+		}
+		res = w.push("member", op("task", task, hlcAt(now, "c"), map[string]any{"title": ""}))[0]
+		if res.Status != "rejected" || res.Code != "" {
+			t.Fatalf("an empty title: %s, code %q", res.Status, res.Code)
 		}
 	})
 }

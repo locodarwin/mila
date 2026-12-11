@@ -568,11 +568,6 @@ func (s *Service) DeleteBot(ctx context.Context, actorID, botID string, c Client
 // security log says so, with the admin's name when method is admin.
 func (s *Service) deleteBot(ctx context.Context, bot store.User, method, by string, c Client) error {
 	var pausedIn []string
-	defer func() {
-		for _, ws := range pausedIn {
-			s.notices.WebhooksPaused(ctx, ws)
-		}
-	}()
 	memberships, err := s.st.ListUserMemberships(ctx, bot.ID)
 	if err != nil {
 		return err
@@ -629,6 +624,7 @@ func (s *Service) deleteBot(ctx context.Context, bot store.User, method, by stri
 	if err != nil {
 		return err
 	}
+	s.webhooksPaused(ctx, pausedIn)
 	others := make([]string, 0, len(coMembers)+1)
 	for id := range coMembers {
 		others = append(others, id)
@@ -904,11 +900,6 @@ func (s *Service) convert(ctx context.Context, target store.User, ownerID, metho
 	var owner store.User
 	var tokensEnded int
 	oldEmail := target.Email
-	defer func() {
-		for _, ws := range pausedIn {
-			s.notices.WebhooksPaused(ctx, ws)
-		}
-	}()
 	err = s.st.InTxConn(ctx, func(q store.Queries, tx *sql.Tx) error {
 		target, err := livePerson(ctx, q, target.ID, "account")
 		if err != nil {
@@ -1095,6 +1086,7 @@ func (s *Service) convert(ctx context.Context, target store.User, ownerID, metho
 	if err != nil {
 		return err
 	}
+	s.webhooksPaused(ctx, pausedIn)
 	// The person is told at the address that is theirs no more, and each
 	// shared workspace's owners and admins in the app.
 	who := "an admin of this Mila, " + by + ","

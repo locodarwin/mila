@@ -111,6 +111,32 @@ func TestPartsStopsPastItsLimit(t *testing.T) {
 	}
 }
 
+// The editor reads a mark whose name ends in a hash (link--Ab12+/=x) as the
+// mark without it, so such a link is held to the same rule.
+func TestAHashedLinkIsALink(t *testing.T) {
+	update := func(mark string) []byte {
+		doc := &ydoc.Node{Type: "doc", Content: []*ydoc.Node{{Type: "paragraph", Content: []*ydoc.Node{
+			{Type: "text", Text: "here", Marks: []ydoc.Mark{{Type: mark, Attrs: map[string]any{"href": 123}}}},
+		}}}}
+		u, err := ydoc.Replace(nil, doc, 7)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u
+	}
+	for _, mark := range []string{"link", "link--abcdEF12", "link--Ab12+/=x", "x\nlink--abcdefgh", "x\u2028link--abcdefgh", "x\rlink--abcdefgh"} {
+		if err := ydoc.Check(update(mark)); !errors.Is(err, ydoc.ErrBadLink) {
+			t.Errorf("%q: Check = %v", mark, err)
+		}
+	}
+	// Other marks, and names that only look like a link's.
+	for _, mark := range []string{"bold--abcdefgh", "link--abcdefg", "link--abcdefghi", "xlink--abcdefgh", "link-abcdefgh", "link--abcdefgh--12345678", "link--abcd_fgh", "link\n--abcdefgh"} {
+		if err := ydoc.Check(update(mark)); err != nil {
+			t.Errorf("%q: Check = %v", mark, err)
+		}
+	}
+}
+
 // A link whose address or title is not text stops the editor drawing the
 // document, so an update giving one is refused; the server's own reading
 // of such a document, from before, takes it as a link to nowhere.

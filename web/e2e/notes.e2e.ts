@@ -213,3 +213,57 @@ test('typing in notes too large to take more is taken back and can be copied', a
 	await expect(notes(page)).toContainText('Buy cedar boards.');
 	await expect(notes(page)).not.toContainText('Cut them to length.');
 });
+
+test('typing in a row the server refuses is taken back, can be copied, and typing goes on', async ({
+	browser,
+	isMobile
+}) => {
+	test.skip(isMobile, 'the same on a phone');
+	// Pushes are answered here, so the service worker must not send them past.
+	const context = await browser.newContext({ storageState: OWNER, serviceWorkers: 'block' });
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	const page = await context.newPage();
+	const { ws, task, url } = await seed(page);
+	const saved = () =>
+		expect.poll(
+			async () => (await apiCall(page, 'GET', `/workspaces/${ws}/tasks/${task}`)).body.notes
+		);
+	await page.goto(url);
+	await typeAtEnd(page, 'Buy cedar boards.');
+	await saved().toBe('Buy cedar boards.');
+
+	// The server refuses the next row of the notes for what it holds, as it
+	// refuses one building on edits it never had.
+	const PUSH = '**/api/v1/workspaces/*/sync/push';
+	await context.route(PUSH, async (route) => {
+		const { ops } = route.request().postDataJSON() as { ops: { opId: string; entity: string }[] };
+		if (!ops.some((o) => o.entity === 'doc_update')) return route.continue();
+		await route.fulfill({
+			json: {
+				seq: 0,
+				results: ops.map((o) => ({
+					opId: o.opId,
+					status: 'rejected',
+					code: 'doc_refused',
+					message: 'This change builds on edits the server does not have, so it was not saved.'
+				}))
+			}
+		});
+	});
+	await typeAtEnd(page, ' Cut them to length.');
+	await expect(
+		page.getByText(/^Your changes could not be saved\. This change builds on edits/)
+	).toBeVisible({ timeout: 15_000 });
+	await page.getByRole('button', { name: 'Copy my changes' }).click();
+	await expect
+		.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+		.toContain('Buy cedar boards. Cut them to length.');
+	await expect(notes(page)).not.toContainText('Cut them to length.');
+	await context.unroute(PUSH);
+
+	// The notes are built again from their rows, so what is typed next
+	// builds on what the server has, and is saved.
+	await typeAtEnd(page, ' Sand them.');
+	await saved().toBe('Buy cedar boards. Sand them.');
+	await context.close();
+});

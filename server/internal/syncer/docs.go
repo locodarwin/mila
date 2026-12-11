@@ -64,6 +64,19 @@ const (
 // for a locked page.
 const FullCode = "doc_full"
 
+// RefusedCode tells apart, in a push's results, a row of a document refused
+// for what it holds: an update the server can't read, a link whose address
+// isn't text, or parts the document never had. The device has the row in
+// its copy of the document already, and every later row would build on it
+// and be refused too, so it builds the document again from its rows and
+// offers the typing to copy, as for FullCode.
+const RefusedCode = "doc_refused"
+
+// badUpdate is validUpdate's refusal, which a push names RefusedCode.
+type badUpdate string
+
+func (b badUpdate) Error() string { return string(b) }
+
 // docRef names one document: its kind and what it belongs to.
 type docRef struct {
 	kind docKind
@@ -107,12 +120,12 @@ func kindOfTarget(entity string) (docKind, bool) {
 func validUpdate(s string) error {
 	b, err := base64.StdEncoding.DecodeString(s)
 	if err != nil || len(b) == 0 {
-		return errors.New("must be a Yjs update as base64")
+		return badUpdate("must be a Yjs update as base64")
 	}
 	if err := ydoc.Check(b); errors.Is(err, ydoc.ErrBadLink) {
-		return errors.New("holds a link whose address is not text")
+		return badUpdate("holds a link whose address is not text")
 	} else if err != nil {
-		return errors.New("is not a Yjs update the server can read")
+		return badUpdate("is not a Yjs update the server can read")
 	}
 	return nil
 }
@@ -152,6 +165,9 @@ func docWeight(ctx context.Context, tx *sql.Tx, dialect db.Dialect, k docKind, i
 // so a refusal costs little. data is the row's, as base64; "" asks only
 // whether the document is past its bounds already.
 func roomFor(ctx context.Context, tx *sql.Tx, dialect db.Dialect, k docKind, id, data string) error {
+	if err := holdDoc(ctx, tx, dialect, k, id); err != nil {
+		return err
+	}
 	chars, parts, err := docWeight(ctx, tx, dialect, k, id)
 	if err != nil {
 		return err
@@ -166,6 +182,23 @@ func roomFor(ctx context.Context, tx *sql.Tx, dialect db.Dialect, k docKind, id,
 		return nil
 	}
 	return &rejection{msg: fullMessage(k, false), kind: apperr.Invalid, field: "data", code: FullCode, full: &docRef{k, id}}
+}
+
+// holdDoc locks, on Postgres, the row a document belongs to (its task or
+// page) until the op is done, so rows pushed to one document at once take
+// turns at weighing it; each would otherwise see room for its own row and
+// take the document past its bounds together. SQLite's write transactions
+// take turns already.
+func holdDoc(ctx context.Context, tx *sql.Tx, dialect db.Dialect, k docKind, id string) error {
+	if dialect != db.Postgres {
+		return nil
+	}
+	var held string
+	err := tx.QueryRowContext(ctx, "SELECT id FROM "+entities[k.target].table+" WHERE id = $1 FOR UPDATE", id).Scan(&held)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	return err
 }
 
 // onField puts a refusal on the field a write named (a task's notes, a
@@ -333,7 +366,7 @@ func (s *Service) renderDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v 
 		others := updatesOf(slices.Delete(slices.Clone(rows), i, i+1))
 		doc, err = ydoc.ReadAdding(others, rows[i].update)
 		if errors.Is(err, ydoc.ErrDangling) {
-			return refuse(apperr.Invalid, "data", "This change builds on edits the server does not have, so it was not saved.")
+			return &rejection{msg: "This change builds on edits the server does not have, so it was not saved.", kind: apperr.Invalid, field: "data", code: RefusedCode}
 		}
 	} else {
 		doc, err = ydoc.Read(updatesOf(rows)...)

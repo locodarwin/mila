@@ -320,47 +320,46 @@ func (m *Message) Spam() bool {
 }
 
 // Forged says the mail didn't prove it comes from its From address's domain,
-// as the server that received it saw it (receivedChecks: its first
-// Authentication-Results header and any others with the same authserv-id;
-// anything below with another id may be the sender's own). Results that
-// don't read, or that disagree about SPF or DMARC, fail. DMARC decides where
-// it ran (Microsoft 365's bestguesspass is its pass for a domain without a
-// DMARC record): a fail anywhere is forged, and a pass counts only for the
-// domain of the From address read here (its header.from), since a server
-// that read another From checked another domain. Without a DMARC result,
-// the mail needs what DMARC would have wanted: SPF passing for an envelope
-// sender at the From address's organizational domain, or a DKIM signature
-// of that domain that passed. SPF on its own says nothing, since the sender
-// chooses the envelope sender, and anyone can sign with a domain of their
-// own. A server that writes no results at all leaves nothing to go on, and
-// the mail passes; behind such a server a sender's own header would be read
+// as the server that received it saw it (receivedChecks). Only the server's
+// first Authentication-Results header can show that it does; others it wrote
+// with the same authserv-id, above the next Received header, only ever count
+// against it (a failure, or a result that disagrees with another), since a
+// sender can write such a header just below the first one. Anything below
+// that Received, or with another id, is left out. Results that don't read,
+// or that disagree about SPF or DMARC, fail. DMARC decides where it ran
+// (Microsoft 365's bestguesspass is its pass for a domain without a DMARC
+// record): a fail anywhere is forged, and a pass counts only for the domain
+// of the From address read here (its header.from), since a server that read
+// another From checked another domain. Without a DMARC result, the mail
+// needs what DMARC would have wanted: SPF passing for an envelope sender at
+// the From address's organizational domain, or a DKIM signature of that
+// domain that passed. SPF on its own says nothing, since the sender chooses
+// the envelope sender, and anyone can sign with a domain of their own. A
+// server that writes no results at all leaves nothing to go on, and the
+// mail passes; behind such a server a sender's own header would be read
 // instead, so the secret address remains the real gate.
 func (m *Message) Forged() bool {
-	all, ok := m.receivedChecks()
+	top, below, ok := m.receivedChecks()
 	if !ok {
 		return true
 	}
-	var checks []authCheck
-	for _, c := range all {
-		switch c.method {
-		case "spf":
-			// SPF for the HELO name says nothing of the envelope sender.
-			if _, ok := c.props["smtp.mailfrom"]; ok || c.props["smtp.helo"] == "" {
-				checks = append(checks, c)
-			}
-		case "dkim", "dmarc":
+	top, below = senderChecks(top), senderChecks(below)
+	if len(top)+len(below) == 0 {
+		return false
+	}
+	// One message has one envelope sender and one DMARC answer; DKIM has a
+	// result for each signature.
+	all := append(slices.Clone(top), below...)
+	if !agree(all, "spf", "smtp.mailfrom") || !agree(all, "dmarc", "header.from") {
+		return true
+	}
+	checks := top
+	for _, c := range below {
+		if failed(c.result) {
 			checks = append(checks, c)
 		}
 	}
-	if len(checks) == 0 {
-		return false
-	}
 	_, domain, _ := strings.Cut(m.From, "@")
-	// One message has one envelope sender and one DMARC answer; DKIM has a
-	// result for each signature.
-	if !agree(checks, "spf", "smtp.mailfrom") || !agree(checks, "dmarc", "header.from") {
-		return true
-	}
 	if i := slices.IndexFunc(checks, func(c authCheck) bool { return c.method == "dmarc" }); i >= 0 {
 		switch dmarc := checks[i]; dmarc.result {
 		case "fail":
@@ -372,6 +371,34 @@ func (m *Message) Forged() bool {
 		}
 	}
 	return !mailedFrom(checks, domain) && !signedBy(checks, domain)
+}
+
+// senderChecks are the results that say who sent the mail: SPF for the
+// envelope sender (SPF for the HELO name says nothing of it), DKIM and
+// DMARC.
+func senderChecks(all []authCheck) []authCheck {
+	var checks []authCheck
+	for _, c := range all {
+		switch c.method {
+		case "spf":
+			if _, ok := c.props["smtp.mailfrom"]; ok || c.props["smtp.helo"] == "" {
+				checks = append(checks, c)
+			}
+		case "dkim", "dmarc":
+			checks = append(checks, c)
+		}
+	}
+	return checks
+}
+
+// failed says a result is a failure, which counts against the mail from
+// any of the receiving server's headers.
+func failed(result string) bool {
+	switch result {
+	case "fail", "softfail", "temperror", "permerror":
+		return true
+	}
+	return false
 }
 
 // agree says every result of a method is the same, with the same value of

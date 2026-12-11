@@ -129,7 +129,8 @@ type Result struct {
 	// the row does not exist on the server.
 	Message string `json:"message,omitempty"`
 	// Code tells some rejections apart: page_locked for a change to a
-	// locked page, doc_full for a row of a document too large to take more.
+	// locked page, doc_full for a row of a document too large to take more,
+	// doc_refused for one refused for what it holds (RefusedCode).
 	Code string `json:"code,omitempty"`
 	Row  *Row   `json:"row,omitempty"`
 
@@ -931,7 +932,11 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		}
 		val, err := decode(f, raw)
 		if err != nil {
-			return refuse(apperr.Invalid, name, "%s: %v", name, err)
+			rej := &rejection{msg: fmt.Sprintf("%s: %v", name, err), kind: apperr.Invalid, field: name}
+			if bad := badUpdate(""); errors.As(err, &bad) {
+				rej.code = RefusedCode
+			}
+			return rej
 		}
 		if f.serverSet && !op.trusted {
 			return refuse(apperr.Forbidden, name, "%s is set by the server.", name)

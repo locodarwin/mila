@@ -77,7 +77,14 @@ func checkLock(ctx context.Context, tx *sql.Tx, dialect db.Dialect, e *entity, r
 	}
 	// Read for share on Postgres, so that a lock being made meanwhile is
 	// waited for and seen; SQLite's write transactions take turns already.
-	workspaceID, lockedBy, found, err := pageLock(ctx, tx, dialect, pageID, "FOR SHARE")
+	// A row of the page's document takes the page for update at once:
+	// checkDocRoom holds it so (holdDoc), and two pushes each raising a
+	// share lock they both hold would deadlock.
+	lock := "FOR SHARE"
+	if e.name == "page_update" {
+		lock = "FOR UPDATE"
+	}
+	workspaceID, lockedBy, found, err := pageLock(ctx, tx, dialect, pageID, lock)
 	if err != nil {
 		return err
 	}

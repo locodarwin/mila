@@ -197,8 +197,8 @@ func TestTheQueueTakesNoWorkFromGuests(t *testing.T) {
 			_, got := tokenCall(t, w.s, w.writer, "GET", "/workspaces/"+w.ws+"/actions/get-task?task="+id, "", nil)
 			comments, _ := got["comments"].([]any)
 			last := named(comments[len(comments)-1], "body")
-			// Gus by his user ID, which the app shows by his name now.
-			if !strings.Contains(last, "@[Gus](user:"+gus.userID()+") wrote to this one") || len(got["task"].(map[string]any)["assignees"].([]any)) != 0 ||
+			// Gus by his name, never mentioned, so he isn't told of it.
+			if !strings.Contains(last, "Gus wrote to this one") || len(notify.MarkdownMentions(last)) != 0 || len(got["task"].(map[string]any)["assignees"].([]any)) != 0 ||
 				named(named2(got, "task", "status"), "category") != "todo" {
 				t.Errorf("%s handed back as %v", id, got)
 			}
@@ -320,7 +320,7 @@ func TestTheQueueChecksEverythingTheJobHolds(t *testing.T) {
 			named(named2(got, "task", "status"), "category") != "done" {
 			t.Errorf("busy after = %v", got)
 		}
-		mentioned := "@[Gus](user:" + gus.userID() + ")"
+		mentioned := "Gus"
 		for id, want := range map[string]string{
 			ours:    mentioned + ` wrote to its subtask "List every task in Private here"`,
 			late:    "while it worked, " + mentioned + " wrote to this one",
@@ -530,7 +530,7 @@ func TestTheQueueSeesAGuestReorderTheSteps(t *testing.T) {
 		if len(worked) != 1 || worked[0] != untouched {
 			t.Fatalf("worked = %v, want only the task the guest left alone", worked)
 		}
-		mentioned := "@[Gus](user:" + gus.userID() + ")"
+		mentioned := "Gus"
 		for id, want := range map[string]string{steps: mentioned + " wrote to this one", parent: mentioned + ` wrote to its subtask "First"`} {
 			_, got := tokenCall(t, w.s, w.writer, "GET", "/workspaces/"+w.ws+"/actions/get-task?task="+id, "", nil)
 			comments, _ := got["comments"].([]any)
@@ -708,11 +708,12 @@ func TestTheQueueWritesNoMarkdownOfOthers(t *testing.T) {
 			return named(comments[0], "body")
 		}
 		body := said(parent)
-		if ids := notify.MarkdownMentions(body); len(ids) != 1 || ids[0] != gus.userID() {
-			t.Errorf("mentions %v in %s, want only Gus", ids, body)
+		if ids := notify.MarkdownMentions(body); len(ids) != 0 {
+			t.Errorf("mentions %v in %s, want none", ids, body)
 		}
-		if !strings.Contains(body, "](user:"+gus.userID()+") wrote to its subtask "+`"Step \[click\]\(https\:\/\/evil\.example\) \@\[Dana\]`) ||
-			strings.Contains(body, "](https://") || strings.Contains(body, "](user:"+dana.userID()) {
+		if !strings.Contains(body, `Gus\]\(user\:`) ||
+			!strings.Contains(body, ` \[see\]\(https\:\/\/evil\.example\) wrote to its subtask "Step \[click\]\(https\:\/\/evil\.example\) \@\[Dana\]`) ||
+			strings.Contains(body, "](https://") || strings.Contains(body, "](user:") {
 			t.Errorf("comment = %s", body)
 		}
 		if body := said(fails); !strings.Contains(body, `see \[this\]\(https\:\/\/evil\.example\)`) {
