@@ -16,10 +16,14 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
+
+	"github.com/google/uuid"
 
 	"github.com/locodarwin/mila/server/internal/milaclient"
 )
@@ -37,9 +41,10 @@ type Options struct {
 	Timeout time.Duration
 	// Log is where the queue says what it is doing.
 	Log io.Writer
-	// From are the people whose tasks the queue takes, by name or user
-	// ID: a task anyone else wrote to is handed back. Empty means the
-	// workspace's members, guests not among them.
+	// From are the people whose tasks the queue takes, by user ID or by
+	// name: a task anyone else wrote to is handed back. Each is worked out
+	// once, at the start, and kept by user ID: a name is anyone's to take
+	// later. Empty means the workspace's members, guests not among them.
 	From []string
 	// Anyone takes every task assigned, whoever wrote to it, guests and
 	// email senders included.
@@ -89,8 +94,8 @@ func Run(ctx context.Context, c *milaclient.Client, o Options, work Work) error 
 			return err
 		}
 		q.me = me.ID
-		// The names given must each mean one person now.
-		if err := q.lookUp(ctx); err != nil {
+		// The people given must each be one person now, kept by user ID.
+		if err := q.resolveFrom(ctx); err != nil {
 			return err
 		}
 	}
@@ -100,8 +105,9 @@ func Run(ctx context.Context, c *milaclient.Client, o Options, work Work) error 
 				return nil
 			}
 			// The server may be restarting: say so and look again later,
-			// unless this was the only look.
-			if o.Once {
+			// unless this was the only look, or someone it was started for
+			// has gone.
+			if o.Once || errors.Is(err, errGone) {
 				return err
 			}
 			q.say("looking at the queue: %v", err)
@@ -125,9 +131,11 @@ type queue struct {
 	// so it doesn't take them again and again.
 	gaveUp map[string]bool
 	// me is the token's person, and trusted the people whose writes a
-	// task may hold, worked out again at each look (roles change).
+	// task may hold, worked out again at each look (roles change). from
+	// are the user IDs From named, worked out once.
 	me      string
 	trusted map[string]bool
+	from    []string
 }
 
 // person is someone in the workspace, as /people lists them.
@@ -137,8 +145,65 @@ type person struct {
 	Guest  bool   `json:"guest"`
 }
 
-// lookUp works out whom the queue trusts: the people From names, or the
-// workspace's members.
+// errGone says someone the queue was started for is no longer in the
+// workspace: it stops rather than go on without them.
+var errGone = errors.New("no longer in the workspace")
+
+// isUserID says a --from entry is written as a user ID, which is then only
+// ever matched as one: a name is anyone's to choose, a user ID among them.
+func isUserID(s string) bool {
+	id, err := uuid.Parse(s)
+	return err == nil && id.String() == strings.ToLower(s)
+}
+
+// resolveFrom works out the user ID of each person From names, once: by
+// their ID, or by a name only one person in the workspace has now. It says
+// whom it found, since those are the people the agent will take work from.
+func (q *queue) resolveFrom(ctx context.Context) error {
+	if len(q.o.From) == 0 {
+		return nil
+	}
+	var people []person
+	if err := q.c.Get(ctx, q.c.In("/people"), &people); err != nil {
+		return err
+	}
+	for _, given := range q.o.From {
+		given = strings.TrimSpace(given)
+		var found []person
+		for _, p := range people {
+			if isUserID(given) && strings.EqualFold(p.UserID, given) ||
+				!isUserID(given) && strings.EqualFold(strings.TrimSpace(p.Name), given) {
+				found = append(found, p)
+			}
+		}
+		switch {
+		case len(found) == 0 && isUserID(given):
+			return fmt.Errorf("--from: nobody in the workspace has the user ID %s", given)
+		case len(found) == 0:
+			return fmt.Errorf("--from: nobody in the workspace is called %q", given)
+		case len(found) > 1:
+			ids := make([]string, len(found))
+			for i, p := range found {
+				ids[i] = p.UserID
+			}
+			return fmt.Errorf("--from: %d people are called %q; give one's user ID: %s", len(found), given, strings.Join(ids, ", "))
+		}
+		p := found[0]
+		role := "a member"
+		if p.Guest {
+			role = "a guest"
+		}
+		q.say("--from: user %s, now called %q, %s", p.UserID, p.Name, role)
+		if !slices.Contains(q.from, p.UserID) {
+			q.from = append(q.from, p.UserID)
+		}
+	}
+	return nil
+}
+
+// lookUp works out whom the queue trusts: the people From named, by the
+// IDs found at the start, or the workspace's members. Someone From named
+// who is no longer in the workspace stops the queue.
 func (q *queue) lookUp(ctx context.Context) error {
 	var people []person
 	if err := q.c.Get(ctx, q.c.In("/people"), &people); err != nil {
@@ -154,30 +219,11 @@ func (q *queue) lookUp(ctx context.Context) error {
 		q.trusted = trusted
 		return nil
 	}
-	for _, name := range q.o.From {
-		name = strings.TrimSpace(name)
-		var found []person
-		for _, p := range people {
-			if p.UserID == name {
-				found = []person{p}
-				break
-			}
-			if strings.EqualFold(strings.TrimSpace(p.Name), name) {
-				found = append(found, p)
-			}
+	for _, id := range q.from {
+		if !slices.ContainsFunc(people, func(p person) bool { return p.UserID == id }) {
+			return fmt.Errorf("--from: user %s is %w; stopping", id, errGone)
 		}
-		switch len(found) {
-		case 1:
-			trusted[found[0].UserID] = true
-		case 0:
-			return fmt.Errorf("--from: nobody in the workspace is called %q", name)
-		default:
-			ids := make([]string, len(found))
-			for i, p := range found {
-				ids[i] = p.UserID
-			}
-			return fmt.Errorf("--from: %d people are called %q; give one's user ID: %s", len(found), name, strings.Join(ids, ", "))
-		}
+		trusted[id] = true
 	}
 	q.trusted = trusted
 	return nil
@@ -215,37 +261,128 @@ type named struct {
 	Name   string `json:"name"`
 }
 
-// stranger says why a job's text can't be trusted, as a clause ("Gus
-// wrote to this one"), or "" when nothing says so: someone the queue
+// reason is why a job's text can't be trusted: someone (by user ID and
+// name, or an email) wrote to a part of it or is assigned to one, or a
+// part's history is too long to check. A part is the task or one of its
+// subtasks, by title.
+type reason struct {
+	userID, name string
+	email        bool
+	assigned     bool
+	tooLong      bool
+	subtask      string
+	isSubtask    bool
+}
+
+// plain is a reason as a clause for the queue's own log ("Gus wrote to
+// this one"), with what people wrote quoted.
+func (r reason) plain() string {
+	return r.clause(func(id, name string) string { return fmt.Sprintf("%q (user %s)", name, id) },
+		func(title string) string { return fmt.Sprintf("%q", title) })
+}
+
+// markdown is a reason as a clause for a comment: the person a mention by
+// their user ID, which the app shows by their name as it is now, and a
+// title as words, never Markdown.
+func (r reason) markdown() string {
+	return r.clause(mention, func(title string) string { return `"` + escape(title) + `"` })
+}
+
+func (r reason) clause(who func(id, name string) string, title func(string) string) string {
+	where := "this one"
+	if r.isSubtask {
+		where = "its subtask " + title(r.subtask)
+	}
+	switch {
+	case r.tooLong:
+		return "the history of " + where + " is too long to check"
+	case r.email:
+		return "an email wrote to " + where
+	case r.assigned:
+		return who(r.userID, r.name) + " is assigned to " + where
+	default:
+		return who(r.userID, r.name) + " wrote to " + where
+	}
+}
+
+// userID is what a mention may hold as a user's ID (notify's mentionPattern).
+var userID = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
+
+// mention is someone mentioned in a comment, @[Name](user:<id>), with the
+// name made one plain line without brackets, as the app writes it. Without
+// an ID it is their name as words.
+func mention(id, name string) string {
+	name = strings.TrimSpace(strings.Map(func(r rune) rune {
+		if r == '[' || r == ']' || unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, name))
+	if utf8.RuneCountInString(name) > 100 {
+		name = string([]rune(name)[:100])
+	}
+	if name == "" {
+		name = "Someone"
+	}
+	if !userID.MatchString(id) {
+		return escape(name)
+	}
+	return "@[" + name + "](user:" + id + ")"
+}
+
+// escape makes text a comment shows as it is: every ASCII punctuation mark
+// escaped, so nothing in it is a link, a mention, an image or emphasis, and
+// line breaks made spaces.
+func escape(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case unicode.IsControl(r):
+			b.WriteByte(' ')
+		case r < utf8.RuneSelf && unicode.IsPunct(r) || r < utf8.RuneSelf && unicode.IsSymbol(r):
+			b.WriteByte('\\')
+			b.WriteRune(r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// stranger says why a job's text can't be trusted, or nil when nothing
+// says so: someone the queue
 // doesn't take work from wrote to the task or to a subtask the job holds
 // (their fields, notes, checklists and comments are all in their
 // histories), or is named on one as an assignee, which shows their own
 // name. A history cut at its limit fails, unless since, the newest entries
 // an earlier check read, is still in it: what it lost was checked then.
 // newest is what this check read, for a later one.
-func (q *queue) stranger(ctx context.Context, c *milaclient.Client, id string, whole json.RawMessage, since map[string]string) (why string, newest map[string]string, err error) {
+func (q *queue) stranger(ctx context.Context, c *milaclient.Client, id string, whole json.RawMessage, since map[string]string) (why *reason, newest map[string]string, err error) {
 	var h held
 	if err := json.Unmarshal(whole, &h); err != nil {
-		return "", nil, err
+		return nil, nil, err
 	}
 	type part struct {
-		id, where string
-		people    []named
+		id     string
+		where  reason // the part, for a reason
+		people []named
 	}
-	parts := []part{{id, "this one", h.Task.Assignees}}
+	parts := []part{{id, reason{}, h.Task.Assignees}}
 	for _, s := range h.Subtasks {
-		parts = append(parts, part{s.ID, fmt.Sprintf("its subtask %q", s.Title), s.Assignees})
+		parts = append(parts, part{s.ID, reason{isSubtask: true, subtask: s.Title}, s.Assignees})
 	}
 	newest = map[string]string{}
 	for _, p := range parts {
+		r := p.where
 		for _, who := range p.people {
 			if !q.trusted[who.UserID] {
-				return who.Name + " is assigned to " + p.where, nil, nil
+				r.userID, r.name, r.assigned = who.UserID, who.Name, true
+				return &r, nil, nil
 			}
 		}
 		var events []event
 		if err := c.Get(ctx, c.In("/tasks/"+url.PathEscape(p.id)+"/activity"), &events); err != nil {
-			return "", nil, err
+			return nil, nil, err
 		}
 		if len(events) > 0 {
 			newest[p.id] = events[0].ID
@@ -253,16 +390,19 @@ func (q *queue) stranger(ctx context.Context, c *milaclient.Client, id string, w
 		for _, e := range events {
 			switch {
 			case e.Via == "email":
-				return "an email wrote to " + p.where, nil, nil
+				r.email = true
+				return &r, nil, nil
 			case !q.trusted[e.ActorID]:
-				return e.ActorName + " wrote to " + p.where, nil, nil
+				r.userID, r.name = e.ActorID, e.ActorName
+				return &r, nil, nil
 			}
 		}
 		if len(events) >= historyMax && !slices.ContainsFunc(events, func(e event) bool { return since[p.id] != "" && e.ID == since[p.id] }) {
-			return "the history of " + p.where + " is too long to check", nil, nil
+			r.tooLong = true
+			return &r, nil, nil
 		}
 	}
-	return "", newest, nil
+	return nil, newest, nil
 }
 
 // neutral is what a job says for a name whose writer the queue doesn't
@@ -399,9 +539,9 @@ func (q *queue) one(ctx context.Context, t waiting) {
 			q.handBack(ctx, &c, t, claimed, "")
 			return
 		}
-		if why != "" {
-			q.say("%s: not taken: %s", t.ID, why)
-			q.handBack(ctx, &c, t, claimed, "The agent takes only tasks that "+whose+" alone have written to, and "+why+". It has taken itself off the task.")
+		if why != nil {
+			q.say("%s: not taken: %s", t.ID, why.plain())
+			q.handBack(ctx, &c, t, claimed, "The agent takes only tasks that "+whose+" alone have written to, and "+why.markdown()+". It has taken itself off the task.")
 			return
 		}
 		checked = newest
@@ -427,7 +567,8 @@ func (q *queue) one(ctx context.Context, t waiting) {
 		return
 	}
 	if err != nil {
-		why := "The agent stopped without finishing: " + err.Error() + "."
+		// What the command said is its own, not Markdown for the comment.
+		why := "The agent stopped without finishing: " + escape(err.Error()) + "."
 		if timedOut {
 			why = fmt.Sprintf("The agent took longer than %s and was stopped.", q.o.Timeout)
 		}
@@ -439,7 +580,7 @@ func (q *queue) one(ctx context.Context, t waiting) {
 	// queue doesn't take work from wrote to it meanwhile, they instructed
 	// the agent, and the answer would be theirs to read.
 	if !q.o.Anyone {
-		why := ""
+		var why *reason
 		var again json.RawMessage
 		err := c.Get(ctx, c.In("/actions/get-task?"+url.Values{"task": {t.ID}}.Encode()), &again)
 		if err == nil {
@@ -450,9 +591,9 @@ func (q *queue) one(ctx context.Context, t waiting) {
 			q.handBack(ctx, &c, t, claimed, "The agent could not check the task again before answering, so it did not post its answer. It has taken itself off the task.")
 			return
 		}
-		if why != "" {
-			q.say("%s: answer not posted: while the job ran, %s", t.ID, why)
-			q.handBack(ctx, &c, t, claimed, "The agent takes only tasks that "+whose+" alone have written to, and while it worked, "+why+". It did not post its answer, and has taken itself off the task.")
+		if why != nil {
+			q.say("%s: answer not posted: while the job ran, %s", t.ID, why.plain())
+			q.handBack(ctx, &c, t, claimed, "The agent takes only tasks that "+whose+" alone have written to, and while it worked, "+why.markdown()+". It did not post its answer, and has taken itself off the task.")
 			return
 		}
 	}

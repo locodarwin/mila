@@ -318,7 +318,7 @@ func TestSenderSwapsWithoutARestart(t *testing.T) {
 func (w *world) deliver(addr, subject string) {
 	w.t.Helper()
 	raw := "From: Ada <admin@example.test>\r\nTo: " + addr + "\r\nSubject: " + subject + "\r\nMessage-ID: <" + uuid.NewString() +
-		"@example.test>\r\nDate: Tue, 3 Nov 2026 09:12:00 -0800\r\nAuthentication-Results: mx.example.test; dkim=pass header.d=example.test; spf=pass smtp.mailfrom=example.test; dmarc=pass\r\n\r\nBody\r\n"
+		"@example.test>\r\nDate: Tue, 3 Nov 2026 09:12:00 -0800\r\nAuthentication-Results: mx.example.test; dkim=pass header.d=example.test; spf=pass smtp.mailfrom=example.test; dmarc=pass header.from=example.test\r\n\r\nBody\r\n"
 	name := filepath.Join(w.inbox, uuid.NewString())
 	must(w.t, os.WriteFile(name+".tmp", []byte(raw), 0o600))
 	must(w.t, os.Rename(name+".tmp", name+".eml"))

@@ -305,6 +305,8 @@ func TestWhatIsRefused(t *testing.T) {
 			{w.email, "Subject: News\nList-Id: <n.example.com>\n", inbound.RefusedAuto},
 			{w.email, "Subject: Junk\nX-Spam-Flag: YES\n", inbound.RefusedSpam},
 			{w.email, "Subject: Faked\nAuthentication-Results: mx; dmarc=fail\n", inbound.RefusedForged},
+			// The server's results in two headers, the failure in the second.
+			{w.email, "Subject: Faked below\nAuthentication-Results: mx; bimi=skipped\nAuthentication-Results: mx; dmarc=fail header.from=example.org\n", inbound.RefusedForged},
 			// From the person's domain, which has no DMARC record, through a
 			// server of someone else's that SPF lets send for its own.
 			{w.email, "Subject: Faked again\nAuthentication-Results: spf=pass (sender IP is 203.0.113.9)\n smtp.mailfrom=evil.example; dkim=none (message not signed) header.d=none;\n dmarc=none action=none header.from=example.com;compauth=fail reason=001\n", inbound.RefusedForged},

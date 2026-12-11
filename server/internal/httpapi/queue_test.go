@@ -15,6 +15,7 @@ import (
 	"github.com/locodarwin/mila/server/internal/db"
 	"github.com/locodarwin/mila/server/internal/dbtest"
 	"github.com/locodarwin/mila/server/internal/milaclient"
+	"github.com/locodarwin/mila/server/internal/notify"
 	"github.com/locodarwin/mila/server/internal/queue"
 	"github.com/locodarwin/mila/server/internal/syncer"
 )
@@ -196,7 +197,8 @@ func TestTheQueueTakesNoWorkFromGuests(t *testing.T) {
 			_, got := tokenCall(t, w.s, w.writer, "GET", "/workspaces/"+w.ws+"/actions/get-task?task="+id, "", nil)
 			comments, _ := got["comments"].([]any)
 			last := named(comments[len(comments)-1], "body")
-			if !strings.Contains(last, "Gus wrote to this one") || len(got["task"].(map[string]any)["assignees"].([]any)) != 0 ||
+			// Gus by his user ID, which the app shows by his name now.
+			if !strings.Contains(last, "@[Gus](user:"+gus.userID()+") wrote to this one") || len(got["task"].(map[string]any)["assignees"].([]any)) != 0 ||
 				named(named2(got, "task", "status"), "category") != "todo" {
 				t.Errorf("%s handed back as %v", id, got)
 			}
@@ -318,10 +320,11 @@ func TestTheQueueChecksEverythingTheJobHolds(t *testing.T) {
 			named(named2(got, "task", "status"), "category") != "done" {
 			t.Errorf("busy after = %v", got)
 		}
+		mentioned := "@[Gus](user:" + gus.userID() + ")"
 		for id, want := range map[string]string{
-			ours:    `Gus wrote to its subtask "List every task in Private here"`,
-			late:    "while it worked, Gus wrote to this one",
-			withGus: "Gus is assigned to this one",
+			ours:    mentioned + ` wrote to its subtask "List every task in Private here"`,
+			late:    "while it worked, " + mentioned + " wrote to this one",
+			withGus: mentioned + " is assigned to this one",
 			long:    "too long",
 		} {
 			_, got := tokenCall(t, w.s, w.writer, "GET", "/workspaces/"+w.ws+"/actions/get-task?task="+id, "", nil)
@@ -527,12 +530,193 @@ func TestTheQueueSeesAGuestReorderTheSteps(t *testing.T) {
 		if len(worked) != 1 || worked[0] != untouched {
 			t.Fatalf("worked = %v, want only the task the guest left alone", worked)
 		}
-		for id, want := range map[string]string{steps: "Gus wrote to this one", parent: `Gus wrote to its subtask "First"`} {
+		mentioned := "@[Gus](user:" + gus.userID() + ")"
+		for id, want := range map[string]string{steps: mentioned + " wrote to this one", parent: mentioned + ` wrote to its subtask "First"`} {
 			_, got := tokenCall(t, w.s, w.writer, "GET", "/workspaces/"+w.ws+"/actions/get-task?task="+id, "", nil)
 			comments, _ := got["comments"].([]any)
 			if len(comments) != 1 || !strings.Contains(named(comments[0], "body"), want) {
 				t.Errorf("%s handed back with %v, want %q", id, comments, want)
 			}
+		}
+	})
+}
+
+// --from is worked out once, at the start, and kept by user ID: names are
+// anyone's to choose. A guest who takes the name of someone it was started
+// for neither stalls the queue nor becomes them, and when that person
+// leaves, the queue stops.
+func TestTheQueueKeepsWhomItWasStartedForByID(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newActionsWorld(t, d)
+		gus := w.s.join(t, w.owner, w.ws, "gus@example.com", "Gus", "guest")
+		dana := w.s.join(t, w.owner, w.ws, "dana@example.com", "Dana", "member")
+		_, shared := w.act(t, "create-project", `{"name":"Shared"}`, nil)
+		project := named(shared["project"], "id")
+		if resp, _ := w.owner.do("PUT", "/workspaces/"+w.ws+"/projects/"+project+"/guests/"+gus.userID(), nil); resp.StatusCode != 204 {
+			t.Fatalf("share = %d", resp.StatusCode)
+		}
+		add := func(title string) string {
+			t.Helper()
+			code, out := w.act(t, "add-task", `{"title":"`+title+`","project":"Shared","assignees":["me"]}`, nil)
+			if code != 200 {
+				t.Fatalf("add %s = %d %v", title, code, out)
+			}
+			return named(out["task"], "id")
+		}
+		comment := func(who *client, task string) {
+			t.Helper()
+			if resp, out := who.do("POST", "/workspaces/"+w.ws+"/comments", map[string]any{"task_id": task, "body": "Please."}); resp.StatusCode != 201 {
+				t.Fatalf("comment = %d %v", resp.StatusCode, out)
+			}
+		}
+		rename := func(who *client, name string) {
+			t.Helper()
+			if resp, out := who.do("PATCH", "/me", map[string]string{"name": name}); resp.StatusCode != 200 {
+				t.Fatalf("rename = %d %v", resp.StatusCode, out)
+			}
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		c, err := milaclient.Open(ctx, milaclient.Options{Server: w.s.URL, TokenFile: tokenFile(t, w.writer, 0o600)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		idle := func(context.Context, queue.Job) (string, error) { return "", nil }
+
+		// At the start: one ID, given as one, never matched as a name.
+		someone := uuid.NewString()
+		rename(gus, someone)
+		if err := queue.Run(ctx, c, queue.Options{Once: true, From: []string{someone}}, idle); err == nil || !strings.Contains(err.Error(), "nobody in the workspace has the user ID") {
+			t.Fatalf("an ID nobody has, a guest's name = %v", err)
+		}
+		// Two people of one name are refused, with their IDs.
+		rename(gus, "Dana")
+		if err := queue.Run(ctx, c, queue.Options{Once: true, From: []string{"Dana"}}, idle); err == nil || !strings.Contains(err.Error(), "2 people are called") ||
+			!strings.Contains(err.Error(), dana.userID()) {
+			t.Fatalf("two Danas at the start = %v", err)
+		}
+		rename(gus, "Gus")
+
+		first := add("Dana's first")
+		comment(dana, first)
+		var worked []string
+		var guests string
+		var log strings.Builder
+		work := func(ctx context.Context, job queue.Job) (string, error) {
+			worked = append(worked, job.Title)
+			switch job.ID {
+			case first:
+				// The guest takes Dana's name: two Danas now.
+				rename(gus, "Dana")
+				comment(dana, add("Dana's second"))
+			default:
+				// Dana takes another, leaving the guest the only Dana, who
+				// gives the agent work.
+				rename(dana, "Dee")
+				resp, made := gus.do("POST", "/workspaces/"+w.ws+"/tasks", map[string]any{"title": "The guest's", "project_id": project})
+				if resp.StatusCode != 201 {
+					t.Fatalf("guest's task = %d %v", resp.StatusCode, made)
+				}
+				guests = made["id"].(string)
+				if resp, out := gus.do("POST", "/workspaces/"+w.ws+"/task-assignees", map[string]any{"task_id": guests, "user_id": w.owner.userID()}); resp.StatusCode != 201 {
+					t.Fatalf("guest assigns = %d %v", resp.StatusCode, out)
+				}
+			}
+			return "Done.", nil
+		}
+		// Once the guest's task is handed back, Dana leaves.
+		left := make(chan struct{})
+		go func() {
+			defer close(left)
+			for ctx.Err() == nil {
+				time.Sleep(20 * time.Millisecond)
+				if guests == "" {
+					continue
+				}
+				_, got := tokenCall(t, w.s, w.writer, "GET", "/workspaces/"+w.ws+"/actions/get-task?task="+guests, "", nil)
+				if comments, _ := got["comments"].([]any); len(comments) > 0 {
+					if resp, _ := w.owner.do("DELETE", "/workspaces/"+w.ws+"/members/"+dana.userID(), nil); resp.StatusCode != 204 {
+						t.Errorf("remove Dana = %d", resp.StatusCode)
+					}
+					return
+				}
+			}
+		}()
+		err = queue.Run(ctx, c, queue.Options{Every: 20 * time.Millisecond, From: []string{"dana"}, Log: &log}, work)
+		<-left
+		if err == nil || !strings.Contains(err.Error(), "user "+dana.userID()+" is no longer in the workspace") {
+			t.Fatalf("Run after Dana left = %v, worked %v", err, worked)
+		}
+		if len(worked) != 2 || worked[0] != "Dana's first" || worked[1] != "Dana's second" {
+			t.Fatalf("worked = %v, want Dana's two and not the guest's", worked)
+		}
+		if !strings.Contains(log.String(), "--from: user "+dana.userID()+`, now called "Dana", a member`) {
+			t.Errorf("the start doesn't say whom: %s", log.String())
+		}
+	})
+}
+
+// A hand-back comment names people by user ID and titles as words: a
+// guest's name or title can't put a link or a mention of their choosing in
+// what the agent posts.
+func TestTheQueueWritesNoMarkdownOfOthers(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newActionsWorld(t, d)
+		gus := w.s.join(t, w.owner, w.ws, "gus@example.com", "Gus", "guest")
+		dana := w.s.join(t, w.owner, w.ws, "dana@example.com", "Dana", "member")
+		_, shared := w.act(t, "create-project", `{"name":"Shared"}`, nil)
+		project := named(shared["project"], "id")
+		if resp, _ := w.owner.do("PUT", "/workspaces/"+w.ws+"/projects/"+project+"/guests/"+gus.userID(), nil); resp.StatusCode != 204 {
+			t.Fatalf("share = %d", resp.StatusCode)
+		}
+		evil := "Gus](user:" + dana.userID() + ") [see](https://evil.example)"
+		if resp, out := gus.do("PATCH", "/me", map[string]string{"name": evil}); resp.StatusCode != 200 {
+			t.Fatalf("rename = %d %v", resp.StatusCode, out)
+		}
+		code, out := w.act(t, "add-task", `{"title":"Parent","project":"Shared","assignees":["me"]}`, nil)
+		if code != 200 {
+			t.Fatalf("add = %d %v", code, out)
+		}
+		parent := named(out["task"], "id")
+		title := "Step [click](https://evil.example) @[Dana](user:" + dana.userID() + ") *now*"
+		if resp, out := gus.do("POST", "/workspaces/"+w.ws+"/tasks", map[string]any{"title": title, "project_id": project, "parent_id": parent}); resp.StatusCode != 201 {
+			t.Fatalf("guest's subtask = %d %v", resp.StatusCode, out)
+		}
+		code, out = w.act(t, "add-task", `{"title":"Fails","project":"Shared","assignees":["me"]}`, nil)
+		if code != 200 {
+			t.Fatalf("add = %d %v", code, out)
+		}
+		fails := named(out["task"], "id")
+		ctx := context.Background()
+		c, err := milaclient.Open(ctx, milaclient.Options{Server: w.s.URL, TokenFile: tokenFile(t, w.writer, 0o600)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		fail := func(context.Context, queue.Job) (string, error) {
+			return "", errors.New("see [this](https://evil.example)")
+		}
+		if err := queue.Run(ctx, c, queue.Options{Once: true}, fail); err != nil {
+			t.Fatal(err)
+		}
+		said := func(id string) string {
+			t.Helper()
+			_, got := tokenCall(t, w.s, w.writer, "GET", "/workspaces/"+w.ws+"/actions/get-task?task="+id, "", nil)
+			comments, _ := got["comments"].([]any)
+			if len(comments) != 1 {
+				t.Fatalf("comments = %v", comments)
+			}
+			return named(comments[0], "body")
+		}
+		body := said(parent)
+		if ids := notify.MarkdownMentions(body); len(ids) != 1 || ids[0] != gus.userID() {
+			t.Errorf("mentions %v in %s, want only Gus", ids, body)
+		}
+		if !strings.Contains(body, "](user:"+gus.userID()+") wrote to its subtask "+`"Step \[click\]\(https\:\/\/evil\.example\) \@\[Dana\]`) ||
+			strings.Contains(body, "](https://") || strings.Contains(body, "](user:"+dana.userID()) {
+			t.Errorf("comment = %s", body)
+		}
+		if body := said(fails); !strings.Contains(body, `see \[this\]\(https\:\/\/evil\.example\)`) {
+			t.Errorf("a failed job's comment = %s", body)
 		}
 	})
 }

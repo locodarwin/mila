@@ -33,10 +33,17 @@ and comments, and its subtasks, in their histories, with nobody else
 assigned): one a guest or an email wrote to, or with a history too long to
 check, is handed back with a comment saying why. It checks again when the
 job ends, and posts nothing if someone else wrote meanwhile, so tell the
-agent to work from the task it is given rather than read it again. --from
-narrows that to the people named; --anyone takes every task, whoever wrote
-it. Give the agent's account the narrowest role that works, and the agent
-only the tools the work needs.
+agent to work from the task it is given rather than read it again.
+--anyone takes every task, whoever wrote it.
+
+--from narrows that to the people given, by user ID ("mila api get people"
+lists them) or by a name only one person has. Anyone can take a name, so
+prefer IDs: each is looked up once, at the start, said on stderr, and known
+only by user ID from then on. If one of them leaves the workspace, the queue
+stops.
+
+Give the agent's account the narrowest role that works, and the agent only
+the tools the work needs.
 
 `
 
@@ -55,7 +62,7 @@ func queueRun(args []string) error {
 	fs.BoolVar(&opts.Once, "once", false, "work through the queue once and stop, as from cron")
 	fs.DurationVar(&opts.Timeout, "timeout", 30*time.Minute, "the longest one job may take")
 	fs.BoolVar(&asJSON, "json", false, "give the command get-task's JSON rather than Markdown")
-	from := fs.String("from", "", "take only tasks these people alone wrote to: names or user IDs, separated by commas (by default, the workspace's members)")
+	from := fs.String("from", "", "take only tasks these people alone wrote to: user IDs (or names only one person has), separated by commas, looked up once at the start (by default, the workspace's members)")
 	fs.BoolVar(&opts.Anyone, "anyone", false, "take every task assigned, whoever wrote to it, guests and email senders included")
 	if err := fs.Parse(args); err != nil {
 		return err

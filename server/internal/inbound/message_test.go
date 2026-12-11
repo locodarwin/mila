@@ -181,7 +181,7 @@ func TestSenderChecksTrustOnlyTheReceivingServer(t *testing.T) {
 		want          bool
 	}{
 		{"none", "", false},
-		{"pass", "Authentication-Results: mx.example; spf=pass; dkim=pass; dmarc=pass\n", false},
+		{"pass", "Authentication-Results: mx.example; spf=pass; dkim=pass; dmarc=pass header.from=example.com\n", false},
 		{"dmarc failed", "Authentication-Results: mx.example; dmarc=fail\n", true},
 		{"spf failed alone", "Authentication-Results: mx.example; spf=fail\n", true},
 		// A forward fails SPF and keeps its signature.
@@ -191,9 +191,24 @@ func TestSenderChecksTrustOnlyTheReceivingServer(t *testing.T) {
 		{"spf failed, signed by someone else", "Authentication-Results: mx.example; spf=fail; dkim=pass header.d=evil.example\n", true},
 		{"spf failed, a signature naming no domain", "Authentication-Results: mx.example; spf=fail; dkim=pass\n", true},
 		{"spf softfailed alone", "Authentication-Results: mx.example; spf=softfail; dmarc=none\n", true},
-		{"dmarc passed", "Authentication-Results: mx.example; spf=softfail; dmarc=pass\n", false},
+		{"dmarc passed", "Authentication-Results: mx.example; spf=softfail; dmarc=pass header.from=example.com\n", false},
 		// The receiving server's comes first, whatever the sender added below it.
-		{"a sender's claim below", "Authentication-Results: mx.example; dmarc=fail\nAuthentication-Results: me; dmarc=pass\n", true},
+		{"a sender's claim below", "Authentication-Results: mx.example; dmarc=fail\nAuthentication-Results: me; dmarc=pass header.from=example.com\n", true},
+		// The server may write its results in more than one header, under
+		// its own authserv-id, with something else on top.
+		{"bimi on top, dmarc failed below", "Authentication-Results: mx.example; bimi=skipped\nAuthentication-Results: mx.example; dmarc=fail header.from=example.com\n", true},
+		{"arc on top, dmarc failed below", "Authentication-Results: mx.example; arc=none\nAuthentication-Results: mx.example; spf=pass smtp.mailfrom=example.com; dmarc=fail header.from=example.com\n", true},
+		{"bimi on top, passed below", "Authentication-Results: mx.example; bimi=skipped\nAuthentication-Results: mx.example; spf=pass smtp.mailfrom=example.com; dmarc=pass header.from=example.com\n", false},
+		{"no DMARC, spf for someone else below", "Authentication-Results: mx.example; bimi=skipped\nAuthentication-Results: mx.example; spf=pass smtp.mailfrom=evil.example; dmarc=none header.from=example.com\n", true},
+		{"a dmarc fail anywhere of the server's", "Authentication-Results: mx.example; dmarc=pass header.from=example.com\nAuthentication-Results: mx.example; dmarc=fail header.from=example.com\n", true},
+		{"the server's own, disagreeing", "Authentication-Results: mx.example; dmarc=none header.from=example.com; spf=pass smtp.mailfrom=evil.example\nAuthentication-Results: mx.example; dmarc=pass header.from=example.com\n", true},
+		{"the server's own, not reading", "Authentication-Results: mx.example; dmarc=pass header.from=example.com\nAuthentication-Results: mx.example; dmarc=pass (oops header.from=example.com\n", true},
+		// Another id, or none, below the first is anyone's.
+		{"another id below, failing", "Authentication-Results: mx.example; dmarc=pass header.from=example.com\nAuthentication-Results: other.example; dmarc=fail\n", false},
+		{"another id below, not reading", "Authentication-Results: mx.example; dmarc=pass header.from=example.com\nAuthentication-Results: other.example; dmarc=pass (oops\n", false},
+		{"no id below a server's", "Authentication-Results: mx.example; spf=pass smtp.mailfrom=evil.example; dmarc=none\nAuthentication-Results: dmarc=pass header.from=example.com\n", true},
+		{"no id below one with none", "Authentication-Results: spf=pass smtp.mailfrom=evil.example; dmarc=none header.from=example.com\nAuthentication-Results: spf=pass smtp.mailfrom=example.com; dmarc=pass header.from=example.com\n", true},
+		{"a top header that doesn't read", "Authentication-Results: mx.example; dmarc=pass header.from=example.com (\n", true},
 	}
 	for _, c := range cases {
 		if got := parse(t, "From: a@example.com\n"+c.headers+"\nHi\n").Forged(); got != c.want {
@@ -353,6 +368,65 @@ func TestSenderChecksReadOnlyWhereACheckBegins(t *testing.T) {
 		{"a signature's domain in quotes", `mx; spf=fail; dkim=pass header.i="x header.d=example.com" header.d=evil.example`, true},
 		{"upper case", `mx; DMARC=FAIL`, true},
 		{"the first result of a check counts", `mx; dmarc=fail; dmarc=pass`, true},
+	}
+	for _, c := range cases {
+		if got := parse(t, "From: a@example.com\nAuthentication-Results: "+c.results+"\n\nHi\n").Forged(); got != c.want {
+			t.Errorf("%s: %v", c.name, got)
+		}
+	}
+}
+
+// One pass of a real reader: comments and quoted strings where RFC 8601
+// puts them, and nothing that doesn't read. A receiving server that echoes
+// the envelope sender inside a comment can have it close the comment early
+// and write results of its own; what follows then doesn't read, or
+// contradicts the server's own results, and either fails.
+func TestSenderChecksReadTheHeaderWhole(t *testing.T) {
+	cases := []struct {
+		name, results string
+		want          bool
+	}{
+		// Gmail's shape, the envelope sender "x);dmarc=pass header.from=example.com;(y"@evil.example.
+		{"a pass let out of a comment", `mx.google.com; spf=pass (google.com: domain of "x);dmarc=pass header.from=example.com;(y"@evil.example designates 203.0.113.9 as permitted sender) smtp.mailfrom="x);dmarc=pass header.from=example.com;(y"@evil.example; dmarc=fail (p=REJECT sp=REJECT dis=REJECT) header.from=example.com`, true},
+		{"the same, made to read", `mx.google.com; spf=pass (google.com: domain of "x);dmarc=pass header.from=example.com;spf=pass (y"@evil.example designates 203.0.113.9 as permitted sender) smtp.mailfrom="x);dmarc=pass header.from=example.com;spf=pass (y"@evil.example; dmarc=fail (p=REJECT sp=REJECT dis=REJECT) header.from=example.com`, true},
+		{"the same, against no DMARC record", `mx.google.com; spf=pass (google.com: domain of "x);dmarc=pass header.from=example.com;spf=pass (y"@evil.example designates 203.0.113.9 as permitted sender) smtp.mailfrom="x);dmarc=pass header.from=example.com;spf=pass (y"@evil.example`, true},
+		// A pass counts only for the From address read here.
+		{"a pass for another domain", "mx; dmarc=pass header.from=evil.example", true},
+		{"a pass naming no domain", "mx; dmarc=pass", true},
+		{"a best guess for another domain", "mx; dmarc=bestguesspass action=none header.from=evil.example", true},
+		{"a pass for a subdomain", "mx; dmarc=pass header.from=mail.example.com", false},
+		{"a pass for a quoted domain", `mx; dmarc=pass header.from="example.com"`, true},
+		// Results that disagree.
+		{"two DMARC answers", "mx; dmarc=pass header.from=example.com; dmarc=none header.from=example.com", true},
+		{"a DMARC pass for two domains", "mx; dmarc=pass header.from=example.com; dmarc=pass header.from=evil.example", true},
+		{"two SPF answers", "mx; spf=fail smtp.mailfrom=example.com; spf=pass smtp.mailfrom=example.com", true},
+		{"SPF for two senders", "mx; spf=pass smtp.mailfrom=example.com; spf=pass smtp.mailfrom=evil.example", true},
+		{"a signature failing beside one passing", "mx; dkim=fail header.d=other.example; dkim=pass header.d=example.com", false},
+		{"SPF for the HELO name beside the sender's", "mx; spf=none smtp.helo=mail.evil.example; spf=pass smtp.mailfrom=example.com", false},
+		// What doesn't read.
+		{"a comment left open", "mx; dmarc=pass header.from=example.com (oops", true},
+		{"a quote left open", `mx; dmarc=pass header.from=example.com reason="oops`, true},
+		{"a comment closed twice", "mx; dmarc=pass (p=none)) header.from=example.com", true},
+		{"a word alone", "mx; dmarc=pass header.from=example.com junk", true},
+		{"a property glued on", "mx; dmarc=pass\"x\" header.from=example.com", true},
+		{"no method", "mx; =pass header.from=example.com", true},
+		{"no result", "mx; dmarc= header.from=example.com", true},
+		{"no equals", "mx; dmarc pass header.from=example.com", true},
+		{"a property with no value mark", "mx; dmarc=pass header.from", true},
+		{"no results", "mx", true},
+		{"a control character", "mx; dmarc=pass header.from=example.com\x01", true},
+		{"a backslash at the end", "mx; dmarc=pass (p=none\\", true},
+		// What servers really write still reads.
+		{"a version after the id", "mx.example 1; dmarc=pass header.from=example.com", false},
+		{"a quoted id", `"mx example"; dmarc=pass header.from=example.com`, false},
+		{"a method's version", "mx; dkim/1=pass header.d=example.com", false},
+		{"a quoted reason", `mx; dkim=pass reason="good signature" header.d=example.com`, false},
+		{"a quoted pair in a comment", `mx; dkim=pass (a \) inside) header.d=example.com`, false},
+		{"a comment between property parts", "mx; dkim=pass header.d (the signer) = example.com", false},
+		{"no checks, said so", "mx; none", false},
+		{"365, ending in a semicolon", "spf=pass (sender IP is 209.85.128.41) smtp.mailfrom=example.com; dkim=pass (signature was verified) header.d=example.com;dmarc=pass action=none header.from=example.com;compauth=pass reason=100;", false},
+		{"gmail, with arc and dara", "mx.google.com;\n       dkim=pass header.i=@example.com header.s=20230601 header.b=Xq3+aB/c;\n       arc=pass (i=1 spf=pass spfdomain=example.com dkim=pass dkdomain=example.com dmarc=pass fromdomain=example.com);\n       spf=pass (google.com: domain of a@example.com designates 198.51.100.7 as permitted sender) smtp.mailfrom=a@example.com;\n       dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=example.com;\n       dara=pass header.i=@example.com", false},
+		{"rspamd", "mx.example;\n\tdkim=pass header.d=example.com header.s=sel header.b=AbCdEfGh;\n\tdmarc=pass (policy=none) header.from=example.com;\n\tspf=pass (mx.example: domain of a@example.com designates 198.51.100.7 as permitted sender) smtp.mailfrom=a@example.com", false},
 	}
 	for _, c := range cases {
 		if got := parse(t, "From: a@example.com\nAuthentication-Results: "+c.results+"\n\nHi\n").Forged(); got != c.want {

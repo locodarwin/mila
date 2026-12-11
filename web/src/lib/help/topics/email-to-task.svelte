@@ -74,8 +74,10 @@
 	<li>it was sent automatically, such as an out-of-office reply or a mailing list</li>
 	<li>the mail server called it spam</li>
 	<li>
-		it failed its sender checks: as the mail server that received it saw them, it must pass DMARC,
-		or without a DMARC answer, have SPF or a DKIM signature pass for the sender's own domain
+		it failed its sender checks: as the mail server that received it saw them, it must pass DMARC
+		for the domain of its From address, or without a DMARC answer, have SPF or a DKIM signature pass
+		for the sender's own domain. Results that the server wrote in a way Mila can't read, or that
+		disagree with each other, count as failed.
 	</li>
 	<li>the address has already made 50 tasks, or taken 500 MB of mail, in a day</li>
 	<li>the address goes to a project that has been archived or deleted</li>

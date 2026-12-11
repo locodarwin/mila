@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -319,85 +320,80 @@ func (m *Message) Spam() bool {
 }
 
 // Forged says the mail didn't prove it comes from its From address's domain,
-// as the server that received it saw it. That server's Authentication-Results
-// header comes first, and anything below it may be the sender's own, so it is
-// the only one read. DMARC decides where it ran (Microsoft 365's bestguesspass
-// is its pass for a domain without a DMARC record). Without a DMARC result,
+// as the server that received it saw it (receivedChecks: its first
+// Authentication-Results header and any others with the same authserv-id;
+// anything below with another id may be the sender's own). Results that
+// don't read, or that disagree about SPF or DMARC, fail. DMARC decides where
+// it ran (Microsoft 365's bestguesspass is its pass for a domain without a
+// DMARC record): a fail anywhere is forged, and a pass counts only for the
+// domain of the From address read here (its header.from), since a server
+// that read another From checked another domain. Without a DMARC result,
 // the mail needs what DMARC would have wanted: SPF passing for an envelope
-// sender at the From address's organizational domain, or a DKIM signature of
-// that domain that passed. SPF on its own says nothing, since the sender
-// chooses the envelope sender, and anyone can sign with a domain of their own.
-// A server that writes no results at all leaves nothing to go on, and the mail
-// passes; behind such a server a sender's own header would be read instead, so
-// the secret address remains the real gate.
+// sender at the From address's organizational domain, or a DKIM signature
+// of that domain that passed. SPF on its own says nothing, since the sender
+// chooses the envelope sender, and anyone can sign with a domain of their
+// own. A server that writes no results at all leaves nothing to go on, and
+// the mail passes; behind such a server a sender's own header would be read
+// instead, so the secret address remains the real gate.
 func (m *Message) Forged() bool {
-	header := m.header.Get("Authentication-Results")
-	results := authResults(header)
-	switch results["dmarc"] {
-	case "fail":
+	all, ok := m.receivedChecks()
+	if !ok {
 		return true
-	case "pass", "bestguesspass":
-		return false
 	}
-	if len(results) == 0 {
+	var checks []authCheck
+	for _, c := range all {
+		switch c.method {
+		case "spf":
+			// SPF for the HELO name says nothing of the envelope sender.
+			if _, ok := c.props["smtp.mailfrom"]; ok || c.props["smtp.helo"] == "" {
+				checks = append(checks, c)
+			}
+		case "dkim", "dmarc":
+			checks = append(checks, c)
+		}
+	}
+	if len(checks) == 0 {
 		return false
 	}
 	_, domain, _ := strings.Cut(m.From, "@")
-	return !mailedFrom(header, domain) && !signedBy(header, domain)
-}
-
-// authCheck is one check in an Authentication-Results header: its method,
-// its result, and the first value of each of its properties.
-type authCheck struct {
-	method, result string
-	props          map[string]string
-}
-
-var (
-	aroundEquals = regexp.MustCompile(`\s*=\s*`)
-	word         = regexp.MustCompile(`^[a-z]+$`)
-	plainDomain  = regexp.MustCompile(`^[a-z0-9.-]+$`)
-)
-
-// authChecks reads an Authentication-Results header, lowercased, with quoted
-// strings and comments taken out, as tokens: a check is a segment between
-// semicolons whose first token is method=result, with result one word, and
-// its properties are the tokens after it, name=value. Anything else is no
-// check and no property: a value a sender chose, echoed unquoted, can't
-// start a check or a property of its own, or put one inside another's
-// value, since only whole tokens count.
-func authChecks(header string) []authCheck {
-	text := strings.ToLower(header)
-	for {
-		stripped := quotedOrComment.ReplaceAllString(text, "")
-		if stripped == text {
-			break
-		}
-		text = stripped // comments nest
+	// One message has one envelope sender and one DMARC answer; DKIM has a
+	// result for each signature.
+	if !agree(checks, "spf", "smtp.mailfrom") || !agree(checks, "dmarc", "header.from") {
+		return true
 	}
-	text = aroundEquals.ReplaceAllString(text, "=")
-	var out []authCheck
-	for _, segment := range strings.Split(text, ";") {
-		tokens := strings.Fields(segment)
-		if len(tokens) == 0 {
+	if i := slices.IndexFunc(checks, func(c authCheck) bool { return c.method == "dmarc" }); i >= 0 {
+		switch dmarc := checks[i]; dmarc.result {
+		case "fail":
+			return true
+		case "pass", "bestguesspass":
+			from := dmarc.props["header.from"]
+			d := domainOf(from, strings.Contains(from, "@"))
+			return d == "" || !aligned(d, domain)
+		}
+	}
+	return !mailedFrom(checks, domain) && !signedBy(checks, domain)
+}
+
+// agree says every result of a method is the same, with the same value of
+// a property.
+func agree(checks []authCheck, method, prop string) bool {
+	var first *authCheck
+	for i, c := range checks {
+		if c.method != method {
 			continue
 		}
-		method, result, ok := strings.Cut(tokens[0], "=")
-		if !ok || method != "spf" && method != "dkim" && method != "dmarc" || !word.MatchString(result) {
+		if first == nil {
+			first = &checks[i]
 			continue
 		}
-		c := authCheck{method: method, result: result, props: map[string]string{}}
-		for _, t := range tokens[1:] {
-			if name, value, ok := strings.Cut(t, "="); ok {
-				if _, seen := c.props[name]; !seen {
-					c.props[name] = value
-				}
-			}
+		if c.result != first.result || c.props[prop] != first.props[prop] {
+			return false
 		}
-		out = append(out, c)
 	}
-	return out
+	return true
 }
+
+var plainDomain = regexp.MustCompile(`^[a-z0-9.-]+$`)
 
 // domainOf is the domain a property's value names: the whole value, or
 // with after set, what follows its last @ (an address, or @domain). It must
@@ -417,10 +413,10 @@ func domainOf(value string, after bool) string {
 }
 
 // mailedFrom says SPF passed for an envelope sender at the domain's
-// organizational domain. Only the first SPF result counts, as in authResults.
+// organizational domain (every SPF result is the same, as Forged checks).
 // Gmail gives smtp.mailfrom as the whole address, Microsoft 365 the domain.
-func mailedFrom(header, domain string) bool {
-	for _, c := range authChecks(header) {
+func mailedFrom(checks []authCheck, domain string) bool {
+	for _, c := range checks {
 		if c.method != "spf" {
 			continue
 		}
@@ -435,8 +431,8 @@ func mailedFrom(header, domain string) bool {
 // domain: its header.d, or where there is none, the domain of its header.i,
 // which Gmail gives instead (an address at that domain or one of its
 // subdomains).
-func signedBy(header, domain string) bool {
-	for _, c := range authChecks(header) {
+func signedBy(checks []authCheck, domain string) bool {
+	for _, c := range checks {
 		if c.method != "dkim" || c.result != "pass" {
 			continue
 		}
@@ -467,21 +463,6 @@ func aligned(a, b string) bool {
 	orgA, errA := publicsuffix.EffectiveTLDPlusOne(a)
 	orgB, errB := publicsuffix.EffectiveTLDPlusOne(b)
 	return errA == nil && errB == nil && orgA == orgB
-}
-
-var quotedOrComment = regexp.MustCompile(`"(?:[^"\\]|\\.)*"|\([^()]*\)`)
-
-// authResults reads an Authentication-Results header: each check's first result,
-// taken only where a check begins. What a sender chose, such as the address the
-// mail claims to be from, is often quoted further along and must not count.
-func authResults(header string) map[string]string {
-	out := map[string]string{}
-	for _, c := range authChecks(header) {
-		if _, seen := out[c.method]; !seen {
-			out[c.method] = c.result
-		}
-	}
-	return out
 }
 
 // routeHeaders are where a recipient's address can be found, what the servers on
