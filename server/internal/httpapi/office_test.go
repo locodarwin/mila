@@ -99,8 +99,8 @@ func TestOfficeSite(t *testing.T) {
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `<meta name="mila-origin" content="https://mila.example">`) {
 		t.Fatalf("relay: %d %q", w.Code, w.Body.String())
 	}
-	if !strings.Contains(w.Body.String(), "showDiscord = false") {
-		t.Error("the relay doesn't turn off WordCraft's community button")
+	if !strings.Contains(w.Body.String(), `const SET = { showDiscord: 'false', fontDownloadNotice: 'false', theme: '"light"' };`) {
+		t.Error("the relay doesn't turn off WordCraft's community button and missing fonts notice, or hold it light")
 	}
 	if !strings.Contains(w.Body.String(), "'Mailings', 'Developer', 'Citations', 'Help'") {
 		t.Error("the relay doesn't hide WordCraft's tabs")

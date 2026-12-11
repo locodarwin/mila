@@ -350,7 +350,7 @@ const (
 		document.body.textContent = 'This page opens inside Mila.';
 		return;
 	}
-	if (app === 'wordcraft') hideCommunity();
+	if (app === 'wordcraft') settle();
 	const src = new URLSearchParams({ host: 'parent' });
 	const author = query.get('author');
 	if (author) src.set('author', author);
@@ -393,21 +393,34 @@ const (
 			}
 		}
 	}
-	// WordCraft keeps its settings in this origin's storage, as TOML. Turn
-	// off its community (Discord) button in the title bar before it starts,
-	// keeping the rest; a fresh browser gets the defaults for the rest.
-	function hideCommunity() {
+	// WordCraft keeps its settings in this origin's storage, as TOML. Before
+	// it starts, set what editing inside Mila needs, keeping the rest (a
+	// fresh browser gets the defaults for the rest): no community (Discord)
+	// button in the title bar, no notice offering to download a document's
+	// missing fonts (which would go into this browser alone), and the light
+	// theme whatever Mila's scheme, as Collabora is held light.
+	function settle() {
 		const KEY = 'wordcraft/config.toml';
-		const LINE = 'showDiscord = false';
+		const SET = { showDiscord: 'false', fontDownloadNotice: 'false', theme: '"light"' };
 		try {
 			const was = localStorage.getItem(KEY);
-			let now = was;
-			if (was === null) now = 'schema_version = 1\n' + LINE + '\n';
-			else if (/^showDiscord = .*$/m.test(was)) now = was.replace(/^showDiscord = .*$/m, LINE);
-			else if (/^schema_version = .*$/m.test(was)) now = was.replace(/^(schema_version = .*)$/m, '$1\n' + LINE);
+			const text = was === null ? 'schema_version = 1\n' : was;
+			// Only the top-level keys, above the first [table], so a key of
+			// the same name inside a table is left alone.
+			const table = text.search(/^\[/m);
+			let top = table < 0 ? text : text.slice(0, table);
+			const rest = table < 0 ? '' : text.slice(table);
+			for (const [name, value] of Object.entries(SET)) {
+				const line = name + ' = ' + value;
+				const set = new RegExp('^' + name + ' = .*$', 'm');
+				if (set.test(top)) top = top.replace(set, line);
+				else if (/^schema_version = .*$/m.test(top)) top = top.replace(/^(schema_version = .*)$/m, '$1\n' + line);
+				else top = line + '\n' + top;
+			}
+			const now = top + rest;
 			if (now !== was) localStorage.setItem(KEY, now);
 		} catch {
-			// No storage (blocked or full): the button stays.
+			// No storage (blocked or full): WordCraft's defaults stay.
 		}
 	}
 })();`
