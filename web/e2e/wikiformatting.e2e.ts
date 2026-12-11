@@ -67,6 +67,7 @@ test.describe('formatting beyond Markdown', () => {
 			'After the last frost'
 		);
 		// The bar goes once the editor has the caret at the end, and not before.
+		await expect(body(page)).toBeFocused();
 		await page.keyboard.press('End');
 		await expect(bar(page)).toBeHidden();
 		await page.keyboard.press('Enter');

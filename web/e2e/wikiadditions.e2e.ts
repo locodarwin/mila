@@ -76,8 +76,10 @@ test.describe('comments pinned to text', () => {
 		);
 		await page.getByRole('button', { name: 'Markdown', exact: true }).click();
 
-		// Typing before the words moves the highlight with them.
+		// Typing before the words moves the highlight with them. Leaving the
+		// Markdown view draws the editor again: wait until it has the caret.
 		await body.click();
+		await expect(body).toBeFocused();
 		await page.keyboard.press('ControlOrMeta+Home');
 		await page.keyboard.type('Note: ');
 		await expect(body).toContainText('Note: We roast');
