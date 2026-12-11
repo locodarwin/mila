@@ -1768,6 +1768,15 @@ func (p pgQueries) RevokeUserSessionsByOthers(ctx context.Context, arg sqlitedb.
 	return p.q.RevokeUserSessionsByOthers(ctx, pgdb.RevokeUserSessionsByOthersParams(arg))
 }
 
+func (p pgQueries) SampleAppSecret(ctx context.Context) ([]sqlitedb.SampleAppSecretRow, error) {
+	v, err := p.q.SampleAppSecret(ctx)
+	out := make([]sqlitedb.SampleAppSecretRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.SampleAppSecretRow(v[i])
+	}
+	return out, err
+}
+
 func (p pgQueries) SealInboundAddressToken(ctx context.Context, arg sqlitedb.SealInboundAddressTokenParams) (int64, error) {
 	return p.q.SealInboundAddressToken(ctx, pgdb.SealInboundAddressTokenParams(arg))
 }

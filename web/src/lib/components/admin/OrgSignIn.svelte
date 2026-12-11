@@ -185,6 +185,10 @@
 		app there with this sign-in address, then fill in what it gives you.
 	</p>
 
+	{#if saved?.providerProblem}
+		<p class="problem" role="status">{saved.providerProblem}</p>
+	{/if}
+
 	{#if saved}
 		<div class="address">
 			<label for="{id}-callback">Sign-in address</label>

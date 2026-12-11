@@ -961,7 +961,6 @@ func (q *Queries) CreatePasskey(ctx context.Context, arg CreatePasskeyParams) er
 }
 
 const createSecondStep = `-- name: CreateSecondStep :exec
-
 INSERT INTO second_steps (id, user_id, kind, name, secret, credential_id, credential, created_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
@@ -977,7 +976,6 @@ type CreateSecondStepParams struct {
 	Now          time.Time
 }
 
-// Second step (MS04)
 func (q *Queries) CreateSecondStep(ctx context.Context, arg CreateSecondStepParams) error {
 	_, err := q.db.ExecContext(ctx, createSecondStep,
 		arg.ID,
@@ -8213,6 +8211,42 @@ func (q *Queries) RevokeUserSessionsByOthers(ctx context.Context, arg RevokeUser
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sampleAppSecret = `-- name: SampleAppSecret :many
+
+SELECT user_id, secret FROM second_steps WHERE kind = 'app' AND secret <> '' ORDER BY id LIMIT 1
+`
+
+type SampleAppSecretRow struct {
+	UserID string
+	Secret string
+}
+
+// Second step (MS04)
+// One authenticator app's sealed key, to tell whether secret.key is the one
+// it was sealed with.
+func (q *Queries) SampleAppSecret(ctx context.Context) ([]SampleAppSecretRow, error) {
+	rows, err := q.db.QueryContext(ctx, sampleAppSecret)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SampleAppSecretRow
+	for rows.Next() {
+		var i SampleAppSecretRow
+		if err := rows.Scan(&i.UserID, &i.Secret); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

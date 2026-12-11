@@ -5423,6 +5423,8 @@ export interface components {
 			secretSaved: boolean;
 			/** @description Why the saved secret can't be opened here, as after a restore on another server. */
 			secretProblem?: string;
+			/** @description Why signing in this way is on but not enforced: its provider is inside this server's network, which the server doesn't allow (MILA_OIDC_ALLOW_PRIVATE). Meanwhile people at the domains sign in the other ways. */
+			providerProblem?: string;
 			/** @description The sign-in address to give the provider: this Mila's /auth/oidc/callback. */
 			callback: string;
 		};

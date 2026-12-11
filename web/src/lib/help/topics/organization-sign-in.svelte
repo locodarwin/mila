@@ -116,7 +116,9 @@
 <p>
 	The provider must be on the internet, not inside the network of the server Mila runs on. For a
 	provider there, such as your own Keycloak or Authentik, whoever runs the server turns on its
-	<code>MILA_OIDC_ALLOW_PRIVATE</code> setting; Try signing in says so when that's what's missing.
+	<code>MILA_OIDC_ALLOW_PRIVATE</code> setting; Try signing in says so when that's what's missing. If
+	it was saved before Mila refused such providers, Settings, Admin, Sign-in says so, and until the setting
+	is on, the button is gone and people at your domains sign in with the email link or a passkey.
 </p>
 <p>
 	For Google Workspace, Mila signs in only accounts your Workspace manages: Google's hosted domain

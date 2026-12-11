@@ -101,6 +101,9 @@ func orgSignInJSON(o accounts.OrgSignIn) api.OrgSignIn {
 	if o.SecretProblem != "" {
 		out.SecretProblem = &o.SecretProblem
 	}
+	if o.ProviderProblem != "" {
+		out.ProviderProblem = &o.ProviderProblem
+	}
 	return out
 }
 

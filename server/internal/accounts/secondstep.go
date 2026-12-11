@@ -159,7 +159,7 @@ func (s *Service) secondStepRule(ctx context.Context, q store.Queries) (SecondSt
 	if err != nil {
 		return rule, err
 	}
-	if ok && org.On {
+	if ok && s.orgEnforced(org) {
 		rule.orgDomains = org.Domains
 	}
 	return rule, nil

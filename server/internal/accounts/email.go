@@ -79,7 +79,7 @@ func (s *Service) RequestEmailChange(ctx context.Context, userID, sessionID, raw
 // line is the way to make such a change.
 func (s *Service) orgKeepsEmail(ctx context.Context, q store.Queries, from, to string) error {
 	o, ok, err := s.loadOrg(ctx, q)
-	if err != nil || !ok || !o.On || atDomain(from, o.Domains) == atDomain(to, o.Domains) {
+	if err != nil || !ok || !s.orgEnforced(o) || atDomain(from, o.Domains) == atDomain(to, o.Domains) {
 		return err
 	}
 	return &apperr.Error{Kind: Forbidden, Code: "use_organization",

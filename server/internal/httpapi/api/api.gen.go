@@ -5736,6 +5736,9 @@ type OrgSignIn struct {
 	On       bool              `json:"on"`
 	Provider OrgSignInProvider `json:"provider"`
 
+	// ProviderProblem Why signing in this way is on but not enforced: its provider is inside this server's network, which the server doesn't allow (MILA_OIDC_ALLOW_PRIVATE). Meanwhile people at the domains sign in the other ways.
+	ProviderProblem *string `json:"providerProblem,omitempty"`
+
 	// SecretProblem Why the saved secret can't be opened here, as after a restore on another server.
 	SecretProblem *string `json:"secretProblem,omitempty"`
 

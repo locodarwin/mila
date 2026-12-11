@@ -346,54 +346,107 @@ func (m *Message) Forged() bool {
 	return !mailedFrom(header, domain) && !signedBy(header, domain)
 }
 
+// authCheck is one check in an Authentication-Results header: its method,
+// its result, and the first value of each of its properties.
+type authCheck struct {
+	method, result string
+	props          map[string]string
+}
+
 var (
-	// dkimDomain is the signing domain, header.d; Gmail gives header.i, an
-	// address at that domain or one of its subdomains, instead.
-	dkimDomain   = regexp.MustCompile(`header\.d\s*=\s*([a-z0-9.-]+)`)
-	dkimIdentity = regexp.MustCompile(`header\.i\s*=\s*[^\s;@]*@([a-z0-9.-]+)`)
-	// envelopeDomain is the envelope sender's domain: Gmail gives the whole
-	// address, Microsoft 365 the domain alone.
-	envelopeDomain = regexp.MustCompile(`smtp\.mailfrom\s*=\s*(?:[^\s;@]*@)?([a-z0-9.-]+)`)
+	aroundEquals = regexp.MustCompile(`\s*=\s*`)
+	word         = regexp.MustCompile(`^[a-z]+$`)
+	plainDomain  = regexp.MustCompile(`^[a-z0-9.-]+$`)
 )
 
-// authParts are an Authentication-Results header's checks, lowercased, with
-// quoted strings and comments taken out: each one's method, result and what
-// follows them.
-func authParts(header string) [][]string {
-	var out [][]string
-	for _, part := range strings.Split(quotedOrComment.ReplaceAllString(strings.ToLower(header), ""), ";") {
-		if found := authMethod.FindStringSubmatch(part); found != nil {
-			out = append(out, []string{found[1], found[2], part})
+// authChecks reads an Authentication-Results header, lowercased, with quoted
+// strings and comments taken out, as tokens: a check is a segment between
+// semicolons whose first token is method=result, with result one word, and
+// its properties are the tokens after it, name=value. Anything else is no
+// check and no property: a value a sender chose, echoed unquoted, can't
+// start a check or a property of its own, or put one inside another's
+// value, since only whole tokens count.
+func authChecks(header string) []authCheck {
+	text := strings.ToLower(header)
+	for {
+		stripped := quotedOrComment.ReplaceAllString(text, "")
+		if stripped == text {
+			break
 		}
+		text = stripped // comments nest
+	}
+	text = aroundEquals.ReplaceAllString(text, "=")
+	var out []authCheck
+	for _, segment := range strings.Split(text, ";") {
+		tokens := strings.Fields(segment)
+		if len(tokens) == 0 {
+			continue
+		}
+		method, result, ok := strings.Cut(tokens[0], "=")
+		if !ok || method != "spf" && method != "dkim" && method != "dmarc" || !word.MatchString(result) {
+			continue
+		}
+		c := authCheck{method: method, result: result, props: map[string]string{}}
+		for _, t := range tokens[1:] {
+			if name, value, ok := strings.Cut(t, "="); ok {
+				if _, seen := c.props[name]; !seen {
+					c.props[name] = value
+				}
+			}
+		}
+		out = append(out, c)
 	}
 	return out
 }
 
+// domainOf is the domain a property's value names: the whole value, or
+// with after set, what follows its last @ (an address, or @domain). It must
+// be a plain domain, letters, digits, dots and hyphens, or it is "".
+func domainOf(value string, after bool) string {
+	if after {
+		at := strings.LastIndexByte(value, '@')
+		if at < 0 {
+			return ""
+		}
+		value = value[at+1:]
+	}
+	if !plainDomain.MatchString(value) {
+		return ""
+	}
+	return value
+}
+
 // mailedFrom says SPF passed for an envelope sender at the domain's
 // organizational domain. Only the first SPF result counts, as in authResults.
+// Gmail gives smtp.mailfrom as the whole address, Microsoft 365 the domain.
 func mailedFrom(header, domain string) bool {
-	for _, part := range authParts(header) {
-		if part[0] != "spf" {
+	for _, c := range authChecks(header) {
+		if c.method != "spf" {
 			continue
 		}
-		d := envelopeDomain.FindStringSubmatch(part[2])
-		return part[1] == "pass" && d != nil && aligned(d[1], domain)
+		from := c.props["smtp.mailfrom"]
+		d := domainOf(from, strings.Contains(from, "@"))
+		return c.result == "pass" && d != "" && aligned(d, domain)
 	}
 	return false
 }
 
 // signedBy says a DKIM signature passed for the domain's organizational
-// domain.
+// domain: its header.d, or where there is none, the domain of its header.i,
+// which Gmail gives instead (an address at that domain or one of its
+// subdomains).
 func signedBy(header, domain string) bool {
-	for _, part := range authParts(header) {
-		if part[0] != "dkim" || part[1] != "pass" {
+	for _, c := range authChecks(header) {
+		if c.method != "dkim" || c.result != "pass" {
 			continue
 		}
-		d := dkimDomain.FindStringSubmatch(part[2])
-		if d == nil {
-			d = dkimIdentity.FindStringSubmatch(part[2])
+		var d string
+		if v, ok := c.props["header.d"]; ok {
+			d = domainOf(v, false)
+		} else {
+			d = domainOf(c.props["header.i"], true)
 		}
-		if d != nil && aligned(d[1], domain) {
+		if d != "" && aligned(d, domain) {
 			return true
 		}
 	}
@@ -416,19 +469,16 @@ func aligned(a, b string) bool {
 	return errA == nil && errB == nil && orgA == orgB
 }
 
-var (
-	quotedOrComment = regexp.MustCompile(`"(?:[^"\\]|\\.)*"|\([^()]*\)`)
-	authMethod      = regexp.MustCompile(`^\s*(spf|dkim|dmarc)\s*=\s*([a-z]+)`)
-)
+var quotedOrComment = regexp.MustCompile(`"(?:[^"\\]|\\.)*"|\([^()]*\)`)
 
 // authResults reads an Authentication-Results header: each check's first result,
 // taken only where a check begins. What a sender chose, such as the address the
 // mail claims to be from, is often quoted further along and must not count.
 func authResults(header string) map[string]string {
 	out := map[string]string{}
-	for _, part := range authParts(header) {
-		if _, seen := out[part[0]]; !seen {
-			out[part[0]] = part[1]
+	for _, c := range authChecks(header) {
+		if _, seen := out[c.method]; !seen {
+			out[c.method] = c.result
 		}
 	}
 	return out

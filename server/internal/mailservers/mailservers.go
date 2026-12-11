@@ -387,6 +387,22 @@ func readOnly() error {
 // purpose is what a profile's password is sealed for.
 func purpose(id string) string { return "email_server." + id }
 
+// SealedSample is one email server's password as sealed, to tell at start
+// whether secret.key is the one that sealed it. found is false when there is
+// none.
+func SealedSample(ctx context.Context, st *store.Store) (keyfile.Sealed, bool, error) {
+	rows, err := st.ListEmailServers(ctx)
+	if err != nil {
+		return keyfile.Sealed{}, false, err
+	}
+	for _, r := range rows {
+		if keyfile.IsSealed(r.Secret) {
+			return keyfile.Sealed{Value: r.Secret, Purpose: purpose(r.ID)}, true, nil
+		}
+	}
+	return keyfile.Sealed{}, false, nil
+}
+
 // detail is a profile in the security log: its kind and name, a line each.
 func detail(kind, name string) string { return kind + "\n" + name }
 

@@ -97,7 +97,11 @@ type OrgSignIn struct {
 	// can't be opened here (the key that sealed it is missing or another).
 	SecretSaved   bool
 	SecretProblem string
-	On            bool
+	// ProviderProblem says why signing in this way is on but not enforced:
+	// its provider is inside this server's network and the server doesn't
+	// allow that (MILA_OIDC_ALLOW_PRIVATE).
+	ProviderProblem string
+	On              bool
 	// Callback is the sign-in address to give the provider.
 	Callback string
 }
@@ -158,6 +162,30 @@ type orgProviders struct {
 	allowPrivate bool
 	mu           sync.Mutex
 	kept         map[string]keptProvider
+	// inside are the issuers whose provider was refused for an address
+	// inside this server's network since Mila started. Only the setting
+	// lets them through, which takes a restart, so it is kept till then.
+	inside map[string]bool
+}
+
+// noted keeps that reaching issuer's provider was refused for an address
+// inside this server's network. Only that refusal counts, the connection's
+// own check (publicnet.ErrRefused) and never words in an answer, so a
+// provider that is down, slow or answers an error leaves the
+// organization's sign-in enforced.
+func (o *orgProviders) noted(issuer string, err error) {
+	if err == nil || !errors.Is(err, publicnet.ErrRefused) {
+		return
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.inside[issuer] = true
+}
+
+func (o *orgProviders) isInside(issuer string) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.inside[issuer]
 }
 
 type keptProvider struct {
@@ -172,7 +200,7 @@ func newOrgProviders(client *http.Client, allowPrivate bool) *orgProviders {
 	if client == nil {
 		client = publicClient()
 	}
-	return &orgProviders{client: client, allowPrivate: allowPrivate, kept: map[string]keptProvider{}}
+	return &orgProviders{client: client, allowPrivate: allowPrivate, kept: map[string]keptProvider{}, inside: map[string]bool{}}
 }
 
 // publicClient reaches a provider only on the public internet. An admin
@@ -275,25 +303,87 @@ func (o orgStored) conn(secret string) orgConn {
 	return orgConn{Provider: o.Provider, Button: o.Button, Issuer: o.Issuer, ClientID: o.ClientID, Secret: secret, Domains: o.Domains}
 }
 
+// SealedSample is one value Mila sealed in the database before it kept a
+// check of its key (the organization sign-in's client secret, or an
+// authenticator app's key), to tell at start whether secret.key is the one
+// that sealed them. found is false when there is none.
+func (s *Service) SealedSample(ctx context.Context) (keyfile.Sealed, bool, error) {
+	o, ok, err := s.loadOrg(ctx, s.st)
+	if err != nil {
+		return keyfile.Sealed{}, false, err
+	}
+	if ok && keyfile.IsSealed(o.Secret) {
+		return keyfile.Sealed{Value: o.Secret, Purpose: orgKey}, true, nil
+	}
+	apps, err := s.st.SampleAppSecret(ctx)
+	if err != nil || len(apps) == 0 || !keyfile.IsSealed(apps[0].Secret) {
+		return keyfile.Sealed{}, false, err
+	}
+	return keyfile.Sealed{Value: apps[0].Secret, Purpose: appSecretPurpose(apps[0].UserID)}, true, nil
+}
+
 // OrgButton is the words on the sign-in page's organization button, or ""
-// when signing in with the organization is off.
+// when signing in with the organization is off or not enforced (orgBlocked).
 func (s *Service) OrgButton(ctx context.Context) (string, error) {
 	o, ok, err := s.loadOrg(ctx, s.st)
-	if err != nil || !ok || !o.On {
+	if err != nil || !ok || !s.orgEnforced(o) {
 		return "", err
 	}
 	return o.Button, nil
 }
 
 // orgMustUse says whether an address must sign in with the organization: it
-// is on, and the address is at one of its domains. The button's words come
-// with it, for the message.
+// is on and enforced, and the address is at one of its domains. The
+// button's words come with it, for the message.
 func (s *Service) orgMustUse(ctx context.Context, email string) (string, bool, error) {
 	o, ok, err := s.loadOrg(ctx, s.st)
-	if err != nil || !ok || !o.On {
+	if err != nil || !ok || !s.orgEnforced(o) {
 		return "", false, err
 	}
 	return o.Button, atDomain(email, o.Domains), nil
+}
+
+// orgBlocked says why signing in with the organization, though on, can't
+// work on this server, or "": its provider is inside this server's network,
+// by the issuer's name or address or as Mila last reached it, and the server
+// doesn't allow that. Settings saved before Mila refused such providers do
+// that after an upgrade; rather than lock everyone at the domains out, the
+// organization's sign-in isn't enforced meanwhile (orgEnforced), and they
+// sign in the other ways, until whoever runs the server allows it.
+func (s *Service) orgBlocked(o orgStored) string {
+	if !o.On || s.cfg.OIDCAllowPrivate {
+		return ""
+	}
+	u, err := url.Parse(o.Issuer)
+	if err != nil || !publicnet.InsideHost(u.Hostname()) && !s.org.isInside(o.Issuer) {
+		return ""
+	}
+	return "Signing in with your organization is on, but its provider, " + clip(o.Issuer, 200) +
+		", is inside this server's network, which Mila doesn't reach unless the server's MILA_OIDC_ALLOW_PRIVATE setting is on. Until it is, people at " +
+		domainWords(o.Domains) + " sign in with the email link or a passkey instead, and the sign-in page has no button."
+}
+
+// orgEnforced says signing in with the organization is on and can work, so
+// addresses at its domains must use it.
+func (s *Service) orgEnforced(o orgStored) bool { return o.On && s.orgBlocked(o) == "" }
+
+// CheckOrgProvider looks at the saved organization sign-in as Mila starts:
+// when its provider is inside this server's network and the server doesn't
+// allow that, it says so in the log, and the sign-in isn't enforced until
+// it does. A provider that is refused only once Mila reaches it (a name
+// that leads inside) is found by reading its settings.
+func (s *Service) CheckOrgProvider(ctx context.Context) {
+	o, ok, err := s.loadOrg(ctx, s.st)
+	if err != nil || !ok || !o.On || s.cfg.OIDCAllowPrivate {
+		return
+	}
+	if why := s.orgBlocked(o); why != "" {
+		s.log.Error("organization sign-in: " + why)
+		return
+	}
+	if _, err := s.orgProvider(ctx, o.Issuer, true); errors.Is(err, publicnet.ErrRefused) {
+		s.log.Error("organization sign-in: " + s.orgBlocked(o))
+	}
 }
 
 func atDomain(email string, domains []string) bool {
@@ -430,6 +520,7 @@ func (s *Service) orgSignInState(ctx context.Context) (OrgSignIn, error) {
 	if out.SecretSaved {
 		_, out.SecretProblem = s.openSecret(o)
 	}
+	out.ProviderProblem = s.orgBlocked(o)
 	return out, nil
 }
 
@@ -542,16 +633,15 @@ func checkInside(p *oidc.Provider) error {
 // addresses its discovery document names.
 func (s *Service) orgProvider(ctx context.Context, issuer string, fresh bool) (*oidc.Provider, error) {
 	p, err := s.org.get(ctx, issuer, fresh)
+	if err == nil {
+		err = checkTokenEndpoint(issuer, p)
+	}
+	if err == nil && !s.org.allowPrivate {
+		err = checkInside(p)
+	}
+	s.org.noted(issuer, err)
 	if err != nil {
 		return nil, err
-	}
-	if err := checkTokenEndpoint(issuer, p); err != nil {
-		return nil, err
-	}
-	if !s.org.allowPrivate {
-		if err := checkInside(p); err != nil {
-			return nil, err
-		}
 	}
 	return p, nil
 }
@@ -932,6 +1022,7 @@ func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row s
 	if err != nil {
 		// What the provider said, without its answer's body.
 		if refusedInside(err) {
+			s.org.noted(c.Issuer, err)
 			return "", "", "", broken("The provider's token endpoint, " + clip(p.Endpoint().TokenURL, 200) + ", leads inside this server's network. " + allowPrivateHint), nil
 		}
 		var re *oauth2.RetrieveError

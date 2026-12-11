@@ -362,12 +362,27 @@ test("a Word document's styles stay inside its viewer", async ({ browser, isMobi
 	);
 	// ...only the document's own page, which is its to style.
 	await expect(frame.locator('body')).toHaveCSS('letter-spacing', '7px');
+	// The app's own fonts reach the frame, so plain text reads as in the app.
+	await expect
+		.poll(() => frame.locator('body').evaluate((b) => b.ownerDocument.fonts.size))
+		.toBeGreaterThan(0);
 	// Links still go only to the web, in a tab of their own.
 	const web = frame.getByRole('link', { name: 'Mila on the web' });
 	await expect(web).toHaveAttribute('href', 'https://example.com/mila');
 	await expect(web).toHaveAttribute('target', '_blank');
 	await expect(frame.getByText('A script')).toBeVisible();
 	await expect(frame.getByRole('link', { name: 'A script' })).toHaveCount(0);
+	// A click opens the link in a tab of its own and leaves Mila where it is.
+	await page
+		.context()
+		.route('https://example.com/**', (r) =>
+			r.fulfill({ contentType: 'text/html', body: 'elsewhere' })
+		);
+	const at = page.url();
+	const opened = page.context().waitForEvent('page');
+	await web.click();
+	await (await opened).close();
+	expect(page.url()).toBe(at);
 	// Keys pressed in the document still reach the app.
 	await frame.getByText('Words of a crafted document.').click();
 	await page.keyboard.press('?');

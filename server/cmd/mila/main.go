@@ -245,6 +245,11 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
+	// Before anything is sealed: secret.key must be the one that sealed
+	// what the database holds.
+	if err := checkSecretKey(ctx, st, keyfile.At(cfg.DataDir), acc, cfg.ForgetSealed == "on", log); err != nil {
+		return err
+	}
 	if cfg.Local == "on" {
 		if err := acc.EnsureLocalOwner(ctx); err != nil {
 			return fmt.Errorf("the local owner: %w", err)
@@ -254,6 +259,10 @@ func serve(args []string) error {
 	} else if link != "" {
 		log.Warn("Mila has no users yet. Open this one-time link to create the first account: " + link)
 	}
+
+	// A saved organization sign-in whose provider is inside this server's
+	// network, which the server doesn't allow, is said so in the log.
+	go acc.CheckOrgProvider(ctx)
 
 	hub := syncer.NewHub(st, log)
 	acc.SetEvents(hub)

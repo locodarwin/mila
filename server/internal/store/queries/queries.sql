@@ -285,6 +285,11 @@ WHERE id = sqlc.arg(id) AND kind = sqlc.arg(kind) AND expires_at > sqlc.arg(now)
 
 -- Second step (MS04)
 
+-- name: SampleAppSecret :many
+-- One authenticator app's sealed key, to tell whether secret.key is the one
+-- it was sealed with.
+SELECT user_id, secret FROM second_steps WHERE kind = 'app' AND secret <> '' ORDER BY id LIMIT 1;
+
 -- name: CreateSecondStep :exec
 INSERT INTO second_steps (id, user_id, kind, name, secret, credential_id, credential, created_at)
 VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(kind), sqlc.arg(name), sqlc.arg(secret), sqlc.arg(credential_id), sqlc.arg(credential), sqlc.arg(now));

@@ -48,6 +48,10 @@ func At(dir string) *Key { return &Key{dir: dir} }
 // Path is where the key is kept.
 func (k *Key) Path() string { return filepath.Join(k.dir, Name) }
 
+// Sealed is a value as sealed, with what it was sealed for: enough to tell
+// whether a key is the one that sealed it.
+type Sealed struct{ Value, Purpose string }
+
 // IsSealed says whether s is a sealed value rather than one stored before
 // sealing.
 func IsSealed(s string) bool { return strings.HasPrefix(s, prefix) }

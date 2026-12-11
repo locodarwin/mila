@@ -255,6 +255,34 @@ func TestSenderChecksWantAnAlignedPass(t *testing.T) {
 	}
 }
 
+// Results are read as whole tokens: a check where a segment begins, its
+// result one word, a property at a segment's start or after a space, and a
+// domain only a plain one. What a sender chose and a server echoes unquoted,
+// such as an envelope address, can't make a check or property of its own,
+// or hide one inside another's value.
+func TestSenderChecksReadWholeTokens(t *testing.T) {
+	cases := []struct {
+		name, results string
+		want          bool
+	}{
+		{"header.d inside header.i's value", "mx.google.com; dkim=pass header.i=header.d=example.com@evil.com header.s=s1; spf=pass smtp.mailfrom=x@evil.com", true},
+		{"a check glued to an echoed local part", "mx; spf=pass smtp.mailfrom=x;dkim=pass_header.d=example.com@evil.example", true},
+		{"a check after an echoed semicolon", "mx; spf=pass smtp.mailfrom=x;dkim=pass header.d=example.com@evil.example", true},
+		{"a DMARC pass after an echoed semicolon", "mx; spf=pass smtp.mailfrom=x;dmarc=pass@evil.example; dmarc=fail", true},
+		{"a domain with a quote after it", `mx; spf=pass smtp.mailfrom=evil.example; dkim=pass header.d=example.com"`, true},
+		{"an envelope domain with more after it", "mx; spf=pass smtp.mailfrom=example.com@evil.example", true},
+		// What servers really write still reads.
+		{"spaces around the equals signs", "mx; dkim = pass header.d = example.com", false},
+		{"a comment inside a comment", "mx; spf=pass (a (nested) comment) smtp.mailfrom=example.com", false},
+		{"an envelope address", "mx; spf=pass smtp.mailfrom=bounce@example.com", false},
+	}
+	for _, c := range cases {
+		if got := parse(t, "From: a@example.com\nAuthentication-Results: "+c.results+"\n\nHi\n").Forged(); got != c.want {
+			t.Errorf("%s: %v", c.name, got)
+		}
+	}
+}
+
 const token = "abcdefghijklmnopqrstuvwxyz"
 
 func TestFindingAnAddress(t *testing.T) {

@@ -103,7 +103,6 @@ type Querier interface {
 	CreateMembership(ctx context.Context, arg CreateMembershipParams) error
 	// Passkeys
 	CreatePasskey(ctx context.Context, arg CreatePasskeyParams) error
-	// Second step (MS04)
 	CreateSecondStep(ctx context.Context, arg CreateSecondStepParams) error
 	// Sessions
 	CreateSession(ctx context.Context, arg CreateSessionParams) error
@@ -583,6 +582,10 @@ type Querier interface {
 	// Ends a user's sessions made any way but method, except the one keep
 	// names, returning the sessions that ended.
 	RevokeUserSessionsByOthers(ctx context.Context, arg RevokeUserSessionsByOthersParams) ([]string, error)
+	// Second step (MS04)
+	// One authenticator app's sealed key, to tell whether secret.key is the one
+	// it was sealed with.
+	SampleAppSecret(ctx context.Context) ([]SampleAppSecretRow, error)
 	// Seals a token from before, unless it changed meanwhile.
 	SealInboundAddressToken(ctx context.Context, arg SealInboundAddressTokenParams) (int64, error)
 	// Seals a browser's keys from before, unless they changed meanwhile.

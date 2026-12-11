@@ -775,3 +775,36 @@ func TestVAPIDKeyIsSealed(t *testing.T) {
 		}
 	})
 }
+
+// A browser whose keys were half sealed when a start was cut short has the
+// other sealed, and the sealed one left as it is, not sealed again.
+func TestHalfSealedKeysAreSealedOnce(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		w := newWorld(t, d)
+		shawn, laptop := w.user("shawn")
+		sub := w.fake.Subscribe("laptop")
+		half, err := w.secrets.Seal(sub.P256dh, "push.p256dh:"+sub.Endpoint)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := w.st.UpsertPushSubscription(w.ctx, sqlitedb.UpsertPushSubscriptionParams{
+			ID: uuid.NewString(), UserID: shawn, SessionID: laptop, Endpoint: sub.Endpoint,
+			P256dh: half, Auth: sub.Auth, UserAgent: "Firefox", Now: store.Now(),
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if n, err := w.svc.SealKeys(w.ctx); err != nil || n != 1 {
+			t.Fatalf("sealed %d, %v", n, err)
+		}
+		rows, err := w.st.ListPushSubscriptionKeys(w.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != 1 || rows[0].P256dh != half || !keyfile.IsSealed(rows[0].Auth) {
+			t.Fatalf("stored %+v", rows)
+		}
+		if r, err := w.svc.SendTest(w.ctx, shawn); err != nil || r != (TestResult{Sent: 1}) {
+			t.Fatalf("test push = %+v, %v", r, err)
+		}
+	})
+}

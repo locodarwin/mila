@@ -313,12 +313,20 @@ func (s *Service) SealKeys(ctx context.Context) (int, error) {
 	}
 	n := 0
 	for _, r := range rows {
-		if keyfile.IsSealed(r.P256dh) && keyfile.IsSealed(r.Auth) {
-			continue
+		// Each key on its own: one already sealed is never sealed again.
+		p256dh, auth := r.P256dh, r.Auth
+		if !keyfile.IsSealed(p256dh) {
+			if p256dh, err = s.secrets.Seal(p256dh, "push.p256dh:"+r.Endpoint); err != nil {
+				return n, fmt.Errorf("sealing push keys: %w", err)
+			}
 		}
-		p256dh, auth, err := s.sealKeys(r.Endpoint, r.P256dh, r.Auth)
-		if err != nil {
-			return n, err
+		if !keyfile.IsSealed(auth) {
+			if auth, err = s.secrets.Seal(auth, "push.auth:"+r.Endpoint); err != nil {
+				return n, fmt.Errorf("sealing push keys: %w", err)
+			}
+		}
+		if p256dh == r.P256dh && auth == r.Auth {
+			continue
 		}
 		done, err := s.st.SealPushSubscriptionKeys(ctx, sqlitedb.SealPushSubscriptionKeysParams{
 			ID: r.ID, P256dh: r.P256dh, Auth: r.Auth, SealedP256dh: p256dh, SealedAuth: auth,

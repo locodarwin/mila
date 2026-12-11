@@ -71,6 +71,34 @@ body.flowing img { max-width: 100%; height: auto; }`;
 	}
 
 	/**
+	 * The app's own fonts (its stylesheets' @font-face rules, each file's
+	 * address made whole), so text with no font of its own reads as it does
+	 * in the app. Only the faces the document uses are fetched.
+	 */
+	function appFonts(): string {
+		const faces: string[] = [];
+		for (const sheet of Array.from(document.styleSheets)) {
+			let rules: CSSRuleList;
+			try {
+				rules = sheet.cssRules;
+			} catch {
+				continue; // Another site's sheet: none of the app's fonts.
+			}
+			const base = sheet.href ?? location.href;
+			for (const rule of Array.from(rules)) {
+				if (!(rule instanceof CSSFontFaceRule)) continue;
+				faces.push(
+					rule.cssText.replace(
+						/url\((['"]?)([^'")]+)\1\)/g,
+						(_, _q: string, u: string) => `url("${new URL(u, base).href}")`
+					)
+				);
+			}
+		}
+		return faces.join('\n');
+	}
+
+	/**
 	 * Keys pressed while the document has focus go on to the page around it,
 	 * as they did when it was drawn in the page: the app's shortcuts still
 	 * work, and the frame still scrolls with the keys the app leaves alone.
@@ -130,7 +158,7 @@ body.flowing img { max-width: 100%; height: auto; }`;
 				doc.title = name;
 				doc.body.classList.toggle('flowing', !page);
 				const own = doc.getElementById('own');
-				if (own) own.textContent = ownStyles(look);
+				if (own) own.textContent = appFonts() + '\n' + ownStyles(look);
 				ready = true;
 			} catch {
 				if (stale) return;
