@@ -143,7 +143,7 @@ func (s *Service) renameLinks(ctx context.Context, q store.Queries, tx *sql.Tx, 
 			}, now); err != nil {
 				return err
 			}
-			if err := s.renderDoc(ctx, q, tx, v, workspaceID, k, id, now); err != nil {
+			if err := s.renderDoc(ctx, q, tx, v, workspaceID, k, id, "", now); err != nil {
 				return err
 			}
 		}

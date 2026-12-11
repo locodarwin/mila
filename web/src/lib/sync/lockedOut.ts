@@ -1,20 +1,20 @@
-// Typing in a page that was locked before it reached the server: refused,
-// and taken back by the engine (#push). The page's editor builds its
-// document again from the rows, and a message offers what was typed, as
-// Markdown, to copy. Loaded only when that happens.
+// Typing refused and taken back by the engine (#push): in a page that was
+// locked before it reached the server, or in a document too large to take
+// more. The document's editor builds it again from its rows, and a message
+// offers what was typed, as Markdown, to copy. Loaded only when that happens.
 import { copyText } from '../clipboard';
 import { toasts } from '../toasts.svelte';
 import { resetDoc } from './docResets.svelte';
 
 /**
- * pages are the pages whose typing was refused, each with its document's
- * rows (base64 updates) as this device had them before; why is the
- * server's refusal.
+ * docs are the documents (`page:<id>`, `task:<id>`) whose typing was
+ * refused, each with its rows (base64 updates) as this device had them
+ * before; why is the server's refusal.
  */
-export function lockedOut(pages: Map<string, string[]>, why: string) {
-	for (const page of pages.keys()) resetDoc(`page:${page}`);
-	// One page's at a time: a push holds one page's typing, almost always.
-	const updates = [...pages.values()][0] ?? [];
+export function lockedOut(docs: Map<string, string[]>, why: string) {
+	for (const key of docs.keys()) resetDoc(key);
+	// One document's at a time: a push holds one document's typing, almost always.
+	const updates = [...docs.values()][0] ?? [];
 	toasts.show(`Your changes could not be saved. ${why}`, {
 		tone: 'error',
 		sticky: true,

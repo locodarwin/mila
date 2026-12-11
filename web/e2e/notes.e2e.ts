@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import * as Y from 'yjs';
 import { apiCall, newMember, OWNER, SIGNED_OUT } from './helpers';
 
 test.use({ storageState: OWNER });
@@ -133,4 +134,82 @@ test('show who else has the notes open, and where they type', async ({
 	await expect(panel(page).getByText('Pia is here')).toHaveCount(0);
 	await expect(panel(page).locator('.peer-name')).toHaveCount(0);
 	await context.close();
+});
+
+/**
+ * A row of a task's notes holding a paragraph of as many empty attributes:
+ * that many parts and one, which nothing shows and no merge takes away.
+ */
+function heavyRow(client: number, attributes: number): string {
+	const doc = new Y.Doc();
+	doc.clientID = client;
+	const paragraph = new Y.XmlElement('paragraph');
+	doc.getXmlFragment('default').insert(0, [paragraph]);
+	for (let i = 0; i < attributes; i++) paragraph.setAttribute(`a${i}`, '');
+	return Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64');
+}
+
+test('typing in notes too large to take more is taken back and can be copied', async ({
+	page,
+	context,
+	isMobile
+}) => {
+	test.skip(isMobile, 'the same on a phone');
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	const { ws, task, url } = await seed(page);
+	await page.goto(url);
+	await typeAtEnd(page, 'Buy cedar boards.');
+	await expect
+		.poll(async () => (await apiCall(page, 'GET', `/workspaces/${ws}/tasks/${task}`)).body.notes)
+		.toBe('Buy cedar boards.');
+
+	// Another device fills the notes to their bound with rows nothing shows,
+	// smaller and smaller, until not even an empty paragraph fits.
+	const push = (client: number, attributes: number) =>
+		page.evaluate(
+			async ([ws, task, data, client]) => {
+				const res = await fetch(`/api/v1/workspaces/${ws}/sync/push`, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({
+						schema: 12,
+						ops: [
+							{
+								opId: crypto.randomUUID(),
+								entity: 'doc_update',
+								id: crypto.randomUUID(),
+								hlc: `${String(Date.now()).padStart(13, '0')}-0000-e2e${client}`,
+								fields: { task_id: task, data, deleted_at: null }
+							}
+						]
+					})
+				});
+				return (await res.json()).results[0] as { status: string; code?: string };
+			},
+			[ws, task, heavyRow(client, attributes), client] as const
+		);
+	let size = 90_000;
+	let refused = 0;
+	for (let client = 1; client < 100; client++) {
+		const res = await push(client, size);
+		if (res.status === 'applied') continue;
+		expect(res.code).toBe('doc_full');
+		refused++;
+		if (size === 0) break;
+		size = Math.floor(size / 2);
+	}
+	expect(size).toBe(0);
+	expect(refused).toBeGreaterThan(1);
+
+	// Typing here is refused, taken back, and offered to copy.
+	await typeAtEnd(page, ' Cut them to length.');
+	await expect(
+		page.getByText(/^Your changes could not be saved\. This task's notes are too large/)
+	).toBeVisible({ timeout: 15_000 });
+	await page.getByRole('button', { name: 'Copy my changes' }).click();
+	await expect
+		.poll(() => page.evaluate(() => navigator.clipboard.readText()))
+		.toContain('Buy cedar boards. Cut them to length.');
+	await expect(notes(page)).toContainText('Buy cedar boards.');
+	await expect(notes(page)).not.toContainText('Cut them to length.');
 });

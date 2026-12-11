@@ -5,6 +5,7 @@
 import { DRAWING_TOKENS, drawingSvg, type Measure, type Paint, type Shape } from './drawing';
 import { resolveTokens } from './theme/resolve';
 import { colorCss, tokenVar } from './theme/css';
+import { attachmentOf as fileOf, ownPicture } from './attachmentUrl';
 import { fileUrl, uploadFile } from './uploads';
 import { engine } from './sync/engine.svelte';
 
@@ -102,16 +103,15 @@ export async function pictureOf(ws: string, shapes: Shape[], title: string): Pro
 	}
 }
 
-const ATTACHMENT = /\/api\/v1\/workspaces\/[0-9a-f-]{36}\/attachments\/([0-9a-f-]{36})\/file$/;
-
-/** The page file a picture's address names, if it is one. */
+/** The page file a picture's address names, if it is one: this Mila's address alone. */
 export function attachmentOf(src: string): string | null {
-	return ATTACHMENT.exec(src)?.[1] ?? null;
+	return fileOf(src)?.id ?? null;
 }
 
 /**
  * Saves a new picture of a drawing when it differs from the one the page
- * has, and takes the old one out of the page's files. The new picture's
+ * has, and takes the old one out of the page's files when it is one of them
+ * (ownPicture). The new picture's
  * address, or null when nothing changed or it could not be saved (offline:
  * the next time the drawing is edited tries again).
  */
@@ -123,7 +123,13 @@ export async function refreshPicture(
 	src: string
 ): Promise<string | null> {
 	const svg = await pictureOf(ws, shapes, name);
-	if (src) {
+	const old = ownPicture(
+		ws,
+		pageId,
+		src,
+		(id) => engine.replica(ws)?.get('page_attachment', id)?.values
+	);
+	if (old) {
 		try {
 			const res = await fetch(src);
 			if (res.ok && (await res.text()) === svg) return null;
@@ -144,7 +150,6 @@ export async function refreshPicture(
 	} catch {
 		return null;
 	}
-	const old = attachmentOf(src);
 	if (old && old !== id)
 		void engine.mutate(
 			ws,

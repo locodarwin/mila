@@ -145,3 +145,6 @@ func (s *Service) ApplyCopied(ctx context.Context, userID, workspaceID string, o
 	res, _, err := s.apply(ctx, &viewer{userID: userID, role: authz.Owner, server: true}, workspaceID, op)
 	return res, err
 }
+
+// MaxDocParts exposes a document's bound on parts to the external tests.
+const MaxDocParts = maxDocParts

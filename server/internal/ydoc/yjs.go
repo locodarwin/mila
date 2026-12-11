@@ -25,10 +25,18 @@ func load(client uint64, gc bool, updates ...[]byte) (*crdt.Doc, error) {
 	return d, nil
 }
 
+// ErrBadLink means an update gives a link an address or a title that is
+// not text.
+var ErrBadLink = errors.New("ydoc: a link's address is not text")
+
 // Check says whether an update can be read.
 func Check(update []byte) error {
-	if n, ok := countParts(update); ok && n > maxParts {
+	n, r := scanParts(update, maxParts)
+	if !r.bad && n > maxParts {
 		return ErrTooManyParts
+	}
+	if r.badLink {
+		return ErrBadLink
 	}
 	_, err := load(1, false, update)
 	return err
@@ -66,6 +74,29 @@ func Read(updates ...[]byte) (*Node, error) {
 	d, err := load(1, false, updates...)
 	if err != nil {
 		return nil, err
+	}
+	return fromFragment(d.GetXmlFragment(Fragment)), nil
+}
+
+// ErrDangling is an update that names what the document does not hold:
+// structs placed after, or deletions of, parts no update has brought.
+// Yjs keeps such parts aside, waiting for what they name, and keeps them
+// through every merge, so they would weigh on the document for good.
+var ErrDangling = errors.New("ydoc: update names parts the document does not hold")
+
+// ReadAdding is Read of updates and then next, the newest, refused with
+// ErrDangling if next leaves more parts waiting than the others did.
+func ReadAdding(updates [][]byte, next []byte) (*Node, error) {
+	d, err := load(1, false, updates...)
+	if err != nil {
+		return nil, err
+	}
+	before := d.PendingStats()
+	if err := crdt.ApplyUpdateV1(d, next, nil); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrUpdate, err)
+	}
+	if after := d.PendingStats(); after.Items > before.Items || after.DeleteRanges > before.DeleteRanges {
+		return nil, ErrDangling
 	}
 	return fromFragment(d.GetXmlFragment(Fragment)), nil
 }

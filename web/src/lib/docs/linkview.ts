@@ -18,12 +18,14 @@ export interface LinkViewOptions {
 export const linkNotes = new PluginKey('linkNotes');
 
 /** The end of each run of text under one link in a text block, with its address. */
-function linkRuns(block: PMNode, start: number): { href: string; end: number }[] {
+export function linkRuns(block: PMNode, start: number): { href: string; end: number }[] {
 	const out: { href: string; end: number }[] = [];
 	let href: string | null = null;
 	let end = 0;
 	block.forEach((child, offset) => {
-		const h = (child.marks.find((m) => m.type.name === 'link')?.attrs.href as string) ?? null;
+		const a: unknown = child.marks.find((m) => m.type.name === 'link')?.attrs.href;
+		// A hand-made update can make an address anything; one that is not words has no note.
+		const h = typeof a === 'string' ? a : null;
 		if (h !== href && href) out.push({ href, end });
 		href = h;
 		end = start + offset + child.nodeSize;

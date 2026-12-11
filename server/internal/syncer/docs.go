@@ -22,6 +22,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/locodarwin/mila/server/internal/apperr"
 	"github.com/locodarwin/mila/server/internal/authz"
 	"github.com/locodarwin/mila/server/internal/db"
 	"github.com/locodarwin/mila/server/internal/store"
@@ -38,7 +39,38 @@ const (
 	// row is the whole document, so merging is held back until it has
 	// been earned, and the log grows by about twice what was typed.
 	compactAt = 64
+	// maxDocParts and maxDocChars bound a document as a whole: the parts
+	// (Yjs structs and delete ranges) and the base64 characters of its live
+	// rows together. Every write to a document reads it whole, at a cost in
+	// time and memory in line with its parts, so a document past them would
+	// make each write to it slow for everyone. Merged, a document is one
+	// row, which holds at most ydoc.MaxParts parts and maxRowChars
+	// characters; three and four times that leave room for the rows a
+	// long-lived document gathers between merges, which come once the
+	// small rows outweigh the largest or the document is halfway to a
+	// bound. At maxDocParts a document reads in a few tenths of a second.
+	maxDocParts = 3 * ydoc.MaxParts
+	maxDocChars = 4 * maxRowChars
+	// maxRowChars is the most one row's data may hold (entities.go).
+	maxRowChars = 4_000_000
+	// compactRetry is how long the server waits to merge a document again
+	// after a merge that could not be made: the merged row would be too
+	// large.
+	compactRetry = 15 * time.Minute
 )
+
+// FullCode tells a refusal for a document's size apart, in a push's
+// results: the device takes back the typing and offers it to copy, as
+// for a locked page.
+const FullCode = "doc_full"
+
+// docRef names one document: its kind and what it belongs to.
+type docRef struct {
+	kind docKind
+	id   string
+}
+
+func (d docRef) key() string { return d.kind.entity + ":" + d.id }
 
 // docKind is one kind of live document: the entity of its rows, the field
 // naming what they belong to, and the column its Markdown is kept in.
@@ -77,10 +109,100 @@ func validUpdate(s string) error {
 	if err != nil || len(b) == 0 {
 		return errors.New("must be a Yjs update as base64")
 	}
-	if err := ydoc.Check(b); err != nil {
+	if err := ydoc.Check(b); errors.Is(err, ydoc.ErrBadLink) {
+		return errors.New("holds a link whose address is not text")
+	} else if err != nil {
 		return errors.New("is not a Yjs update the server can read")
 	}
 	return nil
+}
+
+// docWeight is what a document's live rows hold together: their base64
+// characters, and their parts. It reads the rows' data but builds none of
+// it, and stops once either is past its bound, so it costs little even
+// for a document far past them.
+func docWeight(ctx context.Context, tx *sql.Tx, dialect db.Dialect, k docKind, id string) (chars, parts int, err error) {
+	rows, err := tx.QueryContext(ctx, rebind(dialect, "SELECT data FROM "+k.table+" WHERE "+k.parentField+" = ? AND deleted_at IS NULL"), id)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer func() { _ = rows.Close() }()
+	var buf []byte
+	for rows.Next() {
+		var data sql.RawBytes
+		if err := rows.Scan(&data); err != nil {
+			return 0, 0, err
+		}
+		chars += len(data)
+		buf = slices.Grow(buf[:0], base64.StdEncoding.DecodedLen(len(data)))[:base64.StdEncoding.DecodedLen(len(data))]
+		n, err := base64.StdEncoding.Decode(buf, data)
+		if err != nil {
+			return 0, 0, fmt.Errorf("%s of %s: %w", k.entity, id, err)
+		}
+		parts += ydoc.Parts(buf[:n], maxDocParts-parts)
+		if chars > maxDocChars || parts > maxDocParts {
+			break
+		}
+	}
+	return chars, parts, rows.Err()
+}
+
+// roomFor refuses a row of a document that would take it past
+// maxDocParts or maxDocChars: before anything reads the document whole,
+// so a refusal costs little. data is the row's, as base64; "" asks only
+// whether the document is past its bounds already.
+func roomFor(ctx context.Context, tx *sql.Tx, dialect db.Dialect, k docKind, id, data string) error {
+	chars, parts, err := docWeight(ctx, tx, dialect, k, id)
+	if err != nil {
+		return err
+	}
+	chars += len(data)
+	if chars <= maxDocChars && parts <= maxDocParts && data != "" {
+		if b, err := base64.StdEncoding.DecodeString(data); err == nil {
+			parts += ydoc.Parts(b, maxDocParts-parts)
+		}
+	}
+	if chars <= maxDocChars && parts <= maxDocParts {
+		return nil
+	}
+	return &rejection{msg: fullMessage(k, false), kind: apperr.Invalid, field: "data", code: FullCode, full: &docRef{k, id}}
+}
+
+// onField puts a refusal on the field a write named (a task's notes, a
+// page's body), for REST to answer with.
+func onField(err error, field string) error {
+	var rej *rejection
+	if errors.As(err, &rej) {
+		rej.field = field
+	}
+	return err
+}
+
+// fullMessage says a document is too large to take a change, and whether
+// the server has merged its rows since, so the change may fit now.
+func fullMessage(k docKind, merged bool) string {
+	what := "This task's notes are"
+	if k.target == "page" {
+		what = "This page is"
+	}
+	if merged {
+		return what + " too large to take this change, so the server has compacted its history. Try the change again."
+	}
+	return what + " too large to take more changes."
+}
+
+// checkDocRoom holds a document to its bounds when an op gives it a row,
+// new or brought back. The server's own rows are left alone: a merge,
+// which takes the document's place, and links renamed, which change
+// little; a write of Markdown checks for itself (markdownWritten).
+func checkDocRoom(ctx context.Context, tx *sql.Tx, dialect db.Dialect, e *entity, r *row, previous map[string]any, op Op) error {
+	k, ok := kindOfRows(e.name)
+	if !ok || op.derived || r.values["deleted_at"] != nil || (r.exists && previous["deleted_at"] == nil) {
+		return nil
+	}
+	id, _ := r.values[k.parentField].(string)
+	data, _ := r.values["data"].(string)
+	return roomFor(ctx, tx, dialect, k, id, data)
 }
 
 // afterApply follows an accepted op with what live documents need: a new
@@ -130,7 +252,7 @@ func (s *Service) afterApply(ctx context.Context, q store.Queries, tx *sql.Tx, v
 	}
 	if k, ok := kindOfRows(e.name); ok && created && r.values["deleted_at"] == nil {
 		id, _ := r.values[k.parentField].(string)
-		return s.renderDoc(ctx, q, tx, v, workspaceID, k, id, now)
+		return s.renderDoc(ctx, q, tx, v, workspaceID, k, id, r.id, now)
 	}
 	if k, ok := kindOfTarget(e.name); ok && slices.Contains(accepted, k.field) {
 		md, _ := r.values[k.field].(string)
@@ -196,14 +318,26 @@ func (s *Service) derivedOp(ctx context.Context, q store.Queries, tx *sql.Tx, v 
 
 // renderDoc writes a document to its column (a task's notes, a page's
 // body) as Markdown, when that differs from what the column holds, and
-// merges the document's rows once there are enough of them.
-func (s *Service) renderDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, workspaceID string, k docKind, id string, now time.Time) error {
+// merges the document's rows once there are enough of them. added is the
+// row just made, if any: it is refused if it names parts the document
+// does not hold, which Yjs would keep waiting, and every merge with them,
+// for good.
+func (s *Service) renderDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, workspaceID string, k docKind, id, added string, now time.Time) error {
 	d := s.st.DB()
 	rows, err := loadDoc(ctx, tx, d.Dialect, k, id)
 	if err != nil || len(rows) == 0 {
 		return err
 	}
-	doc, err := ydoc.Read(updatesOf(rows)...)
+	var doc *ydoc.Node
+	if i := slices.IndexFunc(rows, func(r docRow) bool { return r.id == added }); i >= 0 {
+		others := updatesOf(slices.Delete(slices.Clone(rows), i, i+1))
+		doc, err = ydoc.ReadAdding(others, rows[i].update)
+		if errors.Is(err, ydoc.ErrDangling) {
+			return refuse(apperr.Invalid, "data", "This change builds on edits the server does not have, so it was not saved.")
+		}
+	} else {
+		doc, err = ydoc.Read(updatesOf(rows)...)
+	}
 	if err != nil {
 		return err
 	}
@@ -218,36 +352,64 @@ func (s *Service) renderDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v 
 			return err
 		}
 	}
-	return s.compactDoc(ctx, q, tx, v, workspaceID, k, id, rows, now)
-}
-
-// compactDoc merges a document's rows into one and deletes the rest, once
-// there are compactAt of them and the small ones outweigh the largest. A
-// device that pulls the deletes drops the old rows; the merged row
-// changes nothing it already holds. The old rows leave the database at
-// once: their deletes are in the log, and nothing restores them.
-func (s *Service) compactDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, workspaceID string, k docKind, parentID string, rows []docRow, now time.Time) error {
-	if len(rows) < compactAt {
+	if !dueForMerge(rows) {
 		return nil
 	}
-	largest, total := 0, 0
+	_, err = s.compactDoc(ctx, q, tx, v, workspaceID, docRef{k, id}, rows, now)
+	return err
+}
+
+// dueForMerge says whether a document's rows are to be merged: once there
+// are compactAt of them and the small ones outweigh the largest, or once
+// it is halfway to a bound, so a long-lived document stays well inside
+// them.
+func dueForMerge(rows []docRow) bool {
+	if len(rows) < 2 {
+		return false
+	}
+	largest, total, parts := 0, 0, 0
 	for _, r := range rows {
 		largest = max(largest, len(r.update))
 		total += len(r.update)
+		parts += ydoc.Parts(r.update, maxDocParts)
 	}
-	if total-largest < largest {
-		return nil
+	chars := base64.StdEncoding.EncodedLen(total)
+	return (len(rows) >= compactAt && total-largest >= largest) || chars > maxDocChars/2 || parts > maxDocParts/2
+}
+
+// compactDoc merges a document's rows into one and deletes the rest. A
+// device that pulls the deletes drops the old rows; the merged row
+// changes nothing it already holds. The old rows leave the database at
+// once: their deletes are in the log, and nothing restores them.
+//
+// A merge that cannot be made (the merged row would hold more than one
+// row may) is left for later: it never fails the op it follows, and the
+// document is not tried again for compactRetry. It reports whether the
+// rows were merged.
+func (s *Service) compactDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, workspaceID string, doc docRef, rows []docRow, now time.Time) (bool, error) {
+	if len(rows) < 2 || s.compactHeldBack(doc, now) {
+		return false, nil
 	}
 	merged, err := ydoc.Compact(updatesOf(rows)...)
-	if err != nil {
-		return err
+	data := ""
+	if err == nil {
+		data = base64.StdEncoding.EncodeToString(merged)
+		if len(data) > maxRowChars || ydoc.Parts(merged, ydoc.MaxParts) > ydoc.MaxParts {
+			err = fmt.Errorf("the merged row would hold %d characters and more than %d parts", len(data), ydoc.MaxParts)
+		}
 	}
+	if err != nil {
+		s.holdCompact(doc, now)
+		s.log.Warn("a document's rows were left unmerged", "entity", doc.kind.entity, doc.kind.parentField, doc.id, "rows", len(rows), "err", err)
+		return false, nil
+	}
+	k := doc.kind
 	id := uuid.Must(uuid.NewV7()).String()
 	hlc := serverHLC(now)
 	if err := s.derivedOp(ctx, q, tx, v, workspaceID, k.entity, id, hlc, map[string]any{
-		k.parentField: parentID, "data": base64.StdEncoding.EncodeToString(merged), "deleted_at": nil,
+		k.parentField: doc.id, "data": data, "deleted_at": nil,
 	}, now); err != nil {
-		return err
+		return false, err
 	}
 	d := s.st.DB()
 	for _, r := range rows {
@@ -255,17 +417,70 @@ func (s *Service) compactDoc(ctx context.Context, q store.Queries, tx *sql.Tx, v
 		// ahead of the server's.
 		old, err := loadRow(ctx, tx, d.Dialect, entities[k.entity], r.id)
 		if err != nil {
-			return err
+			return false, err
 		}
 		stamp := stampAfter(now, old.clocks, []string{"deleted_at"})
 		if err := s.derivedOp(ctx, q, tx, v, workspaceID, k.entity, r.id, stamp, map[string]any{"deleted_at": now}, now); err != nil {
-			return err
+			return false, err
 		}
 		if _, err := tx.ExecContext(ctx, rebind(d.Dialect, "DELETE FROM "+k.table+" WHERE id = ?"), r.id); err != nil {
-			return err
+			return false, err
 		}
 	}
-	return nil
+	return true, nil
+}
+
+// compactHeldBack says whether a merge of the document failed within
+// compactRetry.
+func (s *Service) compactHeldBack(doc docRef, now time.Time) bool {
+	s.compactMu.Lock()
+	defer s.compactMu.Unlock()
+	until, ok := s.compactHeld[doc.key()]
+	return ok && now.Before(until)
+}
+
+func (s *Service) holdCompact(doc docRef, now time.Time) {
+	s.compactMu.Lock()
+	defer s.compactMu.Unlock()
+	if s.compactHeld == nil {
+		s.compactHeld = map[string]time.Time{}
+	}
+	for key, until := range s.compactHeld {
+		if !now.Before(until) {
+			delete(s.compactHeld, key)
+		}
+	}
+	s.compactHeld[doc.key()] = now.Add(compactRetry)
+}
+
+// compactFull merges the rows of a document that was just refused a row
+// for its size, in a transaction of its own, so the next change may fit:
+// a document past its bounds (from before they were kept, or by the
+// server's own writes) can be edited again once its history is
+// compacted. It reports whether the rows were merged; a failure is
+// logged, and the refusal stands.
+func (s *Service) compactFull(ctx context.Context, v *viewer, workspaceID string, doc docRef) bool {
+	now := s.now()
+	if s.compactHeldBack(doc, now) {
+		return false
+	}
+	merged := false
+	err := s.st.InTxConn(ctx, func(q store.Queries, tx *sql.Tx) error {
+		rows, err := loadDoc(ctx, tx, s.st.DB().Dialect, doc.kind, doc.id)
+		if err != nil {
+			return err
+		}
+		sv := *v
+		sv.server = true
+		merged, err = s.compactDoc(ctx, q, tx, &sv, workspaceID, doc, rows, now)
+		return err
+	})
+	if err != nil {
+		s.holdCompact(doc, now)
+		s.log.Warn("a full document was not compacted", "entity", doc.kind.entity, doc.kind.parentField, doc.id, "err", err)
+		return false
+	}
+	return merged
 }
 
 // freshClient is a Yjs client ID for one write of the server's: no device
@@ -284,6 +499,11 @@ func freshClient() uint64 {
 // was written.
 func (s *Service) markdownWritten(ctx context.Context, q store.Queries, tx *sql.Tx, v *viewer, workspaceID string, k docKind, id, md string, now time.Time) error {
 	d := s.st.DB()
+	// A document past its bounds is not read whole for a write of
+	// Markdown either, and the row made from it must fit.
+	if err := roomFor(ctx, tx, d.Dialect, k, id, ""); err != nil {
+		return onField(err, k.field)
+	}
 	rows, err := loadDoc(ctx, tx, d.Dialect, k, id)
 	if err != nil {
 		return err
@@ -292,8 +512,12 @@ func (s *Service) markdownWritten(ctx context.Context, q store.Queries, tx *sql.
 	if err != nil || update == nil {
 		return err
 	}
+	data := base64.StdEncoding.EncodeToString(update)
+	if err := roomFor(ctx, tx, d.Dialect, k, id, data); err != nil {
+		return onField(err, k.field)
+	}
 	return s.derivedOp(ctx, q, tx, v, workspaceID, k.entity, uuid.Must(uuid.NewV7()).String(), serverHLC(now), map[string]any{
-		k.parentField: id, "data": base64.StdEncoding.EncodeToString(update), "deleted_at": nil,
+		k.parentField: id, "data": data, "deleted_at": nil,
 	}, now)
 }
 

@@ -12,6 +12,7 @@ import {
 	type NodeViewRenderer
 } from '@tiptap/core';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
+import Heading from '@tiptap/extension-heading';
 import Image from '@tiptap/extension-image';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import BaseParagraph, { type ParagraphOptions } from '@tiptap/extension-paragraph';
@@ -197,6 +198,16 @@ export const SafeCodeBlock = CodeBlockLowlight.extend({
 	}
 }).configure({ lowlight });
 
+// A heading's level as a hand-made update may give it (a word, -1, 1.5) is the
+// first level, as the server writes it; Markdown can't repeat `#` -1 times.
+const SafeHeading = Heading.extend({
+	renderMarkdown(node, helpers, context) {
+		const level = node.attrs?.level;
+		const safe = Number.isInteger(level) && level >= 1 && level <= 6 ? level : 1;
+		return this.parent!({ ...node, attrs: { ...node.attrs, level: safe } }, helpers, context);
+	}
+});
+
 // A link's class, target and rel are the app's alone. A hand-made update could
 // set them to anything, and a class of the app's own styles could make a link
 // cover the page; the document keeps whatever it holds, and it is drawn so.
@@ -211,7 +222,14 @@ export const SafeLink = Link.extend({
 				parseHTML: () => '_blank',
 				renderHTML: () => ({ target: '_blank' })
 			},
-			rel: { default: LINK_REL, parseHTML: () => LINK_REL, renderHTML: () => ({ rel: LINK_REL }) }
+			rel: { default: LINK_REL, parseHTML: () => LINK_REL, renderHTML: () => ({ rel: LINK_REL }) },
+			// An address that is not words (`href: 123` in a hand-made update) goes
+			// nowhere, as one the link rules refuse does: Link reads it as a string.
+			href: {
+				default: null,
+				parseHTML: (el) => el.getAttribute('href'),
+				renderHTML: (a) => ({ href: typeof a.href === 'string' ? a.href : '' })
+			}
 		};
 	}
 });
@@ -250,8 +268,10 @@ export function docExtensions(
 			paragraph: false,
 			// In a live document Yjs keeps the undo history, one person's typing at a time.
 			undoRedo: options.undo ? undefined : false,
-			link: false
+			link: false,
+			heading: false
 		}),
+		SafeHeading,
 		SafeLink.configure({ openOnClick: false }),
 		Paragraph,
 		SafeCodeBlock,

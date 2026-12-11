@@ -15,6 +15,30 @@ export function attachmentOf(src: string): { ws: string; id: string } | null {
 	return m ? { ws: m[1], id: m[2] } : null;
 }
 
+/** A page's file, as far as replacing its picture goes: whose page, and whether it is gone. */
+export interface PictureRow {
+	page_id?: unknown;
+	deleted_at?: unknown;
+}
+
+/**
+ * The page file a drawing's picture is, when it is one of this page's own in
+ * this workspace, or null. The block's address is only what the document says,
+ * which anyone who edits the page can set; only such a file is fetched to
+ * compare, and taken out when the picture is made again.
+ */
+export function ownPicture(
+	ws: string,
+	pageId: string,
+	src: string,
+	rowOf: (id: string) => PictureRow | undefined
+): string | null {
+	const file = attachmentOf(src);
+	if (!file || file.ws !== ws) return null;
+	const row = rowOf(file.id);
+	return row && row.page_id === pageId && row.deleted_at == null ? file.id : null;
+}
+
 /** An image's alt text to start with: its file name without the extension. */
 export const altOf = (filename: string) => filename.replace(/\.[a-z0-9]+$/i, '');
 

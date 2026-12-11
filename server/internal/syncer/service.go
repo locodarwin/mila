@@ -129,7 +129,7 @@ type Result struct {
 	// the row does not exist on the server.
 	Message string `json:"message,omitempty"`
 	// Code tells some rejections apart: page_locked for a change to a
-	// locked page.
+	// locked page, doc_full for a row of a document too large to take more.
 	Code string `json:"code,omitempty"`
 	Row  *Row   `json:"row,omitempty"`
 
@@ -201,6 +201,10 @@ type Service struct {
 	// stopped (a restore).
 	epochMu sync.Mutex
 	epoch   string
+	// compactHeld holds back compacting a document (docs.go) after a
+	// try that could not be made, by its kind and ID, until the time.
+	compactMu   sync.Mutex
+	compactHeld map[string]time.Time
 }
 
 // New builds the service. notify may be nil.
@@ -627,6 +631,9 @@ type rejection struct {
 	field string
 	// code tells a refusal apart for the app (LockedCode).
 	code string
+	// full names a document refused a row for its size: the server
+	// compacts it once the op's transaction is over (docs.go).
+	full *docRef
 }
 
 func (r *rejection) Error() string { return r.msg }
@@ -828,6 +835,9 @@ func (s *Service) apply(ctx context.Context, v *viewer, workspaceID string, op O
 	})
 	var rej *rejection
 	if errors.As(err, &rej) {
+		if rej.full != nil && s.compactFull(ctx, v, workspaceID, *rej.full) {
+			rej.msg = fullMessage(rej.full.kind, true)
+		}
 		res.Status, res.Message, res.Code, res.reason = "rejected", rej.msg, rej.code, rej
 		current, err := loadRow(ctx, d, d.Dialect, e, op.ID)
 		if err != nil {
@@ -1058,6 +1068,9 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 		if err := checkNew(ctx, tx, d.Dialect, e, r, after); err != nil {
 			return err
 		}
+	}
+	if err := checkDocRoom(ctx, tx, d.Dialect, e, r, previous, op); err != nil {
+		return err
 	}
 	if e.name == "automation" {
 		if err := checkAutomation(ctx, q, v, workspaceID, r, accepted); err != nil {

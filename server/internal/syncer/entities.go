@@ -283,7 +283,7 @@ var entities = map[string]*entity{
 			{name: "task_id", kind: kRef, ref: "task", required: true, immutable: true},
 			// One Yjs update (version 1) to the task's notes, as base64. About
 			// 3 MB at most, which a document merged into one row stays under.
-			{name: "data", kind: kText, required: true, immutable: true, min: 1, max: 4_000_000, check: validUpdate},
+			{name: "data", kind: kText, required: true, immutable: true, min: 1, max: maxRowChars, check: validUpdate},
 			{name: "deleted_at", kind: kTime, nullable: true},
 		},
 	},
@@ -310,7 +310,7 @@ var entities = map[string]*entity{
 		fields: []field{
 			{name: "page_id", kind: kRef, ref: "page", required: true, immutable: true},
 			// One Yjs update to the page's body, as a doc_update's data is.
-			{name: "data", kind: kText, required: true, immutable: true, min: 1, max: 4_000_000, check: validUpdate},
+			{name: "data", kind: kText, required: true, immutable: true, min: 1, max: maxRowChars, check: validUpdate},
 			{name: "deleted_at", kind: kTime, nullable: true},
 		},
 	},

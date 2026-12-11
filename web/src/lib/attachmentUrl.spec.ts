@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { attachmentOf, fileUrl, imageAddress, imageSource, outsideImage } from './attachmentUrl';
+import {
+	attachmentOf,
+	fileUrl,
+	imageAddress,
+	imageSource,
+	outsideImage,
+	ownPicture
+} from './attachmentUrl';
 
 describe("images' addresses", () => {
 	it("know this Mila's attachments", () => {
@@ -54,5 +61,29 @@ describe("images' addresses", () => {
 		expect(imageAddress('see https://pics.example.org/cat.png')).toBeNull();
 		expect(imageAddress('ftp://pics.example.org/cat.png')).toBeNull();
 		expect(imageAddress('javascript:alert(1)//.png')).toBeNull();
+	});
+
+	it("take a drawing's picture to be the page's own file only when it is", () => {
+		const rows: Record<string, { page_id: string; deleted_at: string | null }> = {
+			mine: { page_id: 'page-1', deleted_at: null },
+			elsewhere: { page_id: 'page-2', deleted_at: null },
+			gone: { page_id: 'page-1', deleted_at: '2026-12-01T00:00:00Z' }
+		};
+		const own = (src: string) => ownPicture('ws-1', 'page-1', src, (id) => rows[id]);
+		expect(own(fileUrl('ws-1', 'mine'))).toBe('mine');
+		for (const not of [
+			// Another page's file, a gone one, one the device has never seen.
+			fileUrl('ws-1', 'elsewhere'),
+			fileUrl('ws-1', 'gone'),
+			fileUrl('ws-1', 'unknown'),
+			// Another workspace's address naming a file of this page.
+			fileUrl('ws-2', 'mine'),
+			// Addresses that only end like one.
+			`https://example.com/x${fileUrl('ws-1', 'mine')}`,
+			`/other${fileUrl('ws-1', 'mine')}`,
+			`${fileUrl('ws-1', 'mine')}?x=1`,
+			''
+		])
+			expect(own(not), not).toBeNull();
 	});
 });
