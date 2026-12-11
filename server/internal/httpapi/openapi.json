@@ -16682,8 +16682,15 @@
               "done",
               "canceled"
             ]
+          },
+          "named_by": {
+            "$ref": "#/components/schemas/NamedBy"
           }
         }
+      },
+      "NamedBy": {
+        "type": "string",
+        "description": "For a task's status, project and labels: the user ID of whoever last wrote the name, absent when the server doesn't know (a name not changed since before it kept them). `mila queue --from` shows a name only when its writer is someone it takes work from."
       },
       "TaskWithNames": {
         "description": "A task row, with what it names given by name.",
@@ -16723,6 +16730,9 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "named_by": {
+                    "$ref": "#/components/schemas/NamedBy"
                   }
                 }
               },
@@ -16740,6 +16750,9 @@
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "named_by": {
+                      "$ref": "#/components/schemas/NamedBy"
                     }
                   }
                 }

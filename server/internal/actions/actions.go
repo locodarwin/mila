@@ -314,10 +314,12 @@ func (r *run) task(field, id string) (syncer.TaskFacts, error) {
 	return facts, err
 }
 
-// Named is a row named in an answer.
+// Named is a row named in an answer. NamedBy, for a task's project and
+// labels, is who last wrote the name, when the server knows.
 type Named struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	NamedBy string `json:"named_by,omitempty"`
 }
 
 // StatusNamed is a task's status in an answer.
@@ -325,6 +327,7 @@ type StatusNamed struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Category string `json:"category"`
+	NamedBy  string `json:"named_by,omitempty"`
 }
 
 // PersonNamed is someone named in an answer.
@@ -352,6 +355,8 @@ type names struct {
 	people    map[string]string
 	taskLabel map[string][]string
 	assignees map[string][]string
+	// namedBy is who last wrote each project's, status's and label's name.
+	namedBy map[string]string
 }
 
 // names reads what naming tasks takes: the workspace's projects, statuses,
@@ -383,6 +388,9 @@ func (r *run) names(tasks ...string) (*names, error) {
 	}
 	for _, p := range people {
 		n.people[p.ID] = p.Name
+	}
+	if n.namedBy, err = r.s.sync.NameWriters(r.ctx, r.c.Workspace); err != nil {
+		return nil, err
 	}
 	return n, n.readTasks(r, tasks)
 }
@@ -419,13 +427,14 @@ func (n *names) readTasks(r *run, tasks []string) error {
 func (n *names) describe(rec *syncer.Record) Task {
 	t := Task{Row: rec, Labels: []Named{}, Assignees: []PersonNamed{}}
 	if st, ok := n.statuses[str(*rec, "status_id")]; ok {
+		st.NamedBy = n.namedBy[st.ID]
 		t.Status = &st
 	}
 	if p := str(*rec, "project_id"); p != "" {
-		t.Project = &Named{ID: p, Name: n.projects[p]}
+		t.Project = &Named{ID: p, Name: n.projects[p], NamedBy: n.namedBy[p]}
 	}
 	for _, l := range n.taskLabel[rec.ID] {
-		t.Labels = append(t.Labels, Named{ID: l, Name: n.labels[l]})
+		t.Labels = append(t.Labels, Named{ID: l, Name: n.labels[l], NamedBy: n.namedBy[l]})
 	}
 	for _, u := range n.assignees[rec.ID] {
 		name, ok := n.people[u]

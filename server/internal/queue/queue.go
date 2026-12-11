@@ -8,6 +8,7 @@
 package queue
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -264,6 +265,54 @@ func (q *queue) stranger(ctx context.Context, c *milaclient.Client, id string, w
 	return "", newest, nil
 }
 
+// neutral is what a job says for a name whose writer the queue doesn't
+// take work from.
+var neutral = map[string]string{"project": "a project", "status": "a status", "labels": "a label"}
+
+// trustedNames holds the names a job shows from outside the task (its
+// project's, status's and labels', and its subtasks') to the task's own
+// rule: a rename is in the project's, status's or label's row, not in the
+// task's history, so a name whose last writer the queue doesn't take work
+// from shows as "a label" and the like. A name with no writer known
+// (unchanged since before the server kept them) stands in the default
+// mode, where only members could have written it, and not with From.
+func (q *queue) trustedNames(whole json.RawMessage) (json.RawMessage, error) {
+	var w map[string]any
+	read := json.NewDecoder(bytes.NewReader(whole))
+	read.UseNumber() // numbers go back as they came
+	if err := read.Decode(&w); err != nil {
+		return nil, err
+	}
+	hold := func(field string, v any) {
+		named, _ := v.(map[string]any)
+		if named == nil {
+			return
+		}
+		by, _ := named["named_by"].(string)
+		if q.trusted[by] || (by == "" && len(q.o.From) == 0) {
+			return
+		}
+		named["name"] = neutral[field]
+	}
+	tasks := []any{w["task"]}
+	if subs, ok := w["subtasks"].([]any); ok {
+		tasks = append(tasks, subs...)
+	}
+	for _, t := range tasks {
+		task, _ := t.(map[string]any)
+		if task == nil {
+			continue
+		}
+		hold("project", task["project"])
+		hold("status", task["status"])
+		labels, _ := task["labels"].([]any)
+		for _, l := range labels {
+			hold("labels", l)
+		}
+	}
+	return json.Marshal(w)
+}
+
 func (q *queue) say(format string, args ...any) {
 	_, _ = fmt.Fprintf(q.o.Log, time.Now().Format("15:04:05")+" "+format+"\n", args...)
 }
@@ -356,6 +405,15 @@ func (q *queue) one(ctx context.Context, t waiting) {
 			return
 		}
 		checked = newest
+	}
+	if !q.o.Anyone {
+		held, err := q.trustedNames(whole)
+		if err != nil {
+			q.say("%s: can't read it: %v", t.ID, err)
+			q.handBack(ctx, &c, t, claimed, "")
+			return
+		}
+		whole = held
 	}
 	job := Job{ID: t.ID, Title: t.Title, Batch: c.Batch, Workspace: c.Workspace.ID, Whole: whole, Text: Markdown(whole)}
 	jobCtx, cancel := context.WithTimeout(ctx, q.o.Timeout)

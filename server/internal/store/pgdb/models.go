@@ -473,6 +473,14 @@ type MyDayEntry struct {
 	UpdatedAt   time.Time
 }
 
+type NameWriter struct {
+	Entity      string
+	EntityID    string
+	WorkspaceID string
+	UserID      string
+	WrittenAt   time.Time
+}
+
 type Notification struct {
 	ID           string
 	UserID       string

@@ -184,3 +184,44 @@ func TestPresenceAsksAgainWhoMaySee(t *testing.T) {
 		t.Fatalf("bo still hears: %+v", got)
 	}
 }
+
+// A device that only listens is asked again too, as the others speak: one
+// that lost the document hears nothing more, however quiet it stays.
+func TestPresenceAsksAgainThoseWhoListen(t *testing.T) {
+	h := NewHub(nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	may := allow{"ann": true, "bo": true, "cy": true}
+	h.SetDocs(may)
+	ann, bo, cy := device("ann"), device("bo"), device("cy")
+	say(t, h, ann, awarenessEntry{client: 1, clock: 1, state: `{}`})
+	say(t, h, bo, awarenessEntry{client: 2, clock: 1, state: `{}`})
+	say(t, h, cy, awarenessEntry{client: 3, clock: 1, state: `{}`})
+	heard(t, ann)
+	heard(t, bo)
+	heard(t, cy)
+
+	// Bo loses the document and says nothing more; Cy keeps it, quietly.
+	may["bo"] = false
+	h.mu.Lock()
+	bo.rooms["w/"+doc] = time.Now().Add(-presenceRecheck)
+	cy.rooms["w/"+doc] = time.Now().Add(-presenceRecheck)
+	h.mu.Unlock()
+	say(t, h, ann, awarenessEntry{client: 1, clock: 2, state: `{"cursor":{"anchor":4}}`})
+	if got := heard(t, bo); len(got) != 0 {
+		t.Fatalf("bo, who lost the document, heard %+v", got)
+	}
+	got := heard(t, cy)
+	if len(got) != 2 || got[0].client != 2 || got[0].state != "null" || got[1].client != 1 || got[1].clock != 2 {
+		t.Fatalf("cy heard %+v, want bo gone and ann's cursor", got)
+	}
+	h.mu.Lock()
+	_, inside := h.rooms["w/"+doc].members[bo]
+	fresh := time.Since(cy.rooms["w/"+doc]) < presenceRecheck
+	h.mu.Unlock()
+	if inside || !fresh {
+		t.Fatalf("bo still in the room: %v; cy asked again: %v", inside, fresh)
+	}
+	say(t, h, cy, awarenessEntry{client: 3, clock: 2, state: `{"cursor":null}`})
+	if got := heard(t, bo); len(got) != 0 {
+		t.Fatalf("bo still hears: %+v", got)
+	}
+}

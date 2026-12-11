@@ -78,9 +78,12 @@ func nameFor(hidden map[string]bool, actorID, name string) string {
 }
 
 // recordActivity writes what an accepted op did to a task's history, in a
-// form the app can turn into a sentence. Reordering alone is not news. A
-// change to the notes rendered from their document (fromDoc) joins the
-// same person's entry from the same editing session (docs.go).
+// form the app can turn into a sentence. Reordering a task is not news,
+// but reordering its checklist or its subtasks is: their order is part of
+// what the task says (an agent's job lists them so), and its history is
+// where `mila queue` sees who wrote to it. A change to the notes rendered
+// from their document (fromDoc) joins the same person's entry from the
+// same editing session (docs.go).
 func (s *Service) recordActivity(ctx context.Context, q store.Queries, e *entity, r *row, accepted []string, wasDeleted bool, actor, workspaceID string, now time.Time, fromDoc bool) error {
 	taskID := taskOf(e, r)
 	// A private row (a reminder, a My Day entry) is no news to the others
@@ -88,9 +91,10 @@ func (s *Service) recordActivity(ctx context.Context, q store.Queries, e *entity
 	if taskID == "" || e.private != "" || e.quiet {
 		return nil
 	}
+	steps := e.name == "checklist_item" || e.name == "task" && r.values["parent_id"] != nil
 	fields := map[string]any{}
 	for _, name := range accepted {
-		if name != "sort_key" {
+		if name != "sort_key" || steps {
 			fields[name] = jsonValue(r.values[name])
 		}
 	}
@@ -327,10 +331,18 @@ func (s *Service) Attachment(ctx context.Context, userID, workspaceID, id string
 	if err != nil {
 		return nil, err
 	}
-	if !r.exists {
-		e = entities["page_attachment"]
-		if r, err = loadRow(ctx, d, d.Dialect, e, id); err != nil {
+	if !r.exists || r.workspaceID != workspaceID {
+		// A page's file, or one in this workspace whose ID another
+		// workspace's task attachment holds too: an import keeping its IDs
+		// is refused one already taken in either table, but a row of
+		// another workspace still never hides this one's.
+		pe := entities["page_attachment"]
+		pr, err := loadRow(ctx, d, d.Dialect, pe, id)
+		if err != nil {
 			return nil, err
+		}
+		if pr.exists && (!r.exists || pr.workspaceID == workspaceID) {
+			e, r = pe, pr
 		}
 	}
 	project, err := projectOf(ctx, d, d.Dialect, e, r)

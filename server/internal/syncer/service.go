@@ -130,9 +130,11 @@ type Result struct {
 	Row  *Row   `json:"row,omitempty"`
 
 	// reason is the rejection, with its kind, for REST; created says an
-	// applied op made its row.
+	// applied op made its row; reset names the guests whose access it
+	// changed (resetGuestsAcross), told once it commits.
 	reason  *rejection
 	created bool
+	reset   []string
 }
 
 // Snapshot is a workspace's live rows and the change number they reflect.
@@ -153,6 +155,25 @@ type Changes struct {
 // Notifier hears about committed changes, to poke connected clients.
 type Notifier interface {
 	Changed(workspaceID string, seq int64)
+}
+
+// accessNotifier is a Notifier that is also told when a member's access to
+// a workspace's projects changed (the hub, which takes their devices out
+// of the documents they had open there).
+type accessNotifier interface {
+	AccessChanged(workspaceID, userID string)
+}
+
+// tellAccessChanged tells the notifier, after the commit, of the guests a
+// move between projects reset.
+func (s *Service) tellAccessChanged(workspaceID string, userIDs []string) {
+	n, ok := s.notify.(accessNotifier)
+	if !ok {
+		return
+	}
+	for _, id := range userIDs {
+		n.AccessChanged(workspaceID, id)
+	}
 }
 
 const (
@@ -655,17 +676,51 @@ func madeTogether(ctx context.Context, q querier, dialect db.Dialect, e *entity,
 	return false, nil
 }
 
+// shownNames are the entities whose name is shown with a task (a job for
+// an agent names its project, status and labels), though a rename is in
+// their rows and not in the task's history: who last wrote each name is
+// kept in name_writers, so it can be trusted or not as the task's writers
+// are.
+var shownNames = map[string]bool{"project": true, "status": true, "label": true}
+
+// noteNameWriter keeps who wrote a project's, status's or label's name,
+// when fields holds it.
+func noteNameWriter(ctx context.Context, q store.Queries, e *entity, id, workspaceID, userID string, fields []string, now time.Time) error {
+	if !shownNames[e.name] || !slices.Contains(fields, "name") {
+		return nil
+	}
+	return q.SetNameWriter(ctx, sqlitedb.SetNameWriterParams{Entity: e.name, EntityID: id, WorkspaceID: workspaceID, UserID: userID, Now: now})
+}
+
+// NameWriters says who last wrote each project's, status's and label's
+// name in a workspace, by the row's ID. A name written before the server
+// kept them, and gone from the change log, has none.
+func (s *Service) NameWriters(ctx context.Context, workspaceID string) (map[string]string, error) {
+	rows, err := s.st.ListNameWriters(ctx, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.EntityID] = r.UserID
+	}
+	return out, nil
+}
+
 // resetGuestsAcross resets the copy of every guest who sees one of two
 // projects and not the other, when a row moves between them. The change
 // log holds only the fields an op changed, and logs a task's comments
 // and checklist under the project they were in then: a guest who now
 // sees the row would get a few fields of it and none of what hangs off
 // it, and one who no longer sees it would keep a stale copy. Moves
-// between projects are rare, and guests few, so they load afresh.
-func resetGuestsAcross(ctx context.Context, q store.Queries, workspaceID string, before, after any) error {
+// between projects are rare, and guests few, so they load afresh. It
+// returns the guests it reset, to be told once the change commits: a
+// device of one that lost the row leaves its live documents then, as on
+// any other change of access, rather than hearing who is in them.
+func resetGuestsAcross(ctx context.Context, q store.Queries, workspaceID string, before, after any) ([]string, error) {
 	rows, err := q.ListGuestAccess(ctx, workspaceID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	guests := map[string]*viewer{}
 	var order []string
@@ -680,14 +735,16 @@ func resetGuestsAcross(ctx context.Context, q store.Queries, workspaceID string,
 			v.projects[row.ProjectID] = true
 		}
 	}
+	var reset []string
 	for _, id := range order {
 		if v := guests[id]; v.sees(before) != v.sees(after) {
 			if err := store.ResetMember(ctx, q, workspaceID, id); err != nil {
-				return err
+				return nil, err
 			}
+			reset = append(reset, id)
 		}
 	}
-	return nil
+	return reset, nil
 }
 
 func reject(format string, args ...any) error {
@@ -786,6 +843,9 @@ func (s *Service) apply(ctx context.Context, v *viewer, workspaceID string, op O
 		return res, false, nil
 	}
 	res.created = created
+	if err == nil {
+		s.tellAccessChanged(workspaceID, res.reset)
+	}
 	return res, changed, err
 }
 
@@ -1004,10 +1064,15 @@ func (s *Service) applyIn(ctx context.Context, q store.Queries, tx *sql.Tx, v *v
 	if err := saveRow(ctx, tx, d.Dialect, e, r, accepted, now); err != nil {
 		return err
 	}
+	if err := noteNameWriter(ctx, q, e, r.id, workspaceID, v.userID, accepted, now); err != nil {
+		return err
+	}
 	if r.exists && before != after {
-		if err := resetGuestsAcross(ctx, q, workspaceID, before, after); err != nil {
+		reset, err := resetGuestsAcross(ctx, q, workspaceID, before, after)
+		if err != nil {
 			return err
 		}
+		res.reset = append(res.reset, reset...)
 	}
 	seq, err := q.BumpChangeSeq(ctx, workspaceID)
 	if err != nil {

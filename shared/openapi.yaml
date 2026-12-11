@@ -8192,6 +8192,14 @@ components:
         id: { type: string }
         name: { type: string }
         category: { type: string, enum: [backlog, todo, in-progress, done, canceled] }
+        named_by: { $ref: "#/components/schemas/NamedBy" }
+    NamedBy:
+      type: string
+      description: >-
+        For a task's status, project and labels: the user ID of whoever last
+        wrote the name, absent when the server doesn't know (a name not
+        changed since before it kept them). `mila queue --from` shows a name
+        only when its writer is someone it takes work from.
     TaskWithNames:
       description: A task row, with what it names given by name.
       allOf:
@@ -8208,10 +8216,13 @@ components:
               nullable: true
               type: object
               required: [id, name]
-              properties: { id: { type: string }, name: { type: string } }
+              properties: { id: { type: string }, name: { type: string }, named_by: { $ref: "#/components/schemas/NamedBy" } }
             labels:
               type: array
-              items: { type: object, required: [id, name], properties: { id: { type: string }, name: { type: string } } }
+              items:
+                type: object
+                required: [id, name]
+                properties: { id: { type: string }, name: { type: string }, named_by: { $ref: "#/components/schemas/NamedBy" } }
             assignees:
               type: array
               items: { type: object, required: [user_id, name], properties: { user_id: { type: string }, name: { type: string } } }

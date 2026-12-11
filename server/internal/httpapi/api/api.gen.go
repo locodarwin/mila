@@ -5515,6 +5515,9 @@ type NameRequest struct {
 	Name string `json:"name"`
 }
 
+// NamedBy For a task's status, project and labels: the user ID of whoever last wrote the name, absent when the server doesn't know (a name not changed since before it kept them). `mila queue --from` shows a name only when its writer is someone it takes work from.
+type NamedBy = string
+
 // NewApiToken defines model for NewApiToken.
 type NewApiToken struct {
 	// Secret The token to send as Authorization: Bearer; shown only once.
@@ -6874,6 +6877,9 @@ type StatusNamed struct {
 	Category StatusNamedCategory `json:"category"`
 	Id       string              `json:"id"`
 	Name     string              `json:"name"`
+
+	// NamedBy For a task's status, project and labels: the user ID of whoever last wrote the name, absent when the server doesn't know (a name not changed since before it kept them). `mila queue --from` shows a name only when its writer is someone it takes work from.
+	NamedBy *NamedBy `json:"named_by,omitempty"`
 }
 
 // StatusNamedCategory defines model for StatusNamed.Category.
@@ -7309,6 +7315,9 @@ type TaskWithNames struct {
 	Labels          []struct {
 		Id   string `json:"id"`
 		Name string `json:"name"`
+
+		// NamedBy For a task's status, project and labels: the user ID of whoever last wrote the name, absent when the server doesn't know (a name not changed since before it kept them). `mila queue --from` shows a name only when its writer is someone it takes work from.
+		NamedBy *NamedBy `json:"named_by,omitempty"`
 	} `json:"labels"`
 
 	// MadeAt When the task was made. The server fills it in from the edit that makes the task; an import may give the original time instead. Null only for a task whose history was lost. Set when the row is made; it never changes.
@@ -7323,6 +7332,9 @@ type TaskWithNames struct {
 	Project *struct {
 		Id   string `json:"id"`
 		Name string `json:"name"`
+
+		// NamedBy For a task's status, project and labels: the user ID of whoever last wrote the name, absent when the server doesn't know (a name not changed since before it kept them). `mila queue --from` shows a name only when its writer is someone it takes work from.
+		NamedBy *NamedBy `json:"named_by,omitempty"`
 	} `json:"project"`
 
 	// ProjectId The ID of a project in this workspace.

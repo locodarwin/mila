@@ -43,6 +43,8 @@ func TestPairRowsMoveToTheirHash(t *testing.T) {
 		}
 		exec0("ALTER TABLE tasks ADD COLUMN made_at " + stamp)
 		exec0("ALTER TABLE tasks ADD COLUMN started_at " + stamp)
+		// So does migration 59's table of who wrote names.
+		exec0("CREATE TABLE name_writers (entity TEXT NOT NULL, entity_id TEXT NOT NULL, workspace_id TEXT NOT NULL, user_id TEXT NOT NULL, written_at " + stamp + " NOT NULL, PRIMARY KEY (entity, entity_id))")
 		exec := func(query string, args ...any) {
 			t.Helper()
 			if d.Dialect == db.Postgres {
@@ -91,6 +93,7 @@ func TestPairRowsMoveToTheirHash(t *testing.T) {
 
 		exec0("ALTER TABLE tasks DROP COLUMN started_at")
 		exec0("ALTER TABLE tasks DROP COLUMN made_at")
+		exec0("DROP TABLE name_writers")
 		_, err = d.Migrate(ctx)
 		must(t, err)
 		count := func(query string, args ...any) int {
@@ -125,6 +128,10 @@ func TestPairRowsMoveToTheirHash(t *testing.T) {
 		}
 		if count("SELECT COUNT(*) FROM change_log WHERE entity_id = ?", syncer.PairID(task, label)) == 0 {
 			t.Error("the change log does not follow the label's row")
+		}
+		// Migration 59 finds who wrote the names still in the change log.
+		if n := count("SELECT COUNT(*) FROM name_writers WHERE entity_id IN (?, ?, ?) AND user_id = ?", project, label, other, w.users["owner"]); n != 3 {
+			t.Errorf("%d names' writers found in the change log, want 3", n)
 		}
 		fresh := syncer.New(store.New(d), slog.New(slog.NewTextHandler(io.Discard, nil)), nil)
 		if now, err := fresh.Epoch(ctx); err != nil || now == epoch {

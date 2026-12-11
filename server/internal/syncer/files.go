@@ -481,7 +481,9 @@ func (s *Service) serverOp(entity, id string, fields map[string]any) Op {
 func (s *Service) applyTogether(ctx context.Context, v *viewer, workspaceID string, build func(q store.Queries, tx *sql.Tx, add func(Op) error) error) error {
 	now := s.now()
 	changed := false
+	var reset []string
 	err := s.st.InTxConn(ctx, func(q store.Queries, tx *sql.Tx) error {
+		reset = nil
 		return build(q, tx, func(op Op) error {
 			res := Result{OpID: op.OpID, Status: "applied"}
 			var ch, created bool
@@ -489,12 +491,14 @@ func (s *Service) applyTogether(ctx context.Context, v *viewer, workspaceID stri
 				return err
 			}
 			changed = changed || ch
+			reset = append(reset, res.reset...)
 			return nil
 		})
 	})
 	if err = rejectionError(err); err != nil {
 		return err
 	}
+	s.tellAccessChanged(workspaceID, reset)
 	if changed {
 		return s.changed(ctx, workspaceID)
 	}

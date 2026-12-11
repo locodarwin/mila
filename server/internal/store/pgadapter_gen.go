@@ -1286,6 +1286,15 @@ func (p pgQueries) ListMembers(ctx context.Context, workspaceID string) ([]sqlit
 	return out, err
 }
 
+func (p pgQueries) ListNameWriters(ctx context.Context, workspaceID string) ([]sqlitedb.ListNameWritersRow, error) {
+	v, err := p.q.ListNameWriters(ctx, workspaceID)
+	out := make([]sqlitedb.ListNameWritersRow, len(v))
+	for i := range v {
+		out[i] = sqlitedb.ListNameWritersRow(v[i])
+	}
+	return out, err
+}
+
 func (p pgQueries) ListNotifications(ctx context.Context, arg sqlitedb.ListNotificationsParams) ([]sqlitedb.ListNotificationsRow, error) {
 	v, err := p.q.ListNotifications(ctx, pgdb.ListNotificationsParams(arg))
 	out := make([]sqlitedb.ListNotificationsRow, len(v))
@@ -1750,6 +1759,10 @@ func (p pgQueries) SetInstanceAdmin(ctx context.Context, arg sqlitedb.SetInstanc
 
 func (p pgQueries) SetMemberResetSeq(ctx context.Context, arg sqlitedb.SetMemberResetSeqParams) error {
 	return p.q.SetMemberResetSeq(ctx, pgdb.SetMemberResetSeqParams(arg))
+}
+
+func (p pgQueries) SetNameWriter(ctx context.Context, arg sqlitedb.SetNameWriterParams) error {
+	return p.q.SetNameWriter(ctx, pgdb.SetNameWriterParams(arg))
 }
 
 func (p pgQueries) SetNotificationEmailed(ctx context.Context, arg sqlitedb.SetNotificationEmailedParams) error {

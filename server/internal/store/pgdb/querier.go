@@ -416,6 +416,7 @@ type Querier interface {
 	// is the person who owns it, which callers show only where the owner is a
 	// member too (OwnerShown).
 	ListMembers(ctx context.Context, workspaceID string) ([]ListMembersRow, error)
+	ListNameWriters(ctx context.Context, workspaceID string) ([]ListNameWritersRow, error)
 	ListNotifications(ctx context.Context, arg ListNotificationsParams) ([]ListNotificationsRow, error)
 	// An app's tokens that still work.
 	ListOAuthClientTokens(ctx context.Context, arg ListOAuthClientTokensParams) ([]ListOAuthClientTokensRow, error)
@@ -578,6 +579,8 @@ type Querier interface {
 	SetInboundAddressToken(ctx context.Context, arg SetInboundAddressTokenParams) error
 	SetInstanceAdmin(ctx context.Context, arg SetInstanceAdminParams) error
 	SetMemberResetSeq(ctx context.Context, arg SetMemberResetSeqParams) error
+	// Who last wrote a project's, status's or label's name (name_writers).
+	SetNameWriter(ctx context.Context, arg SetNameWriterParams) error
 	SetNotificationEmailed(ctx context.Context, arg SetNotificationEmailedParams) error
 	SetNotificationPushed(ctx context.Context, arg SetNotificationPushedParams) error
 	SetOAuthCodeToken(ctx context.Context, arg SetOAuthCodeTokenParams) error

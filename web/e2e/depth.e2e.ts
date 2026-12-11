@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { OWNER } from './helpers';
+import { OWNER, apiCall } from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -113,6 +113,43 @@ test('a real project, managed end to end', async ({ page }) => {
 	await expect(history).toContainText('set the priority to high');
 	await expect(history).toContainText('commented');
 	await expect(history).toContainText('added the file swatch.png');
+});
+
+test("reordering a task's checklist shows in its history", async ({ page }) => {
+	const project = (await newProject(page, `Order ${Date.now()}`)).match(
+		/\/projects\/([^/?#]+)/
+	)?.[1];
+	await addTask(page, 'Paint the shed');
+	await open(page, 'Paint the shed');
+	const detail = page.getByRole('complementary', { name: 'Task details' });
+	await addTo(page, 'New checklist item', 'Scrape');
+	await addTo(page, 'New checklist item', 'Paint');
+	await expect(detail.getByRole('list', { name: 'Checklist' })).toContainText('Paint');
+	const task = new URL(page.url()).searchParams.get('task');
+	let ws = '';
+	for (const w of (await apiCall(page, 'GET', '/workspaces')).body as { id: string }[]) {
+		if ((await apiCall(page, 'GET', `/workspaces/${w.id}/projects/${project}`)).status === 200)
+			ws = w.id;
+	}
+	type Item = { id: string; text: string; sort_key: string };
+	let items: Item[] = [];
+	await expect
+		.poll(async () => {
+			items = (await apiCall(page, 'GET', `/workspaces/${ws}/checklist-items?task_id=${task}`)).body
+				.items;
+			return items.length;
+		})
+		.toBe(2);
+	const [first, second] = items.sort((a, b) => (a.sort_key < b.sort_key ? -1 : 1));
+	// Through the API, as a script or another app would: Scrape goes last.
+	const moved = await apiCall(page, 'PATCH', `/workspaces/${ws}/checklist-items/${first.id}`, {
+		sort_key: second.sort_key + 'V'
+	});
+	expect(moved.status).toBe(200);
+	await detail.getByRole('button', { name: 'Show history' }).click();
+	await expect(detail.getByRole('list', { name: 'History' })).toContainText(
+		'reordered the checklist'
+	);
 });
 
 test('undo puts the last change back', async ({ page }) => {

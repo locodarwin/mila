@@ -231,10 +231,14 @@ func (s *Service) Restore(ctx context.Context, workspaceID string, rows []Row, h
 	d := s.st.DB()
 	for start := 0; start < len(ordered); start += restoreChunk {
 		chunk := ordered[start:min(start+restoreChunk, len(ordered))]
-		err := s.st.InTxConn(ctx, func(_ store.Queries, tx *sql.Tx) error {
+		err := s.st.InTxConn(ctx, func(q store.Queries, tx *sql.Tx) error {
 			for _, r := range chunk {
 				r.workspaceID = workspaceID
 				if err := saveRow(ctx, tx, d.Dialect, r.e, r.row, r.given, now); err != nil {
+					return err
+				}
+				// The names an import brings are its owner's word.
+				if err := noteNameWriter(ctx, q, r.e, r.id, workspaceID, opts.Owner, r.given, now); err != nil {
 					return err
 				}
 			}
@@ -799,12 +803,24 @@ func (m *idMap) json(v any) any {
 	return v
 }
 
+// sharedIDs are the tables whose rows are looked up by one ID together
+// (a task's and a page's files, both at /attachments/{id}): an ID kept
+// by an import must be free in each.
+var sharedIDs = map[string][]string{
+	"attachment":      {"attachments", "page_attachments"},
+	"page_attachment": {"attachments", "page_attachments"},
+}
+
 // checkFree refuses a restore keeping IDs when any of them is in use on
 // this instance (the workspace is still here, or was imported before).
 func (s *Service) checkFree(ctx context.Context, byEntity map[string][]*restoring) error {
 	d := s.st.DB()
 	for _, name := range syncOrder {
 		list := byEntity[name]
+		tables := sharedIDs[name]
+		if tables == nil {
+			tables = []string{entities[name].table}
+		}
 		for start := 0; start < len(list); start += restoreChunk {
 			chunk := list[start:min(start+restoreChunk, len(list))]
 			args := make([]any, len(chunk))
@@ -812,12 +828,14 @@ func (s *Service) checkFree(ctx context.Context, byEntity map[string][]*restorin
 				args[i] = r.id
 			}
 			marks := strings.TrimSuffix(strings.Repeat("?, ", len(chunk)), ", ")
-			taken, err := queryIDs(ctx, d, rebind(d.Dialect, "SELECT id FROM "+entities[name].table+" WHERE id IN ("+marks+")"), args...)
-			if err != nil {
-				return err
-			}
-			if len(taken) > 0 {
-				return apperr.New(apperr.Conflict, "Some of what this export holds is already on this instance (the workspace may still be here). Import it with new IDs instead.")
+			for _, table := range tables {
+				taken, err := queryIDs(ctx, d, rebind(d.Dialect, "SELECT id FROM "+table+" WHERE id IN ("+marks+")"), args...)
+				if err != nil {
+					return err
+				}
+				if len(taken) > 0 {
+					return apperr.New(apperr.Conflict, "Some of what this export holds is already on this instance (the workspace may still be here). Import it with new IDs instead.")
+				}
 			}
 		}
 	}

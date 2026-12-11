@@ -5894,6 +5894,39 @@ func (q *Queries) ListMembers(ctx context.Context, workspaceID string) ([]ListMe
 	return items, nil
 }
 
+const listNameWriters = `-- name: ListNameWriters :many
+SELECT entity, entity_id, user_id FROM name_writers WHERE workspace_id = $1
+`
+
+type ListNameWritersRow struct {
+	Entity   string
+	EntityID string
+	UserID   string
+}
+
+func (q *Queries) ListNameWriters(ctx context.Context, workspaceID string) ([]ListNameWritersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listNameWriters, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListNameWritersRow
+	for rows.Next() {
+		var i ListNameWritersRow
+		if err := rows.Scan(&i.Entity, &i.EntityID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNotifications = `-- name: ListNotifications :many
 SELECT n.id, n.workspace_id, n.kind, n.task_id, n.page_thread_id, n.file_id, n.actor_id, COALESCE(u.name, '') AS actor_name,
        n.title, n.body, n.created_at, n.read_at, u.avatar AS actor_avatar
@@ -8161,6 +8194,32 @@ type SetMemberResetSeqParams struct {
 
 func (q *Queries) SetMemberResetSeq(ctx context.Context, arg SetMemberResetSeqParams) error {
 	_, err := q.db.ExecContext(ctx, setMemberResetSeq, arg.ResetSeq, arg.WorkspaceID, arg.UserID)
+	return err
+}
+
+const setNameWriter = `-- name: SetNameWriter :exec
+INSERT INTO name_writers (entity, entity_id, workspace_id, user_id, written_at)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (entity, entity_id) DO UPDATE SET user_id = excluded.user_id, written_at = excluded.written_at
+`
+
+type SetNameWriterParams struct {
+	Entity      string
+	EntityID    string
+	WorkspaceID string
+	UserID      string
+	Now         time.Time
+}
+
+// Who last wrote a project's, status's or label's name (name_writers).
+func (q *Queries) SetNameWriter(ctx context.Context, arg SetNameWriterParams) error {
+	_, err := q.db.ExecContext(ctx, setNameWriter,
+		arg.Entity,
+		arg.EntityID,
+		arg.WorkspaceID,
+		arg.UserID,
+		arg.Now,
+	)
 	return err
 }
 

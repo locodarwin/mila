@@ -36,7 +36,8 @@
 		parent_id: 'the parent task',
 		recurrence: 'the repeat',
 		recurrence_mode: 'how it repeats',
-		estimate_minutes: 'the estimate'
+		estimate_minutes: 'the estimate',
+		sort_key: 'its place among the subtasks'
 	};
 
 	function describe(e: Schemas['ActivityEvent']): string {
@@ -60,6 +61,7 @@
 				}
 				if ('due_date' in f)
 					return f.due_date ? `set the due date to ${f.due_date}` : 'removed the due date';
+				if (Object.keys(f).length === 1 && 'sort_key' in f) return 'moved this among the subtasks';
 				if ('estimate_minutes' in f)
 					return typeof f.estimate_minutes === 'number'
 						? `set the estimate to ${formatDuration(f.estimate_minutes)}`
@@ -77,6 +79,7 @@
 				if (e.kind === 'created') return `added “${f.text}” to the checklist`;
 				if ('done' in f)
 					return f.done ? 'checked off a checklist item' : 'unchecked a checklist item';
+				if (Object.keys(f).length === 1 && 'sort_key' in f) return 'reordered the checklist';
 				return 'changed the checklist';
 			case 'task_label': {
 				const name = replica?.labels().find((l) => l.id === f.label_id)?.name ?? 'a label';

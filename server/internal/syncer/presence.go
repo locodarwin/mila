@@ -128,6 +128,7 @@ func (h *Hub) receive(ctx context.Context, c *client, raw []byte) {
 			}
 			checked = now
 		}
+		h.recheckListeners(ctx, docs, c, key, m.Workspace, m.Doc, now)
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		r := h.rooms[key]
@@ -188,6 +189,46 @@ func (h *Hub) receive(ctx context.Context, c *client, raw []byte) {
 			if len(others) > 0 {
 				h.sendPresence(c, m.Workspace, m.Doc, encodeAwareness(others))
 			}
+		}
+	}
+}
+
+// recheckListeners asks again, on the same clock as a sender, whether the
+// devices that would hear an update may still see the document. A device
+// that only listens is never asked as it speaks, and access can end in
+// ways the hub is not told of, so one that lost the document leaves the
+// room here, before anything more reaches it. One whose answer fails is
+// asked again next time.
+func (h *Hub) recheckListeners(ctx context.Context, docs DocAccess, from *client, key, ws, doc string, now time.Time) {
+	h.mu.Lock()
+	var due []*client
+	if r := h.rooms[key]; r != nil {
+		for m := range r.members {
+			if m != from && now.Sub(m.rooms[key]) >= presenceRecheck {
+				due = append(due, m)
+			}
+		}
+	}
+	h.mu.Unlock()
+	if len(due) == 0 || docs == nil {
+		return
+	}
+	sees := make([]bool, len(due))
+	failed := make([]bool, len(due))
+	for i, m := range due {
+		ok, err := docs.SeesDoc(ctx, m.userID, ws, doc)
+		sees[i], failed[i] = ok, err != nil
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	r := h.rooms[key]
+	for i, m := range due {
+		switch {
+		case r == nil || !r.members[m] || failed[i]:
+		case sees[i]:
+			m.rooms[key] = now
+		default:
+			h.leave(m, key)
 		}
 	}
 }

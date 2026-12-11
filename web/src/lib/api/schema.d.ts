@@ -5144,7 +5144,10 @@ export interface components {
 			name: string;
 			/** @enum {string} */
 			category: 'backlog' | 'todo' | 'in-progress' | 'done' | 'canceled';
+			named_by?: components['schemas']['NamedBy'];
 		};
+		/** @description For a task's status, project and labels: the user ID of whoever last wrote the name, absent when the server doesn't know (a name not changed since before it kept them). `mila queue --from` shows a name only when its writer is someone it takes work from. */
+		NamedBy: string;
 		/** @description A task row, with what it names given by name. */
 		TaskWithNames: components['schemas']['Task'] & {
 			/** @description Its status, or null in the Inbox. */
@@ -5153,10 +5156,12 @@ export interface components {
 			project: {
 				id: string;
 				name: string;
+				named_by?: components['schemas']['NamedBy'];
 			} | null;
 			labels: {
 				id: string;
 				name: string;
+				named_by?: components['schemas']['NamedBy'];
 			}[];
 			assignees: {
 				user_id: string;

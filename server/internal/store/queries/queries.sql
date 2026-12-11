@@ -715,6 +715,15 @@ WHERE a.workspace_id = sqlc.arg(workspace_id) AND a.task_id = sqlc.arg(task_id)
 ORDER BY a.created_at DESC, a.id DESC
 LIMIT CAST(sqlc.arg(max_rows) AS BIGINT);
 
+-- name: SetNameWriter :exec
+-- Who last wrote a project's, status's or label's name (name_writers).
+INSERT INTO name_writers (entity, entity_id, workspace_id, user_id, written_at)
+VALUES (sqlc.arg(entity), sqlc.arg(entity_id), sqlc.arg(workspace_id), sqlc.arg(user_id), sqlc.arg(now))
+ON CONFLICT (entity, entity_id) DO UPDATE SET user_id = excluded.user_id, written_at = excluded.written_at;
+
+-- name: ListNameWriters :many
+SELECT entity, entity_id, user_id FROM name_writers WHERE workspace_id = sqlc.arg(workspace_id);
+
 -- name: ListStorageKeys :many
 SELECT storage_key FROM attachments
 UNION SELECT storage_key FROM page_attachments

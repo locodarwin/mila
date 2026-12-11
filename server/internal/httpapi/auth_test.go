@@ -108,6 +108,7 @@ func newServerWith(t *testing.T, d *db.DB, change func(*Deps)) *testServer {
 		t.Fatal(err)
 	}
 	syncSvc := syncer.New(st, log, hub)
+	hub.SetDocs(syncSvc)
 	runner := jobs.New(st, log, nil)
 	notifier := notify.New(st, log, runner, box, syncSvc, hub, notify.Config{BaseURL: origin, Email: true})
 	syncSvc.SetWatcher(notifier)

@@ -172,7 +172,7 @@ From Files links a file from [Files](files.md) to the task: it shows the file's 
 
 History lists who changed what, newest first. In the labeled boxes layout, choose Show history at the end of the panel. In summary lines, it is the last line.
 
-Every change shows, including time logged. Reordering alone does not. History needs a connection.
+Every change shows, including time logged and reordering the checklist or subtasks. Moving the task itself in a list does not. History needs a connection.
 
 Guests see people's names in history too. Another guest they share no project with shows as "Someone".
 
