@@ -43,11 +43,16 @@ export function desktopForgot(outcome: 'done' | 'canceled' | 'failed', ended: bo
 	return call('desktop_forgot', { outcome, ended });
 }
 
+/** Goes where a link for a new tab leads, keeping the window on Mila for a stored file. */
+const go = (href: string, name: string) =>
+	void import('./storedFile').then((m) => m.follow(href, name));
+
 /**
  * Sends a link meant for a new tab through this window's own address: the app has one
- * window, and passes anything from elsewhere to the person's browser, while a file
- * downloads without leaving the page. Linux's webview would do nothing with such a
- * link. Undone by the function it returns.
+ * window, and passes anything from elsewhere to the person's browser. Linux's webview
+ * would do nothing with such a link. One of this Mila's stored files never takes the
+ * window, since a picture or PDF would fill it with no way back to Mila: it shows over
+ * the page as a picture, or else downloads. Undone by the function it returns.
  */
 export function keepLinksInWindow(): () => void {
 	if (!isDesktop()) return () => {};
@@ -55,11 +60,11 @@ export function keepLinksInWindow(): () => void {
 		const link = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a[target="_blank"]');
 		if (!link || e.defaultPrevented || e.button !== 0) return;
 		e.preventDefault();
-		location.assign(link.href);
+		go(link.href, link.textContent?.trim() ?? '');
 	};
 	const open = window.open;
 	window.open = (url?: string | URL) => {
-		if (url) location.assign(url);
+		if (url) go(String(url), '');
 		return null;
 	};
 	document.addEventListener('click', click);

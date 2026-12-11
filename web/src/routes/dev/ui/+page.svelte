@@ -12,7 +12,6 @@
 	import type { Reminder } from '#lib/sync/entities.js';
 	import RepeatIcon from '#lib/components/RepeatIcon.svelte';
 	import RepeatPicker from '#lib/components/task/RepeatPicker.svelte';
-	import CalendarFeedLink from '#lib/components/CalendarFeedLink.svelte';
 	import type { RepeatMode } from '#lib/recurrence.js';
 	import StatusIcon from '#lib/components/StatusIcon.svelte';
 	import SyncDot from '#lib/components/SyncDot.svelte';
@@ -321,10 +320,13 @@
 			A new feed's link, shown once on Settings, Calendar feeds: copy it, or open it as webcal: in a
 			calendar app.
 		</p>
-		<CalendarFeedLink
-			url="https://mila.example.com/ical/q8Jr2vT0bYk9XwZp3LmN7cHs5dFgA1eRuWy4iOtK6xE.ics"
-			name="My tasks"
-		/>
+		<!-- Loaded apart, as in Settings, to keep this page under its size budget. -->
+		{#await import('#lib/components/CalendarFeedLink.svelte') then { default: CalendarFeedLink }}
+			<CalendarFeedLink
+				url="https://mila.example.com/ical/q8Jr2vT0bYk9XwZp3LmN7cHs5dFgA1eRuWy4iOtK6xE.ics"
+				name="My tasks"
+			/>
+		{/await}
 	</section>
 
 	<section>
@@ -855,6 +857,9 @@
 
 	{#await import('./ListViewsDemo.svelte') then { default: ListViewsDemo }}
 		<ListViewsDemo />
+	{/await}
+	{#await import('./PeekDemo.svelte') then { default: PeekDemo }}
+		<PeekDemo />
 	{/await}
 </div>
 

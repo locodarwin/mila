@@ -227,6 +227,11 @@
 	A task's own attachments stay with the task. Save to Files, in an attachment's menu, puts a copy
 	in the task's project's files (or Workspace Files, for the Inbox).
 </p>
+<p>
+	A picture attached to a task opens over the page, with Download beside its name. Escape, Close or
+	a click outside the picture takes you back to the task. In a browser, a picture opened with Ctrl
+	(or the middle button) gets a tab of its own instead. Other attachments download.
+</p>
 
 <h2 id="finding" tabindex="-1">Finding a file</h2>
 <p>

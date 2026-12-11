@@ -103,8 +103,22 @@
 					<span class="away">{a.filename}</span>
 					<span class="size">Needs a connection</span>
 				{:else}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a file download, not a page -->
-					<a href={fileUrl(ws, a.id)} target="_blank" rel="noopener">{a.filename}</a>
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- a file, not a page -->
+					<a
+						href={fileUrl(ws, a.id)}
+						target="_blank"
+						rel="noopener"
+						onclick={(e) => {
+							// A picture opens over the page; Ctrl, Shift or the middle
+							// button still give it a tab of its own.
+							if (!a.mime.startsWith('image/') || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
+								return;
+							e.preventDefault();
+							const src = fileUrl(ws, a.id);
+							void import('../../imagePeek').then((m) => m.peekImage(src, a.filename));
+						}}>{a.filename}</a
+					>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					<span class="size">{size(a.size)}</span>
 				{/if}
 				<button

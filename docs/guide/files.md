@@ -134,6 +134,8 @@ A task or a wiki page can link to files in Files. A linked file always shows its
 
 A task's own attachments, added with Add a file in its Files section, stay with the task. Save to Files, in an attachment's menu, puts a copy in the task's project's files, or Workspace Files for a task in the Inbox. The two share the stored file.
 
+A picture attached to a task opens over the page, with Download beside its name; Escape, Close or a click outside the picture takes you back to the task. In a browser, Ctrl-click (or the middle button) opens it in a tab of its own instead. Other attachments download.
+
 ## Finding a file
 
 Search files, above the list, finds files and folders by name: in all of Workspace Files, or in a project's files on its Files tab. Each one found shows where it is.

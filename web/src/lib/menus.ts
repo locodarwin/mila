@@ -572,7 +572,14 @@ export function fileMenu(ws: string, a: Attachment): MenuSpec {
 		name: a.filename,
 		kind: 'file actions',
 		items: [
-			{ id: 'open', label: 'Open', run: () => void window.open(url, '_blank', 'noopener') },
+			{
+				id: 'open',
+				label: 'Open',
+				run: () =>
+					a.mime.startsWith('image/')
+						? void import('./imagePeek').then((m) => m.peekImage(url, a.filename))
+						: void window.open(url, '_blank', 'noopener')
+			},
 			{
 				id: 'download',
 				label: 'Download',
