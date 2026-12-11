@@ -2,6 +2,8 @@ module github.com/locodarwin/mila/server
 
 go 1.26.11
 
+toolchain go1.26.12
+
 require (
 	github.com/BurntSushi/toml v1.6.0
 	github.com/andybalholm/brotli v1.2.6
