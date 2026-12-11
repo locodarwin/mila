@@ -163,29 +163,47 @@ type orgProviders struct {
 	mu           sync.Mutex
 	kept         map[string]keptProvider
 	// inside are the issuers whose provider was refused for an address
-	// inside this server's network since Mila started. Only the setting
-	// lets them through, which takes a restart, so it is kept till then.
+	// inside this server's network when Mila last checked the saved
+	// settings: as it started, or as they were saved (see checkOrgReach).
+	// Only the setting lets them through, which takes a restart.
 	inside map[string]bool
+	// told is when the admins were last told that a sign-in was refused
+	// for reaching an issuer's provider inside this server's network.
+	told map[string]time.Time
 }
 
-// noted keeps that reaching issuer's provider was refused for an address
-// inside this server's network. Only that refusal counts, the connection's
-// own check (publicnet.ErrRefused) and never words in an answer, so a
-// provider that is down, slow or answers an error leaves the
-// organization's sign-in enforced.
-func (o *orgProviders) noted(issuer string, err error) {
-	if err == nil || !errors.Is(err, publicnet.ErrRefused) {
+// note keeps whether reaching issuer's provider was refused for an address
+// inside this server's network, as the saved settings were checked. Only
+// that refusal counts, the connection's own check (publicnet.ErrRefused)
+// and never words in an answer; any other failure (a provider that is
+// down, slow or answers an error) changes nothing, and the organization's
+// sign-in stays enforced.
+func (o *orgProviders) note(issuer string, err error) {
+	if err != nil && !errors.Is(err, publicnet.ErrRefused) {
 		return
 	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	o.inside[issuer] = true
+	o.inside[issuer] = err != nil
 }
 
 func (o *orgProviders) isInside(issuer string) bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return o.inside[issuer]
+}
+
+// tellAgain says whether the admins should hear of a sign-in refused for
+// issuer's provider being reached inside this server's network: once an
+// hour at most, whoever keeps trying.
+func (o *orgProviders) tellAgain(issuer string) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if at, ok := o.told[issuer]; ok && time.Since(at) < time.Hour {
+		return false
+	}
+	o.told[issuer] = time.Now()
+	return true
 }
 
 type keptProvider struct {
@@ -200,7 +218,7 @@ func newOrgProviders(client *http.Client, allowPrivate bool) *orgProviders {
 	if client == nil {
 		client = publicClient()
 	}
-	return &orgProviders{client: client, allowPrivate: allowPrivate, kept: map[string]keptProvider{}, inside: map[string]bool{}}
+	return &orgProviders{client: client, allowPrivate: allowPrivate, kept: map[string]keptProvider{}, inside: map[string]bool{}, told: map[string]time.Time{}}
 }
 
 // publicClient reaches a provider only on the public internet. An admin
@@ -345,11 +363,14 @@ func (s *Service) orgMustUse(ctx context.Context, email string) (string, bool, e
 
 // orgBlocked says why signing in with the organization, though on, can't
 // work on this server, or "": its provider is inside this server's network,
-// by the issuer's name or address or as Mila last reached it, and the server
-// doesn't allow that. Settings saved before Mila refused such providers do
-// that after an upgrade; rather than lock everyone at the domains out, the
+// by the issuer's name or address, or as Mila reached it when it last
+// checked the saved settings (at start, or as they were saved), and the
+// server doesn't allow that. Settings saved before Mila refused such
+// providers do that after an upgrade, as do settings saved while the server
+// allowed it; rather than lock everyone at the domains out, the
 // organization's sign-in isn't enforced meanwhile (orgEnforced), and they
-// sign in the other ways, until whoever runs the server allows it.
+// sign in the other ways, until whoever runs the server allows it. A
+// refusal as someone signs in changes none of this (see insideAtSignIn).
 func (s *Service) orgBlocked(o orgStored) string {
 	if !o.On || s.cfg.OIDCAllowPrivate {
 		return ""
@@ -381,8 +402,37 @@ func (s *Service) CheckOrgProvider(ctx context.Context) {
 		s.log.Error("organization sign-in: " + why)
 		return
 	}
-	if _, err := s.orgProvider(ctx, o.Issuer, true); errors.Is(err, publicnet.ErrRefused) {
+	if s.checkOrgReach(ctx, o.Issuer) {
 		s.log.Error("organization sign-in: " + s.orgBlocked(o))
+	}
+}
+
+// checkOrgReach reads issuer's provider afresh, for the saved settings as
+// Mila starts or as they are saved, and keeps whether it was refused for an
+// address inside this server's network, which says so.
+func (s *Service) checkOrgReach(ctx context.Context, issuer string) bool {
+	_, err := s.orgProvider(ctx, issuer, true)
+	s.org.note(issuer, err)
+	return errors.Is(err, publicnet.ErrRefused)
+}
+
+// insideAtSignIn handles a sign-in whose provider was refused, as Mila
+// reached it, for an address inside this server's network, though it
+// wasn't when the saved settings were checked. That sign-in fails, and
+// nothing else changes: the organization's sign-in stays enforced, since
+// one answer of a name server's, perhaps someone else's doing, mustn't turn
+// it off. The admins are told (once an hour at most), as is the log.
+func (s *Service) insideAtSignIn(ctx context.Context, issuer string, err error) {
+	if err == nil || !refusedInside(err) || s.org.allowPrivate {
+		return
+	}
+	why := "Signing in with your organization failed just now: its provider, " + clip(issuer, 200) +
+		", led inside this server's network as Mila reached it, which Mila doesn't do unless the server's MILA_OIDC_ALLOW_PRIVATE setting is on. " +
+		"Signing in with it stays required for addresses at its domains, so they can't sign in while this lasts. If the provider is yours and inside the network, have whoever runs the server turn that setting on. " +
+		"If not, the server's name lookups may have been tampered with."
+	s.log.Error("organization sign-in: " + why)
+	if s.org.tellAgain(issuer) {
+		s.tellAdmins(ctx, "Signing in with your organization failed", why)
 	}
 }
 
@@ -639,7 +689,6 @@ func (s *Service) orgProvider(ctx context.Context, issuer string, fresh bool) (*
 	if err == nil && !s.org.allowPrivate {
 		err = checkInside(p)
 	}
-	s.org.noted(issuer, err)
 	if err != nil {
 		return nil, err
 	}
@@ -734,6 +783,7 @@ func (s *Service) BeginOrgSignIn(ctx context.Context, next string) (string, stri
 	p, err := s.orgProvider(ctx, c.Issuer, false)
 	if err != nil {
 		s.log.Warn("organization sign-in: reading the provider", "err", providerProblem(c.Issuer, err))
+		s.insideAtSignIn(ctx, c.Issuer, err)
 		return "", "", fail(apperr.Unavailable, "Mila couldn't reach your organization's sign-in just now. Try again in a minute, or ask an admin of this Mila.")
 	}
 	return s.begin(ctx, p, c, safeNextPath(next), "", "", "")
@@ -1013,6 +1063,9 @@ func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row s
 	}
 	p, err := s.orgProvider(ctx, c.Issuer, trying)
 	if err != nil {
+		if !trying {
+			s.insideAtSignIn(ctx, c.Issuer, err)
+		}
 		return "", "", "", &orgRefusal{
 			person: "Mila couldn't reach your organization's sign-in just now. Try again in a minute, or ask an admin of this Mila.",
 			admin:  providerProblem(c.Issuer, err),
@@ -1022,7 +1075,9 @@ func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row s
 	if err != nil {
 		// What the provider said, without its answer's body.
 		if refusedInside(err) {
-			s.org.noted(c.Issuer, err)
+			if !trying {
+				s.insideAtSignIn(ctx, c.Issuer, err)
+			}
 			return "", "", "", broken("The provider's token endpoint, " + clip(p.Endpoint().TokenURL, 200) + ", leads inside this server's network. " + allowPrivateHint), nil
 		}
 		var re *oauth2.RetrieveError
@@ -1044,6 +1099,9 @@ func (s *Service) orgIdentity(ctx context.Context, c orgConn, code string, row s
 	}
 	idt, err := p.Verifier(&oidc.Config{ClientID: c.ClientID}).Verify(ctx, raw)
 	if err != nil {
+		if !trying {
+			s.insideAtSignIn(ctx, c.Issuer, err)
+		}
 		return "", "", "", broken(tokenProblem(err)), nil
 	}
 	var claims struct {
@@ -1192,6 +1250,12 @@ func (s *Service) SaveOrgSignIn(ctx context.Context, adminID, keep string, in Or
 		Secret: sealed, Domains: conn.Domains, On: true}
 	if err := s.storeOrg(ctx, stored, admin, keep, conn.Button, MethodAdmin, c); err != nil {
 		return OrgSignIn{}, err
+	}
+	// The saved settings are checked again here, as at start: whether its
+	// provider is reached inside this server's network decides, until the
+	// next check, whether the sign-in is enforced (orgBlocked).
+	if !s.cfg.OIDCAllowPrivate {
+		s.checkOrgReach(ctx, stored.Issuer)
 	}
 	return s.orgSignInState(ctx)
 }

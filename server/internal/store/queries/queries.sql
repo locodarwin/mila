@@ -222,11 +222,19 @@ UPDATE sessions SET revoked_at = sqlc.arg(now) WHERE token_hash = sqlc.arg(token
 -- Magic links
 
 -- name: CreateMagicLink :exec
-INSERT INTO magic_links (token_hash, email, created_at, expires_at)
-VALUES (sqlc.arg(token_hash), sqlc.arg(email), sqlc.arg(now), sqlc.arg(expires_at));
+INSERT INTO magic_links (token_hash, email, created_at, expires_at, device_hash)
+VALUES (sqlc.arg(token_hash), sqlc.arg(email), sqlc.arg(now), sqlc.arg(expires_at), sqlc.arg(device_hash));
 
 -- name: CountRecentMagicLinks :one
-SELECT COUNT(*) FROM magic_links WHERE email = sqlc.arg(email) AND created_at > sqlc.arg(since);
+-- Links for an address since a time from one browser the account knows
+-- (its device cookie's hash), or from anywhere else (''): each has its own
+-- allowance.
+SELECT COUNT(*) FROM magic_links
+WHERE email = sqlc.arg(email) AND created_at > sqlc.arg(since) AND device_hash = sqlc.arg(device_hash);
+
+-- name: IsKnownDevice :one
+-- Whether a browser's device cookie (its hash) is one the account signed in with.
+SELECT COUNT(*) FROM known_devices WHERE user_id = sqlc.arg(user_id) AND device_hash = sqlc.arg(device_hash);
 
 -- name: EndMagicLinks :exec
 -- Ends the unused sign-in links to an address, keeping their rows for the
@@ -257,6 +265,11 @@ SELECT COUNT(*) FROM email_changes WHERE user_id = sqlc.arg(user_id) AND created
 -- Ends a user's open changes, when a newer one replaces them.
 UPDATE email_changes SET expires_at = sqlc.arg(now)
 WHERE user_id = sqlc.arg(user_id) AND used_at IS NULL AND expires_at > sqlc.arg(now);
+
+-- name: PeekEmailChange :one
+-- A change a link would make, without spending it.
+SELECT user_id, email, session_id FROM email_changes
+WHERE token_hash = sqlc.arg(token_hash) AND used_at IS NULL AND expires_at > sqlc.arg(now);
 
 -- name: UseEmailChange :one
 UPDATE email_changes SET used_at = sqlc.arg(now)
@@ -575,6 +588,12 @@ ORDER BY i.created_at, i.id;
 -- name: RevokeAnyInvite :execrows
 UPDATE invites SET revoked_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id) AND accepted_at IS NULL AND revoked_at IS NULL;
+
+-- name: RevokeInvitesBy :execrows
+-- Ends the open invitations someone sent, as they are signed out everywhere:
+-- whoever had their session may have invited themselves.
+UPDATE invites SET revoked_at = sqlc.arg(now)
+WHERE invited_by = sqlc.arg(invited_by) AND accepted_at IS NULL AND revoked_at IS NULL;
 
 -- name: RevokeInvite :execrows
 UPDATE invites SET revoked_at = sqlc.arg(now)

@@ -6,7 +6,15 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, linkFromEmail, newMember, OWNER, SIGNED_OUT, uniqueEmail } from './helpers';
+import {
+	apiCall,
+	linkFromEmail,
+	newMember,
+	newOwner,
+	OWNER,
+	SIGNED_OUT,
+	uniqueEmail
+} from './helpers';
 
 const SAMPLE = JSON.parse(
 	readFileSync(new URL('./visual/fixtures/sample.mila-theme.json', import.meta.url), 'utf8')
@@ -28,11 +36,12 @@ const kept = (page: Page) =>
 	page.evaluate(() => JSON.parse(localStorage.getItem('mila.workspaceTheme') ?? 'null'));
 
 test('an admin publishes and suggests a theme; a member uses it, follows it and keeps it', async ({
-	page,
 	browser
 }) => {
 	// A long one: CI's slower machines have run out its time near the end.
 	test.slow();
+	// An owner signed in just now: inviting an admin asks for that.
+	const { page } = await newOwner(browser);
 	const { page: ada, workspace } = await newMember(
 		page,
 		() => browser.newContext(SIGNED_OUT),

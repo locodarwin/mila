@@ -255,7 +255,7 @@ func TestOrgDomainHoldsEverywhere(t *testing.T) {
 		// No address moves into or out of the domains.
 		wantCode(t, f.svc.RequestEmailChange(ctx, eli.ID, "", "eli@acme.test"), "use_organization")
 		wantCode(t, f.svc.RequestEmailChange(ctx, dana.User.ID, "", "dana@elsewhere.test"), "use_organization")
-		_, err = f.svc.ConfirmEmailChange(ctx, moving, accounts.Client{})
+		_, err = f.svc.ConfirmEmailChange(ctx, eli.ID, moving, accounts.Client{})
 		wantCode(t, err, "use_organization")
 		if err := f.svc.RequestEmailChange(ctx, dana.User.ID, "", "dana.d@acme.test"); err != nil {
 			t.Fatalf("within the domain: %v", err)
@@ -342,7 +342,7 @@ func TestEmailsLowercaseASCIIOnly(t *testing.T) {
 		owner := f.setup(t)
 		f.member(t, owner.User, "kim@example.com", "Kim")
 		f.member(t, owner.User, "kim@acme.test", "Kim at Acme")
-		if err := f.svc.RequestMagicLink(ctx, "Kim@example.com"); err != nil {
+		if err := f.svc.RequestMagicLink(ctx, "Kim@example.com", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		if n := f.mail.countTo("kim@example.com", "Sign in to Mila"); n != 0 {
@@ -815,7 +815,7 @@ func TestSignInsUnderWayWhenOrgTurnsOn(t *testing.T) {
 		eli := f.member(t, owner.User, "eli@acme.test", "Eli")
 		_, codes := addApp(t, f, eli, "Phone")
 
-		if err := f.svc.RequestMagicLink(ctx, dana.Email); err != nil {
+		if err := f.svc.RequestMagicLink(ctx, dana.Email, accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		link := f.mail.lastToken(t)

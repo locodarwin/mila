@@ -21,6 +21,7 @@
 	let account = $state('');
 	let owner = $state('');
 	let typed = $state('');
+	let keepTokens = $state(false);
 	let busy = $state(false);
 
 	const target = $derived(users.find((u) => u.id === account));
@@ -34,7 +35,7 @@
 			const bot = await call(
 				api.POST('/admin/users/{userId}/make-bot', {
 					params: { path: { userId: target.id } },
-					body: { ownerId: owner, confirmName: typed.trim() }
+					body: { ownerId: owner, confirmName: typed.trim(), keepTokens }
 				})
 			);
 			toasts.show(`${bot.name} is a bot now, owned by ${bot.ownerName}`);
@@ -68,12 +69,12 @@
 		<strong>What changes</strong>
 		<ul>
 			<li>
-				Stays: its name, picture, workspaces and roles, every task, comment and change it made, and
-				its own API tokens.
+				Stays: its name, picture, workspaces and roles, and every task, comment and change it made.
 			</li>
 			<li>
-				Goes: its email address, passkeys, second step and the tokens apps were given. It's signed
-				out everywhere and can never sign in.
+				Goes: its email address, passkeys, second step, its API tokens and the tokens apps were
+				given, and what was the person's alone: My Day, reminders, personal views and exports. It's
+				signed out everywhere and can never sign in.
 			</li>
 			<li>
 				An admin or owner role becomes member. Its own Personal workspace goes to the owner, and
@@ -86,6 +87,13 @@
 			</li>
 		</ul>
 	</div>
+	<label class="check">
+		<input type="checkbox" bind:checked={keepTokens} />
+		<span>
+			Keep its API tokens working, as the bot's. Only when an agent used it: a person's tokens left
+			anywhere would act as the bot.
+		</span>
+	</label>
 	{#if target}
 		<label class="field">
 			<span id="{uid}-confirm">Type {target.name} to confirm</span>
@@ -115,13 +123,22 @@
 		color: var(--text-secondary);
 	}
 	select,
-	input {
+	.field input {
 		width: 100%;
 		min-height: max(var(--tap-min), calc(34px * var(--control-scale)));
 		padding: 0 calc(var(--space-2) - 1px);
 		border: var(--border-width) solid var(--border-control);
 		border-radius: var(--radius-md);
 		background: var(--surface-0);
+	}
+	.check {
+		display: flex;
+		gap: var(--space-2);
+		align-items: flex-start;
+		font-size: var(--text-sm);
+	}
+	.check input {
+		margin-top: 2px;
 	}
 	.changes {
 		padding: calc(var(--space-3) - 1px);

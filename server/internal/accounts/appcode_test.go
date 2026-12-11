@@ -575,7 +575,7 @@ func TestAppCodeAfterAnEmailChange(t *testing.T) {
 		if err := f.svc.RequestEmailChange(ctx, owner.ID, "", "new@example.com"); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.svc.ConfirmEmailChange(ctx, f.mail.lastToken(t), accounts.Client{}); err != nil {
+		if _, err := f.svc.ConfirmEmailChange(ctx, owner.ID, f.mail.lastToken(t), accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := f.svc.SignInWithAppCode(ctx, "new@example.com", accounts.AppCodeAt(secret, time.Now().Add(30*time.Second)), accounts.Client{}); err != nil {

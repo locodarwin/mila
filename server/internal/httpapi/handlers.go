@@ -497,7 +497,7 @@ func (h *handlers) RequestMagicLink(w http.ResponseWriter, r *http.Request) {
 	if h.limited(w, r) || !h.decode(w, r, &body) {
 		return
 	}
-	if err := h.acc.RequestMagicLink(r.Context(), body.Email); err != nil {
+	if err := h.acc.RequestMagicLink(r.Context(), body.Email, clientOf(r)); err != nil {
 		h.fail(w, r, err)
 		return
 	}
@@ -566,12 +566,32 @@ func (h *handlers) RequestEmailChange(w http.ResponseWriter, r *http.Request) {
 	noContent(w)
 }
 
-func (h *handlers) ConfirmEmailChange(w http.ResponseWriter, r *http.Request) {
-	var body api.ConfirmEmailChangeJSONRequestBody
-	if h.limited(w, r) || !h.decode(w, r, &body) {
+// PeekEmailChange is the new address a change-of-address link would make
+// the signed-in account's own, for its page to ask before it does.
+func (h *handlers) PeekEmailChange(w http.ResponseWriter, r *http.Request) {
+	a := h.requireUser(w, r)
+	var body api.PeekEmailChangeJSONRequestBody
+	if a == nil || h.limited(w, r) || !h.decode(w, r, &body) {
 		return
 	}
-	u, err := h.acc.ConfirmEmailChange(r.Context(), body.Token, clientOf(r))
+	email, err := h.acc.EmailChangeFor(r.Context(), a.User.ID, body.Token)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"email": email})
+}
+
+// ConfirmEmailChange takes a new address for the signed-in account: only
+// the account that asked, so a link opened by whoever reads the address (or
+// a mail scanner) changes nothing.
+func (h *handlers) ConfirmEmailChange(w http.ResponseWriter, r *http.Request) {
+	a := h.requireUser(w, r)
+	var body api.ConfirmEmailChangeJSONRequestBody
+	if a == nil || h.limited(w, r) || !h.decode(w, r, &body) {
+		return
+	}
+	u, err := h.acc.ConfirmEmailChange(r.Context(), a.User.ID, body.Token, clientOf(r))
 	if err != nil {
 		h.fail(w, r, err)
 		return
@@ -1039,7 +1059,9 @@ func (h *handlers) ListInvites(w http.ResponseWriter, r *http.Request, workspace
 func (h *handlers) CreateInvite(w http.ResponseWriter, r *http.Request, workspaceID api.WorkspaceId) {
 	a := h.requireUser(w, r)
 	var body api.CreateInviteJSONBody
-	if a == nil || !h.decode(w, r, &body) || body.Role == api.RoleOwner && !h.requireRecentSignIn(w, r, a) {
+	// An owner or admin invited can do what the inviter can, so it asks what
+	// making someone one does: an old session left somewhere is not enough.
+	if a == nil || !h.decode(w, r, &body) || (body.Role == api.RoleOwner || body.Role == api.RoleAdmin) && !h.requireRecentSignIn(w, r, a) {
 		return
 	}
 	if !h.inviteLimit.Allow(a.User.ID) {

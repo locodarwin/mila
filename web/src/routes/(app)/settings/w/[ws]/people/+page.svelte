@@ -57,7 +57,7 @@
 		try {
 			await work();
 		} catch (err) {
-			// Changing a role, removing someone and inviting an owner need a
+			// Changing a role, removing someone and inviting an owner or admin need a
 			// recent sign-in, which this offers.
 			showFailure(err);
 			return false;

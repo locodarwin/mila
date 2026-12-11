@@ -161,7 +161,7 @@ func TestConvertGuards(t *testing.T) {
 		if _, err := f.svc.SetInstanceAdmin(ctx, owner.ID, ada.ID, true, accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
-		_, err := f.svc.ConvertToBot(ctx, ada.ID, larry.ID, ada.ID, "Larry", accounts.Client{})
+		_, err := f.svc.ConvertToBot(ctx, ada.ID, larry.ID, ada.ID, "Larry", false, accounts.Client{})
 		wantKind(t, err, accounts.Conflict)
 		if !strings.Contains(err.Error(), "Team") {
 			t.Fatalf("refusal = %v", err)
@@ -172,7 +172,7 @@ func TestConvertGuards(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", accounts.Client{})
+		_, err = f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", false, accounts.Client{})
 		wantKind(t, err, accounts.Conflict)
 		if !strings.Contains(err.Error(), "owns 1 bot") {
 			t.Fatalf("refusal = %v", err)
@@ -216,7 +216,7 @@ func TestConvertGuards(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			_, err = f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", accounts.Client{})
+			_, err = f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", false, accounts.Client{})
 			wantKind(t, err, accounts.Conflict)
 			if !strings.Contains(err.Error(), "Larry's Personal workspace isn't empty") {
 				t.Fatalf("refusal = %v", err)
@@ -246,7 +246,7 @@ func TestConvertGuards(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			_, err = f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", accounts.Client{})
+			_, err = f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", false, accounts.Client{})
 			wantKind(t, err, accounts.Conflict)
 		}
 		// Blank, and always was: it doesn't count.
@@ -254,7 +254,8 @@ func TestConvertGuards(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if _, err := f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", accounts.Client{}); err != nil {
+		// Kept by the admin: apps' tokens end, its own stay.
+		if _, err := f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", true, accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		if text := f.mail.sentTo("larry@example.com", "turned into a bot"); !strings.Contains(text, "by an admin of this Mila, Shawn,") || !strings.Contains(text, "owned by Shawn") {

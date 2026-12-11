@@ -121,6 +121,12 @@
 	is on, the button is gone and people at your domains sign in with the email link or a passkey.
 </p>
 <p>
+	Mila checks that when it starts and when the settings are saved. If the provider leads inside the
+	network only as someone signs in, that sign-in fails and every admin gets an email, but signing in
+	with your organization stays required. If the provider really is inside the network now, have Mila
+	restarted, or save the settings again.
+</p>
+<p>
 	For Google Workspace, Mila signs in only accounts your Workspace manages: Google's hosted domain
 	for the account must be one of the domains entered.
 </p>

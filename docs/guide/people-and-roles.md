@@ -52,14 +52,14 @@ Separately, someone running the Mila server can be an instance admin. That role 
 
 On Settings, Admin, General, the Admin switch beside an account makes that person an instance admin. Turning it on needs a sign-in from the last 10 minutes, with a passkey if you have one. See [Signing in again for sensitive changes](signing-in.md#signing-in-again-for-sensitive-changes).
 
-Sign out everywhere, beside an account, takes a second click to confirm. It ends that person's sessions on every device, their API tokens and their bots' tokens, calendar feeds and email-to-task addresses, and any change of address or sign-in link they had asked for, and it removes their passkeys. Each of their devices deletes its copy of their workspaces as soon as Mila there reaches the server. They are emailed, and sign in again with an email link. Use it when an account may be in someone else's hands.
+Sign out everywhere, beside an account, takes a second click to confirm. It ends that person's sessions on every device, their API tokens and their bots' tokens, calendar feeds and email-to-task addresses, and any change of address or sign-in link they had asked for, and it removes their passkeys. It cancels the invitations they sent that nobody has accepted, pauses the webhooks they set up (an owner or admin of the workspace turns each back on), and forgets the browsers they signed in on, so each sign-in after is a new device. Each of their devices deletes its copy of their workspaces as soon as Mila there reaches the server. They are emailed, and sign in again with an email link. Use it when an account may be in someone else's hands.
 
 ## Inviting someone
 
 1. Go to Settings, People, for the workspace picked under Workspace in Settings, and find Invite people.
 2. Type their email address, choose a role and choose Send invitation.
 
-The invitation expires after 7 days. Open invitations are listed below the form, with a Cancel button. A workspace can have 50 waiting. Inviting someone as an owner needs a sign-in from the last 10 minutes.
+The invitation expires after 7 days. Open invitations are listed below the form, with a Cancel button. A workspace can have 50 waiting. Inviting someone as an owner or an admin needs a sign-in from the last 10 minutes.
 
 A person with no account gets one when they accept. See [Getting an account](signing-in.md#getting-an-account). If Mila has no email set up, the invitation goes to the server's log instead of to an inbox, so ask whoever runs it.
 

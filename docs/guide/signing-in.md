@@ -22,7 +22,7 @@ An invitation stops working if it is canceled, or if the person who sent it can 
 
 ![The sign-in page: Sign in with a passkey at the top, then the email address field, Email me a sign-in link and Use my authenticator app.](images/sign-in-light.webp)
 
-The link works once and expires after 15 minutes. You can ask for five links an hour. Past that, the page looks the same but no email goes out, so wait a while before trying again.
+The link works once and expires after 15 minutes. Five links an hour go to an address, and the fifth says it is the last. Past that, the page looks the same but no email goes out, so wait a while before trying again. A browser you have signed in on before has five links an hour of its own, so someone else asking for links with your address can't keep you from signing in there.
 
 The page gives the same answer whether or not the address has an account. If no email arrives, check that you typed the address you were invited with, and look in your spam folder.
 
@@ -153,7 +153,7 @@ Some actions need a sign-in from the last 10 minutes:
 - making an email-to-task address, giving it a new one, or adding senders to it
 - signing in the [desktop app](desktop-app.md)
 - making someone an instance admin, or signing someone out everywhere
-- changing someone's role in a workspace, removing someone from it, inviting someone as an owner, or deleting a workspace
+- changing someone's role in a workspace, removing someone from it, inviting someone as an owner or an admin, or deleting a workspace
 - changing the second step rule, or resetting someone's second step
 - unlinking someone from their account at your organization
 - changing the email servers in Settings, Admin, Email
@@ -183,13 +183,15 @@ Recent activity on the same page lists sign-ins and changes to how you sign in, 
 
 The [desktop app](desktop-app.md) shows in the list like any other device.
 
-If an instance admin signs you out everywhere, every session ends at once. So do your API tokens and your [bots](bots.md)' tokens, calendar feeds and email-to-task addresses, any change of address or sign-in link you had asked for, any app's sign-in you said yes to that it hasn't finished, your passkeys and your second step. Mila emails you to say so. Sign in again with an email link, then add your passkeys and second step again.
+If an instance admin signs you out everywhere, every session ends at once. So do your API tokens and your [bots](bots.md)' tokens, calendar feeds and email-to-task addresses, any change of address or sign-in link you had asked for, any app's sign-in you said yes to that it hasn't finished, your passkeys and your second step. Invitations you sent that nobody has accepted yet are canceled, the webhooks you set up are paused until someone turns them back on, and the browsers you signed in on before count as new ones, so your next sign-in on each is emailed to you. Mila emails you to say so. Sign in again with an email link, then add your passkeys and second step again.
 
 ## Your name, picture and address
 
 Settings, Profile holds your name and picture. Your picture can be chosen, dropped or pasted, and you crop it before it is saved. Changing it needs a connection.
 
-To change your email address, type the new one under Email address and choose Send link. Open the link sent to the new address within 24 hours. Until you do, nothing changes, so a mistyped address cannot lock you out. Mila tells your old address about the change.
+To change your email address, type the new one under Email address and choose Send link. Open the link sent to the new address within 24 hours, in a browser signed in to your account (if it isn't, the page asks you to sign in first). The page names your account and the new address; choose the button to confirm. Until you do, nothing changes, so a mistyped address cannot lock you out. Mila tells your old address about the change.
+
+Opened anywhere else, the link changes nothing: signed out it asks for a sign-in, and signed in to another account it says the link isn't for that account. So someone who asks for a link to your address can't put their account on it, and a mail program that opens links to check them can't use it up. The email names the account by its current address, so you can tell whether it's yours.
 
 The link works only while the session that asked for it lasts. If you sign out on that device, or sign it out from Settings, Security, the link stops working, and you ask for a new one.
 

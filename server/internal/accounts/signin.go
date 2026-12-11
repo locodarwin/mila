@@ -110,10 +110,13 @@ func createUser(ctx context.Context, q store.Queries, name, email string, admin 
 // RequestMagicLink emails a sign-in link if the address belongs to a user.
 // It reports success either way, so the form cannot be used to find out
 // who has an account, and quietly sends nothing past five links an hour.
-// An address at the organization's domains, while signing in with the
-// organization is on, is refused for every address alike, so that says
-// nothing about accounts either: those sign in with the organization.
-func (s *Service) RequestMagicLink(ctx context.Context, rawEmail string) error {
+// A browser the account signed in on before (its device cookie, in c) has
+// five of its own, apart from everyone else's, so a stranger asking over
+// and over can't keep the person from signing in; the last link of either
+// five says so. An address at the organization's domains, while signing in
+// with the organization is on, is refused for every address alike, so that
+// says nothing about accounts either: those sign in with the organization.
+func (s *Service) RequestMagicLink(ctx context.Context, rawEmail string, c Client) error {
 	email, err := normalizeEmail(rawEmail)
 	if err != nil {
 		return err
@@ -124,26 +127,48 @@ func (s *Service) RequestMagicLink(ctx context.Context, rawEmail string) error {
 		return useOrgError(email, button, "by email link")
 	}
 	user, err := s.st.GetUserByEmail(ctx, email)
-	if errors.Is(err, sql.ErrNoRows) || err == nil && isBot(user) {
-		// The same work as for an account, so the time taken tells nothing:
-		// a link nobody is sent, for an address no account has, which
-		// expires unused.
-		_, err := s.createMagicLink(ctx, email)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
+	// The same work whether there is an account or not, so the time taken
+	// tells nothing: the browser looked up, and for an address no account
+	// has, a link nobody is sent, which expires unused.
+	known, err := s.knownDevice(ctx, user.ID, c.Device)
 	if err != nil {
 		return err
 	}
-	link, err := s.createMagicLink(ctx, email)
-	if err != nil || link == "" {
+	link, last, err := s.createMagicLink(ctx, email, known)
+	if err != nil || link == "" || user.ID == "" || isBot(user) {
 		return err
+	}
+	limit := ""
+	switch {
+	case last && known != "":
+		limit = "\n\nThis is the last link Mila sends for this browser this hour. If you need another, wait a while, or sign in with a passkey.\n"
+	case last:
+		limit = "\n\nThis is the last link Mila sends to this address this hour, except to a browser you have signed in on before. If you didn't ask for these, someone else is asking with your address: ignore them, and ask for a link from a browser you have used Mila in before, or sign in with a passkey.\n"
 	}
 	return s.sendSignInLink(ctx, mailer.Message{
 		To:      email,
 		Subject: "Sign in to Mila",
 		Text: "Hi " + user.Name + ",\n\nOpen this link to sign in to Mila:\n\n" + link +
-			"\n\nIt works once and expires in 15 minutes. If you did not ask for it, you can ignore this email.\n",
+			"\n\nIt works once and expires in 15 minutes. If you did not ask for it, you can ignore this email.\n" + limit,
 	})
+}
+
+// knownDevice is the hash of device, a browser's device cookie, when the
+// account userID signed in on that browser before, else "". It looks even
+// for no account (""), so the time taken is the same.
+func (s *Service) knownDevice(ctx context.Context, userID, device string) (string, error) {
+	if !validDevice(device) {
+		return "", nil
+	}
+	hash := hashToken(device)
+	n, err := s.st.IsKnownDevice(ctx, sqlitedb.IsKnownDeviceParams{UserID: userID, DeviceHash: hash})
+	if err != nil || n == 0 || userID == "" {
+		return "", err
+	}
+	return hash, nil
 }
 
 // LoginLink makes a sign-in link without sending it, for the admin
@@ -168,23 +193,27 @@ func (s *Service) LoginLink(ctx context.Context, rawEmail string) (string, error
 	return s.cfg.BaseURL + "/auth/link?token=" + token, err
 }
 
-func (s *Service) createMagicLink(ctx context.Context, email string) (string, error) {
+// createMagicLink makes a sign-in link for the address, within the hour's
+// allowance of links asked for from the browser the account knows by the
+// device hash known, or for those from anywhere else (known ""); "" past
+// it. last says it is the allowance's last one.
+func (s *Service) createMagicLink(ctx context.Context, email, known string) (string, bool, error) {
 	now := store.Now()
 	recent, err := s.st.CountRecentMagicLinks(ctx, sqlitedb.CountRecentMagicLinksParams{
-		Email: email, Since: now.Add(-time.Hour),
+		Email: email, Since: now.Add(-time.Hour), DeviceHash: known,
 	})
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if recent >= magicLinksPerHour {
-		s.log.Warn("magic link limit reached", "email", email)
-		return "", nil
+		s.log.Warn("magic link limit reached", "email", email, "known_device", known != "")
+		return "", false, nil
 	}
 	token, hash := newToken()
 	err = s.st.CreateMagicLink(ctx, sqlitedb.CreateMagicLinkParams{
-		TokenHash: hash, Email: email, Now: now, ExpiresAt: now.Add(magicLinkLifetime),
+		TokenHash: hash, Email: email, Now: now, ExpiresAt: now.Add(magicLinkLifetime), DeviceHash: known,
 	})
-	return s.cfg.BaseURL + "/auth/link?token=" + token, err
+	return s.cfg.BaseURL + "/auth/link?token=" + token, recent == magicLinksPerHour-1, err
 }
 
 // MagicLinkEmail is the address a sign-in link signs in to, without

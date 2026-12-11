@@ -575,16 +575,21 @@ func (q *Queries) CountRecentEmailChanges(ctx context.Context, arg CountRecentEm
 }
 
 const countRecentMagicLinks = `-- name: CountRecentMagicLinks :one
-SELECT COUNT(*) FROM magic_links WHERE email = ?1 AND created_at > ?2
+SELECT COUNT(*) FROM magic_links
+WHERE email = ?1 AND created_at > ?2 AND device_hash = ?3
 `
 
 type CountRecentMagicLinksParams struct {
-	Email string
-	Since time.Time
+	Email      string
+	Since      time.Time
+	DeviceHash string
 }
 
+// Links for an address since a time from one browser the account knows
+// (its device cookie's hash), or from anywhere else (”): each has its own
+// allowance.
 func (q *Queries) CountRecentMagicLinks(ctx context.Context, arg CountRecentMagicLinksParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countRecentMagicLinks, arg.Email, arg.Since)
+	row := q.db.QueryRowContext(ctx, countRecentMagicLinks, arg.Email, arg.Since, arg.DeviceHash)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -886,15 +891,16 @@ func (q *Queries) CreateInvite(ctx context.Context, arg CreateInviteParams) erro
 
 const createMagicLink = `-- name: CreateMagicLink :exec
 
-INSERT INTO magic_links (token_hash, email, created_at, expires_at)
-VALUES (?1, ?2, ?3, ?4)
+INSERT INTO magic_links (token_hash, email, created_at, expires_at, device_hash)
+VALUES (?1, ?2, ?3, ?4, ?5)
 `
 
 type CreateMagicLinkParams struct {
-	TokenHash string
-	Email     string
-	Now       time.Time
-	ExpiresAt time.Time
+	TokenHash  string
+	Email      string
+	Now        time.Time
+	ExpiresAt  time.Time
+	DeviceHash string
 }
 
 // Magic links
@@ -904,6 +910,7 @@ func (q *Queries) CreateMagicLink(ctx context.Context, arg CreateMagicLinkParams
 		arg.Email,
 		arg.Now,
 		arg.ExpiresAt,
+		arg.DeviceHash,
 	)
 	return err
 }
@@ -3920,6 +3927,23 @@ func (q *Queries) InsertWebhookDelivery(ctx context.Context, arg InsertWebhookDe
 		arg.Now,
 	)
 	return err
+}
+
+const isKnownDevice = `-- name: IsKnownDevice :one
+SELECT COUNT(*) FROM known_devices WHERE user_id = ?1 AND device_hash = ?2
+`
+
+type IsKnownDeviceParams struct {
+	UserID     string
+	DeviceHash string
+}
+
+// Whether a browser's device cookie (its hash) is one the account signed in with.
+func (q *Queries) IsKnownDevice(ctx context.Context, arg IsKnownDeviceParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, isKnownDevice, arg.UserID, arg.DeviceHash)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const latestPageVersion = `-- name: LatestPageVersion :one
@@ -7529,6 +7553,30 @@ func (q *Queries) PeekChallenge(ctx context.Context, arg PeekChallengeParams) (W
 	return i, err
 }
 
+const peekEmailChange = `-- name: PeekEmailChange :one
+SELECT user_id, email, session_id FROM email_changes
+WHERE token_hash = ?1 AND used_at IS NULL AND expires_at > ?2
+`
+
+type PeekEmailChangeParams struct {
+	TokenHash string
+	Now       time.Time
+}
+
+type PeekEmailChangeRow struct {
+	UserID    string
+	Email     string
+	SessionID sql.NullString
+}
+
+// A change a link would make, without spending it.
+func (q *Queries) PeekEmailChange(ctx context.Context, arg PeekEmailChangeParams) (PeekEmailChangeRow, error) {
+	row := q.db.QueryRowContext(ctx, peekEmailChange, arg.TokenHash, arg.Now)
+	var i PeekEmailChangeRow
+	err := row.Scan(&i.UserID, &i.Email, &i.SessionID)
+	return i, err
+}
+
 const peekMagicLink = `-- name: PeekMagicLink :one
 SELECT email FROM magic_links
 WHERE token_hash = ?1 AND used_at IS NULL AND expires_at > ?2
@@ -8016,6 +8064,26 @@ type RevokeInviteParams struct {
 
 func (q *Queries) RevokeInvite(ctx context.Context, arg RevokeInviteParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, revokeInvite, arg.Now, arg.ID, arg.WorkspaceID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const revokeInvitesBy = `-- name: RevokeInvitesBy :execrows
+UPDATE invites SET revoked_at = ?1
+WHERE invited_by = ?2 AND accepted_at IS NULL AND revoked_at IS NULL
+`
+
+type RevokeInvitesByParams struct {
+	Now       sql.NullTime
+	InvitedBy string
+}
+
+// Ends the open invitations someone sent, as they are signed out everywhere:
+// whoever had their session may have invited themselves.
+func (q *Queries) RevokeInvitesBy(ctx context.Context, arg RevokeInvitesByParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, revokeInvitesBy, arg.Now, arg.InvitedBy)
 	if err != nil {
 		return 0, err
 	}

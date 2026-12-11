@@ -80,7 +80,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Emails a sign-in link if the address has an account. Succeeds either way. */
+		/** @description Emails a sign-in link if the address has an account. Succeeds either way. Five links an hour go to an address, the last saying so; a browser whose device cookie the account signed in with before has five of its own. */
 		post: operations['requestMagicLink'];
 		delete?: never;
 		options?: never;
@@ -269,6 +269,29 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/auth/email/peek': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * @description The address a change-of-address link would make the account's own,
+		 *     without spending it, so the link's page can ask the person to confirm.
+		 *     Only for the account that asked, signed in: another account gets 403
+		 *     with the code other_account. Refused, too, once the session that asked
+		 *     has signed out, and for an address another account has taken since.
+		 */
+		post: operations['peekEmailChange'];
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/auth/email/verify': {
 		parameters: {
 			query?: never;
@@ -280,10 +303,13 @@ export interface paths {
 		put?: never;
 		/**
 		 * @description Makes the address a change-of-address link was sent to the
-		 *     account's own, with the token from that link. It needs no session:
-		 *     the link proves the address. Each token works once, for 24 hours,
-		 *     and only the newest one a person asked for works. Sign-in links for
-		 *     the old address stop working, and the old address is told.
+		 *     account's own, with the token from that link, once the person
+		 *     confirms it on the link's page. The link proves the address; the
+		 *     caller must be signed in as the account that asked (403 other_account
+		 *     otherwise), and the session that asked must still last. Each token
+		 *     works once, for 24 hours, and only the newest one a person asked for
+		 *     works; a refused try leaves it working. Sign-in links for the old
+		 *     address stop working, and the old address is told.
 		 */
 		post: operations['confirmEmailChange'];
 		delete?: never;
@@ -417,8 +443,8 @@ export interface paths {
 		put?: never;
 		/**
 		 * @description Emails a link to a new address for the caller's account. The
-		 *     address changes only when the link is opened (see
-		 *     confirmEmailChange). Refused (409) for an address another account
+		 *     address changes only when the link is opened and the change
+		 *     confirmed there, signed in to the account (see confirmEmailChange). Refused (409) for an address another account
 		 *     uses, and past 5 links in an hour. Needs a sign-in from the last 10
 		 *     minutes: an older session gets 403 with the code sign_in_again.
 		 */
@@ -1420,7 +1446,7 @@ export interface paths {
 		};
 		get: operations['listInvites'];
 		put?: never;
-		/** @description Invites someone by email. Inviting an owner needs a sign-in from the last ten minutes (403 sign_in_again). */
+		/** @description Invites someone by email. Inviting an owner or an admin needs a sign-in from the last ten minutes (403 sign_in_again). */
 		post: operations['createInvite'];
 		delete?: never;
 		options?: never;
@@ -2838,8 +2864,11 @@ export interface paths {
 		/**
 		 * @description Ends every session of the account; each device wipes its copy when it
 		 *     next connects. Its tokens, feeds, passkeys and second step go too, so
-		 *     the person signs in again by email. Needs a sign-in from the last ten
-		 *     minutes (403 sign_in_again), for the admin's own account too.
+		 *     the person signs in again by email. Invitations it sent that nobody
+		 *     has accepted are canceled, the webhooks it set up are paused, and the
+		 *     browsers it signed in on before count as new devices. Needs a sign-in
+		 *     from the last ten minutes (403 sign_in_again), for the admin's own
+		 *     account too.
 		 */
 		post: operations['signOutUser'];
 		delete?: never;
@@ -3002,7 +3031,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** @description Turns an account into a bot owned by someone, once the account's name is typed to confirm. It keeps its name, picture, history, workspaces and tokens. Its email address, passkeys and second step go, it is signed out everywhere and can never sign in; an admin or owner role becomes member, and its own Personal workspace goes to the owner, shared from now on. Tokens apps were given by OAuth end; its own API tokens stay. The owner must be able to add it, with the role it ends with, to every shared workspace it is in. Refused for the instance's last admin, the only owner of a shared workspace, an account that owns bots, an account whose Personal workspace holds anything (its trash included), or yourself. The person is emailed at the address they had, each shared workspace's owners and admins are told in the app, and it goes in the owner's and the admin's security logs. Needs a sign-in from the last ten minutes (403 sign_in_again). */
+		/** @description Turns an account into a bot owned by someone, once the account's name is typed to confirm. It keeps its name, picture, history and workspaces. Its email address, passkeys and second step go, it is signed out everywhere and can never sign in; an admin or owner role becomes member, and its own Personal workspace goes to the owner, shared from now on. What was the person's alone goes, as when an account is deleted: their My Day, reminders, personal views and exports. Tokens apps were given by OAuth end, and so do its own API tokens unless keepTokens is true (an agent's account that should go on working). The owner must be able to add it, with the role it ends with, to every shared workspace it is in. Refused for the instance's last admin, the only owner of a shared workspace, an account that owns bots, an account whose Personal workspace holds anything (its trash included), or yourself. The person is emailed at the address they had, each shared workspace's owners and admins are told in the app, and it goes in the owner's and the admin's security logs. Needs a sign-in from the last ten minutes (403 sign_in_again). */
 		post: operations['makeUserBot'];
 		delete?: never;
 		options?: never;
@@ -9122,6 +9151,33 @@ export interface operations {
 			default: components['responses']['Error'];
 		};
 	};
+	peekEmailChange: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody: {
+			content: {
+				'application/json': components['schemas']['TokenRequest'];
+			};
+		};
+		responses: {
+			/** @description The new address. */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': {
+						email: string;
+					};
+				};
+			};
+			default: components['responses']['Error'];
+		};
+	};
 	confirmEmailChange: {
 		parameters: {
 			query?: never;
@@ -13819,6 +13875,11 @@ export interface operations {
 					ownerId: string;
 					/** @description The account's name */
 					confirmName: string;
+					/**
+					 * @description Keep the account's own API tokens working, as the bot's. Off, they end.
+					 * @default false
+					 */
+					keepTokens?: boolean;
 				};
 			};
 		};

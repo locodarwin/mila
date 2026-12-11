@@ -55,11 +55,11 @@ func resetSecondStep(args []string, out io.Writer) error {
 // makeBot turns an account into a bot owned by another, as Settings, Admin
 // does: the way an agent's account from before bots moves over.
 func makeBot(args []string, out io.Writer) error {
-	usage := errors.New("usage: mila user make-bot <email> --owner <email> [settings flags]")
+	usage := errors.New("usage: mila user make-bot <email> --owner <email> [--keep-tokens] [settings flags]")
 	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
 		return usage
 	}
-	email, owner := args[0], ""
+	email, owner, keep := args[0], "", false
 	var rest []string
 	for i := 1; i < len(args); i++ {
 		a := args[i]
@@ -72,6 +72,8 @@ func makeBot(args []string, out io.Writer) error {
 			i++
 		case strings.HasPrefix(a, "--owner=") || strings.HasPrefix(a, "-owner="):
 			_, owner, _ = strings.Cut(a, "=")
+		case a == "--keep-tokens" || a == "-keep-tokens":
+			keep = true
 		default:
 			rest = append(rest, a)
 		}
@@ -80,12 +82,16 @@ func makeBot(args []string, out io.Writer) error {
 		return usage
 	}
 	return withAccounts("mila user make-bot", rest, func(ctx context.Context, acc *accounts.Service) error {
-		u, err := acc.MakeBotCommand(ctx, email, owner)
+		u, err := acc.MakeBotCommand(ctx, email, owner, keep)
 		if err != nil {
 			return err
 		}
-		_, err = fmt.Fprintf(out, "%s is a bot now, owned by %s. Its email address, passkeys and second step are gone, and it is signed out everywhere; its tokens, workspaces and history stay.\n",
-			printable(u.Name), printable(owner))
+		tokens := "its API tokens stopped working (--keep-tokens keeps them); its workspaces and history stay"
+		if keep {
+			tokens = "its API tokens, workspaces and history stay"
+		}
+		_, err = fmt.Fprintf(out, "%s is a bot now, owned by %s. Its email address, passkeys, second step, My Day, reminders, personal views and exports are gone, and it is signed out everywhere; %s.\n",
+			printable(u.Name), printable(owner), tokens)
 		return err
 	})
 }

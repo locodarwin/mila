@@ -190,6 +190,10 @@ test('an admin turns bots off and on, and turns an account into a bot', async ({
 	await dialog.getByLabel('Account').selectOption({ label: `${name} (${ann.email})` });
 	await dialog.getByLabel('Owner').selectOption({ label: owner });
 	await expect(dialog.getByRole('button', { name: 'Turn into a bot' })).toBeDisabled();
+	// A person's own tokens end unless the admin keeps them, on purpose.
+	await expect(
+		dialog.getByRole('checkbox', { name: /Keep its API tokens working/ })
+	).not.toBeChecked();
 	await dialog.getByLabel(`Type ${name} to confirm`).fill(name);
 	await axe(page);
 	// Otto runs none of Ann's shared workspaces: refused, saying which.

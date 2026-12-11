@@ -13,9 +13,10 @@ import (
 )
 
 // RequestEmailChange emails a link to a new address for the user's
-// account. The address changes only when the link is opened, so a typo
-// locks nobody out, and only the newest link works: asking again ends the
-// ones before. It works only while the session that asked lasts (sessionID,
+// account. The address changes only when the link is opened and the change
+// confirmed there, signed in to the account (ConfirmEmailChange), so a
+// typo locks nobody out, and only the newest link works: asking again ends
+// the ones before. It works only while the session that asked lasts (sessionID,
 // empty for none), so ending a session someone took ends what they asked
 // for with it. An address another account uses is refused, as is a sixth
 // link in an hour.
@@ -62,13 +63,17 @@ func (s *Service) RequestEmailChange(ctx context.Context, userID, sessionID, raw
 	if err != nil {
 		return err
 	}
+	// The account is named by the address it has now, which its holder
+	// proved, never only by its name, which anyone may choose: whoever
+	// reads this must be able to tell whether the account is theirs.
 	return s.mail.Send(ctx, mailer.Message{
 		To:      email,
 		Subject: "Confirm your new email address for Mila",
-		Text: "Hi " + user.Name + ",\n\nOpen this link to make " + email + " the email address of your Mila account:\n\n" +
+		Text: "Hello,\n\nSomeone signed in to the Mila account " + user.Email + " (named " + user.Name + ") asked to make " + email +
+			" its email address instead.\n\nIf that account is yours, open this link in a browser signed in to it, and confirm the change there:\n\n" +
 			s.cfg.BaseURL + "/auth/email?token=" + token +
-			"\n\nIt works once and expires in 24 hours. Until then your account keeps " + user.Email +
-			". If you did not ask for this, you can ignore this email.\n",
+			"\n\nIt works once and expires in 24 hours. Until then the account keeps " + user.Email +
+			".\n\nIf that account isn't yours, ignore this email: nothing changes unless someone signed in to it confirms, and this address stays yours.\n",
 	})
 }
 
@@ -86,38 +91,83 @@ func (s *Service) orgKeepsEmail(ctx context.Context, q store.Queries, from, to s
 		Message: "While signing in with your organization is on, an address can't move into or out of " + domainWords(o.Domains) + " here. Ask whoever runs this Mila's server."}
 }
 
+// EmailChangeFor is the address a change-of-address link would make the
+// account's own, without spending it, for the page that asks the person to
+// confirm: only for the account that asked (userID, signed in), while the
+// session that asked lasts.
+func (s *Service) EmailChangeFor(ctx context.Context, userID, token string) (string, error) {
+	change, err := s.st.PeekEmailChange(ctx, sqlitedb.PeekEmailChangeParams{TokenHash: hashToken(token), Now: store.Now()})
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", errEmailLinkGone
+	}
+	if err != nil {
+		return "", err
+	}
+	if _, err := liveEmailChange(ctx, s.st, sqlitedb.UseEmailChangeRow(change), userID); err != nil {
+		return "", err
+	}
+	if other, err := s.st.GetUserByEmail(ctx, change.Email); err == nil && other.ID != userID {
+		return "", fail(Conflict, "Another account has started using %s since the link was sent.", change.Email)
+	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+	return change.Email, nil
+}
+
+var errEmailLinkGone = fail(Forbidden, "This link has expired, was already used, or a newer one replaced it. Ask for a new one in Settings, Profile.")
+
+// liveEmailChange is the account a change is for, refused unless userID,
+// the account signed in where the link was opened, is the one that asked,
+// and the session that asked still lasts. Opened anywhere else, by a
+// person whose address it is or a mail scanner, the link does nothing: an
+// address is someone's only when they confirm it signed in as themselves,
+// or anyone could put their account on someone else's address.
+func liveEmailChange(ctx context.Context, q store.Queries, change sqlitedb.UseEmailChangeRow, userID string) (store.User, error) {
+	if change.UserID != userID {
+		return store.User{}, &apperr.Error{Kind: Forbidden, Code: "other_account",
+			Message: "This link is for another Mila account than the one signed in here, so nothing changed. If you asked for it, sign in to the account that asked, then open the link again. If you didn't, ignore it."}
+	}
+	user, err := q.GetUser(ctx, change.UserID)
+	if err != nil {
+		return store.User{}, err
+	}
+	if user.DeletedAt.Valid {
+		return store.User{}, fail(Forbidden, "This account was deleted.")
+	}
+	if change.SessionID.Valid {
+		sess, err := q.GetUserSession(ctx, sqlitedb.GetUserSessionParams{ID: change.SessionID.String, UserID: user.ID})
+		if errors.Is(err, sql.ErrNoRows) || (err == nil && (sess.RevokedAt.Valid || !sess.ExpiresAt.After(store.Now()))) {
+			return store.User{}, fail(Forbidden, "The session that asked for this link has signed out since, so the link no longer works. Sign in and ask for a new one in Settings, Profile.")
+		}
+		if err != nil {
+			return store.User{}, err
+		}
+	}
+	return user, nil
+}
+
 // ConfirmEmailChange makes the address a link was sent to the account's
-// own. The link proves the address is the person's; it needs no session.
-// Sign-in links still open for the old address stop working, the change
-// goes in the security log, and the old address is told.
-func (s *Service) ConfirmEmailChange(ctx context.Context, token string, c Client) (store.User, error) {
+// own, once the person confirms it on the link's page, signed in as the
+// account that asked (userID): the link proves the address is theirs, the
+// session that it is their account (see liveEmailChange). Sign-in links
+// still open for the old address stop working, the change goes in the
+// security log, and the old address is told.
+func (s *Service) ConfirmEmailChange(ctx context.Context, userID, token string, c Client) (store.User, error) {
 	now := store.Now()
 	var user store.User
 	var old string
 	var ev SecurityEvent
 	err := s.st.InTx(ctx, func(q store.Queries) error {
+		// Spent here, and given back (the transaction undone) if refused.
 		change, err := q.UseEmailChange(ctx, sqlitedb.UseEmailChangeParams{TokenHash: hashToken(token), Now: store.NullNow()})
 		if errors.Is(err, sql.ErrNoRows) {
-			return fail(Forbidden, "This link has expired, was already used, or a newer one replaced it. Ask for a new one in Settings, Profile.")
+			return errEmailLinkGone
 		}
 		if err != nil {
 			return err
 		}
-		user, err = q.GetUser(ctx, change.UserID)
-		if err != nil {
+		if user, err = liveEmailChange(ctx, q, change, userID); err != nil {
 			return err
-		}
-		if user.DeletedAt.Valid {
-			return fail(Forbidden, "This account was deleted.")
-		}
-		if change.SessionID.Valid {
-			sess, err := q.GetUserSession(ctx, sqlitedb.GetUserSessionParams{ID: change.SessionID.String, UserID: user.ID})
-			if errors.Is(err, sql.ErrNoRows) || (err == nil && (sess.RevokedAt.Valid || !sess.ExpiresAt.After(now))) {
-				return fail(Forbidden, "The session that asked for this link has signed out since, so the link no longer works. Sign in and ask for a new one in Settings, Profile.")
-			}
-			if err != nil {
-				return err
-			}
 		}
 		if err := s.orgKeepsEmail(ctx, q, user.Email, change.Email); err != nil {
 			return err

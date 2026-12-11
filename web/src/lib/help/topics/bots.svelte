@@ -98,11 +98,13 @@
 </p>
 <p>
 	An account made for an agent before bots can be turned into one there, with Turn an account into a
-	bot, or at the server with <code>mila user make-bot</code>. It keeps its name, picture, history,
-	workspaces and its own tokens. Its email address, passkeys, second step and apps' tokens go, it is
-	signed out everywhere, an admin or owner role becomes member, and its own Personal workspace goes
-	to its new owner. Its new owner must be an owner or admin wherever it is, it must own no bots
-	itself, and its Personal workspace must be empty, with nothing in its trash either: what's there
-	is the person's alone. The person is emailed at the address they had, and each workspace's owners
-	and admins are told.
+	bot, or at the server with <code>mila user make-bot</code>. It keeps its name, picture, history
+	and workspaces. Its email address, passkeys, second step and apps' tokens go, and so does what was
+	the person's alone: their My Day, reminders, personal views and exports. Its own API tokens stop
+	too, unless you check Keep its API tokens working (<code>--keep-tokens</code> at the server), for an
+	account an agent used. It is signed out everywhere, an admin or owner role becomes member, and its own
+	Personal workspace goes to its new owner. Its new owner must be an owner or admin wherever it is, it
+	must own no bots itself, and its Personal workspace must be empty, with nothing in its trash either:
+	what's there is the person's alone. The person is emailed at the address they had, and each workspace's
+	owners and admins are told.
 </p>

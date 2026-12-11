@@ -199,6 +199,11 @@ func (s *Service) ChangeRole(ctx context.Context, userID, workspaceID, memberID 
 	var out removal
 	defer func() { s.removed(ctx, workspaceID, out) }()
 	err := s.st.InTx(ctx, func(q store.Queries) error {
+		// First, so the roles read below are as they stand once any other
+		// owner's change has finished (see keepAnOwner).
+		if err := q.LockOwners(ctx, workspaceID); err != nil {
+			return err
+		}
 		_, actor, err := s.access(ctx, q, userID, workspaceID, authz.ManageMembers)
 		if err != nil {
 			return err
@@ -291,6 +296,10 @@ func (s *Service) RemoveMember(ctx context.Context, userID, workspaceID, memberI
 	defer func() { s.removed(ctx, workspaceID, out) }()
 	defer s.membershipChanged(memberID)
 	err := s.st.InTx(ctx, func(q store.Queries) error {
+		// First, as in ChangeRole.
+		if err := q.LockOwners(ctx, workspaceID); err != nil {
+			return err
+		}
 		action := authz.ManageMembers
 		if memberID == userID {
 			action = authz.ViewWorkspace
@@ -421,6 +430,11 @@ func (s *Service) removeMembership(ctx context.Context, q store.Queries, workspa
 // workspace reload on their devices.
 func (s *Service) membershipChanged(userID string) { s.events.MembershipChanged(userID) }
 
+// keepAnOwner refuses a change that would leave a workspace with no owner.
+// Its caller takes LockOwners first, before reading anyone's role: on
+// Postgres two owners demoting or removing each other at once would each
+// count two owners and leave none. Held, the second waits for the first
+// to finish, then reads the roles and counts again.
 func keepAnOwner(ctx context.Context, q store.Queries, workspaceID string, from, to authz.Role) error {
 	if from != authz.Owner || to == authz.Owner {
 		return nil

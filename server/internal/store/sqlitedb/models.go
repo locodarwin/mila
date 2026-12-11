@@ -446,11 +446,12 @@ type Label struct {
 }
 
 type MagicLink struct {
-	TokenHash string
-	Email     string
-	CreatedAt time.Time
-	ExpiresAt time.Time
-	UsedAt    sql.NullTime
+	TokenHash  string
+	Email      string
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+	UsedAt     sql.NullTime
+	DeviceHash string
 }
 
 type Membership struct {

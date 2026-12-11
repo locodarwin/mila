@@ -77,8 +77,10 @@ Each goes in the owner's security log.
 
 An account made for an agent before bots came can become a bot. Choose Turn an account into a bot, pick the account and who owns it, type its name to confirm, and choose Turn into a bot. Whoever runs the server can do the same with `mila user make-bot <email> --owner <email>`.
 
-- It keeps its name, picture, workspaces, every task, comment and change it made, and its own API tokens.
+- It keeps its name, picture, workspaces, and every task, comment and change it made.
 - It loses its email address, passkeys, second step and the tokens apps were given through OAuth. It is signed out everywhere and can never sign in again.
+- Its own API tokens stop working, unless you check Keep its API tokens working (or add `--keep-tokens` at the server). Keep them only for an account an agent used: a person's tokens, wherever they were left, would go on working as the bot.
+- What was the person's alone goes, as when an account is deleted: their My Day, reminders, personal views and exports. The bot's new owner never sees them.
 - An admin or owner role becomes member. Its own Personal workspace goes to the new owner, and must be empty first, trash included.
 
 The new owner must be an owner or admin of every shared workspace it is in, and it must own no bots of its own. The person is emailed at the address they had, and each of those workspaces' owners and admins is told.

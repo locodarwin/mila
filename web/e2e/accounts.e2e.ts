@@ -296,18 +296,45 @@ test('a new email address takes over once its link is opened', async ({ browser 
 	await expect(dana.getByText(`We sent a link to ${next}.`)).toBeVisible();
 	await expect(dana.getByText(`Signed in as ${email}.`)).toBeVisible();
 
-	// The link opens wherever the mail is read; Dana's open Settings follow.
+	// Opened where nobody is signed in (a mail app, a mail scanner), the
+	// link changes nothing: it asks for the account to sign in first.
+	const link = await linkFromEmail(next);
 	const mailApp = await browser.newContext(SIGNED_OUT);
 	const opened = await mailApp.newPage();
-	await opened.goto(await linkFromEmail(next));
-	await expect(opened.getByRole('heading', { name: 'Email address changed' })).toBeVisible();
-	await expect(opened.getByText(`is now ${next}.`)).toBeVisible();
+	await opened.goto(link);
+	await expect(opened.getByRole('heading', { name: 'Sign in to confirm' })).toBeVisible();
+	await axe(opened);
+	await expect(opened.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
+		'href',
+		/\/login\?next=%2Fauth%2Femail%3Ftoken%3D/
+	);
+	// Signed in as someone else: refused, saying so.
+	const other = await newPerson(
+		() => browser.newContext(SIGNED_OUT),
+		'Not Dana',
+		'member',
+		uniqueEmail('notdana')
+	);
+	await other.page.goto(link);
+	await expect(other.page.getByRole('heading', { name: 'That link did not work' })).toBeVisible();
+	await expect(other.page.getByText('another Mila account')).toBeVisible();
+	await other.context.close();
+	await expect(dana.getByText(`Signed in as ${email}.`)).toBeVisible();
+
+	// Dana, signed in, confirms on the page; her open Settings follow.
+	const confirm = await context.newPage();
+	await confirm.goto(link);
+	await expect(confirm.getByRole('heading', { name: 'Change your email address?' })).toBeVisible();
+	await axe(confirm);
+	await confirm.getByRole('button', { name: `Make ${next} the address of ${email}` }).click();
+	await expect(confirm.getByRole('heading', { name: 'Email address changed' })).toBeVisible();
+	await expect(confirm.getByText(`is now ${next}.`)).toBeVisible();
 	await expect(dana.getByText(`Signed in as ${next}.`)).toBeVisible();
 	await emailTo(email, /your email address changed/, next);
 
 	// It works once.
-	await opened.reload();
-	await expect(opened.getByRole('heading', { name: 'That link did not work' })).toBeVisible();
+	await confirm.reload();
+	await expect(confirm.getByRole('heading', { name: 'That link did not work' })).toBeVisible();
 
 	await dana.goto('/settings/security');
 	await expect(dana.getByText(`Changed the email address from ${email} to ${next}`)).toBeVisible();

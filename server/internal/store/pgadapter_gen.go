@@ -934,6 +934,10 @@ func (p pgQueries) InsertWebhookDelivery(ctx context.Context, arg sqlitedb.Inser
 	return p.q.InsertWebhookDelivery(ctx, pgdb.InsertWebhookDeliveryParams(arg))
 }
 
+func (p pgQueries) IsKnownDevice(ctx context.Context, arg sqlitedb.IsKnownDeviceParams) (int64, error) {
+	return p.q.IsKnownDevice(ctx, pgdb.IsKnownDeviceParams(arg))
+}
+
 func (p pgQueries) LatestPageVersion(ctx context.Context, pageID string) (sqlitedb.LatestPageVersionRow, error) {
 	v, err := p.q.LatestPageVersion(ctx, pageID)
 	return sqlitedb.LatestPageVersionRow(v), err
@@ -1604,6 +1608,11 @@ func (p pgQueries) PeekChallenge(ctx context.Context, arg sqlitedb.PeekChallenge
 	return sqlitedb.WebauthnChallenge(v), err
 }
 
+func (p pgQueries) PeekEmailChange(ctx context.Context, arg sqlitedb.PeekEmailChangeParams) (sqlitedb.PeekEmailChangeRow, error) {
+	v, err := p.q.PeekEmailChange(ctx, pgdb.PeekEmailChangeParams(arg))
+	return sqlitedb.PeekEmailChangeRow(v), err
+}
+
 func (p pgQueries) PeekMagicLink(ctx context.Context, arg sqlitedb.PeekMagicLinkParams) (string, error) {
 	return p.q.PeekMagicLink(ctx, pgdb.PeekMagicLinkParams(arg))
 }
@@ -1730,6 +1739,10 @@ func (p pgQueries) RevokeIcalToken(ctx context.Context, arg sqlitedb.RevokeIcalT
 
 func (p pgQueries) RevokeInvite(ctx context.Context, arg sqlitedb.RevokeInviteParams) (int64, error) {
 	return p.q.RevokeInvite(ctx, pgdb.RevokeInviteParams(arg))
+}
+
+func (p pgQueries) RevokeInvitesBy(ctx context.Context, arg sqlitedb.RevokeInvitesByParams) (int64, error) {
+	return p.q.RevokeInvitesBy(ctx, pgdb.RevokeInvitesByParams(arg))
 }
 
 func (p pgQueries) RevokeMemberIcalTokens(ctx context.Context, arg sqlitedb.RevokeMemberIcalTokensParams) error {

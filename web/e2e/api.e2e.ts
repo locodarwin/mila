@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, newMember, newPerson, OWNER, SIGNED_OUT } from './helpers';
+import { apiCall, newMember, newOwner, newPerson, OWNER, SIGNED_OUT } from './helpers';
 
 test.use({ storageState: OWNER });
 test.skip(({ isMobile }) => isMobile, 'the phone sees the same forms; phone.e2e.ts measures them');
@@ -86,10 +86,9 @@ test('a token is made, shown once, works as its owner, and is revoked', async ({
 	await context.close();
 });
 
-test('a webhook is added, tested, paused and deleted by an admin only', async ({
-	page,
-	browser
-}) => {
+test('a webhook is added, tested, paused and deleted by an admin only', async ({ browser }) => {
+	// An owner signed in just now: inviting an admin asks for that.
+	const { page, context: ownerContext } = await newOwner(browser);
 	const {
 		page: admin,
 		workspace,
@@ -134,6 +133,7 @@ test('a webhook is added, tested, paused and deleted by an admin only', async ({
 	await hook.getByRole('button', { name: /^Confirm delete/ }).click();
 	await expect(admin.getByText('This workspace has no webhooks.')).toBeVisible();
 	await context.close();
+	await ownerContext.close();
 });
 
 test('a member has no Webhooks tab, and the page says why', async ({ page, browser }) => {

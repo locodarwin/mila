@@ -2,6 +2,7 @@ package accounts_test
 
 import (
 	"context"
+	"database/sql"
 	"slices"
 	"strings"
 	"sync"
@@ -19,6 +20,7 @@ type recorder struct {
 	ended     []string
 	changed   []string
 	forgotten []string // workspace IDs
+	private   []string // workspace/user, their private rows alone
 	access    []string // workspace/user
 	people    []string // users told of a change in people
 	onForget  func()   // runs while deletion takes content out, between its checks
@@ -49,6 +51,13 @@ func (r *recorder) AccessChanged(workspaceID, userID string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.access = append(r.access, workspaceID+"/"+userID)
+}
+
+func (r *recorder) ForgetPrivate(_ context.Context, _ *sql.Tx, workspaceID, userID string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.private = append(r.private, workspaceID+"/"+userID)
+	return nil
 }
 
 func (r *recorder) Forget(_ context.Context, workspaceID, _ string) error {

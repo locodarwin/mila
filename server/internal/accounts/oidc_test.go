@@ -423,7 +423,7 @@ func TestOrgDomainKeepsEmailLinks(t *testing.T) {
 
 		// At the domain, account or not: refused alike, pointing to the button.
 		for _, email := range []string{"Dana@ACME.test", "nobody@acme.test"} {
-			err := f.svc.RequestMagicLink(ctx, email)
+			err := f.svc.RequestMagicLink(ctx, email, accounts.Client{})
 			wantCode(t, err, "use_organization")
 			if !strings.Contains(err.Error(), "Sign in with Acme") || !strings.Contains(err.Error(), "acme.test") {
 				t.Errorf("message = %q", err)
@@ -431,7 +431,7 @@ func TestOrgDomainKeepsEmailLinks(t *testing.T) {
 		}
 		// Elsewhere, guests and outside people, and a subdomain not listed.
 		for _, email := range []string{"shawn@example.com", "guest@elsewhere.test", "x@sub.acme.test", "x@acme.test.evil"} {
-			if err := f.svc.RequestMagicLink(ctx, email); err != nil {
+			if err := f.svc.RequestMagicLink(ctx, email, accounts.Client{}); err != nil {
 				t.Errorf("%s: %v", email, err)
 			}
 		}
@@ -446,7 +446,7 @@ func TestOrgDomainKeepsEmailLinks(t *testing.T) {
 		if _, err := f.svc.TurnOffOrgSignIn(ctx, "", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.svc.RequestMagicLink(ctx, "dana@acme.test"); err != nil {
+		if err := f.svc.RequestMagicLink(ctx, "dana@acme.test", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 	})

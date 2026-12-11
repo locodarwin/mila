@@ -205,15 +205,15 @@ func TestMagicLinks(t *testing.T) {
 		owner := f.setup(t)
 
 		// Unknown addresses look the same to the caller and send nothing.
-		if err := f.svc.RequestMagicLink(ctx, "nobody@example.com"); err != nil {
+		if err := f.svc.RequestMagicLink(ctx, "nobody@example.com", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		if f.mail.count() != 0 {
 			t.Fatal("mailed an address with no account")
 		}
-		wantKind(t, f.svc.RequestMagicLink(ctx, "not an address"), accounts.Invalid)
+		wantKind(t, f.svc.RequestMagicLink(ctx, "not an address", accounts.Client{}), accounts.Invalid)
 
-		if err := f.svc.RequestMagicLink(ctx, " SHAWN@example.com "); err != nil {
+		if err := f.svc.RequestMagicLink(ctx, " SHAWN@example.com ", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		token := f.mail.lastToken(t)
@@ -231,7 +231,7 @@ func TestMagicLinkExpires(t *testing.T) {
 		ctx := context.Background()
 		f := newFixture(t, d)
 		f.setup(t)
-		if err := f.svc.RequestMagicLink(ctx, "shawn@example.com"); err != nil {
+		if err := f.svc.RequestMagicLink(ctx, "shawn@example.com", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		token := f.mail.lastToken(t)
@@ -249,7 +249,7 @@ func TestMagicLinkRateLimit(t *testing.T) {
 		f := newFixture(t, d)
 		f.setup(t)
 		for range 8 {
-			if err := f.svc.RequestMagicLink(ctx, "shawn@example.com"); err != nil {
+			if err := f.svc.RequestMagicLink(ctx, "shawn@example.com", accounts.Client{}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -519,7 +519,7 @@ func TestSignInMailAfterAnswering(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.RequestMagicLink(ctx, "shawn@example.com"); err != nil {
+	if err := svc.RequestMagicLink(ctx, "shawn@example.com", accounts.Client{}); err != nil {
 		t.Fatal(err)
 	}
 	close(m.release)

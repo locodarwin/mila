@@ -815,7 +815,7 @@ func ownerNameOf(ctx context.Context, q store.Queries, b store.User) string {
 
 // ConvertToBot turns an account into a bot owned by someone, for an
 // instance admin who typed its name to confirm. See convert.
-func (s *Service) ConvertToBot(ctx context.Context, adminID, targetID, ownerID, typedName string, c Client) (AdminBot, error) {
+func (s *Service) ConvertToBot(ctx context.Context, adminID, targetID, ownerID, typedName string, keepTokens bool, c Client) (AdminBot, error) {
 	admin, err := s.admin(ctx, s.st, adminID, authz.ManageBots)
 	if err != nil {
 		return AdminBot{}, err
@@ -830,7 +830,7 @@ func (s *Service) ConvertToBot(ctx context.Context, adminID, targetID, ownerID, 
 	if targetID == adminID {
 		return AdminBot{}, fail(Invalid, "You can't turn your own account into a bot.")
 	}
-	if err := s.convert(ctx, target, ownerID, MethodAdmin, admin.ID, admin.Name, c); err != nil {
+	if err := s.convert(ctx, target, ownerID, MethodAdmin, admin.ID, admin.Name, keepTokens, c); err != nil {
 		return AdminBot{}, err
 	}
 	all, err := s.AllBots(ctx, adminID)
@@ -845,9 +845,9 @@ func (s *Service) ConvertToBot(ctx context.Context, adminID, targetID, ownerID, 
 	return AdminBot{}, fail(NotFound, "No such bot.")
 }
 
-// MakeBotCommand is `mila user make-bot <email> --owner <email>`, run at
-// the server.
-func (s *Service) MakeBotCommand(ctx context.Context, rawEmail, rawOwner string) (store.User, error) {
+// MakeBotCommand is `mila user make-bot <email> --owner <email>
+// [--keep-tokens]`, run at the server.
+func (s *Service) MakeBotCommand(ctx context.Context, rawEmail, rawOwner string, keepTokens bool) (store.User, error) {
 	email, err := normalizeEmail(rawEmail)
 	if err != nil {
 		return store.User{}, err
@@ -870,7 +870,7 @@ func (s *Service) MakeBotCommand(ctx context.Context, rawEmail, rawOwner string)
 	if err != nil {
 		return store.User{}, err
 	}
-	if err := s.convert(ctx, target, owner.ID, MethodCommand, "", "", Client{}); err != nil {
+	if err := s.convert(ctx, target, owner.ID, MethodCommand, "", "", keepTokens, Client{}); err != nil {
 		return store.User{}, err
 	}
 	return s.st.GetUser(ctx, target.ID)
@@ -881,14 +881,18 @@ func (s *Service) MakeBotCommand(ctx context.Context, rawEmail, rawOwner string)
 const trashDays = 30
 
 // convert turns a person's account into a bot owned by ownerID. It keeps
-// the name, picture, history, workspaces and tokens. It drops the email
-// address, passkeys, second step and every other way of signing in, and
-// signs it out everywhere; an admin or owner role becomes member, and its
-// own Personal workspace, which must be empty, goes to the new owner,
-// shared from now on. It is refused while the account is the instance's
-// last admin, the only owner of a shared workspace, or has anything in its
-// Personal workspace, the trash included.
-func (s *Service) convert(ctx context.Context, target store.User, ownerID, method, adminID, by string, c Client) error {
+// the name, picture, history and workspaces. It drops the email address,
+// passkeys, second step and every other way of signing in, and signs it
+// out everywhere; an admin or owner role becomes member, and its own
+// Personal workspace, which must be empty, goes to the new owner, shared
+// from now on. What was the person's alone goes too, as when an account is
+// deleted: their My Day, reminders and personal views, and their exports.
+// Its API tokens end unless keepTokens says to keep them (an agent's
+// account that goes on working): a person's tokens used as the bot would
+// reach what its new owner may. It is refused while the account is the
+// instance's last admin, the only owner of a shared workspace, or has
+// anything in its Personal workspace, the trash included.
+func (s *Service) convert(ctx context.Context, target store.User, ownerID, method, adminID, by string, keepTokens bool, c Client) error {
 	if target.ID == ownerID {
 		return fail(Invalid, "An account can't own itself as a bot. Choose another owner.")
 	}
@@ -898,13 +902,14 @@ func (s *Service) convert(ctx context.Context, target store.User, ownerID, metho
 	}
 	var pausedIn, personal, shared []string
 	var owner store.User
+	var tokensEnded int
 	oldEmail := target.Email
 	defer func() {
 		for _, ws := range pausedIn {
 			s.notices.WebhooksPaused(ctx, ws)
 		}
 	}()
-	err = s.st.InTx(ctx, func(q store.Queries) error {
+	err = s.st.InTxConn(ctx, func(q store.Queries, tx *sql.Tx) error {
 		target, err := livePerson(ctx, q, target.ID, "account")
 		if err != nil {
 			return err
@@ -997,10 +1002,33 @@ func (s *Service) convert(ctx context.Context, target store.User, ownerID, metho
 		if err := ownerMayHold(ctx, q, owner, target.Name, held); err != nil {
 			return err
 		}
-		// What apps were given by OAuth, the person said yes to; their own
-		// API tokens stay, which is how an agent's account keeps working.
+		// What apps were given by OAuth, the person said yes to. Their own
+		// API tokens end too, unless the admin keeps them, which is how an
+		// agent's account keeps working: a person's tokens, wherever they
+		// were left, would act as the bot.
 		if _, err := q.RevokeUserAppApiTokens(ctx, sqlitedb.RevokeUserAppApiTokensParams{UserID: target.ID, Now: sql.NullTime{Time: store.Now(), Valid: true}}); err != nil {
 			return err
+		}
+		if !keepTokens {
+			live, err := q.ListApiTokens(ctx, target.ID)
+			if err != nil {
+				return err
+			}
+			tokensEnded = len(live)
+			if err := q.RevokeUserApiTokens(ctx, sqlitedb.RevokeUserApiTokensParams{UserID: target.ID, Now: sql.NullTime{Time: store.Now(), Valid: true}}); err != nil {
+				return err
+			}
+		}
+		// What only the person saw goes, as when an account is deleted: the
+		// bot's owner reads what the bot can, and these were never theirs.
+		// Their exports too, which may hold their Personal workspace as it
+		// was before they emptied it.
+		if s.content != nil {
+			for _, m := range memberships {
+				if err := s.content.ForgetPrivate(ctx, tx, m.ID, target.ID); err != nil {
+					return err
+				}
+			}
 		}
 		now := store.Now()
 		// Its Personal workspace, empty, goes to the owner, shared from now
@@ -1026,6 +1054,7 @@ func (s *Service) convert(ctx context.Context, target store.User, ownerID, metho
 			q.DeleteUserSecondStepReset, q.DeleteUserSecondStepFailures, q.DeleteUserAppCodeState,
 			q.DeleteUserDesktopCodes, q.DeleteUserOAuthCodes, q.DeleteUserPushSubscriptions,
 			q.DeleteUserIcalTokens, q.DeleteUserInboundAddresses, q.DeleteUserInboundMail, q.DeleteUserDigest,
+			q.DeleteUserExports, q.DeleteUserImports, q.DeleteUserCopies,
 		} {
 			if err := del(ctx, target.ID); err != nil {
 				return err
@@ -1072,11 +1101,18 @@ func (s *Service) convert(ctx context.Context, target store.User, ownerID, metho
 	if method != MethodAdmin {
 		who = "an admin of this Mila, at the server,"
 	}
+	tokens := "its work and its API tokens stay"
+	if !keepTokens {
+		tokens = "its work stays, and its API tokens stopped working"
+		if tokensEnded == 0 {
+			tokens = "its work stays"
+		}
+	}
 	if err := s.mail.Send(ctx, mailer.Message{
 		To:      oldEmail,
 		Subject: "Your Mila account was turned into a bot",
 		Text: "Hi " + target.Name + ",\n\nYour Mila account was just turned into a bot by " + who + " and is now owned by " + owner.Name +
-			". It can no longer sign in, and this address is no longer on it; its work and its API tokens stay.\n\nIf you did not expect this, ask an admin of this Mila.\n",
+			". It can no longer sign in, and this address is no longer on it; " + tokens + ". Your My Day, reminders, personal views and exports were deleted.\n\nIf you did not expect this, ask an admin of this Mila.\n",
 	}); err != nil {
 		s.log.Warn("telling an account it became a bot", "err", err)
 	}

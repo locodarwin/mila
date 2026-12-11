@@ -15,6 +15,8 @@ import (
 // end on every device; what only they saw goes).
 type Content interface {
 	Forget(ctx context.Context, workspaceID, userID string) error
+	// ForgetPrivate removes, in tx, only the rows only the user sees there.
+	ForgetPrivate(ctx context.Context, tx *sql.Tx, workspaceID, userID string) error
 }
 
 // SetContent connects sync for account deletion.

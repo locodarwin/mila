@@ -71,6 +71,9 @@ type Querier interface {
 	CountOAuthClients(ctx context.Context) (int64, error)
 	CountOwners(ctx context.Context, workspaceID string) (int64, error)
 	CountRecentEmailChanges(ctx context.Context, arg CountRecentEmailChangesParams) (int64, error)
+	// Links for an address since a time from one browser the account knows
+	// (its device cookie's hash), or from anywhere else (''): each has its own
+	// allowance.
 	CountRecentMagicLinks(ctx context.Context, arg CountRecentMagicLinksParams) (int64, error)
 	// How many live workspaces two people are both members of. Skipping
 	// deleted workspaces also skips an import that is still hidden.
@@ -330,6 +333,8 @@ type Querier interface {
 	// Webhooks
 	InsertWebhook(ctx context.Context, arg InsertWebhookParams) error
 	InsertWebhookDelivery(ctx context.Context, arg InsertWebhookDeliveryParams) error
+	// Whether a browser's device cookie (its hash) is one the account signed in with.
+	IsKnownDevice(ctx context.Context, arg IsKnownDeviceParams) (int64, error)
 	// Page history: a wiki page's body after each editing session.
 	// A page's newest version, so an edit in the same session updates it.
 	// A lock or unlock is no version of the body, so it is passed over.
@@ -512,6 +517,8 @@ type Querier interface {
 	// A ceremony's server half without spending it: setting up an
 	// authenticator app may take a few tries at the code.
 	PeekChallenge(ctx context.Context, arg PeekChallengeParams) (WebauthnChallenge, error)
+	// A change a link would make, without spending it.
+	PeekEmailChange(ctx context.Context, arg PeekEmailChangeParams) (PeekEmailChangeRow, error)
 	// The address a link signs in to, without spending it.
 	PeekMagicLink(ctx context.Context, arg PeekMagicLinkParams) (string, error)
 	// A page's project, for the same, for what hangs off a page.
@@ -562,6 +569,9 @@ type Querier interface {
 	RevokeEmptyApiTokens(ctx context.Context, arg RevokeEmptyApiTokensParams) error
 	RevokeIcalToken(ctx context.Context, arg RevokeIcalTokenParams) (int64, error)
 	RevokeInvite(ctx context.Context, arg RevokeInviteParams) (int64, error)
+	// Ends the open invitations someone sent, as they are signed out everywhere:
+	// whoever had their session may have invited themselves.
+	RevokeInvitesBy(ctx context.Context, arg RevokeInvitesByParams) (int64, error)
 	// Ends every feed someone made in a workspace they leave, so the links do
 	// not come back to life if they join it again.
 	RevokeMemberIcalTokens(ctx context.Context, arg RevokeMemberIcalTokensParams) error

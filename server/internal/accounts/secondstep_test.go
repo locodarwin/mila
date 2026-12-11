@@ -84,7 +84,7 @@ func addApp(t *testing.T, f *fixture, u store.User, name string) (string, []stri
 func linkFor(t *testing.T, f *fixture, email string) (*accounts.EmailSignIn, error) {
 	t.Helper()
 	ctx := context.Background()
-	if err := f.svc.RequestMagicLink(ctx, email); err != nil {
+	if err := f.svc.RequestMagicLink(ctx, email, accounts.Client{}); err != nil {
 		t.Fatal(err)
 	}
 	return f.svc.VerifyMagicLink(ctx, f.mail.lastToken(t), accounts.Client{UserAgent: "phone"})

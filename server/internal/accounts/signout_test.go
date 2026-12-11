@@ -11,9 +11,11 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/locodarwin/mila/server/internal/accounts"
+	"github.com/locodarwin/mila/server/internal/authz"
 	"github.com/locodarwin/mila/server/internal/db"
 	"github.com/locodarwin/mila/server/internal/dbtest"
 	"github.com/locodarwin/mila/server/internal/store"
+	"github.com/locodarwin/mila/server/internal/store/sqlitedb"
 )
 
 // Signing someone out everywhere leaves nothing that would let whoever
@@ -35,7 +37,7 @@ func TestSignOutEverywhereLeavesNoWayBack(t *testing.T) {
 		}
 		must(f.svc.RequestEmailChange(ctx, dana.ID, "", "taker@example.com"))
 		change := f.mail.lastToken(t)
-		must(f.svc.RequestMagicLink(ctx, "dana@example.com"))
+		must(f.svc.RequestMagicLink(ctx, "dana@example.com", accounts.Client{}))
 		link := f.mail.lastToken(t)
 		for _, name := range []string{"Dana's laptop", "Not Dana's"} {
 			_, err := d.ExecContext(ctx, rebind(d, "INSERT INTO passkeys (id, user_id, credential_id, credential, name, created_at) VALUES (?, ?, ?, ?, ?, ?)"),
@@ -47,7 +49,7 @@ func TestSignOutEverywhereLeavesNoWayBack(t *testing.T) {
 		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
-		_, err := f.svc.ConfirmEmailChange(ctx, change, accounts.Client{})
+		_, err := f.svc.ConfirmEmailChange(ctx, dana.ID, change, accounts.Client{})
 		wantKind(t, err, accounts.Forbidden)
 		_, err = f.svc.VerifyMagicLink(ctx, link, accounts.Client{})
 		wantKind(t, err, accounts.Forbidden)
@@ -94,13 +96,13 @@ func TestEmailChangeEndsWithItsSession(t *testing.T) {
 		if err := f.svc.RevokeSession(ctx, owner.ID, taken, accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
-		_, err := f.svc.ConfirmEmailChange(ctx, link, accounts.Client{})
+		_, err := f.svc.ConfirmEmailChange(ctx, owner.ID, link, accounts.Client{})
 		wantKind(t, err, accounts.Forbidden)
 
 		if err := f.svc.RequestEmailChange(ctx, owner.ID, session(), "new@example.com"); err != nil {
 			t.Fatal(err)
 		}
-		if u, err := f.svc.ConfirmEmailChange(ctx, f.mail.lastToken(t), accounts.Client{}); err != nil || u.Email != "new@example.com" {
+		if u, err := f.svc.ConfirmEmailChange(ctx, owner.ID, f.mail.lastToken(t), accounts.Client{}); err != nil || u.Email != "new@example.com" {
 			t.Fatalf("a change from a live session = %+v, %v", u, err)
 		}
 	})
@@ -153,6 +155,57 @@ func TestSignOutEverywhereEndsAppCodes(t *testing.T) {
 		// Someone else's code is theirs still.
 		if _, _, err := f.svc.ExchangeOAuthCode(ctx, app.ID, kept, grant.RedirectURI, verifier, accounts.Client{}); err != nil {
 			t.Fatalf("the owner's code: %v", err)
+		}
+	})
+}
+
+// Whoever had someone's session may have invited an address of their own
+// (as an admin, say), set up a webhook to send a workspace's work to
+// themselves, or signed in from a browser that now counts as the person's.
+// Signing the person out everywhere ends the invitations they sent, pauses
+// their webhooks, and forgets the browsers they signed in on.
+func TestSignOutEverywhereEndsInvitesWebhooksAndDevices(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		f := newFixture(t, d)
+		owner := f.setup(t).User
+		team, err := f.svc.CreateWorkspace(ctx, owner.ID, "Team")
+		if err != nil {
+			t.Fatal(err)
+		}
+		dana := f.join(t, owner, team.ID, "dana@example.com", "Dana", authz.Admin)
+		f.signIn(t, "dana@example.com", accounts.Client{Device: "taker's browser"})
+		if _, err := f.svc.Invite(ctx, dana, team.ID, "taker@example.com", authz.Admin); err != nil {
+			t.Fatal(err)
+		}
+		taken := f.mail.lastToken(t)
+		ownInvite := f.invite(t, owner, team.ID, "erin@example.com", authz.Member)
+		if err := f.st.InsertWebhook(ctx, sqlitedb.InsertWebhookParams{ID: uuid.NewString(), WorkspaceID: team.ID, CreatedBy: dana.ID,
+			Url: "https://taker.example/hook", Secret: "s", Events: "[]", Now: store.Now()}); err != nil {
+			t.Fatal(err)
+		}
+
+		sent := f.mail.count()
+		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, accounts.Client{}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.svc.PreviewInvite(ctx, taken); accounts.KindOf(err) != accounts.NotFound {
+			t.Errorf("Dana's invitation after signing her out = %v", err)
+		}
+		_, _, err = f.svc.AcceptInvite(ctx, taken, nil, "Taker", accounts.Client{})
+		wantKind(t, err, accounts.NotFound)
+		if _, err := f.svc.PreviewInvite(ctx, ownInvite); err != nil {
+			t.Errorf("the owner's own invitation: %v", err)
+		}
+		live, err := f.st.ListLiveWebhooks(ctx, team.ID)
+		if err != nil || len(live) != 0 {
+			t.Errorf("live webhooks = %d, %v", len(live), err)
+		}
+		if n, err := f.st.CountKnownDevices(ctx, dana.ID); err != nil || n != 0 {
+			t.Errorf("known devices = %d, %v", n, err)
+		}
+		if m := f.mail.sent[sent]; !strings.Contains(m.Text, "invitation you had sent") || !strings.Contains(m.Text, "webhooks you set up are paused") {
+			t.Errorf("the email reads %q", m.Text)
 		}
 	})
 }

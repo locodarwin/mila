@@ -80,7 +80,7 @@ func TestOrgSignInNotEnforcedWhileItsProviderIsInside(t *testing.T) {
 		p := oidctest.New(t) // on 127.0.0.1
 		owner := allowed.setup(t)
 		turnOn(t, allowed, p, *owner, orgSettings(p, "acme.test"))
-		wantCode(t, allowed.svc.RequestMagicLink(ctx, "dana@acme.test"), "use_organization")
+		wantCode(t, allowed.svc.RequestMagicLink(ctx, "dana@acme.test", accounts.Client{}), "use_organization")
 
 		log := &lockedLog{}
 		f := orgServiceWith(t, d, keys, false, nil, log)
@@ -88,7 +88,7 @@ func TestOrgSignInNotEnforcedWhileItsProviderIsInside(t *testing.T) {
 		if !strings.Contains(log.String(), "MILA_OIDC_ALLOW_PRIVATE") || !strings.Contains(log.String(), "level=ERROR") {
 			t.Fatalf("log = %q", log.String())
 		}
-		if err := f.svc.RequestMagicLink(ctx, "dana@acme.test"); err != nil {
+		if err := f.svc.RequestMagicLink(ctx, "dana@acme.test", accounts.Client{}); err != nil {
 			t.Fatalf("email link while the provider is refused: %v", err)
 		}
 		if b, err := f.svc.OrgButton(ctx); err != nil || b != "" {
@@ -134,7 +134,7 @@ func TestOrgSignInFallbackOnlyForAnInsideRefusal(t *testing.T) {
 			if _, _, err := svc.BeginOrgSignIn(ctx, "/"); err == nil {
 				t.Fatalf("%s: began", name)
 			}
-			wantCode(t, svc.RequestMagicLink(ctx, "dana@acme.test"), "use_organization")
+			wantCode(t, svc.RequestMagicLink(ctx, "dana@acme.test", accounts.Client{}), "use_organization")
 			if state, _ := svc.OrgSignInSettings(ctx, owner.User.ID); state.ProviderProblem != "" {
 				t.Fatalf("%s: %q", name, state.ProviderProblem)
 			}
@@ -147,11 +147,81 @@ func TestOrgSignInFallbackOnlyForAnInsideRefusal(t *testing.T) {
 		if !strings.Contains(log.String(), "MILA_OIDC_ALLOW_PRIVATE") {
 			t.Fatalf("log = %q", log.String())
 		}
-		if err := inside.svc.RequestMagicLink(ctx, "dana@acme.test"); err != nil {
+		if err := inside.svc.RequestMagicLink(ctx, "dana@acme.test", accounts.Client{}); err != nil {
 			t.Fatalf("email link: %v", err)
 		}
 		if state, _ := inside.svc.OrgSignInSettings(ctx, owner.User.ID); !strings.Contains(state.ProviderProblem, "sso.acme.example") {
 			t.Fatalf("problem = %q", state.ProviderProblem)
+		}
+	})
+}
+
+// switching is a way to the provider whose failure can change.
+type switching struct {
+	mu  sync.Mutex
+	err error
+}
+
+func (s *switching) set(err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.err = err
+}
+
+func (s *switching) RoundTrip(*http.Request) (*http.Response, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return nil, s.err
+}
+
+// Once the saved settings were checked (at start, or as they were saved),
+// a refusal for an inside address as someone signs in fails that sign-in
+// and tells the admins, once an hour at most, but leaves the organization's
+// sign-in enforced: whoever can make the server's name lookups answer with
+// an inside address for a moment mustn't be able to turn it off.
+func TestOrgSignInStaysEnforcedAfterARefusalAtSignIn(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		ctx := context.Background()
+		keys := t.TempDir()
+		way := &switching{err: errors.New("dial tcp: i/o timeout")}
+		log := &lockedLog{}
+		f := orgServiceWith(t, d, keys, false, &http.Client{Transport: way}, log)
+		owner := f.setup(t)
+		if err := f.st.UpsertInstanceSetting(ctx, sqlitedb.UpsertInstanceSettingParams{Key: "oidc", UpdatedAt: store.Now(),
+			Value: `{"provider":"okta","button":"Sign in with Acme","issuer":"https://sso.acme.example","client_id":"mila","secret":"","domains":["acme.test"],"on":true}`}); err != nil {
+			t.Fatal(err)
+		}
+		f.svc.CheckOrgProvider(ctx) // down as Mila starts: enforced
+
+		way.set(publicnet.ErrRefused)
+		sent := f.mail.count()
+		for range 2 {
+			if _, _, err := f.svc.BeginOrgSignIn(ctx, "/"); err == nil {
+				t.Fatal("began a sign-in with the provider refused")
+			}
+		}
+		wantCode(t, f.svc.RequestMagicLink(ctx, "dana@acme.test", accounts.Client{}), "use_organization")
+		if b, err := f.svc.OrgButton(ctx); err != nil || b != "Sign in with Acme" {
+			t.Fatalf("button = %q, %v", b, err)
+		}
+		if state, _ := f.svc.OrgSignInSettings(ctx, owner.User.ID); state.ProviderProblem != "" {
+			t.Fatalf("problem = %q", state.ProviderProblem)
+		}
+		if f.mail.count() != sent+1 {
+			t.Fatalf("%d emails to the admins, want 1", f.mail.count()-sent)
+		}
+		if m := f.mail.sent[sent]; m.To != "shawn@example.com" || !strings.Contains(m.Text, "sso.acme.example") || !strings.Contains(m.Text, "MILA_OIDC_ALLOW_PRIVATE") {
+			t.Fatalf("the admins' email = %+v", m)
+		}
+		if !strings.Contains(log.String(), "level=ERROR") {
+			t.Fatalf("log = %q", log.String())
+		}
+
+		// Checked again as Mila starts, the provider refused then is a saved
+		// private one: not enforced, so nobody is locked out.
+		f.svc.CheckOrgProvider(ctx)
+		if err := f.svc.RequestMagicLink(ctx, "dana@acme.test", accounts.Client{}); err != nil {
+			t.Fatalf("email link once the start's check found it inside: %v", err)
 		}
 	})
 }

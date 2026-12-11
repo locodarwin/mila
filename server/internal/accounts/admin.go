@@ -215,10 +215,16 @@ func (s *Service) MakeAdmin(ctx context.Context, rawEmail string) (store.User, e
 // person signs in again by email and adds theirs back; they are emailed to
 // say so.
 func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string, c Client) (int, error) {
-	var ended []string
+	var ended, pausedIn []string
 	var actor, target store.User
 	var keys []sqlitedb.Passkey
 	steps, botTokens := 0, 0
+	var invites int64
+	defer func() {
+		for _, ws := range pausedIn {
+			s.notices.WebhooksPaused(ctx, ws)
+		}
+	}()
 	err := s.st.InTx(ctx, func(q store.Queries) error {
 		var err error
 		actor, err = s.admin(ctx, q, userID, authz.ManageUsers)
@@ -281,6 +287,33 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string
 		if err := q.EndMagicLinks(ctx, sqlitedb.EndMagicLinksParams{Email: target.Email, Now: now}); err != nil {
 			return err
 		}
+		// Invitations they sent and nobody has accepted yet: whoever had the
+		// account may have invited an address of their own, as an admin.
+		if invites, err = q.RevokeInvitesBy(ctx, sqlitedb.RevokeInvitesByParams{InvitedBy: targetID, Now: sql.NullTime{Time: now, Valid: true}}); err != nil {
+			return err
+		}
+		// Their webhooks may send each workspace's work to an address of
+		// whoever had the account. Paused, an owner or admin looks at each
+		// and turns it back on, the person themselves once signed in again.
+		hooked, err := q.ListWebhookWorkspacesOf(ctx, targetID)
+		if err != nil {
+			return err
+		}
+		for _, ws := range hooked {
+			paused := false
+			if err := s.pauseWebhooksOf(ctx, q, ws, targetID, &paused); err != nil {
+				return err
+			}
+			if paused {
+				pausedIn = append(pausedIn, ws)
+			}
+		}
+		// Browsers they signed in on before count as theirs no more: the
+		// next sign-in anywhere is a new device and emailed, and no browser
+		// keeps the allowance of sign-in links a known one has.
+		if err := q.DeleteUserKnownDevices(ctx, targetID); err != nil {
+			return err
+		}
 		if keys, err = q.ListPasskeys(ctx, targetID); err != nil {
 			return err
 		}
@@ -322,11 +355,18 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID, targetID string
 	if botTokens > 0 {
 		bots = ", your bots' tokens"
 	}
+	more := ""
+	if invites > 0 {
+		more = " " + plural(int(invites), "An invitation you had sent and nobody had accepted was canceled.", fmt.Sprintf("%d invitations you had sent and nobody had accepted were canceled.", invites))
+	}
+	if len(pausedIn) > 0 {
+		more += " The webhooks you set up are paused until someone turns them back on."
+	}
 	if err := s.mail.Send(ctx, mailer.Message{
 		To:      target.Email,
 		Subject: "You were signed out of Mila everywhere",
 		Text: "Hi " + target.Name + ",\n\n" + actor.Name + ", an admin of Mila, signed your account out on every device" + removed +
-			". Your API tokens" + bots + ", calendar feeds and email-to-task addresses stopped working too.\n\nTo sign in again, ask for a sign-in link at:\n\n" +
+			". Your API tokens" + bots + ", calendar feeds and email-to-task addresses stopped working too." + more + "\n\nTo sign in again, ask for a sign-in link at:\n\n" +
 			s.cfg.BaseURL + "/login\n\nThen make new ones in Settings as you need them, passkeys included.\n",
 	}); err != nil {
 		// It is done, and in the security log; that is enough.

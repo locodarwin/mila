@@ -126,3 +126,75 @@ func TestBotOwnerNamedOnlyInside(t *testing.T) {
 		}
 	})
 }
+
+// A person's account turned into a bot keeps none of what was theirs alone:
+// their old API tokens stop (unless the admin keeps them, for an agent's
+// account), and their My Day, reminders and personal views go, so the
+// bot's new owner can't read them through the bot.
+func TestBotFromAPersonKeepsNothingOfTheirs(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		s := newServerOn(t, d)
+		owner := s.browser(t)
+		s.setup(t, owner)
+		_, w := owner.do("POST", "/workspaces", map[string]string{"name": "Team"})
+		ws := w["id"].(string)
+		base := "/workspaces/" + ws + "/"
+		count := func(table, column, userID string) int {
+			t.Helper()
+			var n int
+			if err := d.QueryRowContext(context.Background(), dollars(d, "SELECT COUNT(*) FROM "+table+" WHERE "+column+" = ?"), userID).Scan(&n); err != nil {
+				t.Fatal(err)
+			}
+			return n
+		}
+		person := func(email, name string) (string, string) {
+			t.Helper()
+			c := s.join(t, owner, ws, email, name, "member")
+			_, tok := c.do("POST", "/me/tokens", map[string]any{"name": "Laptop", "canWrite": true})
+			secret := tok["secret"].(string)
+			resp, raw := c.request("POST", base+"tasks", map[string]any{"title": "Mine"})
+			if resp.StatusCode != 201 {
+				t.Fatalf("task = %d %s", resp.StatusCode, raw)
+			}
+			task := str(row(t, raw)["id"])
+			for path, body := range map[string]map[string]any{
+				"my-day-entries": {"task_id": task, "user_id": c.userID(), "day": "2026-12-10", "sort_key": "a0"},
+				"reminders":      {"task_id": task, "remind_at": "2026-12-11T09:00:00Z"},
+				"saved-views":    {"name": "Just mine", "type": "list", "config": map[string]any{}, "owner_id": c.userID()},
+			} {
+				if resp, raw := c.request("POST", base+path, body); resp.StatusCode != 201 {
+					t.Fatalf("%s = %d %s", path, resp.StatusCode, raw)
+				}
+			}
+			return c.userID(), secret
+		}
+
+		mia, secret := person("mia@example.com", "Mia")
+		if resp, body := owner.do("POST", "/admin/users/"+mia+"/make-bot", map[string]string{"ownerId": owner.userID(), "confirmName": "Mia"}); resp.StatusCode != 200 {
+			t.Fatalf("make-bot = %d %v", resp.StatusCode, body)
+		}
+		if code, body := asToken(t, s, secret, "GET", "/workspaces", ""); code != 401 {
+			t.Errorf("Mia's old token as the bot = %d %s", code, body)
+		}
+		for _, c := range [][2]string{{"my_day_entries", "user_id"}, {"reminders", "user_id"}, {"saved_views", "owner_id"}} {
+			if n := count(c[0], c[1], mia); n != 0 {
+				t.Errorf("%d of Mia's %s left", n, c[0])
+			}
+		}
+		if !strings.Contains(s.mail.lastText(), "API tokens stopped working") {
+			t.Errorf("the email to Mia reads %q", s.mail.lastText())
+		}
+
+		// Kept on purpose, for an agent's account: its token works as the bot.
+		ari, secret := person("ari@example.com", "Ari")
+		if resp, body := owner.do("POST", "/admin/users/"+ari+"/make-bot", map[string]any{"ownerId": owner.userID(), "confirmName": "Ari", "keepTokens": true}); resp.StatusCode != 200 {
+			t.Fatalf("make-bot keeping tokens = %d %v", resp.StatusCode, body)
+		}
+		if code, body := asToken(t, s, secret, "GET", "/workspaces", ""); code != 200 {
+			t.Errorf("Ari's kept token = %d %s", code, body)
+		}
+		if n := count("reminders", "user_id", ari); n != 0 {
+			t.Errorf("%d of Ari's reminders left", n)
+		}
+	})
+}

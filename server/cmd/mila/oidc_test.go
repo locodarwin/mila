@@ -54,7 +54,7 @@ func TestOIDCCommand(t *testing.T) {
 			return err
 		}
 		// Locked out of the email link, as the domain says.
-		if err := acc.RequestMagicLink(ctx, "shawn@acme.test"); accounts.KindOf(err) != accounts.Forbidden {
+		if err := acc.RequestMagicLink(ctx, "shawn@acme.test", accounts.Client{}); accounts.KindOf(err) != accounts.Forbidden {
 			t.Errorf("email link while on = %v", err)
 		}
 		// Signing in with it links the account to the provider's subject.
@@ -109,7 +109,7 @@ func TestOIDCCommand(t *testing.T) {
 		t.Fatalf("off again = %v, %q", err, out.String())
 	}
 	err = withAccounts("test", flags, func(ctx context.Context, acc *accounts.Service) error {
-		return acc.RequestMagicLink(ctx, "shawn@acme.test")
+		return acc.RequestMagicLink(ctx, "shawn@acme.test", accounts.Client{})
 	})
 	if err != nil {
 		t.Fatalf("email link after off = %v", err)

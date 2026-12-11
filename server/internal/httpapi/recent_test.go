@@ -329,3 +329,63 @@ func TestOwnerChangesNeedRecentSignIn(t *testing.T) {
 		}
 	})
 }
+
+// Inviting someone as an owner or an admin asks for a recent sign-in, as
+// making a member one does: an old session left somewhere must not be
+// enough to invite an address of its holder's as an admin.
+func TestInvitingAnAdminNeedsARecentSignIn(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		s := newServerOn(t, d)
+		owner := s.browser(t)
+		s.setup(t, owner)
+		_, ws := owner.do("POST", "/workspaces", map[string]string{"name": "Team"})
+		path := "/workspaces/" + ws["id"].(string) + "/invites"
+		if _, err := d.ExecContext(context.Background(), rebindQ(d, "UPDATE sessions SET created_at = ?"), time.Now().Add(-11*time.Minute).UTC()); err != nil {
+			t.Fatal(err)
+		}
+		for _, role := range []string{"owner", "admin"} {
+			if resp, body := owner.do("POST", path, map[string]string{"email": role + "@example.com", "role": role}); resp.StatusCode != 403 || body["error"] != "sign_in_again" {
+				t.Errorf("inviting an %s with an old sign-in = %d %v", role, resp.StatusCode, body)
+			}
+		}
+		for _, role := range []string{"member", "guest"} {
+			if resp, body := owner.do("POST", path, map[string]string{"email": role + "@example.com", "role": role}); resp.StatusCode != 201 {
+				t.Errorf("inviting a %s with an old sign-in = %d %v", role, resp.StatusCode, body)
+			}
+		}
+	})
+}
+
+// A change-of-address link does nothing for a browser signed out, or
+// signed in to another account: only the account that asked confirms it,
+// on the link's page.
+func TestEmailChangeLinkNeedsTheAccount(t *testing.T) {
+	dbtest.Each(t, func(t *testing.T, d *db.DB) {
+		s := newServerOn(t, d)
+		owner := s.browser(t)
+		s.setup(t, owner)
+		if resp, body := owner.do("POST", "/me/email", map[string]string{"email": "new@example.com"}); resp.StatusCode != 204 {
+			t.Fatalf("asking = %d %v", resp.StatusCode, body)
+		}
+		token := map[string]string{"token": s.mail.token(t)}
+		stranger := s.browser(t)
+		for _, path := range []string{"/auth/email/peek", "/auth/email/verify"} {
+			if resp, body := stranger.do("POST", path, token); resp.StatusCode != 401 {
+				t.Errorf("%s signed out = %d %v", path, resp.StatusCode, body)
+			}
+		}
+		_, ws := owner.do("POST", "/workspaces", map[string]string{"name": "Team"})
+		other := s.join(t, owner, ws["id"].(string), "other@example.com", "Other", "member")
+		for _, path := range []string{"/auth/email/peek", "/auth/email/verify"} {
+			if resp, body := other.do("POST", path, token); resp.StatusCode != 403 || body["error"] != "other_account" {
+				t.Errorf("%s as another account = %d %v", path, resp.StatusCode, body)
+			}
+		}
+		if resp, body := owner.do("POST", "/auth/email/peek", token); resp.StatusCode != 200 || body["email"] != "new@example.com" {
+			t.Fatalf("peek = %d %v", resp.StatusCode, body)
+		}
+		if resp, body := owner.do("POST", "/auth/email/verify", token); resp.StatusCode != 200 || body["email"] != "new@example.com" {
+			t.Fatalf("verify = %d %v", resp.StatusCode, body)
+		}
+	})
+}

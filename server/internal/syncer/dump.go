@@ -173,6 +173,28 @@ var pairs = map[string][2]string{
 	"page_file":          {"page_id", "file_id"},
 }
 
+// ForgetPrivate removes, in tx, the rows only userID sees in a workspace
+// (their My Day, their reminders, their personal views) with the log
+// entries that carried them. Nobody else ever had them, so no device is
+// told. Forget does it for someone leaving Mila, and turning an account
+// into a bot does it too: its new owner must not read what was the
+// person's alone.
+func (s *Service) ForgetPrivate(ctx context.Context, tx *sql.Tx, workspaceID, userID string) error {
+	dialect := s.st.DB().Dialect
+	for _, q := range []string{
+		"DELETE FROM my_day_entries WHERE workspace_id = ? AND user_id = ?",
+		"DELETE FROM reminders WHERE workspace_id = ? AND user_id = ?",
+		"DELETE FROM saved_views WHERE workspace_id = ? AND owner_id = ?",
+	} {
+		if _, err := tx.ExecContext(ctx, rebind(dialect, q), workspaceID, userID); err != nil {
+			return err
+		}
+	}
+	_, err := tx.ExecContext(ctx, rebind(dialect, "DELETE FROM change_log WHERE workspace_id = ? AND project_id = ?"),
+		workspaceID, privateScope(userID))
+	return err
+}
+
 // Forget takes someone who is leaving Mila out of a workspace they leave
 // behind: their assignments end through the merge, as any edit would, so
 // every member's devices drop them, and so do their check-outs of files;
@@ -228,18 +250,7 @@ func (s *Service) Forget(ctx context.Context, workspaceID, userID string) error 
 		changed = changed || applied
 	}
 	err = s.st.InTxConn(ctx, func(_ store.Queries, tx *sql.Tx) error {
-		for _, q := range []string{
-			"DELETE FROM my_day_entries WHERE workspace_id = ? AND user_id = ?",
-			"DELETE FROM reminders WHERE workspace_id = ? AND user_id = ?",
-			"DELETE FROM saved_views WHERE workspace_id = ? AND owner_id = ?",
-		} {
-			if _, err := tx.ExecContext(ctx, rebind(d.Dialect, q), workspaceID, userID); err != nil {
-				return err
-			}
-		}
-		_, err := tx.ExecContext(ctx, rebind(d.Dialect, "DELETE FROM change_log WHERE workspace_id = ? AND project_id = ?"),
-			workspaceID, privateScope(userID))
-		return err
+		return s.ForgetPrivate(ctx, tx, workspaceID, userID)
 	})
 	if err != nil {
 		return err

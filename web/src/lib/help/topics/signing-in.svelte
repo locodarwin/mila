@@ -165,8 +165,9 @@
 <p>
 	Changing who must use a second step, and Reset, need a sign-in from the last 10 minutes. So do
 	making someone an admin or taking it away, and Sign out everywhere in Settings, Admin, which takes
-	away the person's passkeys and second step too. Every admin is emailed when the requirement
-	changes.
+	away the person's passkeys and second step too, cancels the invitations they sent that nobody has
+	accepted, pauses the webhooks they set up, and makes the browsers they signed in on new devices
+	again. Every admin is emailed when the requirement changes.
 </p>
 <p>
 	If every admin is locked out, someone at the server can run

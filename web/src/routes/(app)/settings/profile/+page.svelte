@@ -93,8 +93,8 @@
 		</form>
 		<p class="hint" role="status">
 			{#if sentTo}
-				We sent a link to {sentTo}. Open it within 24 hours to make it your address; until then,
-				nothing changes.
+				We sent a link to {sentTo}. Open it within 24 hours in a browser signed in to this account,
+				and confirm there, to make it your address; until then, nothing changes.
 			{/if}
 		</p>
 	</section>

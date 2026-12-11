@@ -57,9 +57,10 @@ Commands:
                             email server and mailbox, and check the address reaches Mila
   user login-link <email>   print a one-time sign-in link for a user
   user make-admin <email>   make a user an admin of this Mila
-  user make-bot <email> --owner <email>
+  user make-bot <email> --owner <email> [--keep-tokens]
                             turn an account into a bot owned by another: it keeps its
-                            name, history, workspaces and tokens, and never signs in
+                            name, history and workspaces, and never signs in; its API
+                            tokens end unless --keep-tokens
   user reset-second-step <email> [--remove-passkeys]
                             take away a user's second step and recovery codes, so an
                             email link alone signs them in until they set one up again
@@ -133,7 +134,7 @@ func run(args []string) error {
 		if len(args) >= 2 && args[1] == "make-bot" {
 			return makeBot(args[2:], os.Stdout)
 		}
-		return errors.New(`unknown user command; try "mila user login-link <email>", "mila user make-admin <email>", "mila user make-bot <email> --owner <email>", "mila user reset-second-step <email>" or "mila user unlink-organization <email>"`)
+		return errors.New(`unknown user command; try "mila user login-link <email>", "mila user make-admin <email>", "mila user make-bot <email> --owner <email> [--keep-tokens]", "mila user reset-second-step <email>" or "mila user unlink-organization <email>"`)
 	case "oauth":
 		return oauthRun(args[1:], os.Stdout)
 	case "mailbox":

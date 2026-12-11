@@ -58,7 +58,7 @@ func (n *deviceNotices) count() int {
 func (f *fixture) signIn(t *testing.T, email string, c accounts.Client) *accounts.SignedIn {
 	t.Helper()
 	ctx := context.Background()
-	if err := f.svc.RequestMagicLink(ctx, email); err != nil {
+	if err := f.svc.RequestMagicLink(ctx, email, accounts.Client{}); err != nil {
 		t.Fatal(err)
 	}
 	in, err := f.svc.VerifyMagicLink(ctx, f.mail.lastToken(t), c)

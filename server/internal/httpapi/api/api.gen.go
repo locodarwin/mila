@@ -8113,7 +8113,10 @@ type UpdateAdminUserJSONBody struct {
 type MakeUserBotJSONBody struct {
 	// ConfirmName The account's name
 	ConfirmName string `json:"confirmName"`
-	OwnerId     string `json:"ownerId"`
+
+	// KeepTokens Keep the account's own API tokens working, as the bot's. Off, they end.
+	KeepTokens *bool  `json:"keepTokens,omitempty"`
+	OwnerId    string `json:"ownerId"`
 }
 
 // ResetSecondStepJSONBody defines parameters for ResetSecondStep.
@@ -10040,6 +10043,9 @@ type CreateDesktopCodeJSONRequestBody CreateDesktopCodeJSONBody
 // FinishDesktopSignInJSONRequestBody defines body for FinishDesktopSignIn for application/json ContentType.
 type FinishDesktopSignInJSONRequestBody FinishDesktopSignInJSONBody
 
+// PeekEmailChangeJSONRequestBody defines body for PeekEmailChange for application/json ContentType.
+type PeekEmailChangeJSONRequestBody = TokenRequest
+
 // ConfirmEmailChangeJSONRequestBody defines body for ConfirmEmailChange for application/json ContentType.
 type ConfirmEmailChangeJSONRequestBody = TokenRequest
 
@@ -11176,6 +11182,9 @@ type ServerInterface interface {
 
 	// (POST /auth/desktop/finish)
 	FinishDesktopSignIn(w http.ResponseWriter, r *http.Request)
+
+	// (POST /auth/email/peek)
+	PeekEmailChange(w http.ResponseWriter, r *http.Request)
 
 	// (POST /auth/email/verify)
 	ConfirmEmailChange(w http.ResponseWriter, r *http.Request)
@@ -12943,6 +12952,20 @@ func (siw *ServerInterfaceWrapper) FinishDesktopSignIn(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.FinishDesktopSignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PeekEmailChange operation middleware
+func (siw *ServerInterfaceWrapper) PeekEmailChange(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PeekEmailChange(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -27530,6 +27553,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/desktop/finish", wrapper.FinishDesktopSignIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/oidc/begin", wrapper.BeginOrgSignIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/oidc/finish", wrapper.FinishOrgSignIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/email/peek", wrapper.PeekEmailChange)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/email/verify", wrapper.ConfirmEmailChange)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/passkey/begin", wrapper.BeginPasskeySignIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/passkey/finish", wrapper.FinishPasskeySignIn)

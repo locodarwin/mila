@@ -29,7 +29,7 @@ func TestTurnAccountIntoBot(t *testing.T) {
 		registerPasskey(t, f, larry, "Laptop")
 		addApp(t, f, larry, "Phone")
 		// Only an admin.
-		wantKind(t, second(f.svc.ConvertToBot(ctx, larry.ID, owner.ID, larry.ID, "Shawn", accounts.Client{})), accounts.Forbidden)
+		wantKind(t, second(f.svc.ConvertToBot(ctx, larry.ID, owner.ID, larry.ID, "Shawn", false, accounts.Client{})), accounts.Forbidden)
 		if _, err := f.svc.SetInstanceAdmin(ctx, owner.ID, larry.ID, true, accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
@@ -49,17 +49,18 @@ func TestTurnAccountIntoBot(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantKind(t, second(f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", accounts.Client{})), accounts.Conflict)
+		wantKind(t, second(f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", false, accounts.Client{})), accounts.Conflict)
 		if _, _, err := f.svc.AcceptInvite(ctx, f.invite(t, larry, solo.ID, owner.Email, authz.Owner), &owner, "", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 
 		// The name typed to confirm; never oneself or to oneself.
-		wantKind(t, second(f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "larry", accounts.Client{})), accounts.Invalid)
-		wantKind(t, second(f.svc.ConvertToBot(ctx, owner.ID, owner.ID, larry.ID, "Shawn", accounts.Client{})), accounts.Invalid)
-		wantKind(t, second(f.svc.ConvertToBot(ctx, owner.ID, larry.ID, larry.ID, "Larry", accounts.Client{})), accounts.Invalid)
+		wantKind(t, second(f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "larry", false, accounts.Client{})), accounts.Invalid)
+		wantKind(t, second(f.svc.ConvertToBot(ctx, owner.ID, owner.ID, larry.ID, "Shawn", false, accounts.Client{})), accounts.Invalid)
+		wantKind(t, second(f.svc.ConvertToBot(ctx, owner.ID, larry.ID, larry.ID, "Larry", false, accounts.Client{})), accounts.Invalid)
 
-		bot, err := f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", accounts.Client{})
+		// The admin keeps its tokens: an agent's account goes on working.
+		bot, err := f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", true, accounts.Client{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -81,10 +82,10 @@ func TestTurnAccountIntoBot(t *testing.T) {
 		}
 		// Signed out, and never in again.
 		wantKind(t, second(f.svc.Authenticate(ctx, session.SessionToken, "")), accounts.Unauthenticated)
-		if err := f.svc.RequestMagicLink(ctx, "larry@example.com"); err != nil || f.mail.count() != mailed {
+		if err := f.svc.RequestMagicLink(ctx, "larry@example.com", accounts.Client{}); err != nil || f.mail.count() != mailed {
 			t.Fatalf("magic link to the old address = %v, %d mails (was %d)", err, f.mail.count(), mailed)
 		}
-		if err := f.svc.RequestMagicLink(ctx, u.Email); err != nil || f.mail.count() != mailed {
+		if err := f.svc.RequestMagicLink(ctx, u.Email, accounts.Client{}); err != nil || f.mail.count() != mailed {
 			t.Fatalf("magic link to the bot's = %v, %d mails (was %d)", err, f.mail.count(), mailed)
 		}
 		wantKind(t, second(f.svc.LoginLink(ctx, u.Email)), accounts.Forbidden)
@@ -98,7 +99,7 @@ func TestTurnAccountIntoBot(t *testing.T) {
 			wantKind(t, second(f.svc.StartSession(ctx, larry, method)), accounts.Forbidden)
 		}
 
-		// Its token still works, as it.
+		// Its token still works, as it, since the admin kept it.
 		auth, err := f.svc.AuthenticateToken(ctx, secret)
 		if err != nil || auth.User.ID != larry.ID || auth.Token.ID != token.ID {
 			t.Fatalf("token = %+v, %v", auth, err)
@@ -130,7 +131,7 @@ func TestTurnAccountIntoBot(t *testing.T) {
 		}
 		// Not an admin again, and not twice a bot.
 		wantKind(t, second(f.svc.SetInstanceAdmin(ctx, owner.ID, larry.ID, true, accounts.Client{})), accounts.Invalid)
-		wantKind(t, second(f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", accounts.Client{})), accounts.NotFound)
+		wantKind(t, second(f.svc.ConvertToBot(ctx, owner.ID, larry.ID, owner.ID, "Larry", false, accounts.Client{})), accounts.NotFound)
 	})
 }
 
@@ -143,10 +144,10 @@ func TestMakeBotCommand(t *testing.T) {
 		f := newFixture(t, d)
 		owner := f.setup(t).User
 		f.member(t, owner, "larry@example.com", "Larry")
-		wantKind(t, second(f.svc.MakeBotCommand(ctx, "nobody@example.com", owner.Email)), accounts.NotFound)
+		wantKind(t, second(f.svc.MakeBotCommand(ctx, "nobody@example.com", owner.Email, false)), accounts.NotFound)
 		// The last admin can't become one.
-		wantKind(t, second(f.svc.MakeBotCommand(ctx, owner.Email, "larry@example.com")), accounts.Conflict)
-		u, err := f.svc.MakeBotCommand(ctx, "larry@example.com", owner.Email)
+		wantKind(t, second(f.svc.MakeBotCommand(ctx, owner.Email, "larry@example.com", false)), accounts.Conflict)
+		u, err := f.svc.MakeBotCommand(ctx, "larry@example.com", owner.Email, false)
 		if err != nil || !accounts.IsBot(u) || u.OwnerID.String != owner.ID {
 			t.Fatalf("make-bot = %+v, %v", u, err)
 		}

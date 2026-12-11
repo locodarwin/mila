@@ -15,6 +15,7 @@ import (
 	"github.com/locodarwin/mila/server/internal/db"
 	"github.com/locodarwin/mila/server/internal/mail"
 	"github.com/locodarwin/mila/server/internal/store"
+	"github.com/locodarwin/mila/server/internal/syncer"
 )
 
 const oauthUsage = `usage: mila oauth list [settings flags]
@@ -57,10 +58,14 @@ func withAccounts(name string, args []string, fn func(context.Context, *accounts
 	if err != nil {
 		return err
 	}
-	acc, err := newAccounts(cfg, store.New(d), sender, log)
+	st := store.New(d)
+	acc, err := newAccounts(cfg, st, sender, log)
 	if err != nil {
 		return err
 	}
+	// What an account leaves behind in sync's rows (make-bot forgets the
+	// person's private ones); nobody is connected to be told.
+	acc.SetContent(syncer.New(st, log, nil))
 	return fn(ctx, acc)
 }
 

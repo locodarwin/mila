@@ -354,7 +354,8 @@ func (h *handlers) MakeUserBot(w http.ResponseWriter, r *http.Request, userID ap
 	if a == nil || !h.requireRecentSignIn(w, r, a) || !h.decode(w, r, &body) {
 		return
 	}
-	b, err := h.acc.ConvertToBot(r.Context(), a.User.ID, userID, body.OwnerId, body.ConfirmName, clientOf(r))
+	keep := body.KeepTokens != nil && *body.KeepTokens
+	b, err := h.acc.ConvertToBot(r.Context(), a.User.ID, userID, body.OwnerId, body.ConfirmName, keep, clientOf(r))
 	if err != nil {
 		h.fail(w, r, err)
 		return

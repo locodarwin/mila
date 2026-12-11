@@ -123,7 +123,7 @@ func TestOrgSignInAndTheSecondStep(t *testing.T) {
 			}
 		}
 		// The email link stays refused at the domain, second step or not.
-		wantCode(t, f.svc.RequestMagicLink(ctx, "dana@acme.test"), "use_organization")
+		wantCode(t, f.svc.RequestMagicLink(ctx, "dana@acme.test", accounts.Client{}), "use_organization")
 
 		// Turned on afresh, the rule asks the owner again, and not Eli.
 		for _, who := range []string{accounts.RequireNobody, accounts.RequireEveryone} {
