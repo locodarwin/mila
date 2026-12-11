@@ -115,6 +115,12 @@ func Restore(ctx context.Context, databaseURL, dir, file string, log *slog.Logge
 		// part way leaves the old one whole.
 		next := path + ".restoring"
 		removeDB(next)
+		// Made empty and for the owner alone before anything is in it
+		// (SQLite would make it as the umask allows, often readable by all;
+		// the files SQLite keeps beside it take its mode).
+		if err := ownersFile(next); err != nil {
+			return safety, fmt.Errorf("write the database: %w", err)
+		}
 		if _, err := from.ExecContext(ctx, "VACUUM INTO ?", next); err != nil {
 			removeDB(next)
 			return safety, fmt.Errorf("write the database: %w", err)
@@ -146,6 +152,15 @@ func random() string {
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// ownersFile makes an empty file at path that only its owner may read.
+func ownersFile(path string) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	return f.Close()
 }
 
 func copyFile(from, to string) error {

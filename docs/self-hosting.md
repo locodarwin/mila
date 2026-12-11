@@ -50,7 +50,7 @@ If the machine already runs Nginx Proxy Manager, Traefik, nginx or a Caddy of it
    docker compose -f compose.proxy.yaml up -d
    ```
 
-   Mila now answers on `127.0.0.1:8080`, on this machine only. `MILA_BIND` and `MILA_PORT` in `.env` change that, for a proxy that runs elsewhere.
+   Mila now answers on `127.0.0.1:8080`, on this machine only. `MILA_BIND` and `MILA_PORT` in `.env` change that, for a proxy that runs elsewhere. If you change `MILA_BIND`, set `MILA_TRUSTED_PROXIES` too (below).
 
 4. Point the proxy at it:
    - Forward the domain to `http://127.0.0.1:8080` (or wherever `MILA_BIND` and `MILA_PORT` put it).
@@ -63,6 +63,8 @@ If the machine already runs Nginx Proxy Manager, Traefik, nginx or a Caddy of it
 Mila believes `X-Forwarded-For` only from the addresses in `MILA_TRUSTED_PROXIES`. That is how it knows each visitor's address for its sign-in limits and the security log. If Mila's log says a request came through a proxy that `MILA_TRUSTED_PROXIES` does not name, add the address it gives to `MILA_TRUSTED_PROXIES` in `.env` and start Mila again. Until then, every visitor counts as one, so one of them could use up the sign-in limit for all.
 
 `compose.proxy.yaml` puts Mila on a network of its own, `172.30.80.0/24` (`MILA_SUBNET` and `MILA_GATEWAY` change it), and trusts only its gateway, `172.30.80.1`, which is this machine: a proxy running here works as it is, and so does anything else running here, so give the machine to nobody you would not trust to say where visitors come from. A proxy in a container has an address of its own; name that instead.
+
+That trust is safe only while `MILA_BIND` keeps Mila on `127.0.0.1`. Under a rootless engine (Podman, or rootless Docker), every request through the published port reaches Mila from one address of the engine's own, the network's gateway or Mila's own address on that network, whichever machine it came from. With `MILA_BIND` opened to the network, that one address is every visitor: if Mila believes it, or the address its log names, anyone could tell Mila they are someone else, to get around the sign-in limits or put a false address in the security log. So whenever you change `MILA_BIND`, also set `MILA_TRUSTED_PROXIES` in `.env`: to your proxy's own address if Mila sees it (with Docker run as root, the log names it), or, under a rootless engine, to nothing, a line `MILA_TRUSTED_PROXIES=` on its own, to believe no one. Then every visitor shares one sign-in limit; to have each counted apart, keep `MILA_BIND` at `127.0.0.1` and run the proxy on this machine, or put the proxy in a container on Mila's network and name its address.
 
 Editing Word and Excel files in the browser is optional and off by default; to add an editor, with the proxy sites it needs, see [Your own proxy](#your-own-proxy-option-2).
 
@@ -663,7 +665,7 @@ Each setting is an environment variable, a flag of the same name to `mila serve`
 | `MILA_OFFICE_LISTEN` | `--office-listen` | none | A second address to listen on that serves only WordCraft and GridCraft, for a `MILA_OFFICE_ORIGIN` on a port of its own, such as `:8081`. |
 | `MILA_COLLABORA_URL` | `--collabora-url` | none | With `collabora`, the Collabora Online server, such as `https://office.example.com`, as both browsers and Mila reach it. |
 | `MILA_UPDATE_CHECK` | `--update-check` | `on` | Ask GitHub once a day whether a newer Mila is out, for Settings, Admin, sending nothing else. Always off in the desktop app. |
-| `MILA_TRUSTED_PROXIES` | `--trusted-proxies` | none (`compose.yaml` sets Caddy's address, `172.30.80.200`, and `compose.proxy.yaml` its network's gateway, `172.30.80.1`) | Comma-separated addresses or networks, such as `172.18.0.5` or `10.0.0.0/24`, whose `X-Forwarded-For` Mila believes. An address alone is that one machine. |
+| `MILA_TRUSTED_PROXIES` | `--trusted-proxies` | none (`compose.yaml` sets Caddy's address, `172.30.80.200`, and `compose.proxy.yaml` its network's gateway, `172.30.80.1`, unless `.env` sets it, even to nothing) | Comma-separated addresses or networks, such as `172.18.0.5` or `10.0.0.0/24`, whose `X-Forwarded-For` Mila believes. An address alone is that one machine. |
 | `MILA_SIGN_IN_RATE` | `--sign-in-rate` | `10` | Sign-in attempts a minute from one address, after a burst of twice as many. |
 | `MILA_INVITE_RATE` | `--invite-rate` | `2` | Invitations a person may send an hour, after a burst of ten times as many (at least 20). |
 | `MILA_WEBHOOK_ALLOW_PRIVATE` | `--webhook-allow-private` | `off` | `on` lets webhooks reach addresses inside this server's own network, and plain http. Off, one can only reach the public internet, so nobody who can add a webhook can use it to probe what sits beside Mila. |

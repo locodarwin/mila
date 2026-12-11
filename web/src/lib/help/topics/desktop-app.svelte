@@ -121,6 +121,6 @@
 <h2 id="notifications" tabindex="-1">Desktop notifications</h2>
 <p>
 	While the app is open, what the bell tells you also shows as a notification from your system. One
-	from a server names the server's address, even a server on this computer, so a server's words
-	can't pass for the app's own.
+	from a server starts with the server's address, even a server on this computer, so a server's
+	words can't pass for the app's own.
 </p>

@@ -6,7 +6,8 @@
 #   docker compose -f compose.proxy.yaml up -d  # or: podman compose
 #
 # Mila answers on 127.0.0.1:8080 of this machine; MILA_BIND and MILA_PORT
-# in .env change that. Point the proxy at it with WebSockets on.
+# in .env change that. Point the proxy at it with WebSockets on. Changing
+# MILA_BIND means setting MILA_TRUSTED_PROXIES too (see it below).
 #
 # Editing Word and Excel files in the browser is optional, and set in .env
 # alone (docs/self-hosting.md, Editing Word and Excel files): WordCraft and
@@ -57,7 +58,18 @@ services:
       # container on this network has an address of its own; put it here
       # instead. If Mila's log says a proxy is not trusted, put the address
       # it names here.
-      MILA_TRUSTED_PROXIES: ${MILA_TRUSTED_PROXIES:-172.30.80.1/32}
+      #
+      # This holds only while MILA_BIND is 127.0.0.1. Under a rootless
+      # engine (Podman, rootless Docker) every request through the published
+      # port reaches Mila from one address of the engine's own (the gateway,
+      # or Mila's own address on this network), from whatever machine it
+      # came. With MILA_BIND opened to the network, that address is every
+      # visitor, so believing it, or the address Mila's log names, lets
+      # anyone say where they come from. So whenever you change MILA_BIND,
+      # set MILA_TRUSTED_PROXIES in .env too: to your proxy's own address
+      # where Mila sees it, or, under a rootless engine, to nothing
+      # (MILA_TRUSTED_PROXIES= on a line of its own) to believe no one.
+      MILA_TRUSTED_PROXIES: ${MILA_TRUSTED_PROXIES-172.30.80.1/32}
     volumes:
       - mila-data:/data
 

@@ -111,7 +111,7 @@ On Linux this needs X11. Under Wayland, which many systems now use, set a shortc
 
 ## Desktop notifications
 
-While the app is open, what the bell tells you also shows as a notification from your system. One from a server names the server's address, even a server on this computer such as `localhost:8790`, and one from a place on this computer that is not on the screen names that place. See [Notifications](notifications.md).
+While the app is open, what the bell tells you also shows as a notification from your system. One from a server starts with the server's address, even a server on this computer such as `localhost:8790`, and one from a place on this computer that is not on the screen names that place. See [Notifications](notifications.md).
 
 Closing the window quits the app.
 

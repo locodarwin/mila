@@ -45,7 +45,7 @@ const NOTICES_A_MINUTE: usize = 10;
 const OUTSIDE_A_MINUTE: usize = 5;
 /// How many downloads a place can start in a minute: a page can start them with no click.
 const DOWNLOADS_A_MINUTE: usize = 10;
-const NOTICE_TITLE: usize = 200;
+const NOTICE_TITLE: usize = 80;
 const NOTICE_BODY: usize = 500;
 /// How often the app asks a place on this computer, whose window is elsewhere, for news.
 const WATCH_EVERY: Duration = Duration::from_secs(15);
@@ -538,7 +538,7 @@ fn start_watching(app: &AppHandle, id: &str, origin: &str, watch: &str) {
                         let _ = app
                             .notification()
                             .builder()
-                            .title(format!("{heading} · {title}"))
+                            .title(format!("{title}: {heading}"))
                             .body(clipped(notice["body"].as_str().unwrap_or_default().to_string(), NOTICE_BODY))
                             .show();
                     }
@@ -1141,8 +1141,16 @@ fn recent_allowed(shown: &mut VecDeque<Instant>, now: Instant, most: usize) -> b
     true
 }
 
+/// A notification's words, on one line and at most `most` characters: line breaks,
+/// control characters and the invisible ones that reorder or hide text become spaces, so
+/// a page can't push the line that names its place out of view or make its words pass
+/// for something else.
 fn clipped(text: String, most: usize) -> String {
-    text.chars().take(most).collect()
+    let hidden = |c: char| {
+        c.is_control() || matches!(c, '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}')
+    };
+    let one_line: String = text.chars().map(|c| if hidden(c) { ' ' } else { c }).collect();
+    one_line.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(most).collect()
 }
 
 #[tauri::command]
@@ -1162,14 +1170,15 @@ fn desktop_notify(handle: AppHandle, app: State<App>, title: String, body: Strin
         .map_err(|e| e.to_string())
 }
 
-/// A notification's title, with which place it came from unless that is a place on this
-/// computer: a server's page writes the words, so they must not pass for the system's,
-/// this app's own or another place's. A server at localhost is a server all the same.
+/// A notification's title, starting with which place it came from unless that is a place
+/// on this computer: a server's page writes the words, so they must not pass for the
+/// system's, this app's own or another place's, and a long title must not push the
+/// place's name out of view. A server at localhost is a server all the same.
 fn notice_title(title: String, place: Option<&str>, origin: Option<&str>) -> String {
     let title = clipped(title, NOTICE_TITLE);
     match (place, origin) {
         (Some(id), _) if places::is_local(id) => title,
-        (_, Some(origin)) => format!("{title} · {}", places::name_of(origin)),
+        (_, Some(origin)) => format!("{}: {title}", places::name_of(origin)),
         _ => title,
     }
 }
@@ -1186,38 +1195,44 @@ const HELD_KEYS: &[(&str, &str)] = &[
 ];
 
 /// A person's key, in the app's grammar, in the one the system's shortcuts read. A
-/// sequence of keys can't be a system shortcut. It must hold two modifier keys, since it
-/// takes that key from every other program, and a server's page is what asks: with one,
-/// a page could take paste or copy from the whole computer. For the same reason the key
-/// is a letter, a digit or Space, never one that HELD_KEYS names.
+/// sequence of keys can't be a system shortcut. It must hold two different modifier keys,
+/// since it takes that key from every other program, and a server's page is what asks:
+/// with one, a page could take paste or copy from the whole computer. For the same reason
+/// the key is a letter, a digit or Space, never one that HELD_KEYS names. Ctrl is Mod, as
+/// the system's shortcut reads it on Windows and Linux, and a modifier named twice is no
+/// binding the app writes. The shortcut is made from what was understood, never from the
+/// page's own words.
 fn accelerator(binding: &str) -> Option<String> {
     if binding.contains(' ') {
         return None;
     }
-    let modifiers = binding.split('+').filter(|p| matches!(*p, "Mod" | "Ctrl" | "Alt" | "Shift" | "Meta")).count();
-    if modifiers != 2 || modifiers == binding.split('+').count() {
+    let (key, named) = binding.split('+').collect::<Vec<_>>().split_last().map(|(k, m)| (k.to_uppercase(), m.to_vec()))?;
+    let mut held: Vec<&str> = Vec::new();
+    for m in named {
+        let m = match m {
+            "Mod" | "Ctrl" => "Mod",
+            "Alt" | "Shift" | "Meta" => m,
+            _ => return None,
+        };
+        if held.contains(&m) {
+            return None;
+        }
+        held.push(m);
+    }
+    if held.len() != 2 {
         return None;
     }
-    let key = binding.rsplit('+').next()?.to_uppercase();
     let plain = key == "SPACE" || (key.len() == 1 && key.chars().all(|c| c.is_ascii_alphanumeric()));
     if !plain {
         return None;
     }
-    let mut held: Vec<&str> = binding.split('+').filter(|p| matches!(*p, "Mod" | "Ctrl" | "Alt" | "Shift" | "Meta")).map(|p| if p == "Ctrl" { "Mod" } else { p }).collect();
     held.sort_by_key(|p| ["Mod", "Alt", "Shift", "Meta"].iter().position(|m| m == p));
-    let combo = held.join("+");
-    if HELD_KEYS.iter().any(|(m, k)| *m == combo && k.eq_ignore_ascii_case(&key)) {
+    if HELD_KEYS.iter().any(|(m, k)| *m == held.join("+") && k.eq_ignore_ascii_case(&key)) {
         return None;
     }
-    let parts: Vec<String> = binding
-        .split('+')
-        .map(|p| match p {
-            "Mod" => "CmdOrCtrl".to_string(),
-            k if k.len() == 1 => k.to_uppercase(),
-            k => k.to_string(),
-        })
-        .collect();
-    Some(parts.join("+"))
+    let key = if key == "SPACE" { "Space".to_string() } else { key };
+    let held = held.iter().map(|m| if *m == "Mod" { "CmdOrCtrl" } else { *m });
+    Some(held.chain([key.as_str()]).collect::<Vec<_>>().join("+"))
 }
 
 #[tauri::command]
@@ -1560,6 +1575,30 @@ mod tests {
     }
 
     #[test]
+    fn a_system_shortcut_needs_two_different_modifiers() {
+        assert_eq!(accelerator("Shift+Shift+a"), None, "that is Shift+A");
+        assert_eq!(accelerator("Shift+Shift+s"), None);
+        assert_eq!(accelerator("Ctrl+Mod+c"), None, "Ctrl is Mod: that is copy");
+        assert_eq!(accelerator("Mod+Ctrl+c"), None);
+        assert_eq!(accelerator("Ctrl+Ctrl+v"), None, "that is paste");
+        assert_eq!(accelerator("Mod+Mod+k"), None);
+        assert_eq!(accelerator("Mod+Shift+Shift+x"), None, "a modifier named twice is no binding");
+        assert_eq!(accelerator("Mod+Shift+Shift+k"), None);
+        assert_eq!(accelerator("Alt+Alt+Alt+k"), None);
+    }
+
+    #[test]
+    fn a_system_shortcut_is_made_from_what_was_understood() {
+        assert_eq!(accelerator("Ctrl+Alt+k").as_deref(), Some("CmdOrCtrl+Alt+K"));
+        assert_eq!(accelerator("Shift+Mod+k").as_deref(), Some("CmdOrCtrl+Shift+K"));
+        assert_eq!(accelerator("Alt+Shift+7").as_deref(), Some("Alt+Shift+7"));
+        assert_eq!(accelerator("Mod+Meta+space").as_deref(), Some("CmdOrCtrl+Meta+Space"));
+        for bad in ["Mod+x+Shift+k", "Mod+Shift+k+k", "Mod+Super+k", "mod+shift+k", "Mod+Shift+", "+Mod+Shift+k", "Mod++Shift+k", "Mod+Shift+F1"] {
+            assert_eq!(accelerator(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
     fn a_system_shortcut_leaves_other_programs_their_keys() {
         assert_eq!(accelerator("Mod+Shift+v"), None, "a terminal's paste");
         assert_eq!(accelerator("Ctrl+Shift+c"), None, "a terminal's copy");
@@ -1738,13 +1777,36 @@ mod tests {
     #[test]
     fn a_notification_says_which_server_it_came_from() {
         let title = |place, origin| notice_title("Due today".into(), place, origin);
-        assert_eq!(title(Some("https://mila.example.com"), Some("https://mila.example.com")), "Due today · mila.example.com");
+        assert_eq!(title(Some("https://mila.example.com"), Some("https://mila.example.com")), "mila.example.com: Due today");
         // A server at this computer's own address is a server too.
-        assert_eq!(title(Some("http://localhost:8790"), Some("http://localhost:8790")), "Due today · localhost:8790");
-        assert_eq!(title(Some("http://127.0.0.1:8790"), Some("http://127.0.0.1:8790")), "Due today · 127.0.0.1:8790");
+        assert_eq!(title(Some("http://localhost:8790"), Some("http://localhost:8790")), "localhost:8790: Due today");
+        assert_eq!(title(Some("http://127.0.0.1:8790"), Some("http://127.0.0.1:8790")), "127.0.0.1:8790: Due today");
         // A place on this computer is the app's own.
         assert_eq!(title(Some("local"), Some("http://127.0.0.1:41000")), "Due today");
         assert_eq!(title(Some("local-ab12"), Some("http://127.0.0.1:41001")), "Due today");
         assert_eq!(notice_title("x".repeat(500), Some("local"), None).len(), NOTICE_TITLE);
+    }
+
+    #[test]
+    fn a_servers_words_cannot_hide_which_server_sent_them() {
+        let server = Some("https://mila.example.com");
+        // However long the title, the server's name comes first, and the title is short.
+        let long = notice_title(format!("Software Update{}", " ".repeat(10) + &"x".repeat(500)), server, server);
+        assert!(long.starts_with("mila.example.com: Software Update x"), "{long}");
+        assert_eq!(long.chars().count(), "mila.example.com: ".len() + NOTICE_TITLE);
+        assert_eq!(NOTICE_TITLE, 80);
+        // Nothing moves the rest to another line, or reorders or hides it.
+        assert_eq!(title_of("System\nYour password expired", server), "mila.example.com: System Your password expired");
+        assert_eq!(title_of("a\r\n\tb\u{2028}c\u{2029}d\u{0}e\u{7f}f", server), "mila.example.com: a b c d e f");
+        assert_eq!(title_of("\u{202E}yadot eud\u{202C}", server), "mila.example.com: yadot eud");
+        assert_eq!(title_of("\u{2066}x\u{2069}\u{200B}y\u{FEFF}", server), "mila.example.com: x y");
+        assert_eq!(clipped("Line one\n\nLine two\u{85}three".into(), NOTICE_BODY), "Line one Line two three");
+        assert_eq!(clipped("  \n ".into(), NOTICE_BODY), "");
+        // Words in other scripts stay as they are.
+        assert_eq!(clipped("Fällig heute: 今日 ✓".into(), NOTICE_BODY), "Fällig heute: 今日 ✓");
+    }
+
+    fn title_of(title: &str, server: Option<&str>) -> String {
+        notice_title(title.into(), server, server)
     }
 }

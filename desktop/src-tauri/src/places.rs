@@ -228,10 +228,10 @@ pub fn normalize_server(raw: &str) -> Result<String, String> {
         format!("https://{raw}")
     };
     let parsed = url::Url::parse(&with_scheme).map_err(|_| "That isn't an address.".to_string())?;
-    let host = parsed.host_str().ok_or("That address has no host.")?;
+    let host = parsed.host().ok_or("That address has no host.")?;
     match parsed.scheme() {
         "https" => {}
-        "http" if is_private(host) => {}
+        "http" if is_private(&host) => {}
         "http" => return Err("A server on the internet needs an https address.".into()),
         _ => return Err("That isn't a web address.".into()),
     }
@@ -241,14 +241,17 @@ pub fn normalize_server(raw: &str) -> Result<String, String> {
     Ok(parsed.origin().ascii_serialization())
 }
 
-fn is_private(host: &str) -> bool {
-    if host == "localhost" || !host.contains('.') {
-        return true;
-    }
-    match host.trim_matches(|c| c == '[' || c == ']').parse::<std::net::IpAddr>() {
-        Ok(std::net::IpAddr::V4(ip)) => ip.is_loopback() || ip.is_private() || ip.is_link_local(),
-        Ok(std::net::IpAddr::V6(ip)) => ip.is_loopback(),
-        Err(_) => host.ends_with(".local") || host.ends_with(".lan") || host.ends_with(".internal"),
+/// Whether a host is this computer or on a home network. An address is judged as an
+/// address (loopback, private, link-local, an IPv6 unique local one), so an IPv6 one on
+/// the internet needs https as much as any other; only a name may go without dots.
+fn is_private(host: &url::Host<&str>) -> bool {
+    let v4 = |ip: std::net::Ipv4Addr| ip.is_loopback() || ip.is_private() || ip.is_link_local();
+    match host {
+        url::Host::Ipv4(ip) => v4(*ip),
+        url::Host::Ipv6(ip) => ip.is_loopback() || ip.is_unique_local() || ip.is_unicast_link_local() || ip.to_ipv4_mapped().is_some_and(v4),
+        url::Host::Domain(name) => {
+            *name == "localhost" || !name.contains('.') || name.ends_with(".local") || name.ends_with(".lan") || name.ends_with(".internal")
+        }
     }
 }
 
@@ -300,6 +303,34 @@ mod tests {
         for bad in ["http://mila.example.com", "http://8.8.8.8", "ftp://mila.example.com", "file:///etc/passwd", "javascript:alert(1)", "", "https://user:pass@mila.example.com"] {
             assert!(normalize_server(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn an_ip_address_is_judged_as_an_address() {
+        for ok in [
+            "http://[::1]",
+            "http://[fd12:3456:789a::1]:8790",
+            "http://[fc00::5]",
+            "http://[fe80::1]",
+            "http://[::ffff:192.168.1.20]",
+            "http://10.0.0.5",
+            "http://169.254.1.1",
+            "http://0x7f.1",
+        ] {
+            assert!(normalize_server(ok).is_ok(), "{ok}");
+        }
+        for bad in [
+            "http://[2001:db8::1]",
+            "http://[2606:4700::1111]:8790",
+            "http://[::ffff:8.8.8.8]",
+            "http://[64:ff9b::808:808]",
+            "http://[::]",
+            "http://3232235777.example",
+            "http://134744072",
+        ] {
+            assert!(normalize_server(bad).is_err(), "{bad}");
+        }
+        assert_eq!(normalize_server("[2001:db8::1]").unwrap(), "https://[2001:db8::1]", "https is fine anywhere");
     }
 
     #[cfg(unix)]
