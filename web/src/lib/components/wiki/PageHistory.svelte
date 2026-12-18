@@ -269,4 +269,52 @@
 			grid-template-columns: 1fr;
 		}
 	}
+	/* A sheet as tall as the screen allows on a phone: the versions in a
+	   short list that scrolls, the change under it. */
+	@media (max-width: 720px) {
+		.history {
+			width: 100%;
+			max-width: 100%;
+			height: 92dvh;
+			max-height: 92dvh;
+			margin: auto 0 0;
+			padding: var(--space-4) max(var(--space-4), env(safe-area-inset-right))
+				calc(var(--space-3) + env(safe-area-inset-bottom))
+				max(var(--space-4), env(safe-area-inset-left));
+			border: none;
+			border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+		}
+		h2 {
+			font-size: var(--text-lg);
+		}
+		.split {
+			flex: 1;
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto minmax(0, 1fr);
+			gap: var(--space-3);
+		}
+		.versions {
+			max-height: 30dvh;
+			border-bottom: var(--border-width) solid var(--border);
+		}
+		.versions button {
+			grid-template-columns: minmax(0, 1fr) auto;
+			align-items: center;
+			column-gap: var(--space-2);
+			min-height: var(--touch-target);
+		}
+		.who {
+			font-size: var(--text-md);
+		}
+		.diff {
+			font-size: var(--text-md);
+		}
+		.restore,
+		form button {
+			min-height: var(--touch-target);
+		}
+		form button {
+			width: 100%;
+		}
+	}
 </style>

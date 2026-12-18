@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import SearchIcon from '@lucide/svelte/icons/search';
 	import ArrowRightLeft from '@lucide/svelte/icons/arrow-right-left';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import CalendarX from '@lucide/svelte/icons/calendar-x';
@@ -682,28 +683,31 @@
 				><ArrowLeft size={18} /></button
 			>
 		{/if}
-		<!-- svelte-ignore a11y_autofocus -->
-		<input
-			aria-label={mode === 'move'
-				? `Move ${target?.title ?? 'the task'} to`
-				: 'Search for a task, project or command'}
-			placeholder={mode === 'move'
-				? `Move “${target?.title ?? 'the task'}” to…`
-				: 'Search tasks, projects and commands'}
-			bind:value={query}
-			onkeydown={keys}
-			autofocus
-			autocomplete="off"
-			role="combobox"
-			aria-expanded="true"
-			aria-controls="palette-results"
-			aria-activedescendant={results[active] ? `palette-${results[active].id}` : undefined}
-		/>
+		<span class="field">
+			<span class="glass" aria-hidden="true"><SearchIcon size={18} /></span>
+			<!-- svelte-ignore a11y_autofocus -->
+			<input
+				aria-label={mode === 'move'
+					? `Move ${target?.title ?? 'the task'} to`
+					: 'Search for a task, project or command'}
+				placeholder={mode === 'move'
+					? `Move “${target?.title ?? 'the task'}” to…`
+					: 'Search tasks, projects and commands'}
+				bind:value={query}
+				onkeydown={keys}
+				autofocus
+				autocomplete="off"
+				role="combobox"
+				aria-expanded="true"
+				aria-controls="palette-results"
+				aria-activedescendant={results[active] ? `palette-${results[active].id}` : undefined}
+			/>
+		</span>
 		<button class="icon close" type="button" aria-label="Close search" onclick={() => ui.close()}
 			><X size={18} /></button
 		>
 	</div>
-	<ul id="palette-results" role="listbox" aria-label="Results">
+	<ul id="palette-results" role="listbox" aria-label="Results" class:typed={query.trim() !== ''}>
 		{#each results as item, i (item.id)}
 			<li
 				id={`palette-${item.id}`}
@@ -716,7 +720,7 @@
 				<item.icon size={16} />
 				<span class="title">{item.title}</span>
 				{#if item.hint}<span class="hint">{item.hint}</span>{/if}
-				{#if item.command && keymap.label(item.command)}<span class="hint" aria-hidden="true"
+				{#if item.command && keymap.label(item.command)}<span class="hint keys" aria-hidden="true"
 						>{keymap.label(item.command)}</span
 					>{/if}
 			</li>
@@ -821,6 +825,13 @@
 	.empty {
 		cursor: default;
 	}
+	/* The search field's parts: as they are on a wider screen, with no glass. */
+	.field {
+		display: contents;
+	}
+	.glass {
+		display: none;
+	}
 	/* A phone: the whole screen, as the Search tab, with the results
 	   running down to the keyboard. */
 	@media (max-width: 720px) {
@@ -836,16 +847,86 @@
 			border: none;
 			border-radius: 0;
 		}
+		/* A search screen: a rounded field with its glass, and Close beside it. */
+		.bar {
+			gap: var(--space-1);
+			padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+		}
+		.bar .icon:first-child {
+			margin-left: calc(-1 * var(--space-2));
+		}
+		.field {
+			position: relative;
+			display: flex;
+			flex: 1;
+			min-width: 0;
+		}
+		.glass {
+			position: absolute;
+			top: 50%;
+			left: var(--space-3);
+			display: grid;
+			color: var(--text-secondary);
+			transform: translateY(-50%);
+			pointer-events: none;
+		}
+		input {
+			height: var(--touch-target);
+			padding: 0 var(--space-3) 0 calc(var(--space-3) + 18px + var(--space-2));
+			border-radius: var(--radius-lg);
+			background: var(--surface-2);
+			font-size: var(--text-lg);
+		}
+		input:focus-visible {
+			box-shadow: inset 0 0 0 2px var(--accent);
+		}
 		ul {
 			flex: 1;
 			max-height: none;
+			padding: 0 0 var(--space-4);
 		}
 		.close {
 			display: grid;
-			margin-right: var(--space-2);
 		}
+		/* Results as a phone's list: an icon, the name, and what it is under it. */
 		li {
-			min-height: var(--touch-target);
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr);
+			gap: 2px var(--space-4);
+			align-content: center;
+			min-height: 56px;
+			padding: var(--space-2) var(--space-4);
+			border-bottom: var(--border-width) solid var(--row-divider);
+			border-radius: 0;
+		}
+		li > :global(svg) {
+			grid-row: 1;
+			align-self: center;
+		}
+		.title {
+			font-size: var(--text-lg);
+		}
+		.hint {
+			grid-column: 2;
+			overflow: hidden;
+			font-size: var(--text-sm);
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		/* No keys on a phone. */
+		.keys {
+			display: none;
+		}
+		/* What Enter would run is marked only once something is typed. */
+		ul:not(.typed) li[aria-selected='true'] {
+			box-shadow: none;
+			background: none;
+		}
+		li:active {
+			background: var(--surface-2);
+		}
+		.empty {
+			border-bottom: none;
 		}
 	}
 </style>

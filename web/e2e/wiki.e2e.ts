@@ -227,6 +227,85 @@ test('on a phone the pages open as a sheet', async ({ page, isMobile }) => {
 	await expect(sheet.getByRole('treeitem', { name: 'Groceries' })).toBeVisible();
 });
 
+test('on a phone the pages sheet finds a page by its title once there are many', async ({
+	page,
+	isMobile
+}) => {
+	test.skip(!isMobile);
+	const { ws } = await seed(page);
+	await page.goto(`/wiki?ws=${ws}`);
+	await expect(body(page)).toBeVisible();
+	const pages = async () => (await apiCall(page, 'GET', `/workspaces/${ws}/pages`)).body.items;
+	await expect.poll(async () => (await pages()).length).toBe(1);
+	const main = (await pages())[0].id as string;
+	for (const title of ['Apples', 'Bread', 'Cheese', 'Dates', 'Eggs', 'Figs', 'Grapes', 'Honey'])
+		await apiCall(page, 'POST', `/workspaces/${ws}/pages`, { parent_id: main, title });
+	await page.getByRole('button', { name: 'Show pages' }).click();
+	const sheet = page.getByRole('dialog', { name: 'Wiki pages' });
+	await expect(sheet.getByRole('treeitem', { name: 'Honey' })).toBeVisible();
+	await sheet.getByLabel('Find a page by its title').fill('ee');
+	const found = sheet.getByRole('list', { name: 'Pages found' });
+	await expect(found.getByRole('button')).toHaveText(['Cheese in Workspace Wiki']);
+	await axe(page);
+	await found.getByRole('button', { name: /^Cheese/ }).click();
+	await expect(sheet).toBeHidden();
+	await expect(page.getByLabel('Page title')).toHaveValue('Cheese');
+});
+
+test('on a phone the bar is one row, with Lock and Markdown in More', async ({
+	page,
+	isMobile
+}) => {
+	test.skip(!isMobile);
+	const { ws } = await seed(page);
+	await page.goto(`/wiki?ws=${ws}`);
+	await expect(body(page)).toBeVisible();
+	const bar = page.locator('.wiki .bar');
+	expect((await bar.boundingBox())!.height).toBeLessThan(60);
+	await expect(bar.getByRole('button', { name: 'Lock this page' })).toHaveCount(0);
+	await expect(bar.getByRole('button', { name: 'Markdown' })).toHaveCount(0);
+	await page.getByRole('button', { name: 'More for this page' }).click();
+	const more = page.getByRole('menu', { name: 'Workspace Wiki, page actions' });
+	await expect(more.getByRole('menuitem', { name: 'Lock this page' })).toBeVisible();
+	await axe(page);
+	await more.getByRole('menuitem', { name: 'Edit as Markdown' }).click();
+	await expect(page.getByLabel('Page as Markdown')).toBeVisible();
+	await page.getByRole('button', { name: 'More for this page' }).click();
+	await more.getByRole('menuitem', { name: 'Show formatted' }).click();
+	await expect(body(page)).toBeVisible();
+	await page.getByRole('button', { name: 'More for this page' }).click();
+	await more.getByRole('menuitem', { name: 'Lock this page' }).click();
+	await expect(page.getByText(/^Locked by /)).toBeVisible();
+	await page.getByRole('button', { name: 'More for this page' }).click();
+	await more.getByRole('menuitem', { name: 'Unlock this page' }).click();
+	await expect(page.getByText(/^Locked by /)).toHaveCount(0);
+});
+
+test('on a phone a page being edited has the whole screen until Done', async ({
+	page,
+	isMobile
+}) => {
+	test.skip(!isMobile);
+	const { ws } = await seed(page);
+	await page.goto(`/wiki?ws=${ws}`);
+	const tabs = page.locator('nav.tabs');
+	await expect(tabs).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Add a task' })).toBeHidden();
+	await body(page).tap();
+	await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
+	await expect(tabs).toHaveCount(0);
+	await expect(page.getByRole('toolbar', { name: 'Format and insert' })).toBeVisible();
+	const shown = (await page.locator('.wiki').boundingBox())!;
+	expect(shown.y).toBe(0);
+	await page.keyboard.type('Pears');
+	await axe(page);
+	await page.getByRole('button', { name: 'Done' }).tap();
+	await expect(tabs).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Done' })).toHaveCount(0);
+	await expect(page.getByRole('toolbar', { name: 'Format and insert' })).toBeHidden();
+	await expect(body(page)).toContainText('Pears');
+});
+
 test('the page and the list of pages can be made wider, and stay that way', async ({
 	page,
 	isMobile

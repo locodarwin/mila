@@ -281,7 +281,8 @@ export function docExtensions(
 			a11y: { checkboxLabel: (node) => node.textContent.trim() || 'Checklist item' }
 		}),
 		TableKit.configure({ table: false }),
-		SafeTable.configure({ resizable: false }),
+		// In a box of its own (doctext.css's .tableWrapper), which scrolls a wide one sideways.
+		SafeTable.configure({ resizable: false, renderWrapper: true }),
 		SizedImage.configure({ inline: true }),
 		Callout,
 		...formattingExtensions

@@ -315,7 +315,8 @@
 <svelte:head><title>{view?.name ?? 'View'} · Mila</title></svelte:head>
 
 {#if view && visible}
-	<div class="frame" data-screen>
+	<!-- data-fab: a phone's add button belongs here, but on a report (the app layout). -->
+	<div class="frame" data-screen data-fab="on">
 		<header class="page" use:menu={viewActions(ws, view.id)}>
 			<!-- The name is a field; the page still needs a heading named after it. -->
 			<h1 class="visually-hidden">{view.name}</h1>
@@ -680,6 +681,85 @@
 			overflow: hidden;
 			clip-path: inset(50%);
 			white-space: nowrap;
+		}
+	}
+	/* A phone: the name, Filter, Display, Share and Delete in one row, and
+	   under it the ways to show the tasks, as icons. Subscribing in a
+	   calendar app is in Settings, Calendar feeds. */
+	@media (max-width: 720px) {
+		.page {
+			gap: 0;
+			padding-block: 0;
+		}
+		.name {
+			min-width: 0;
+			margin-right: var(--space-1);
+			font-size: calc(17px * var(--ui-scale));
+			font-weight: 600;
+			text-overflow: ellipsis;
+		}
+		.scope,
+		.page > a.icon {
+			display: none;
+		}
+		.tool {
+			justify-content: center;
+			min-width: var(--touch-target);
+			min-height: var(--touch-target);
+			padding: 0 var(--space-1);
+		}
+		.badge {
+			position: absolute;
+			top: 4px;
+			right: 2px;
+		}
+		.dot {
+			position: absolute;
+			top: 10px;
+			right: 9px;
+		}
+		.tool .word {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+		/* The ways to show it: a row of their own under the bar, edge to edge. */
+		.types {
+			order: 1;
+			display: grid;
+			flex: 0 0 calc(100% + 2 * var(--space-4));
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+			margin: 0 calc(-1 * var(--space-4));
+			padding: var(--space-1) var(--space-3);
+			border-radius: 0;
+			border-top: var(--border-width) solid var(--border);
+			background: none;
+		}
+		.types button {
+			justify-content: center;
+			min-height: var(--touch-target);
+		}
+		.types span {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+		.types button[aria-pressed='true'] {
+			background: var(--surface-2);
+			box-shadow: none;
+		}
+		.row {
+			flex-basis: calc(100% + 2 * var(--space-4));
+			margin: 0 calc(-1 * var(--space-4));
+		}
+		.list {
+			padding: 0 0 var(--fab-room, 0px);
 		}
 	}
 </style>

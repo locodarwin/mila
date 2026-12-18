@@ -20,7 +20,11 @@
 	name="phone-schedule"
 	alt="On a phone, a task's schedule choices come up from the bottom of the screen: Today, Tomorrow, Next week, No date, Pick a date and Add to My Day."
 />
-<Tip>The date button on every row opens the same choices, so nothing needs a swipe.</Tip>
+<Tip
+	>Nothing needs a swipe: hold a finger on a task, and Schedule in its menu opens the same choices.
+	A phone's rows show their date in the line under the title, and keep Schedule and Delete in that
+	menu, out of the way of the words.</Tip
+>
 <p>
 	Swipes start from a finger or a pen, away from the sides of the screen, which belong to your
 	phone's back gesture. Board cards do not swipe, because the board scrolls sideways.

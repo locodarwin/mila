@@ -41,6 +41,8 @@
 	import BlockedMark from '#lib/components/BlockedMark.svelte';
 	import { ui } from '#lib/ui.svelte.js';
 	import TabBar from '#lib/components/TabBar.svelte';
+	import SheetButton from '#lib/components/SheetButton.svelte';
+	import type { MenuSpec } from '#lib/contextMenu.svelte.js';
 	import TaskItem from '#lib/components/TaskItem.svelte';
 	import Splitter from '#lib/components/Splitter.svelte';
 	import { scheduler } from '#lib/schedule.svelte.js';
@@ -143,6 +145,27 @@
 			lastCompleted = null;
 		}
 	}
+
+	// The phone header's sheets (SheetButton): Show as, and More.
+	const sheetShowAs = (): MenuSpec => ({
+		name: 'Show as',
+		kind: 'views',
+		items: ['List', 'Board', 'Calendar', 'Table', 'Timeline'].map((label) => ({
+			id: label,
+			label,
+			checked: label === 'List'
+		}))
+	});
+	const sheetMore = (): MenuSpec => ({
+		name: 'Order seeds',
+		kind: 'project actions',
+		items: [
+			{ id: 'statuses', label: 'Edit statuses' },
+			{ id: 'view', label: 'Save as a view' },
+			'separator',
+			{ id: 'delete', label: 'Delete', danger: true }
+		]
+	});
 </script>
 
 <svelte:head><title>Style guide · Mila</title></svelte:head>
@@ -861,6 +884,25 @@
 	{#await import('./PeekDemo.svelte') then { default: PeekDemo }}
 		<PeekDemo />
 	{/await}
+
+	<!-- Last, so a section added here moves none of the others in their pictures. -->
+	<section>
+		<h2>Phone header buttons</h2>
+		<p class="note">
+			SheetButton: a phone's header is one row, so its choices open in the app as the phone's sheet,
+			the right-click menu's (Right-click menus). Show as names the way in use and lists the others;
+			More, three dots, holds what a wider header shows as buttons. Pressed again while open, it
+			closes.
+		</p>
+		<div class="sheet-buttons">
+			<SheetButton class="sheet-demo" label="Show as: List" menu={sheetShowAs}
+				><span aria-hidden="true">☰</span> List <span aria-hidden="true">▾</span></SheetButton
+			>
+			<SheetButton class="sheet-demo" label="More for Order seeds" title="More" menu={sheetMore}
+				><span aria-hidden="true">⋯</span></SheetButton
+			>
+		</div>
+	</section>
 </div>
 
 <style>
@@ -989,6 +1031,22 @@
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-lg);
 		overflow: hidden;
+	}
+	.sheet-buttons {
+		display: flex;
+		gap: var(--space-2);
+	}
+	.sheet-buttons :global(.sheet-demo) {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-height: max(var(--tap-min), 36px);
+		padding: 0 var(--space-3);
+		border: var(--border-width) solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--surface-0);
+		color: var(--text-primary);
+		cursor: pointer;
 	}
 	.phone-demo {
 		max-width: 412px;

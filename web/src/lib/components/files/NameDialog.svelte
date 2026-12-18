@@ -34,7 +34,7 @@
 	}
 </script>
 
-<Modal {title} {onclose} onsubmit={save}>
+<Modal {title} {onclose} onsubmit={save} top>
 	<label class="field">
 		<span>{label}</span>
 		<input

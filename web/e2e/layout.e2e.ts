@@ -424,7 +424,8 @@ test('finishing a project in Playful throws confetti, unless motion is reduced',
 	await context.close();
 });
 
-test('the schedule chooser works from the keyboard and passes axe', async ({ page }) => {
+test('the schedule chooser works from the keyboard and passes axe', async ({ page, isMobile }) => {
+	test.skip(isMobile, "a phone's rows schedule from a swipe or the held menu; phone.e2e.ts has it");
 	await newProject(page, `Keys ${Date.now()}`);
 	await addTask(page, 'Plan the week');
 	const button = row(page, 'Plan the week').getByRole('button', { name: 'Schedule Plan the week' });

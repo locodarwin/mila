@@ -4,7 +4,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { settle } from './axe';
-import { apiCall, OWNER, pngBuffer, settingsWorkspace } from './helpers';
+import { apiCall, newPerson, OWNER, pngBuffer, settingsWorkspace, SIGNED_OUT } from './helpers';
 
 test.use({ storageState: OWNER });
 test.skip(({ isMobile }) => !isMobile, 'phone only');
@@ -24,6 +24,34 @@ async function addTask(page: Page, title: string) {
 	await page.getByLabel('New task').fill(title);
 	await page.getByLabel('New task').press('Enter');
 	await expect(row(page, title)).toBeVisible();
+}
+
+/** A finger held still on an element, which brings its menu up as a sheet. */
+async function hold(target: Locator) {
+	await settle(target.page());
+	await target.evaluate(async (el) => {
+		const r = el.getBoundingClientRect();
+		const x = r.left + r.width / 2;
+		const y = r.top + Math.min(r.height / 2, 24);
+		const at = document.elementFromPoint(x, y) ?? el;
+		const o = {
+			pointerId: 9,
+			pointerType: 'touch',
+			isPrimary: true,
+			bubbles: true,
+			clientX: x,
+			clientY: y
+		};
+		at.dispatchEvent(new PointerEvent('pointerdown', o));
+		await new Promise((done) => setTimeout(done, 650));
+		at.dispatchEvent(new PointerEvent('pointerup', o));
+	});
+}
+
+/** Shows a list another way, from its header's Show as sheet. */
+async function showAs(page: Page, view: string) {
+	await page.getByRole('button', { name: /^Show as: / }).click();
+	await page.getByRole('menuitemcheckbox', { name: view, exact: true }).click();
 }
 
 /** Drags a finger across an element: from its middle (or near its top) by dx, dy. */
@@ -87,6 +115,118 @@ test('the tab bar has Search, and Settings is behind the gear', async ({ page })
 	);
 });
 
+test('the add button is on task lists only', async ({ page }) => {
+	const fab = page.getByRole('button', { name: 'Add a task', exact: true });
+	for (const path of ['/', '/today', '/upcoming']) {
+		await page.goto(path);
+		await expect(fab).toBeVisible();
+	}
+	const url = await newProject(page, `Add ${Date.now()}`);
+	await expect(fab).toBeVisible();
+	for (const path of [
+		'/projects',
+		'/settings',
+		'/help',
+		'/time',
+		'/reports',
+		'/trash',
+		url + '?tab=time',
+		url + '?tab=wiki',
+		url + '?tab=files'
+	]) {
+		await page.goto(path);
+		await expect(page.getByRole('heading', { level: 1 }).first()).toBeAttached();
+		await expect(fab, path).toBeHidden();
+	}
+	await page.goto(url + '?tab=tasks');
+	await expect(fab).toBeVisible();
+});
+
+test("a running timer is a strip above the tabs, over nothing of the page's", async ({
+	browser
+}) => {
+	// Someone of their own: a timer shows on every page of its person.
+	const { page, context, workspace } = await newPerson(
+		() => browser.newContext(SIGNED_OUT),
+		'Strip'
+	);
+	const made = await apiCall(page, 'POST', `/workspaces/${workspace.id}/projects`, {
+		name: 'Shed'
+	});
+	await page.goto(`/projects/${made.body.id}?ws=${workspace.id}&tab=time`);
+	await page
+		.getByRole('tabpanel', { name: 'Time' })
+		.getByRole('button', { name: 'Start a timer' })
+		.click();
+	await page.goto(`/projects/${made.body.id}?tab=tasks`);
+	const strip = page.getByRole('group', { name: 'Your timer' });
+	await expect(strip).toBeVisible();
+	const tabs = (await page.locator('nav.tabs').boundingBox())!;
+	const bar = (await strip.boundingBox())!;
+	const main = (await page.locator('main').boundingBox())!;
+	const fab = (await page.getByRole('button', { name: 'Add a task', exact: true }).boundingBox())!;
+	// Across the screen, just above the tabs; the page ends where it begins.
+	expect(bar.width).toBe(page.viewportSize()!.width);
+	expect(Math.round(bar.y + bar.height)).toBe(Math.round(tabs.y));
+	expect(bar.height).toBeLessThanOrEqual(48);
+	expect(Math.round(main.y + main.height)).toBeLessThanOrEqual(Math.round(bar.y));
+	expect(fab.y + fab.height).toBeLessThan(bar.y);
+	// Its Stop is a finger's size, and stops it.
+	await strip.getByRole('button', { name: /^Stop the timer/ }).click();
+	await expect(strip).toBeHidden();
+	await context.close();
+});
+
+test('a list header is one row, with Show as, Filter, Display and More', async ({ page }) => {
+	await page.goto('/upcoming');
+	const header = page.locator('main header.page').first();
+	const box = (await header.boundingBox())!;
+	expect(box.height).toBeLessThanOrEqual(60);
+	await expect(header.getByRole('group', { name: 'Show as' })).toBeHidden();
+	await showAs(page, 'Board');
+	await expect(page.getByRole('group', { name: 'Board' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Show as: Board' })).toBeVisible();
+	await page.getByRole('button', { name: 'More for Upcoming' }).click();
+	await page.getByRole('menuitem', { name: 'Reset' }).click();
+	await expect(page.getByRole('button', { name: 'Show as: List' })).toBeVisible();
+});
+
+test("a project's header is one row, its actions in More", async ({ page }) => {
+	const name = `Header ${Date.now()}`;
+	await newProject(page, name);
+	const header = page.locator('main header.page').first();
+	expect((await header.boundingBox())!.height).toBeLessThanOrEqual(56);
+	for (const hidden of ['Save as a view', 'Edit statuses', `Delete ${name}`])
+		await expect(header.getByRole('button', { name: hidden })).toBeHidden();
+	await showAs(page, 'Board');
+	await expect(page).toHaveURL(/view=board/);
+	await page.getByRole('button', { name: `More for ${name}` }).click();
+	const more = page.getByRole('menu', { name: `${name}, project actions` });
+	for (const item of [
+		'Edit statuses',
+		'Save as a view',
+		'Save as a template',
+		'Subscribe in a calendar app',
+		'Archive',
+		'Delete'
+	])
+		await expect(more.getByRole('menuitem', { name: item, exact: true })).toBeVisible();
+	await more.getByRole('menuitem', { name: 'Edit statuses' }).click();
+	const editor = page.locator('#status-editor');
+	await expect(editor).toBeVisible();
+	// A sheet along the bottom.
+	const box = (await editor.boundingBox())!;
+	expect(Math.round(box.y + box.height)).toBe(page.viewportSize()!.height);
+});
+
+test('search has no keys on a phone', async ({ page }) => {
+	await page.goto('/');
+	await page.locator('nav.tabs').getByRole('button', { name: 'Search' }).click();
+	const palette = page.getByRole('dialog', { name: 'Command palette' });
+	await expect(palette.getByRole('option', { name: /Go to Inbox/ })).toBeVisible();
+	await expect(palette.locator('.keys').first()).toBeHidden();
+});
+
 test('swiping right completes a task, with an undo', async ({ page }) => {
 	await newProject(page, `Swipe ${Date.now()}`);
 	await addTask(page, 'Rake the leaves');
@@ -140,7 +280,7 @@ test('a short or vertical swipe does nothing', async ({ page }) => {
 	await expect(page.getByRole('dialog', { name: /Schedule/ })).toBeHidden();
 });
 
-test('swiping left schedules, as the schedule button does', async ({ page }) => {
+test('swiping left schedules, and the row says when', async ({ page }) => {
 	await newProject(page, `Schedule ${Date.now()}`);
 	await addTask(page, 'Mow the lawn');
 	await drag(row(page, 'Mow the lawn'), -220);
@@ -155,16 +295,20 @@ test('swiping left schedules, as the schedule button does', async ({ page }) => 
 	await sheet.getByRole('button', { name: /^Tomorrow/ }).click();
 	await expect(sheet).toBeHidden();
 	await expect(page.getByText('Due tomorrow')).toBeVisible();
-	const due = row(page, 'Mow the lawn').getByRole('button', { name: /^Due .*, schedule Mow/ });
-	await expect(due).toBeVisible();
+	// A phone's row says the date in the line under the title; it has no
+	// schedule or delete buttons of its own, only the swipe and the held menu.
+	const when = row(page, 'Mow the lawn').locator('.when');
+	await expect(when).toBeVisible();
+	await expect(when).toHaveText(/^Due\s/);
+	await expect(row(page, 'Mow the lawn').getByRole('button', { name: /schedule/i })).toBeHidden();
+	await expect(row(page, 'Mow the lawn').getByRole('button', { name: /^Delete / })).toBeHidden();
 
-	// The visible way, without a gesture: the due date is a button.
-	await due.click();
-	await sheet.getByRole('button', { name: /^No date/ }).click();
-	await expect(page.getByText('Due date cleared')).toBeVisible();
-	await expect(
-		row(page, 'Mow the lawn').getByRole('button', { name: 'Schedule Mow the lawn' })
-	).toBeVisible();
+	// Without a swipe: the held menu's Schedule.
+	await hold(row(page, 'Mow the lawn'));
+	const menu = page.getByRole('menu', { name: /Mow the lawn/ });
+	await menu.getByRole('menuitem', { name: /^Schedule/ }).click();
+	await menu.getByRole('menuitem', { name: /^No date/ }).click();
+	await expect(when).toBeHidden();
 });
 
 test('the task sheet fills the screen and pulls down to close', async ({ page }) => {
@@ -292,18 +436,40 @@ async function smallTargets(page: Page): Promise<string[]> {
 
 test('controls are big enough to tap', async ({ page }) => {
 	// Every main screen in turn, so it takes longer than most.
-	test.slow();
+	test.setTimeout(180_000);
 	const ws = await settingsWorkspace(page);
 	const project = `Targets ${Date.now()}`;
 	const url = await newProject(page, project);
 	await addTask(page, 'A task to tap');
-	await row(page, 'A task to tap').getByRole('button', { name: 'Schedule A task to tap' }).click();
+	await drag(row(page, 'A task to tap'), -220);
 	await page
 		.getByRole('dialog', { name: /Schedule/ })
 		.getByRole('button', { name: /^Today/ })
 		.click();
 	const screens: [string, () => Promise<unknown>][] = [
 		['project', async () => {}],
+		[
+			'project more',
+			async () => {
+				await page.getByRole('button', { name: `More for ${project}` }).click();
+				await expect(page.getByRole('menu', { name: /project actions$/ })).toBeVisible();
+			}
+		],
+		[
+			'statuses',
+			async () => {
+				await page.getByRole('menuitem', { name: 'Edit statuses' }).click();
+				await expect(page.getByLabel('New status', { exact: true })).toBeVisible();
+			}
+		],
+		[
+			'show as',
+			async () => {
+				await page.goto(url);
+				await page.getByRole('button', { name: /^Show as: / }).click();
+				await expect(page.getByRole('menu', { name: /^Show as/ })).toBeVisible();
+			}
+		],
 		['board', () => page.goto(url + '?view=board')],
 		['calendar', () => page.goto(url + '?view=calendar')],
 		['table', () => page.goto(url + '?view=table')],
@@ -333,6 +499,15 @@ test('controls are big enough to tap', async ({ page }) => {
 					.getByRole('button', { name: 'Comment on the page' })
 					.click();
 				await expect(page.getByLabel('Your comment on the page')).toBeVisible();
+			}
+		],
+		[
+			'wiki editing',
+			async () => {
+				await page.goto(url + '?tab=wiki');
+				await page.getByLabel('Page', { exact: true }).tap();
+				await expect(page.getByRole('toolbar', { name: 'Format and insert' })).toBeVisible();
+				await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
 			}
 		],
 		[
@@ -385,10 +560,17 @@ test('controls are big enough to tap', async ({ page }) => {
 			}
 		],
 		[
-			'locked wiki page',
+			'wiki more',
 			async () => {
 				await page.goto(url + '?tab=wiki');
-				await page.getByRole('button', { name: 'Lock this page' }).click();
+				await page.getByRole('button', { name: 'More for this page' }).click();
+				await expect(page.getByRole('menuitem', { name: 'Lock this page' })).toBeVisible();
+			}
+		],
+		[
+			'locked wiki page',
+			async () => {
+				await page.getByRole('menuitem', { name: 'Lock this page' }).click();
 				await expect(page.getByText(/^Locked by /)).toBeVisible();
 			}
 		],
@@ -438,10 +620,7 @@ test('controls are big enough to tap', async ({ page }) => {
 					name,
 					async () => {
 						await page.goto(path);
-						await page
-							.getByRole('group', { name: 'Show as' })
-							.getByRole('button', { name: 'Board' })
-							.click();
+						await showAs(page, 'Board');
 						await expect(page.getByRole('group', { name: 'Board' })).toBeVisible();
 					}
 				] as [string, () => Promise<unknown>]
@@ -536,7 +715,8 @@ test('controls are big enough to tap', async ({ page }) => {
 			'saved view',
 			async () => {
 				await page.goto(url);
-				await page.getByRole('button', { name: 'Save as a view' }).click();
+				await page.getByRole('button', { name: `More for ${project}` }).click();
+				await page.getByRole('menuitem', { name: 'Save as a view' }).click();
 				await expect(page.getByLabel('View name')).toBeVisible();
 				await page.getByRole('button', { name: 'Filter', exact: true }).click();
 				await page.getByRole('button', { name: 'Display' }).click();
@@ -655,7 +835,8 @@ test('controls are big enough to tap', async ({ page }) => {
 			'schedule',
 			async () => {
 				await page.goto(url);
-				await row(page, 'A task to tap').getByRole('button', { name: /^Due / }).click();
+				await drag(row(page, 'A task to tap'), -220);
+				await expect(page.getByRole('dialog', { name: /Schedule/ })).toBeVisible();
 			}
 		]
 	];

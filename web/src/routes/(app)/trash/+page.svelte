@@ -168,4 +168,36 @@
 	.when {
 		font-size: var(--text-xs);
 	}
+	/* A phone's list: the icon, the name over when it was deleted, Restore. */
+	@media (max-width: 720px) {
+		.hint,
+		.loading {
+			padding-inline: var(--space-4);
+		}
+		li {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			column-gap: var(--space-4);
+			min-height: 64px;
+			padding: var(--space-2) var(--space-4);
+			border-bottom-color: var(--row-divider);
+		}
+		li > :global(svg) {
+			grid-row: 1 / span 2;
+		}
+		.name {
+			overflow: hidden;
+			font-size: var(--text-lg);
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		.when {
+			grid-column: 2;
+			font-size: var(--text-sm);
+		}
+		li > :global(button) {
+			grid-column: 3;
+			grid-row: 1 / span 2;
+		}
+	}
 </style>

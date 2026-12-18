@@ -16,7 +16,10 @@ import {
 	newPerson,
 	settingsWorkspace,
 	WORKSPACE_SETTINGS,
-	DATA_PAGES
+	DATA_PAGES,
+	deleteFromRow,
+	headerTool,
+	showAs
 } from './helpers';
 
 type Scheme = 'light' | 'dark';
@@ -82,14 +85,6 @@ async function workspaceOf(page: Page, task: string): Promise<string> {
 		if ((await apiCall(page, 'GET', `/workspaces/${w.id}/tasks/${task}`)).status === 200)
 			return w.id;
 	throw new Error(`no workspace has task ${task}`);
-}
-
-/** Shows Inbox, My Day or Upcoming as a list, a board or another view. */
-async function showAs(page: Page, view: string) {
-	await page.getByRole('group', { name: 'Show as' }).getByRole('button', { name: view }).click();
-	await expect(
-		page.getByRole('group', { name: 'Show as' }).getByRole('button', { name: view })
-	).toHaveAttribute('aria-pressed', 'true');
 }
 
 function ymd(days: number) {
@@ -189,7 +184,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
 			test('a saved view passes axe with its filter and display panels open', async ({ page }) => {
 				await filledProject(page, `Axe view ${scheme} ${Date.now()}`);
-				await page.getByRole('button', { name: 'Save as a view' }).click();
+				await headerTool(page, 'Save as a view');
 				await expect(page.getByLabel('View name')).toBeVisible();
 				await page.getByRole('button', { name: 'Filter', exact: true }).click();
 				await expect(page.getByRole('group', { name: 'Filter' })).toBeVisible();
@@ -200,10 +195,7 @@ for (const scheme of ['light', 'dark'] as const) {
 				await display.getByLabel('Group by').selectOption('priority');
 				await expect(page.getByRole('heading', { name: 'High' })).toBeVisible();
 				await axe(page);
-				await page
-					.getByRole('group', { name: 'Show as' })
-					.getByRole('button', { name: 'Board' })
-					.click();
+				await showAs(page, 'Board');
 				await expect(display.getByLabel('Columns')).toBeVisible();
 				await axe(page);
 			});
@@ -492,16 +484,34 @@ for (const scheme of ['light', 'dark'] as const) {
 				await expect(page.locator('#workspace-menu')).toBeVisible();
 				await axe(page);
 				await page.keyboard.press('Escape');
-				await page.getByRole('button', { name: 'Edit statuses' }).click();
+				await headerTool(page, 'Edit statuses');
 				await expect(page.getByRole('list', { name: 'Statuses' })).toBeVisible();
 				await axe(page);
 				await page.keyboard.press('Escape');
+				if (!isMobile) return;
+				// A phone's header sheets: the project's More and Show as.
+				for (const opener of [/^More for /, /^Show as: /]) {
+					await page
+						.locator('main header.page, main .phone-views')
+						.getByRole('button', { name: opener })
+						.click();
+					await expect(page.locator('.cmenu.sheet')).toBeVisible();
+					await axe(page);
+					await page.keyboard.press('Escape');
+					await expect(page.locator('.cmenu.sheet')).toBeHidden();
+				}
 			});
 
 			test('toasts pass axe, an error and one with undo', async ({ page }) => {
 				await newProject(page, `Axe toasts ${scheme} ${Date.now()}`);
 				await addTask(page, 'Short-lived');
-				await page.getByRole('button', { name: 'Delete Short-lived' }).click();
+				await deleteFromRow(
+					page
+						.getByRole('list', { name: 'Tasks' })
+						.getByRole('listitem')
+						.filter({ hasText: 'Short-lived' }),
+					'Short-lived'
+				);
 				await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
 				// A link to a workspace nobody here belongs to explains itself.
 				await page.goto('/?ws=00000000-0000-0000-0000-000000000000');

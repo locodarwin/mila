@@ -41,6 +41,8 @@ On every tab there are also:
 - Archive, which takes the project out of the sidebar and lists and keeps everything. See [The trash and the archive](trash-and-archive.md)
 - Delete
 
+On a phone the header is one row: the icon, the name and More, the button with three dots, which holds these tools. Under the tabs, the Tasks tab has one button for the layout, which says the one in use and opens the list of the others.
+
 ## Statuses
 
 Each project has its own statuses, changed with Edit statuses at the top of the project. A new project starts with Backlog, To do, In progress, Done and Canceled.

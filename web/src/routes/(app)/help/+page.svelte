@@ -286,5 +286,18 @@
 		.groups {
 			padding: var(--space-4);
 		}
+		/* No keys on a phone. */
+		.keys,
+		.results li > :global(:last-child:not(a, .hint)) {
+			display: none;
+		}
+		/* Each topic: its name, a finger's height, then what it covers. */
+		.group ul {
+			gap: var(--space-2);
+		}
+		.group a {
+			align-items: center;
+			font-size: var(--text-lg);
+		}
 	}
 </style>

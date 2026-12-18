@@ -42,6 +42,8 @@
 	});
 </script>
 
+<!-- A report has no tasks to add to: no add button on a phone (the app layout). -->
+<span data-fab="off" hidden></span>
 <!-- A setup that can't be drawn leaves the page, with a way back. -->
 <svelte:boundary>
 	<Reports {ws} {source} fixedProject={view.projectId} />

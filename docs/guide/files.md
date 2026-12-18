@@ -32,7 +32,7 @@ Do this for the other files with taken names answers once for the rest of the up
 
 ## Folders, menus and deleting
 
-New folder makes a folder where you are. Each folder and file has a menu: right-click it, press `Shift+F10` or the Menu key on it, or hold a finger on it. The folders on the left have the same menu as the list.
+New folder makes a folder where you are. Each folder and file has a menu: right-click it, press `Shift+F10` or the Menu key on it, or hold a finger on it (on a phone, a file's More button opens it too). The folders on the left have the same menu as the list.
 
 ![A file's right-click menu in Workspace Files: Open, Download, Copy link, Attach to a task or page, Upload a new version, Rename, Move to and Delete.](images/files-menu-light.webp)
 
@@ -46,6 +46,8 @@ New folder makes a folder where you are. Each folder and file has a menu: right-
 Copy link gives an address that opens the file for anyone who can already see it. Mila has no public links to files. Upload a new version replaces the file from your computer, keeping its name; the tasks and pages that use it show the new version.
 
 Tick the boxes beside files and folders to act on several at once, from the bar above the list or the menu of any ticked one: Download, Copy links, Attach to a task or page, Move to and Delete.
+
+On a phone, choose Select from More at the top of Files, or from a file's menu, then tap the files and folders you want. The bar at the bottom downloads, moves or deletes them, and its More attaches them or copies their links. The cross at the top ends selecting.
 
 Deleting a folder takes what it holds with it, and a message offers Undo. Deleted folders and files wait in the trash for 30 days, where Restore brings a folder back with what it held. A file that a task or page uses asks first, since they will show it as deleted. See [The trash and the archive](trash-and-archive.md).
 
@@ -67,7 +69,7 @@ Tasks and pages link to a file, not to its place, so they keep it wherever it go
 
 ## Opening a file
 
-A file opens in Mila, with its details beside it: its kind, when it was added and changed and by whom, its folder, the tasks and pages that use it, and its versions. On a phone they are behind About this file.
+A file opens in Mila, with its details beside it: its kind, when it was added and changed and by whom, its folder, the tasks and pages that use it, and its versions. On a phone the file fills the screen: More at the top holds Download, Copy link, checking out and in, Attach, Upload a new version, Rename, Move to and Delete, and Versions and details brings up the rest from the bottom of the screen.
 
 ![A PDF open in Files: pages and zoom above it, and its details, where it is used and its versions beside it.](images/file-viewer-light.webp)
 

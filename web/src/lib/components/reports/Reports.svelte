@@ -1610,10 +1610,66 @@
 	@media (max-width: 720px) {
 		.controls,
 		.panel {
-			padding-inline: var(--space-3);
+			padding-inline: var(--space-4);
 		}
 		.tabs {
 			padding-inline: var(--space-2);
+		}
+		/* The choices side by side, each named above it, then the tools in a
+		   row: an icon over a word each. */
+		.controls {
+			display: grid;
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+			gap: var(--space-3) var(--space-1);
+			padding-block: var(--space-3);
+		}
+		.pick,
+		.now {
+			display: grid;
+			grid-column: span 2;
+			gap: var(--space-1);
+			min-width: 0;
+		}
+		.pick:first-child {
+			grid-column: span 3;
+		}
+		.pick select,
+		.pick input,
+		.pick .choice {
+			width: 100%;
+			min-width: 0;
+		}
+		.pick .choice {
+			justify-content: space-between;
+		}
+		.now {
+			grid-column: span 5;
+			align-self: center;
+		}
+		.spacer {
+			display: none;
+		}
+		.tool,
+		.controls > :global(a:last-child) {
+			flex-direction: column;
+			justify-content: center;
+			gap: 2px;
+			min-width: 0;
+			padding: var(--space-1) 2px;
+			font-size: var(--text-xs);
+			text-align: center;
+		}
+		.controls > :global(a:last-child) {
+			display: grid;
+			place-items: center;
+		}
+		.badge {
+			position: absolute;
+			top: 0;
+			right: var(--space-2);
+		}
+		.tool {
+			position: relative;
 		}
 	}
 </style>

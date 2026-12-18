@@ -33,6 +33,7 @@
 	import type { Task, ViewDisplay, ViewFilter } from '../../sync/entities';
 	import { toasts } from '../../toasts.svelte';
 	import type { DisplayLookups, DisplayPath } from '../../viewDisplay';
+	import type { MenuItem, MenuSpec } from '../../contextMenu.svelte';
 
 	interface Section {
 		id: string;
@@ -138,6 +139,15 @@
 			onundo: () => listViews.set(ws, list, before)
 		});
 	}
+	// A phone's header is one row: Show as is a list rather than five
+	// buttons, and Reset and Save as view are in More.
+	const more = (): MenuSpec => {
+		const items: MenuItem[] = [];
+		if (canSave) items.push({ id: 'save', label: 'Save as view', run: () => saveAsView() });
+		if (isChanged) items.push({ id: 'reset', label: 'Reset', run: reset });
+		return { name: title, kind: 'list actions', items };
+	};
+
 	async function saveAsView() {
 		const type = setup.type;
 		const name = `${title} ${types.find((t) => t.id === type)?.label.toLowerCase()}`;
@@ -158,10 +168,13 @@
 	}
 </script>
 
-<div class="frame" data-screen>
+<!-- data-fab: a phone's add button belongs here (the app layout). -->
+<div class="frame" data-screen data-fab="on">
 	<header class="page">
-		<h1>{title}</h1>
-		{#if extra}{@render extra()}{/if}
+		<div class="title">
+			<h1>{title}</h1>
+			{#if extra}{@render extra()}{/if}
+		</div>
 		<div class="types" role="group" aria-label="Show as">
 			{#each types as t (t.id)}
 				<button
@@ -175,6 +188,15 @@
 				</button>
 			{/each}
 		</div>
+		{#await import('../ShowAsButton.svelte') then { default: ShowAsButton }}
+			<ShowAsButton
+				class="tool phone-only"
+				views={types}
+				current={setup.type}
+				onpick={(id) => setType(id as ListType)}
+				title={`Show ${title} as a list, board, calendar, table or timeline`}
+			/>
+		{/await}
 		<button
 			title={`Choose which of ${title}'s tasks show`}
 			class="tool"
@@ -236,7 +258,7 @@
 		<span class="spacer"></span>
 		{#if isChanged}
 			<button
-				class="tool"
+				class="tool wide-only"
 				type="button"
 				title={`Put ${title} back as it comes: a list, no filter, the usual display`}
 				onclick={reset}
@@ -246,13 +268,18 @@
 		{/if}
 		{#if canSave}
 			<button
-				class="tool"
+				class="tool wide-only"
 				type="button"
 				title="Save this as a view of its own"
 				onclick={() => void saveAsView()}
 			>
 				<BookmarkPlus size={15} /><span class="word">Save as view</span>
 			</button>
+		{/if}
+		{#if canSave || isChanged}
+			{#await import('../MoreButton.svelte') then { default: MoreButton }}
+				<MoreButton class="tool phone-only" label={`More for ${title}`} menu={more} />
+			{/await}
 		{/if}
 	</header>
 	<div class="body" class:rows={plain || setup.type === 'list'}>
@@ -376,8 +403,75 @@
 		border-radius: 50%;
 		background: var(--accent);
 	}
-	/* On a phone the buttons keep their icons and lose their words. */
+	/* The heading and what is beside it (My Day's date): side by side. */
+	.title {
+		display: contents;
+	}
+	.page :global(.phone-only) {
+		display: none;
+	}
+	/* On a phone the header is one row: the heading (and the date under it),
+	   then Show as, Filter, Display and More as icons. */
 	@media (max-width: 720px) {
+		.page {
+			flex-wrap: wrap;
+			gap: 0;
+			padding-block: 0;
+		}
+		.title {
+			display: grid;
+			flex: 1;
+			min-width: 0;
+			padding-block: var(--space-1);
+		}
+		.title h1,
+		.title :global(.date) {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		.title :global(.date) {
+			font-size: var(--text-xs);
+		}
+		.types,
+		.spacer,
+		.tool.wide-only {
+			display: none;
+		}
+		.tool,
+		.page :global(.phone-only) {
+			position: relative;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 2px;
+			min-width: var(--touch-target);
+			min-height: var(--touch-target);
+			padding: 0 var(--space-1);
+			border: none;
+			border-radius: var(--radius-md);
+			background: none;
+			color: var(--text-secondary);
+			cursor: pointer;
+		}
+		.page :global(.phone-only[aria-expanded='true']) {
+			background: var(--surface-2);
+			color: var(--text-primary);
+		}
+		.badge {
+			position: absolute;
+			top: 4px;
+			right: 2px;
+		}
+		.dot {
+			position: absolute;
+			top: 10px;
+			right: 9px;
+		}
+		.panel-row {
+			flex-basis: calc(100% + 2 * var(--space-4));
+			margin: 0 calc(-1 * var(--space-4));
+		}
 		.word {
 			position: absolute;
 			width: 1px;

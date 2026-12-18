@@ -45,9 +45,21 @@
 		label: string;
 		/** A page's right-click menu (Wiki.svelte). */
 		menuOf?: (pageId: string) => MenuSource;
+		/** In a phone's sheet: a finger scrolls it rather than dragging pages, and rows are larger. */
+		touch?: boolean;
 	}
 
-	let { ws, pages, mainId, mainTitle, current, onopen, label, menuOf }: Props = $props();
+	let {
+		ws,
+		pages,
+		mainId,
+		mainTitle,
+		current,
+		onopen,
+		label,
+		menuOf,
+		touch = false
+	}: Props = $props();
 
 	function fold(id: string, on: boolean) {
 		if (on) folded.add(id);
@@ -217,7 +229,7 @@
 	}
 
 	function down(e: PointerEvent, id: string) {
-		if (e.button !== 0 || id === mainId) return;
+		if (e.button !== 0 || id === mainId || (touch && e.pointerType !== 'mouse')) return;
 		drag = { id, x: e.clientX, y: e.clientY, moved: false };
 	}
 	function moveDrag(e: PointerEvent) {
@@ -281,6 +293,7 @@
 	bind:this={root}
 	{onkeydown}
 	class:dragging={drag?.moved}
+	class:touch
 >
 	{#each items as item (item.id)}
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -431,5 +444,26 @@
 		display: inline-flex;
 		flex: none;
 		color: var(--text-secondary);
+	}
+	/* A phone's sheet: rows for a finger, deeper steps, and scrolling. */
+	.touch .item {
+		gap: var(--space-2);
+		min-height: 48px;
+		padding-left: calc(var(--space-1) + var(--depth) * 18px);
+		color: var(--text-primary);
+		font-size: var(--text-lg);
+		touch-action: pan-y;
+	}
+	.touch .item.on {
+		color: var(--accent-text);
+		font-weight: 600;
+	}
+	.touch .item :global(svg) {
+		color: var(--text-secondary);
+	}
+	.touch .twisty,
+	.touch .gap {
+		width: 28px;
+		height: 28px;
 	}
 </style>

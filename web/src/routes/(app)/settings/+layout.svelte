@@ -92,6 +92,12 @@
 {/snippet}
 
 <header class="page top">
+	{#if phone.current && !home}
+		<!-- A phone shows one page at a time: the way back to the list. -->
+		<a class="up" href={resolve('/(app)/settings')} aria-label="Back to Settings" title="Settings"
+			><ChevronLeft size={22} /></a
+		>
+	{/if}
 	<div class="titles">
 		<h1>Settings</h1>
 		{#if routeWs && picked}
@@ -139,11 +145,6 @@
 	{/if}
 	{#if !(phone.current && home)}
 		<div class="content">
-			{#if phone.current}
-				<div class="crumb">
-					<a class="back" href={resolve('/(app)/settings')}><ChevronLeft size={16} />Settings</a>
-				</div>
-			{/if}
 			{#if elsewhere && picked}
 				<div class="elsewhere">
 					<p>This is {picked.name}. You're working in {elsewhere.name}.</p>
@@ -338,10 +339,6 @@
 		background: var(--accent-soft);
 		color: var(--text-primary);
 	}
-	.crumb {
-		display: grid;
-		justify-items: start;
-	}
 	.titles {
 		display: grid;
 		gap: 2px;
@@ -369,20 +366,39 @@
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
-	.back {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-1);
-		justify-self: start;
-		min-height: var(--tap-min);
-		color: var(--accent-text);
-		font-size: var(--text-sm);
-		font-weight: 550;
-	}
 	@media (max-width: 720px) {
 		.top,
 		.content {
 			padding-inline: var(--space-4);
+		}
+		.top {
+			flex-wrap: nowrap;
+			justify-content: flex-start;
+			gap: var(--space-1);
+		}
+		.top:has(.up) {
+			padding-left: var(--space-1);
+		}
+		.up {
+			display: grid;
+			flex: none;
+			place-items: center;
+			width: var(--touch-target);
+			height: var(--touch-target);
+			border-radius: var(--radius-md);
+			color: var(--accent-text);
+		}
+		.titles {
+			flex: 1;
+		}
+		.about {
+			overflow: hidden;
+			font-size: var(--text-sm);
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		.content {
+			padding-block: var(--space-4) var(--space-6);
 		}
 		.body {
 			grid-template-columns: minmax(0, 1fr);

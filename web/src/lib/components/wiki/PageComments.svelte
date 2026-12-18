@@ -254,6 +254,12 @@
 		color: var(--text-secondary);
 		font-size: var(--text-sm);
 	}
+	/* A phone has no keys to send with. */
+	@media (max-width: 720px) {
+		.hint {
+			display: none;
+		}
+	}
 	h2 {
 		margin-top: var(--space-2);
 		padding: 0 var(--space-1);

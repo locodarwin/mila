@@ -316,4 +316,15 @@
 		color: var(--text-primary);
 		font-weight: 600;
 	}
+	/* A phone: the controls on one row, scrolled sideways if they need more. */
+	@media (max-width: 720px) {
+		.bar {
+			flex-wrap: nowrap;
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
+		.bar > * {
+			flex: none;
+		}
+	}
 </style>

@@ -12,7 +12,7 @@ Rows, in the order you give them. Drag a row to move it, or use `Alt+Up` and `Al
 
 ![A project as a list: tasks grouped under its statuses, each row with its priority, labels, comments, time logged against its estimate, assignee and due date.](images/list-light.webp)
 
-On a phone, swipe a row right to complete it and left to schedule it. Swipes start away from the sides of the screen, which belong to your phone's back gesture. The date button on every row offers the same scheduling, so nothing needs a swipe.
+On a phone, swipe a row right to complete it and left to schedule it. Swipes start away from the sides of the screen, which belong to your phone's back gesture. Nothing needs a swipe: hold your finger on a task and choose Schedule in its menu. A phone's rows show their date, and what else the task has, in a line under the title, and keep Schedule and Delete in that menu.
 
 ## Board
 

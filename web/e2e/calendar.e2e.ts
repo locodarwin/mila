@@ -1,7 +1,7 @@
 import { expect, request, test, type Browser, type Page } from '@playwright/test';
 import { SERVER } from '../playwright.config';
 import { axe } from './axe';
-import { OWNER, SIGNED_OUT, newPerson } from './helpers';
+import { headerTool, OWNER, SIGNED_OUT, newPerson } from './helpers';
 
 // The test server's own address, whatever port it runs on.
 const escaped = SERVER.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
@@ -65,7 +65,7 @@ test('a project feed reaches a calendar app, and revoking it ends it', async ({ 
 
 	// The project's page leads to the feed settings with the project chosen.
 	await page.goto(url);
-	await page.getByRole('link', { name: 'Subscribe in a calendar app' }).click();
+	await headerTool(page, 'Subscribe in a calendar app', { role: 'link' });
 	await expect(page).toHaveURL(/\/settings\/w\/[^/]+\/calendar\?project=/);
 	const pick = page.getByLabel('Show in the feed');
 	await expect(pick.locator('option:checked')).toHaveText(project);

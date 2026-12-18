@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { OWNER, saved, SIGNED_OUT, newPerson } from './helpers';
+import { headerTool, OWNER, saved, SIGNED_OUT, newPerson } from './helpers';
 
 // Preferences belong to a person, and every test here changes them, so
 // each test signs up someone new rather than touching the owner other
@@ -222,7 +222,8 @@ test('the palette changes the theme and works on the focused task', async ({ bro
 	await own.keyboard.press('Control+k');
 	await palette.fill('due today');
 	await own.keyboard.press('Enter');
-	await expect(row.locator('.due')).toBeVisible();
+	// The date button, or on a phone the date under the title.
+	await expect(row.locator('.due:visible, .when:visible')).toBeVisible();
 
 	await row.focus();
 	await own.keyboard.press('Control+k');
@@ -254,7 +255,7 @@ test('a project gets an icon, a color and a description, and can be archived', a
 	await own.getByLabel('Project description').fill('Plot 14, by the gate');
 	await own.getByLabel('Project description').blur();
 
-	await own.getByRole('button', { name: 'Archive Allotment', exact: true }).click();
+	await headerTool(own, 'Archive', { name: 'Archive Allotment' });
 	await expect(own).toHaveURL(/\/projects$/);
 	const archived = own.getByRole('list', { name: 'Archived projects' });
 	await expect(archived).toContainText('Allotment');
@@ -266,8 +267,8 @@ test('a project gets an icon, a color and a description, and can be archived', a
 	await archived.getByRole('link', { name: 'Allotment' }).click();
 	await expect(own.getByLabel('Project description')).toHaveValue('Plot 14, by the gate');
 	await expect(own.getByText('This project is archived')).toBeVisible();
-	await own.getByRole('button', { name: 'Unarchive Allotment' }).click();
-	await expect(own.getByRole('button', { name: 'Archive Allotment', exact: true })).toBeVisible();
+	await headerTool(own, 'Unarchive', { name: 'Unarchive Allotment' });
+	await expect(own.getByText('This project is archived')).toBeHidden();
 	await own.goto('/projects');
 	await expect(own.getByRole('list', { name: 'Projects', exact: true })).toContainText('Allotment');
 	await expect(own.getByRole('list', { name: 'Archived projects' })).toHaveCount(0);

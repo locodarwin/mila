@@ -10,11 +10,15 @@
 	// library writes the document's style names, fonts and colors into CSS
 	// as they are, so a crafted file could otherwise add rules for Mila's
 	// whole page. In the frame its rules reach only the document.
+	//
+	// A phone starts with the text across the view, which reads at its width;
+	// its page view scales each page down to fit.
 	import Button from '../../Button.svelte';
 
 	let { src, name, onfail }: { src: string; name: string; onfail?: () => void } = $props();
 
-	let paged = $state(true);
+	const phone = matchMedia('(max-width: 720px)').matches;
+	let paged = $state(!phone);
 	let failed = $state('');
 	let ready = $state(false);
 	let frame = $state<HTMLIFrameElement>();
@@ -67,8 +71,13 @@ body { font-family: ${cs.fontFamily}; }
 body .docx-wrapper { background: none; padding: ${gap}; }
 body .docx-wrapper > section.docx { box-shadow: ${cs.boxShadow}; margin-bottom: ${gap}; }
 body.flowing section.docx { box-sizing: border-box; max-width: 100%; min-height: 100vh; margin: 0; padding: ${gap} ${side}; }
-body.flowing img { max-width: 100%; height: auto; }`;
+body.flowing img { max-width: 100%; height: auto; }${phone ? PHONE_FLOW : ''}`;
 	}
+	/** A phone's text across the view: its own margins, not the page's, and tables as wide as the view. */
+	const PHONE_FLOW = `
+body.flowing section.docx { width: auto !important; padding: 16px !important; }
+body.flowing table { width: 100% !important; }
+body.flowing td, body.flowing th { width: auto !important; overflow-wrap: anywhere; }`;
 
 	/**
 	 * The app's own fonts (its stylesheets' @font-face rules, each file's
@@ -159,6 +168,7 @@ body.flowing img { max-width: 100%; height: auto; }`;
 				doc.body.classList.toggle('flowing', !page);
 				const own = doc.getElementById('own');
 				if (own) own.textContent = appFonts() + '\n' + ownStyles(look);
+				fitPages(doc, into, page);
 				ready = true;
 			} catch {
 				if (stale) return;
@@ -172,6 +182,21 @@ body.flowing img { max-width: 100%; height: auto; }`;
 			stale = true;
 		};
 	});
+
+	/** On a phone, pages wider than the view are scaled down to fit it. */
+	function fitPages(doc: Document, into: HTMLIFrameElement, page: boolean) {
+		doc.documentElement.style.zoom = '';
+		if (!phone || !page) return;
+		// The widest page and the wrapper's room around it: a centered page
+		// wider than the view runs off both sides, which scrollWidth misses.
+		const wrapper = doc.querySelector<HTMLElement>('.docx-wrapper');
+		const pages = [...doc.querySelectorAll<HTMLElement>('section.docx')];
+		if (!wrapper || !pages.length) return;
+		const side = parseFloat(getComputedStyle(wrapper).paddingLeft) || 0;
+		const wide = Math.max(...pages.map((p) => p.offsetWidth)) + 2 * side;
+		const room = into.clientWidth;
+		if (wide > room && room > 0) doc.documentElement.style.zoom = String(room / wide);
+	}
 
 	function onload() {
 		const doc = frame?.contentDocument;

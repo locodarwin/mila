@@ -1,7 +1,7 @@
 <script lang="ts">
 	// A picture: fitted to the room, or at its own size and larger, with
 	// the folder's next and previous pictures a key away. An SVG is drawn as
-	// a picture, so it runs nothing and loads nothing.
+	// a picture, so it runs nothing and loads nothing. Two fingers zoom it.
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { goto } from '$app/navigation';
@@ -83,11 +83,36 @@
 		const from = zoom ?? fitScale();
 		zoom = Math.min(8, Math.max(0.05, from * f));
 	}
+
+	// Two fingers apart or together zoom; one finger scrolls, as ever.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- the fingers down, which nothing shows
+	const fingers = new Map<number, { x: number; y: number }>();
+	let pinch: { gap: number; zoom: number } | null = null;
+	const spread = () => {
+		const [a, b] = [...fingers.values()];
+		return Math.hypot(a.x - b.x, a.y - b.y);
+	};
+	function down(e: PointerEvent) {
+		if (e.pointerType !== 'touch') return;
+		fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+		if (fingers.size === 2 && size) pinch = { gap: spread(), zoom: zoom ?? fitScale() };
+	}
+	function move(e: PointerEvent) {
+		if (!fingers.has(e.pointerId)) return;
+		fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+		if (!pinch || fingers.size !== 2 || pinch.gap < 1) return;
+		zoom = Math.min(8, Math.max(0.05, (pinch.zoom * spread()) / pinch.gap));
+	}
+	function up(e: PointerEvent) {
+		fingers.delete(e.pointerId);
+		if (fingers.size < 2) pinch = null;
+	}
 </script>
 
 <div class="image">
 	<div class="bar" role="toolbar" aria-label="Picture">
 		{#if size}<span class="note">{size.w} × {size.h}</span>{/if}
+		<span class="spacer phone-only"></span>
 		<Button size="sm" aria-label="Zoom out" onclick={() => zoomBy(0.8)}>−</Button>
 		<Button size="sm" aria-pressed={zoom === null} onclick={() => (zoom = null)}>Fit</Button>
 		<Button size="sm" aria-label="Zoom in" onclick={() => zoomBy(1.25)}>+</Button>
@@ -112,6 +137,10 @@
 		role="group"
 		aria-label={file.name}
 		onkeydown={keys}
+		onpointerdown={down}
+		onpointermove={move}
+		onpointerup={up}
+		onpointercancel={up}
 	>
 		{#if url}
 			<img
@@ -171,5 +200,27 @@
 	img {
 		max-width: none;
 		box-shadow: var(--shadow-lg);
+	}
+	.phone-only {
+		display: none;
+	}
+	/* A phone: the controls on one row, the picture with less room around it;
+	   two fingers zoom it here, not the page. */
+	@media (max-width: 720px) {
+		.bar {
+			flex-wrap: nowrap;
+			gap: var(--space-1);
+			padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+		}
+		.phone-only {
+			display: block;
+		}
+		.bar :global(.button) {
+			justify-content: center;
+		}
+		.room {
+			padding: var(--space-2);
+			touch-action: pan-x pan-y;
+		}
 	}
 </style>

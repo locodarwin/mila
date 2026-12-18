@@ -251,6 +251,11 @@
 		margin: 0 auto;
 		padding: var(--space-5);
 	}
+	@media (max-width: 720px) {
+		.doc {
+			padding: var(--space-4);
+		}
+	}
 	.doc :global(.doc-body) {
 		min-height: 200px;
 		outline: none;

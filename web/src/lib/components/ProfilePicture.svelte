@@ -175,7 +175,9 @@
 			{/if}
 		</div>
 		<p class="hint">
-			{offline ? NEEDS_NETWORK : 'Choose a picture, or drop or paste one here.'}
+			{#if offline}{NEEDS_NETWORK}{:else}Choose a picture<span class="drop"
+					>, or drop or paste one here</span
+				>.{/if}
 		</p>
 	</div>
 </div>
@@ -244,5 +246,11 @@
 	.hint {
 		font-size: var(--text-sm);
 		color: var(--text-secondary);
+	}
+	/* A phone has nothing to drop a picture from. */
+	@media (max-width: 720px) {
+		.drop {
+			display: none;
+		}
 	}
 </style>

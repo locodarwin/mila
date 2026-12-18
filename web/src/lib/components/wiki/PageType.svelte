@@ -127,4 +127,35 @@
 		justify-content: flex-end;
 		margin-top: var(--space-4);
 	}
+	/* A sheet from the bottom on a phone. */
+	@media (max-width: 720px) {
+		.type {
+			width: 100%;
+			max-width: 100%;
+			margin: auto 0 0;
+			padding: var(--space-4) max(var(--space-4), env(safe-area-inset-right))
+				calc(var(--space-4) + env(safe-area-inset-bottom))
+				max(var(--space-4), env(safe-area-inset-left));
+			border: none;
+			border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+		}
+		h2 {
+			font-size: var(--text-lg);
+		}
+		select,
+		.choice {
+			font-size: var(--text-lg);
+		}
+		fieldset {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(6.5em, 1fr));
+		}
+		.actions button {
+			width: 100%;
+			min-height: var(--touch-target);
+		}
+		.actions form {
+			flex: 1;
+		}
+	}
 </style>

@@ -232,4 +232,28 @@
 	.busy {
 		opacity: 0.6;
 	}
+	/* A phone: rows a finger can tell apart, in the type of Files' list. */
+	@media (max-width: 720px) {
+		ul {
+			gap: 0;
+		}
+		li {
+			min-height: 52px;
+			gap: var(--space-3);
+			border-bottom: var(--border-width) solid var(--border);
+		}
+		a,
+		.away {
+			font-size: var(--text-lg);
+		}
+		.size {
+			flex: none;
+			font-size: var(--text-sm);
+		}
+		.upload,
+		button.upload {
+			min-height: var(--touch-target);
+			font-size: var(--text-md);
+		}
+	}
 </style>

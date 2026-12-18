@@ -311,4 +311,19 @@
 		font-size: var(--text-sm);
 		color: var(--text-secondary);
 	}
+	/* A narrow phone: the custom box keeps to the space it is given, and its
+	   lines wrap rather than run off the screen. */
+	@media (max-width: 720px) {
+		.custom {
+			justify-self: stretch;
+			min-width: 0;
+		}
+		.line {
+			flex-wrap: wrap;
+		}
+		.line input:not(.interval),
+		.line select {
+			min-width: 0;
+		}
+	}
 </style>

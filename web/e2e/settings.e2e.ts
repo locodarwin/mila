@@ -31,7 +31,7 @@ test('the picker chooses the workspace Settings is about, and leaves the app whe
 	if (isMobile) {
 		// The page names its workspace under the heading; the list has the picker.
 		await expect(page.getByText(`Labels and fields, ${team.name}`)).toBeVisible();
-		await page.locator('.content').getByRole('link', { name: 'Settings', exact: true }).click();
+		await page.getByRole('link', { name: 'Back to Settings' }).click();
 	}
 	await expect(picker).toHaveValue(team.id);
 	await expect(
@@ -144,7 +144,7 @@ test('on a phone Settings opens on its list, and each page goes back to it', asy
 	await expect(page).toHaveURL(/\/settings\/profile$/);
 	await expect(page.getByLabel('Name', { exact: true })).toBeVisible();
 	await expect(rail(page)).toHaveCount(0);
-	await page.locator('.content').getByRole('link', { name: 'Settings', exact: true }).click();
+	await page.getByRole('link', { name: 'Back to Settings' }).click();
 	await expect(page).toHaveURL(/\/settings$/);
 	await expect(rail(page).getByRole('link', { name: 'Notifications' })).toBeVisible();
 });

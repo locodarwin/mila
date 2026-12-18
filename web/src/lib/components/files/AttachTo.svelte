@@ -72,7 +72,7 @@
 	}
 </script>
 
-<Modal title={`Attach ${what}`} wide {onclose} onsubmit={attach}>
+<Modal title={`Attach ${what}`} wide top {onclose} onsubmit={attach}>
 	<p>The task or page shows the newest version, and follows the file when it changes.</p>
 	<label class="field">
 		<span>Find a task or page</span>

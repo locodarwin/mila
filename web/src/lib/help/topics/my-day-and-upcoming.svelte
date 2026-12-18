@@ -20,8 +20,8 @@
 		/>
 	</li>
 	<li>
-		Choose Add to My Day in a task's schedule chooser: its date button, or a swipe to the left on a
-		phone.
+		Choose Add to My Day in a task's schedule chooser: its date button, or on a phone its menu or a
+		swipe to the left.
 	</li>
 	<li>Open the command palette with a task focused or open, and choose Add the task to My Day.</li>
 	<li>Use quick add while you are on My Day.</li>
@@ -85,4 +85,8 @@
 	What you choose is kept on this device, for each list in each workspace. Reset, which shows once
 	you change something, puts the list back as it comes. Save as view makes a saved view of what you
 	set up, only for you until you share it.
+</p>
+<p>
+	On a phone the header is one row: Show as is one button, which names the way in use and lists the
+	others, and Reset and Save as view are in More, the button with three dots.
 </p>

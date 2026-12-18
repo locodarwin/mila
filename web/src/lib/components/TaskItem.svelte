@@ -223,6 +223,12 @@
 			><span class="text">{task.title}</span></button
 		>
 		<span class="meta">
+			<!-- A phone's due date: words in the line under the title, where the
+			     button beside the row would not fit (swipe or hold to schedule). -->
+			{#if task.dueDate && show('due')}<span class="when tabular" class:overdue
+					><span class="visually-hidden">{overdue ? 'Overdue, due' : 'Due'}&nbsp;</span
+					>{dueLabel}</span
+				>{/if}
 			{#if blockedBy.length}<BlockedMark names={blockedBy} />{/if}
 			{#if shown?.has('project') && project}<span class="badge"
 					><span class="visually-hidden">Project: </span>{project}</span
@@ -442,7 +448,11 @@
 		gap: var(--space-2);
 		margin-left: auto;
 	}
-	.meta:empty {
+	.meta:empty,
+	.meta:has(> .when:only-child) {
+		display: none;
+	}
+	.when {
 		display: none;
 	}
 	.badge {
@@ -501,6 +511,141 @@
 	@media (hover: none) {
 		.icon {
 			opacity: 1;
+		}
+	}
+
+	/* A phone: the checkbox, the title on up to two lines, and one line under
+	   it of what the task has, which never wraps: what doesn't fit on it is
+	   left off, least important last. A tap anywhere on the row opens the
+	   task; scheduling and deleting are a swipe or a held finger away. */
+	@media (max-width: 720px) {
+		.row {
+			display: grid;
+			grid-template-columns: auto auto auto minmax(0, 1fr);
+			align-items: center;
+			gap: 0;
+			min-height: max(var(--row-height), 56px);
+			padding: var(--space-2) var(--space-4);
+		}
+		.pick,
+		.row > :global(.checkbox),
+		.row > :global(.status) {
+			position: relative;
+			z-index: 1;
+			grid-row: 1 / span 2;
+			margin-right: var(--space-2);
+		}
+		.pick {
+			grid-column: 1;
+			margin-left: calc(-1 * var(--space-2));
+		}
+		.row > :global(.checkbox) {
+			grid-column: 2;
+		}
+		.row > :global(.status) {
+			grid-column: 3;
+		}
+		/* The title's button takes both lines, the one under it drawn over its
+		   foot, so a tap anywhere on the words opens the task. */
+		.title {
+			grid-column: 4;
+			grid-row: 1 / span 2;
+			align-self: stretch;
+			min-width: 0;
+			min-height: 0;
+			padding-bottom: calc(24px * var(--ui-scale));
+			font-size: var(--text-lg);
+			line-height: 1.35;
+			white-space: normal;
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+			overflow-wrap: anywhere;
+			cursor: pointer;
+		}
+		/* The title's button reaches over the whole row. */
+		.title::after {
+			content: '';
+			position: absolute;
+			inset: 0;
+		}
+		.text {
+			-webkit-box-decoration-break: clone;
+			box-decoration-break: clone;
+		}
+		.meta {
+			grid-column: 4;
+			grid-row: 2;
+			pointer-events: none;
+			flex-wrap: wrap;
+			justify-content: flex-start;
+			gap: 0 var(--space-3);
+			align-content: flex-start;
+			height: calc(22px * var(--ui-scale));
+			margin: 2px 0 0;
+			overflow: hidden;
+		}
+		.meta:has(> .when:only-child) {
+			display: flex;
+		}
+		/* Nothing to say under the title: the row is the title alone. */
+		.meta:not(:has(> *)) {
+			display: none;
+		}
+		.row:not(:has(> .meta > *)) .title {
+			align-self: center;
+			padding-bottom: 0;
+		}
+		.meta > :global(*) {
+			flex: none;
+			order: 5;
+		}
+		.badge,
+		.when {
+			font-size: var(--text-sm);
+		}
+		.when {
+			display: inline-flex;
+			align-items: center;
+			gap: 3px;
+			order: 0;
+			color: var(--row-meta-text);
+		}
+		.when.overdue {
+			color: var(--danger);
+			font-weight: 600;
+		}
+		/* Overdue is marked by a shape as well as the color: a circled mark,
+		   as the date button's icon. */
+		.when.overdue::before {
+			content: '!';
+			content: '!' / '';
+			display: inline-grid;
+			place-items: center;
+			width: 11px;
+			height: 11px;
+			border: 1.5px solid;
+			border-radius: 50%;
+			font-size: 8px;
+			font-weight: 800;
+			line-height: 1;
+		}
+		.meta > :global(.blocked) {
+			order: 1;
+		}
+		.meta > :global(.priority) {
+			order: 2;
+		}
+		.meta > :global(.avatar) {
+			order: 3;
+		}
+		.meta > .chipmenu {
+			order: 4;
+		}
+		.row > .due,
+		.row > .icon {
+			display: none;
 		}
 	}
 </style>

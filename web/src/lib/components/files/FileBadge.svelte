@@ -1,14 +1,16 @@
 <script lang="ts">
 	// A file's badge: a few letters of its extension, colored by its kind.
+	// As a tile, a square the height of a phone's list row leads with.
 	import { badgeOf } from '../../files';
 
-	let { name, mime = '' }: { name: string; mime?: string } = $props();
+	let { name, mime = '', tile = false }: { name: string; mime?: string; tile?: boolean } = $props();
 	const badge = $derived(badgeOf(name, mime));
 </script>
 
 <span
 	class="badge"
 	class:plain={!badge.color}
+	class:tile
 	style:--chip-soft={badge.color ? `var(--palette-${badge.color}-soft)` : undefined}
 	style:--chip={badge.color ? `var(--palette-${badge.color})` : undefined}
 	aria-hidden="true">{badge.text}</span
@@ -34,5 +36,19 @@
 	.plain {
 		border-left-color: var(--border-strong);
 		background: var(--surface-2);
+	}
+	.tile {
+		width: 40px;
+		height: 40px;
+		min-width: 0;
+		padding: 0 2px;
+		border-left: none;
+		border-bottom: 3px solid var(--chip);
+		border-radius: var(--radius-md);
+		font-size: 10.5px;
+		overflow: hidden;
+	}
+	.tile.plain {
+		border-bottom-color: var(--border-strong);
 	}
 </style>

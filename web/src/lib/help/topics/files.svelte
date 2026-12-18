@@ -46,7 +46,8 @@
 		lead=", press "
 		trail=" with it focused,"
 		otherwise=","
-	/> or hold a finger on it on a phone. The folders on the left have the same menu as the list.
+	/> or hold a finger on it on a phone, where a file's More button opens it too. The folders on the left
+	have the same menu as the list.
 </p>
 <p>
 	A file's menu opens, downloads, copies a link to, attaches, renames, moves or deletes it, and
@@ -61,6 +62,11 @@
 <p>
 	Tick the boxes beside several files and folders to act on them together, from the bar above the
 	list or the menu of any of them: download, move, attach, copy links or delete.
+</p>
+<p>
+	On a phone, choose Select from More at the top, or from a file's menu, and tap the files and
+	folders you want. The bar at the bottom then downloads, moves or deletes them, and its More
+	attaches them or copies their links. Tap the cross at the top when you're done.
 </p>
 <p>
 	Deleting a folder takes what it holds with it. Deleted folders and files wait in the trash for 30
@@ -92,11 +98,13 @@
 
 <h2 id="viewing" tabindex="-1">Opening a file</h2>
 <p>
-	A file opens in Mila, with its details, where it is used and its versions beside it (on a phone,
-	behind About this file). Mila shows PDFs page by page, Word documents and Excel workbooks as they
-	were last saved, pictures, Markdown, text and code with line numbers, spreadsheets saved as CSV as
-	a table, and audio and video in the browser's own player. A picture has arrows to the previous and
-	next picture in its folder.
+	A file opens in Mila, with its details, where it is used and its versions beside it. On a phone it
+	fills the screen, and More at the top holds what the buttons do, with Versions and details for the
+	rest. Mila shows PDFs page by page, Word documents and Excel workbooks as they were last saved,
+	pictures, Markdown, text and code with line numbers, spreadsheets saved as CSV as a table, and
+	audio and video in the browser's own player. A picture has arrows to the previous and next picture
+	in its folder, and two fingers zoom it on a phone. On a phone a Word document starts as its text
+	across the screen; Page view shows its pages, scaled to fit.
 </p>
 <Shot
 	name="file-viewer"

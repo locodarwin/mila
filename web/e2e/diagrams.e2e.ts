@@ -97,8 +97,11 @@ test.describe('diagrams', () => {
 		await full.getByRole('button', { name: 'Close' }).click();
 		await expect(full).toBeHidden();
 
-		// The page keeps it as a fenced code block.
-		await page.getByRole('button', { name: 'Markdown' }).click();
+		// The page keeps it as a fenced code block. A phone has Markdown in More.
+		if (isMobile) {
+			await page.getByRole('button', { name: 'More for this page' }).click();
+			await page.getByRole('menuitem', { name: 'Edit as Markdown' }).click();
+		} else await page.getByRole('button', { name: 'Markdown' }).click();
 		const md = page.getByLabel('Page as Markdown');
 		await expect(md).toHaveValue(
 			/Before it\.\n\n```mermaid\nflowchart LR\n {2}accTitle: Request flow\n/

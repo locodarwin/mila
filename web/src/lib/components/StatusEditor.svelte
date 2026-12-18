@@ -40,7 +40,12 @@
 	<Settings2 size={16} />
 </button>
 
-<div id="status-editor" popover class="menu editor" use:anchored>
+<div
+	id="status-editor"
+	popover
+	class="menu editor"
+	use:anchored={{ docked: () => matchMedia('(max-width: 720px)').matches }}
+>
 	<p class="heading">Statuses</p>
 	<ul aria-label="Statuses">
 		{#each statuses as s (s.id)}
@@ -149,5 +154,25 @@
 		margin-top: var(--space-2);
 		font-size: var(--text-xs);
 		color: var(--text-secondary);
+	}
+	/* A phone opens it from the project's More: a sheet along the bottom. */
+	@media (max-width: 720px) {
+		.editor.menu[popover] {
+			inset: auto 0 0 0;
+			width: 100%;
+			max-width: none;
+			max-height: 80dvh;
+			margin: 0;
+			padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+			border-width: var(--border-width) 0 0;
+			border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+		}
+		.editor::backdrop {
+			background: var(--scrim-sheet);
+		}
+		li button {
+			width: var(--touch-target);
+			height: var(--touch-target);
+		}
 	}
 </style>

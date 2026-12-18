@@ -190,6 +190,20 @@ a {
 .page h1 {
 	font-size: var(--text-lg);
 }
+/* A phone's page header: the screen's edge closer, the title a phone's. */
+@media (max-width: 720px) {
+	.page {
+		gap: var(--space-2);
+		padding: 0 var(--space-4);
+	}
+	.page h1 {
+		overflow: hidden;
+		font-size: calc(17px * var(--ui-scale));
+		font-weight: 600;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+}
 
 /* Popover menus: label and assignee pickers and the like. The anchored
    action (popover.ts) puts them under their button, and on screen. */

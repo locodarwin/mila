@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { takeTemplateFill } from '../../templateFill';
-	import type { MenuSource } from '../../contextMenu.svelte';
+	import { contextMenu, type MenuItem, type MenuSource } from '../../contextMenu.svelte';
 	import Splitter from '../Splitter.svelte';
 	import { layout, WIKI_PAGE, WIKI_SIDE_MIN, WIKI_TREE } from '../../layout.svelte';
 	import { goto } from '$app/navigation';
@@ -12,6 +12,8 @@
 	// above it; its title and its live document below; and, in the space
 	// left over on its right, its contents or the tree again.
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import FileText from '@lucide/svelte/icons/file-text';
+	import ListTree from '@lucide/svelte/icons/list-tree';
 	import FileCode from '@lucide/svelte/icons/file-code';
 	import History from '@lucide/svelte/icons/history';
 	import Lock from '@lucide/svelte/icons/lock';
@@ -36,6 +38,7 @@
 	import { keymap } from '../../keys/keymap.svelte';
 	import { canUseTemplates } from '../../roles';
 	import { anchored } from '../../popover';
+	import { aboveKeyboard } from '../../aboveKeyboard';
 	import { session } from '../../session.svelte';
 	import {
 		createPage,
@@ -51,7 +54,7 @@
 	import { engine } from '../../sync/engine.svelte';
 	import { wikiMain } from '../../sync/pages';
 	import { toasts } from '../../toasts.svelte';
-	import { typing } from '../../ui.svelte';
+	import { immersive, typing, withoutFab } from '../../ui.svelte';
 	import { uuid } from '../../uuid';
 	import { pageHref, wikiName } from '../../wiki';
 	import DocEditor from '../doc/DocEditor.svelte';
@@ -160,6 +163,72 @@
 		const update = (e: MediaQueryListEvent) => (phone = e.matches);
 		phoneQuery.addEventListener('change', update);
 		return () => phoneQuery.removeEventListener('change', update);
+	});
+	// A wiki has no use for the add-a-task button (phoneChrome). Untracked: the
+	// count it changes would otherwise start this effect again.
+	$effect(() => untrack(withoutFab));
+	// On a phone, a page being edited has the whole screen: the bar, the page
+	// and the formatting row, all above the on-screen keyboard. Done, or focus
+	// going anywhere but the page, its tools and their dialogs, gives the frame back.
+	let editing = $state(false);
+	let toolsHeight = $state(0);
+	let seen = $state<{ top: number; height: number } | null>(null);
+	$effect(() => {
+		if (phone && editing) return untrack(immersive);
+	});
+	$effect(() => {
+		const vv = window.visualViewport;
+		if (!phone || !editing || !vv) return;
+		const place = () => (seen = { top: vv.offsetTop, height: vv.height });
+		place();
+		vv.addEventListener('resize', place);
+		vv.addEventListener('scroll', place);
+		return () => {
+			vv.removeEventListener('resize', place);
+			vv.removeEventListener('scroll', place);
+			seen = null;
+		};
+	});
+	let leaving: ReturnType<typeof setTimeout> | undefined;
+	function editFocus(e: FocusEvent) {
+		const at = e.target as HTMLElement;
+		if (phone && !locked && (at.isContentEditable || at.matches('textarea, input'))) editing = true;
+	}
+	// Checked a moment later, once focus has landed: the text, a field, the
+	// formatting row, or a menu or dialog from them keeps it; a button in the
+	// page (a diagram's Full screen) does not.
+	function editLeft() {
+		clearTimeout(leaving);
+		leaving = setTimeout(() => {
+			const at = document.activeElement;
+			// The formatting row is drawn outside the wiki; a diagram's own tools are inside it.
+			const bar = at?.closest('[role="toolbar"]');
+			const kept =
+				(bar && !root?.contains(bar)) ||
+				// Done itself, reached by Tab or a screen reader before it is pressed.
+				(at instanceof HTMLElement && at.matches('button.done') && root?.contains(at)) ||
+				(at instanceof HTMLElement &&
+					doc?.contains(at) &&
+					(at.isContentEditable || at.matches('textarea, input'))) ||
+				document.querySelector('dialog[open], :popover-open');
+			if (!kept) editing = false;
+		}, 250);
+	}
+	$effect(() => {
+		if (!editing) return;
+		document.addEventListener('focusout', editLeft);
+		return () => {
+			document.removeEventListener('focusout', editLeft);
+			clearTimeout(leaving);
+		};
+	});
+	function stopEditing() {
+		(document.activeElement as HTMLElement | null)?.blur();
+		editing = false;
+	}
+	$effect(() => {
+		void currentId;
+		editing = false;
 	});
 	// The panel on the page's right takes what is left over, if that is enough.
 	const sideShown = $derived(
@@ -460,6 +529,116 @@
 
 	const menuId = `page-menu-${uuid()}`;
 	let menu = $state<HTMLElement>();
+	// On a phone the bar's More opens the menu as a sheet, Markdown and Lock in it.
+	function moreItems(): MenuItem[] {
+		const items: MenuItem[] = [
+			{ id: 'new', label: 'New page under this one', run: newPage },
+			...(pageTemplates.length
+				? [
+						{
+							id: 'from',
+							label: 'New page from a template',
+							sub: () =>
+								pageTemplates.map((t) => ({
+									id: t.id,
+									label: t.name,
+									run: () => newPageFrom(t.id)
+								}))
+						}
+					]
+				: []),
+			...(locked
+				? []
+				: [{ id: 'comment', label: 'Comment on the page', run: () => comment(true) }]),
+			{ id: 'link', label: 'Copy link', run: copyLink },
+			{
+				id: 'source',
+				label: source ? 'Show formatted' : locked ? 'Show as Markdown' : 'Edit as Markdown',
+				run: () => (source = !source)
+			},
+			{
+				id: 'lock',
+				label: locked ? 'Unlock this page' : 'Lock this page',
+				run: () => toggleLock(currentId)
+			},
+			{
+				id: 'toolbar',
+				label: 'Show the formatting toolbar',
+				checked: preferences.current.wikiToolbar,
+				keep: true,
+				run: () => preferences.set({ wikiToolbar: !preferences.current.wikiToolbar })
+			}
+		];
+		if (!locked) {
+			items.push({
+				id: 'type',
+				label: 'Font and size',
+				run: () => {
+					typeNow = pageEditor?.pageStyle() ?? { font: null, size: null };
+					typeOpen = true;
+				}
+			});
+		}
+		items.push({ id: 'history', label: 'History', run: () => (historyOpen = true) });
+		if (!locked)
+			items.push({ id: 'attach', label: 'Attach from Files…', run: () => (attachingFiles = true) });
+		if (mayUseTemplates)
+			items.push({
+				id: 'template',
+				label: 'Save as a template',
+				run: () => (savingTemplate = true)
+			});
+		if (canCopyFrom(ws))
+			items.push({
+				id: 'copy-to',
+				label: COPY_LABEL,
+				// eslint-disable-next-line svelte/no-navigation-without-resolve -- copyHref resolves
+				run: () => goto(copyHref(ws, { pages: [currentId] }))
+			});
+		items.push('separator', {
+			id: 'delete',
+			label: 'Delete',
+			danger: true,
+			run: remove,
+			unavailable: isMain
+				? `The main page goes with its ${projectId ? 'project' : 'workspace'}.`
+				: (deleteReason ?? undefined)
+		});
+		return items;
+	}
+	function moreSheet(e: MouseEvent) {
+		const at = e.currentTarget as HTMLElement;
+		void contextMenu.show(
+			() => ({
+				name: titleOf(currentId),
+				kind: 'page actions',
+				items: moreItems(),
+				refresh: moreItems
+			}),
+			at,
+			{ x: 0, y: 0 },
+			true
+		);
+	}
+	// The path on a phone: one line that scrolls sideways, kept at its end.
+	let crumbsEl = $state<HTMLElement>();
+	let crumbsCut = $state(false);
+	$effect(() => {
+		void path;
+		if (phone && crumbsEl) crumbsEl.scrollLeft = crumbsEl.scrollWidth;
+	});
+	// The pages sheet: a field to find one by its title, once there are many.
+	let findPage = $state('');
+	const foundPages = $derived.by(() => {
+		const q = findPage.trim().toLowerCase();
+		if (!q) return [];
+		return [
+			{ id: mainId, title: mainTitle, parentId: null },
+			...pages.filter((p) => p.id !== mainId)
+		]
+			.filter((p) => titleOf(p.id).toLowerCase().includes(q))
+			.slice(0, 50);
+	});
 	async function copyLink() {
 		menu?.hidePopover();
 		await copyText(location.origin + pageHref({ id: currentId, projectId }));
@@ -533,6 +712,11 @@
 	class="wiki"
 	bind:this={root}
 	class:folded={!treeOpen || phone}
+	class:editing={phone && editing}
+	style:top={phone && editing && seen ? `${seen.top}px` : null}
+	style:height={phone && editing && seen
+		? `${seen.height - (toolbarParts ? toolsHeight : 0)}px`
+		: null}
 	style:grid-template-columns={treeOpen && !phone
 		? `${layout.wikiTreeWidth}px minmax(0, 1fr)`
 		: null}
@@ -609,14 +793,18 @@
 					title="Show pages"
 					aria-expanded="false"
 					bind:this={showButton}
-					onclick={toggleTree}><PanelLeft size={15} /></button
+					onclick={toggleTree}
+					>{#if phone}<ListTree size={20} />{:else}<PanelLeft size={15} />{/if}</button
 				>
 			{/if}
 			<nav
 				class="crumbs"
 				class:tight={!!toolbarParts && !phone}
+				class:cut={crumbsCut}
 				aria-label="Page path"
 				bind:offsetWidth={crumbsWidth}
+				bind:this={crumbsEl}
+				onscroll={() => (crumbsCut = phone && !!crumbsEl && crumbsEl.scrollLeft > 4)}
 			>
 				{#each path as id, i (id)}
 					{#if shortPath && i > 0 && i < path.length - 1}
@@ -676,41 +864,56 @@
 					</span>
 				</span>
 			{/if}
-			<button
-				class="tool"
-				type="button"
-				aria-pressed={commentsShown}
-				aria-label={openThreads.length
-					? `Comments on this page, ${openThreads.length} open`
-					: 'Comments on this page'}
-				title="Show the comments on this page"
-				onclick={toggleComments}
-				><MessageSquare size={15} />{#if openThreads.length}<span>{openThreads.length}</span
-					>{/if}</button
-			>
-			<button
-				class="tool"
-				type="button"
-				aria-pressed={source}
-				title="Show the page as Markdown"
-				onclick={() => (source = !source)}><FileCode size={15} /><span>Markdown</span></button
-			>
-			<button
-				class="tool lock"
-				type="button"
-				aria-pressed={locked}
-				aria-label="Lock this page"
-				title={locked ? 'Unlock this page' : 'Lock this page'}
-				onclick={() => void toggleLock(currentId)}
-				>{#if locked}<Lock size={15} />{:else}<LockOpen size={15} />{/if}</button
-			>
-			<button
-				class="icon"
-				type="button"
-				popovertarget={menuId}
-				aria-label="More for this page"
-				title="More"><Ellipsis size={16} /></button
-			>
+			{#if phone && editing}
+				<!-- Kept from taking focus, so the page's own blur ends the editing. -->
+				<button
+					class="done"
+					type="button"
+					title="Stop editing"
+					onmousedown={(e) => e.preventDefault()}
+					onclick={stopEditing}>Done</button
+				>
+			{:else}
+				<button
+					class="tool"
+					type="button"
+					aria-pressed={commentsShown}
+					aria-label={openThreads.length
+						? `Comments on this page, ${openThreads.length} open`
+						: 'Comments on this page'}
+					title="Show the comments on this page"
+					onclick={toggleComments}
+					><MessageSquare size={phone ? 20 : 15} />{#if openThreads.length}<span class="n"
+							>{openThreads.length}</span
+						>{/if}</button
+				>
+				{#if !phone}
+					<button
+						class="tool"
+						type="button"
+						aria-pressed={source}
+						title="Show the page as Markdown"
+						onclick={() => (source = !source)}><FileCode size={15} /><span>Markdown</span></button
+					>
+					<button
+						class="tool lock"
+						type="button"
+						aria-pressed={locked}
+						aria-label="Lock this page"
+						title={locked ? 'Unlock this page' : 'Lock this page'}
+						onclick={() => void toggleLock(currentId)}
+						>{#if locked}<Lock size={15} />{:else}<LockOpen size={15} />{/if}</button
+					>
+				{/if}
+				<button
+					class="icon"
+					type="button"
+					popovertarget={phone ? undefined : menuId}
+					aria-label="More for this page"
+					title="More"
+					onclick={phone ? moreSheet : undefined}><Ellipsis size={phone ? 20 : 16} /></button
+				>
+			{/if}
 			{#if sideOffered}
 				<button
 					class="icon"
@@ -728,6 +931,7 @@
 				class="doc"
 				id="wiki-page"
 				bind:this={doc}
+				onfocusin={editFocus}
 				style:flex={phone ? null : `0 1 ${pageWidth}px`}
 			>
 				{#if sideShown}
@@ -1014,7 +1218,7 @@
 {/if}
 
 {#if toolbarParts && phone}
-	<toolbarParts.Toolbar {...toolbarParts} docked />
+	<toolbarParts.Toolbar {...toolbarParts} docked bind:height={toolsHeight} />
 {/if}
 
 <div class="menu" popover id={templatesMenuId} bind:this={templatesMenu} use:anchored>
@@ -1067,33 +1271,80 @@
 	{/await}
 {/if}
 
-<dialog class="sheet" bind:this={sheet} aria-label={`${mainTitle} pages`}>
+<dialog
+	class="sheet pages"
+	bind:this={sheet}
+	use:aboveKeyboard
+	aria-label={`${mainTitle} pages`}
+	onclose={() => (findPage = '')}
+>
 	<div class="sheethead">
 		<h2>Pages</h2>
+		<button class="add" type="button" onclick={newPage}><Plus size={18} />New page</button>
 		<button class="icon" type="button" aria-label="Close" onclick={() => sheet?.close()}
-			><X size={16} /></button
+			><X size={20} /></button
 		>
 	</div>
-	<WikiTree {ws} {pages} {mainId} {mainTitle} current={currentId} onopen={open} label="Pages" />
-	<button class="add" type="button" onclick={newPage}><Plus size={15} />New page</button>
+	{#if pages.length > 8}
+		<input
+			class="find"
+			type="search"
+			placeholder="Find a page"
+			aria-label="Find a page by its title"
+			bind:value={findPage}
+		/>
+	{/if}
+	{#if findPage.trim()}
+		<ul class="found" aria-label="Pages found">
+			{#each foundPages as p (p.id)}
+				<li>
+					<button
+						type="button"
+						aria-current={p.id === currentId ? 'page' : undefined}
+						onclick={() => open(p.id)}
+						><FileText size={18} /><span class="found-title">{titleOf(p.id)}</span>
+						{#if p.parentId}<span class="found-in">in {titleOf(p.parentId)}</span>{/if}</button
+					>
+				</li>
+			{:else}
+				<li class="none">No page has that in its title.</li>
+			{/each}
+		</ul>
+	{:else}
+		<WikiTree
+			{ws}
+			{pages}
+			{mainId}
+			{mainTitle}
+			current={currentId}
+			onopen={open}
+			label="Pages"
+			touch
+		/>
+	{/if}
 </dialog>
 
 {#if commentsSheetOpen}
 	<dialog
 		class="sheet"
 		bind:this={commentsSheet}
+		use:aboveKeyboard
 		aria-label="Comments"
 		onclose={() => (commentsSheetOpen = false)}
 	>
 		<div class="sheethead">
-			<h2>Comments</h2>
+			<h2>
+				Comments{#if openThreads.length}<span class="count">{openThreads.length}</span>{/if}
+			</h2>
 			<button class="icon" type="button" aria-label="Close" onclick={() => commentsSheet?.close()}
 				><X size={16} /></button
 			>
 		</div>
-		{#await import('./PageComments.svelte') then { default: PageComments }}
-			<PageComments {ws} pageId={currentId} {projectId} {pins} {locked} />
-		{/await}
+		<div class="sheetbody">
+			{#await import('./PageComments.svelte') then { default: PageComments }}
+				<PageComments {ws} pageId={currentId} {projectId} {pins} {locked} />
+			{/await}
+		</div>
 	</dialog>
 {/if}
 
@@ -1472,21 +1723,216 @@
 		font-size: var(--text-sm);
 		cursor: pointer;
 	}
+	/* Only on a phone, while the page is edited. */
+	.done {
+		flex: none;
+		min-height: var(--touch-target);
+		padding: 0 var(--space-3);
+		border: none;
+		border-radius: var(--radius-md);
+		background: none;
+		color: var(--accent-text);
+		font-size: var(--text-lg);
+		font-weight: 600;
+		cursor: pointer;
+	}
 	@media (max-width: 720px) {
-		/* The page's end scrolls clear of the FAB. */
-		.doc {
-			padding: var(--space-4) var(--space-4) calc(var(--space-4) + var(--fab-room, 0px));
+		/* One row: Pages, the path on one line, Comments and More. */
+		.bar,
+		.wiki.folded .bar {
+			flex-wrap: nowrap;
+			gap: 0;
+			min-height: 52px;
+			padding: 0 max(var(--space-1), env(safe-area-inset-right)) 0
+				max(var(--space-1), env(safe-area-inset-left));
 		}
-		.tool span {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
+		.bar .icon,
+		.bar .tool {
+			flex: none;
+			min-width: var(--touch-target);
+			min-height: var(--touch-target);
+			padding: 0 var(--space-2);
+			color: var(--text-primary);
+		}
+		.bar .tool[aria-pressed='true'] {
+			background: none;
+		}
+		.n {
+			font-size: var(--text-sm);
+			font-weight: 600;
+			color: var(--text-secondary);
+		}
+		.crumbs {
+			flex-wrap: nowrap;
+			gap: 0;
+			padding: 0 var(--space-1);
+			overflow-x: auto;
+			overscroll-behavior-x: contain;
+			scrollbar-width: none;
 			white-space: nowrap;
+			font-size: var(--text-md);
+		}
+		.crumbs::-webkit-scrollbar {
+			display: none;
+		}
+		/* Pages before the ones shown are off to the left. */
+		.crumbs.cut {
+			mask-image: linear-gradient(to right, transparent, var(--surface-0) var(--space-5));
+		}
+		.crumbs > * {
+			flex: none;
+		}
+		.crumbs button {
+			min-height: var(--touch-target);
+			min-width: 0;
+		}
+		.here-crumb {
+			color: var(--text-primary);
+			font-size: var(--text-lg);
+			font-weight: 600;
+		}
+		.people {
+			flex: none;
+			padding: 0 var(--space-1);
 		}
 		.said {
 			display: none;
+		}
+		/* The page, the whole width with no edge, in a phone's type, its end
+		   clear of the running timer. */
+		.beside {
+			background: var(--surface-0);
+		}
+		.doc {
+			padding: var(--space-4) max(var(--space-4), env(safe-area-inset-right))
+				calc(2 * var(--space-7) + var(--fab-room, 0px))
+				max(var(--space-4), env(safe-area-inset-left));
+			border-right: none;
+		}
+		/* Every page's title the same, a heading sized for a phone; a field's
+		   type is otherwise kept at 16px (base.css). */
+		.title,
+		.title.main {
+			margin-bottom: var(--space-3);
+			font-size: calc((var(--text-2xl) + var(--text-3xl)) / 2) !important;
+			line-height: 1.2;
+			text-overflow: ellipsis;
+		}
+		.title.main {
+			gap: var(--space-2);
+		}
+		.starter {
+			min-height: var(--touch-target);
+			font-size: var(--text-md);
+		}
+		/* Being edited: the page over everything, above the keyboard. */
+		.wiki.editing {
+			position: fixed;
+			top: 0;
+			right: 0;
+			left: 0;
+			z-index: 40;
+			height: 100%;
+			background: var(--surface-0);
+		}
+		.wiki.editing .doc {
+			padding-bottom: var(--space-7);
+		}
+		/* The sheets: pages and comments. */
+		.sheet {
+			max-height: 85dvh;
+			padding: var(--space-2) 0 calc(var(--space-4) + env(safe-area-inset-bottom));
+			overflow-y: auto;
+			overscroll-behavior: contain;
+		}
+		.sheet::before {
+			content: '';
+			display: block;
+			width: 36px;
+			height: 4px;
+			margin: 0 auto var(--space-2);
+			border-radius: 2px;
+			background: var(--border-strong);
+		}
+		.sheet.pages {
+			min-height: 50dvh;
+		}
+		.sheetbody {
+			padding: 0 max(var(--space-4), env(safe-area-inset-right)) 0
+				max(var(--space-4), env(safe-area-inset-left));
+		}
+		.sheethead {
+			gap: var(--space-1);
+			padding: 0 var(--space-2) var(--space-2) var(--space-4);
+		}
+		.sheethead h2 {
+			flex: 1;
+			font-size: var(--text-lg);
+			font-weight: 600;
+		}
+		.sheethead .icon {
+			min-width: var(--touch-target);
+			min-height: var(--touch-target);
+			color: var(--text-primary);
+		}
+		.sheethead .add {
+			margin: 0;
+			padding: 0 var(--space-3);
+			border-radius: var(--radius-md);
+			font-size: var(--text-md);
+			font-weight: 600;
+		}
+		.find {
+			display: block;
+			width: calc(100% - 2 * var(--space-4));
+			min-height: var(--touch-target);
+			margin: 0 var(--space-4) var(--space-2);
+			padding: 0 var(--space-3);
+			border: var(--border-width) solid var(--input-border);
+			border-radius: var(--radius-md);
+			background: var(--input-bg);
+			color: var(--input-text);
+		}
+		.found {
+			margin: 0;
+			padding: 0 var(--space-2);
+			list-style: none;
+		}
+		.found button {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr);
+			align-items: center;
+			column-gap: var(--space-3);
+			width: 100%;
+			min-height: 56px;
+			padding: var(--space-2);
+			border: none;
+			border-radius: var(--radius-md);
+			background: none;
+			color: var(--text-primary);
+			font-size: var(--text-lg);
+			text-align: left;
+		}
+		.found button[aria-current='page'] {
+			background: var(--accent-soft);
+		}
+		.found button :global(svg) {
+			grid-row: span 2;
+			color: var(--text-secondary);
+		}
+		.found-title,
+		.found-in {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		.found-in {
+			color: var(--text-secondary);
+			font-size: var(--text-sm);
+		}
+		.none {
+			padding: var(--space-3) var(--space-2);
+			color: var(--text-secondary);
 		}
 	}
 </style>

@@ -89,7 +89,8 @@ test('Edit opens the editor in a frame with its token, and its Close goes back t
 });
 
 test('a file open in the editor is not checked out, and a checked-out file opens read only', async ({
-	browser
+	browser,
+	isMobile
 }) => {
 	const { page, context, workspace } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Pia');
 	const ws = workspace.id;
@@ -129,7 +130,11 @@ test('a file open in the editor is not checked out, and a checked-out file opens
 
 	// Checked out, Edit becomes Open read only, and the editor can't write.
 	await expect(page.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
-	await page.getByRole('button', { name: 'Open read only' }).click();
+	if (isMobile) {
+		// A phone keeps it in the file's More.
+		await page.getByRole('button', { name: 'More for this file' }).click();
+		await page.getByRole('menuitem', { name: 'Open read only' }).click();
+	} else await page.getByRole('button', { name: 'Open read only' }).click();
 	await expect(editor.locator('#write')).toHaveText('read only');
 	await expect(
 		page.getByRole('status').filter({ hasText: 'it opens read only here' })

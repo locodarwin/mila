@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, OWNER, SIGNED_OUT, newPerson } from './helpers';
+import { apiCall, deleteFromRow, OWNER, SIGNED_OUT, newPerson } from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -98,7 +98,7 @@ test('completing holds, then moves the task to Completed, and undo-delete works'
 	);
 
 	await addTask(page, 'Buy stamps');
-	await taskRow(page, 'Buy stamps').getByRole('button', { name: 'Delete Buy stamps' }).click();
+	await deleteFromRow(taskRow(page, 'Buy stamps'), 'Buy stamps');
 	await expect(taskRow(page, 'Buy stamps')).toBeHidden();
 	await page.getByRole('button', { name: 'Undo' }).click();
 	await expect(taskRow(page, 'Buy stamps')).toBeVisible();

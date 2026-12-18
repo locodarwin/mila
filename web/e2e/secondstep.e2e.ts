@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { axe } from './axe';
+import { axe, settle } from './axe';
 import { appCode } from './fixtures/totp';
 import { SIGNED_OUT, emailTo, linkFromEmail, newPerson } from './helpers';
 import { addApp, emailLink, recordWebAuthn, webauthnCalls } from './fixtures/secondstep';
@@ -305,6 +305,8 @@ test("adding an authenticator app: the dialog's fields sit apart, inside it", as
 		await expect(
 			dialog.getByRole('img', { name: 'QR code for your authenticator app' })
 		).toBeVisible();
+		// On a phone the dialog slides up as a sheet: measure it once it has.
+		await settle(page);
 		const frame = await box(dialog.locator('form'));
 		const link = await box(
 			dialog.getByRole('link', { name: 'Open in an authenticator app on this device' })

@@ -105,8 +105,12 @@
 /* Tables: ruled cells, the header row set apart, every other row after it
    striped (on the row, so a selected cell's own color shows over it), and a
    wide one scrolls. */
-.doc-text .tableWrapper {
-	overflow-x: auto;
+@media (max-width: 720px) {
+	/* On a phone a wide table scrolls sideways in its own box. A wider window
+	   draws it as it always has: the wrapper is only a box. */
+	.doc-text .tableWrapper {
+		overflow-x: auto;
+	}
 }
 .doc-text table {
 	border-collapse: collapse;

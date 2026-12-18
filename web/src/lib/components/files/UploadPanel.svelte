@@ -1,8 +1,10 @@
 <script lang="ts">
 	// The uploads under way, in a corner: each file's name and how far it
 	// has gone, or what stopped it. A file whose name is taken asks what to
-	// do with it (NameTaken). Hide folds it away until the next upload.
+	// do with it (NameTaken). Hide folds it away until the next upload. On a
+	// phone it spans the bottom, over the tabs' place when they are away.
 	import { uploads } from '../../fileUploads.svelte';
+	import { phoneChrome } from '../../ui.svelte';
 	import Button from '../Button.svelte';
 	import NameTaken from './NameTaken.svelte';
 
@@ -19,7 +21,7 @@
 </script>
 
 {#if mine.length && !uploads.hidden}
-	<section class="uploads" aria-label="Uploads">
+	<section class="uploads" class:whole={phoneChrome.immersive} aria-label="Uploads">
 		<div class="top">
 			<strong aria-live="polite">{heading}</strong>
 			<span class="buttons">
@@ -136,5 +138,21 @@
 	.fill {
 		height: 100%;
 		background: var(--accent);
+	}
+	@media (max-width: 720px) {
+		.uploads {
+			right: var(--space-2);
+			bottom: calc(var(--tabbar-height) + var(--space-2) + env(safe-area-inset-bottom));
+			left: var(--space-2);
+			z-index: 35;
+			width: auto;
+			max-height: min(220px, 35vh);
+		}
+		.uploads.whole {
+			bottom: calc(var(--space-2) + env(safe-area-inset-bottom));
+		}
+		.top {
+			padding: var(--space-1) var(--space-2) calc(var(--space-1) - 1px) var(--space-3);
+		}
 	}
 </style>

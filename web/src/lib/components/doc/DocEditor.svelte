@@ -1008,4 +1008,53 @@
 		color: var(--text-secondary);
 		font-style: italic;
 	}
+	@media (max-width: 720px) {
+		/* A page reads at a phone's size, and editing it draws no box: the
+		   whole screen and the formatting row say it is being edited. */
+		.doc.paper :global(.doc-body) {
+			min-height: 40vh;
+			font-size: calc(max(var(--text-lg), var(--type-page) * var(--ui-scale)) * var(--doc-size, 1));
+		}
+		.doc.paper :global(.doc-body:focus-visible) {
+			box-shadow: none;
+		}
+		/* A table keeps its words on their lines and scrolls sideways in its box,
+		   edge to edge on a page; a long cell still wraps, at a readable width. */
+		.doc :global(.tableWrapper) {
+			overscroll-behavior-x: contain;
+		}
+		.doc.paper :global(.tableWrapper) {
+			margin-inline: calc(-1 * var(--space-4));
+			padding-inline: var(--space-4);
+		}
+		.doc :global(:is(th, td) > p) {
+			width: max-content;
+			min-width: 100%;
+			max-width: 15em;
+		}
+		/* Code keeps its lines and scrolls sideways. */
+		.doc :global(pre) {
+			white-space: pre;
+			overscroll-behavior-x: contain;
+		}
+		/* A checklist's box at the text's size, in a finger's target the row's height. */
+		.doc :global(ul[data-type='taskList'] > li) {
+			gap: 0;
+			padding: 0;
+		}
+		.doc :global(ul[data-type='taskList'] > li > label) {
+			align-items: center;
+			justify-content: center;
+			width: var(--touch-target);
+			height: var(--touch-target);
+			margin-left: calc((22px - var(--touch-target)) / 2);
+		}
+		.doc :global(ul[data-type='taskList'] > li > label input) {
+			width: 22px;
+			height: 22px;
+		}
+		.doc :global(ul[data-type='taskList'] > li > div) {
+			padding-top: calc((var(--touch-target) - 1lh) / 2);
+		}
+	}
 </style>

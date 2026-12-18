@@ -68,7 +68,10 @@
 		// click elsewhere closed it and took focus with it.
 		const focus = document.activeElement;
 		const lost = !focus || focus === document.body || panel?.contains(focus);
-		if (lost && anchor?.isConnected) anchor.focus();
+		if (!lost || !anchor?.isConnected) return;
+		// A phone's rows show no schedule button: then the row itself.
+		if (anchor.getClientRects().length > 0) anchor.focus();
+		else anchor.closest<HTMLElement>('[data-task-id]')?.focus();
 	}
 
 	/**
@@ -96,9 +99,14 @@
 		// Focus left in the closed chooser is lost too.
 		const focus = document.activeElement;
 		if (focus && focus !== document.body && usable(focus) && !panel?.contains(focus)) return;
-		const button = usable(anchor)
+		// A phone's rows show no schedule button: then the row itself.
+		const shown = (el: Element | null): el is HTMLElement =>
+			usable(el) && el.getClientRects().length > 0;
+		const id = CSS.escape(taskId);
+		const button = shown(anchor)
 			? anchor
-			: [...document.querySelectorAll(`[data-schedule="${CSS.escape(taskId)}"]`)].find(usable);
+			: ([...document.querySelectorAll(`[data-schedule="${id}"]`)].find(shown) ??
+				[...document.querySelectorAll(`[data-task-id="${id}"]`)].find(shown));
 		button?.focus();
 	}
 

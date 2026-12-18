@@ -92,7 +92,7 @@ At the top of the sidebar are the workspace menu and New task. Below them are In
 
 ![Mila in a browser: the sidebar on the left with Inbox, My Day, Upcoming, the wiki, Time, Reports and saved views; a project's tasks in the middle, grouped by status; and an open task's panel on the right with its status, priority, assignee, labels and schedule.](images/app-light.webp)
 
-On a phone, the tabs along the bottom are Inbox, My Day, Upcoming, Projects and Search, with a round button for adding a task.
+On a phone, the tabs along the bottom are Inbox, My Day, Upcoming, Projects and Search, and lists of tasks have a round button for adding one. A running timer is a strip just above the tabs: tap its task to open it, or Stop. A page's header is one row, its title and a few buttons, with the rest of what it offers in More, the button with three dots.
 
 To go anywhere by typing, use the [command palette](search-and-palette.md): press `Ctrl+K` and type.
 

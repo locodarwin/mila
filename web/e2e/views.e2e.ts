@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, newMember, OWNER, SIGNED_OUT, newPerson } from './helpers';
+import { apiCall, headerTool, newMember, OWNER, SIGNED_OUT, newPerson } from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -97,7 +97,7 @@ test.describe('the keyboard', () => {
 	test('quick add in a saved view of one project adds to that project', async ({ page }) => {
 		const project = unique('Bulbs');
 		await newProject(page, project);
-		await page.getByRole('button', { name: 'Save as a view' }).click();
+		await headerTool(page, 'Save as a view');
 		await page.getByLabel('View name').fill(unique('Planting'));
 		await page.getByLabel('View name').press('Enter');
 		await expect(page).toHaveURL(/\/views\//);
@@ -306,7 +306,7 @@ test('a saved view filters and remembers', async ({ page, isMobile }) => {
 	await page.getByRole('button', { name: 'Close' }).click();
 
 	await page.goto(url);
-	await page.getByRole('button', { name: 'Save as a view' }).click();
+	await headerTool(page, 'Save as a view');
 	await expect(page.getByLabel('View name')).toBeVisible();
 	const name = unique('Hot');
 	await page.getByLabel('View name').fill(name);
@@ -327,16 +327,16 @@ test('a saved view filters and remembers', async ({ page, isMobile }) => {
 	await expect(list).not.toContainText('Quiet task');
 	if (!isMobile) await expect(page.getByRole('list', { name: 'Saved views' })).toContainText(name);
 
-	await page.getByRole('button', { name: 'Share with the workspace' }).click();
+	await headerTool(page, 'Share with the workspace');
 	await expect(page.getByText(`Shared ${name} with the workspace`)).toBeVisible();
-	await page.getByRole('button', { name: `Delete ${name}` }).click();
+	await headerTool(page, 'Delete', { name: `Delete ${name}` });
 	await expect(page.getByText(`Deleted the view ${name}`)).toBeVisible();
 });
 
 test("a saved view filters on a project's own status", async ({ page }) => {
 	const url = await newProject(page, unique('Review'));
 	const status = unique('Agent review');
-	await page.getByRole('button', { name: 'Edit statuses' }).click();
+	await headerTool(page, 'Edit statuses');
 	const editor = page.getByRole('list', { name: 'Statuses' });
 	await editor.getByLabel('Status name').nth(0).fill(status);
 	await editor.getByLabel('Status name').nth(0).press('Enter');
@@ -351,7 +351,7 @@ test("a saved view filters on a project's own status", async ({ page }) => {
 	);
 
 	await page.goto(url);
-	await page.getByRole('button', { name: 'Save as a view' }).click();
+	await headerTool(page, 'Save as a view');
 	const name = unique('Waiting');
 	await page.getByLabel('View name').fill(name);
 	await page.getByLabel('View name').press('Enter');
@@ -379,7 +379,7 @@ test("a saved view filters on a project's own status", async ({ page }) => {
 	await expect(page.getByLabel('View name')).toHaveValue(name);
 	await expect(list).toContainText('Waiting task');
 	await expect(list).not.toContainText('Moving task');
-	await page.getByRole('button', { name: `Delete ${name}` }).click();
+	await headerTool(page, 'Delete', { name: `Delete ${name}` });
 	await expect(page.getByText(`Deleted the view ${name}`)).toBeVisible();
 });
 
@@ -429,7 +429,7 @@ async function projectFields(
 }
 
 async function saveAsView(page: Page, name: string) {
-	await page.getByRole('button', { name: 'Save as a view' }).click();
+	await headerTool(page, 'Save as a view');
 	await expect(page.getByLabel('View name')).toBeVisible();
 	await page.getByLabel('View name').fill(name);
 	await page.getByLabel('View name').press('Enter');
@@ -774,7 +774,7 @@ test('a guest changes a shared view for themselves only', async ({ page, browser
 				(await apiCall(page, 'GET', `/workspaces/${workspace.id}/projects/${projectId}`)).status
 		)
 		.toBe(200);
-	await page.getByRole('button', { name: `Share ${project} with guests` }).click();
+	await headerTool(page, 'Share with guests', { name: `Share ${project} with guests` });
 	const dialog = page.getByRole('dialog', { name: `Share ${project}` });
 	await dialog.getByRole('checkbox', { name: `Gwen can see ${project}` }).check();
 	await expect(page.getByText(`Shared ${project} with Gwen`).last()).toBeVisible();
@@ -783,7 +783,7 @@ test('a guest changes a shared view for themselves only', async ({ page, browser
 	const team = unique('Team');
 	await saveAsView(page, team);
 	const personal = page.url();
-	await page.getByRole('button', { name: 'Share with the workspace' }).click();
+	await headerTool(page, 'Share with the workspace');
 	await expect(page).not.toHaveURL(personal);
 	const viewUrl = page.url();
 	await expect(titles(page)).toHaveText(['Zinnia', 'Aster', 'Moss']);

@@ -90,4 +90,45 @@
 		text-align: left;
 		cursor: pointer;
 	}
+	/* On a phone, under a page: a list of rows, each opening what links here. */
+	@media (max-width: 720px) {
+		.linked {
+			gap: var(--space-1);
+			margin-top: var(--space-6);
+		}
+		.linked ul {
+			gap: 0;
+			border-top: var(--border-width) solid var(--border);
+		}
+		.linked li {
+			position: relative;
+			gap: var(--space-3);
+			min-height: 56px;
+			border-bottom: var(--border-width) solid var(--border);
+		}
+		.linked a,
+		.linked .link {
+			flex: 1;
+			align-self: stretch;
+			display: flex;
+			align-items: center;
+			min-width: 0;
+			padding-right: var(--space-6);
+			color: var(--text-primary);
+			font-size: var(--text-lg);
+			text-decoration: none;
+		}
+		/* A chevron: it opens. */
+		.linked li::after {
+			content: '';
+			position: absolute;
+			right: var(--space-2);
+			width: 8px;
+			height: 8px;
+			border-top: 2px solid var(--text-muted);
+			border-right: 2px solid var(--text-muted);
+			transform: rotate(45deg);
+			pointer-events: none;
+		}
+	}
 </style>

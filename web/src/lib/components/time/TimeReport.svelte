@@ -600,7 +600,33 @@
 	}
 	@media (max-width: 720px) {
 		.report {
-			padding: var(--space-3);
+			padding: var(--space-4);
+		}
+		/* Two columns of choices, each named above it, then the two buttons. */
+		.bar {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: var(--space-3);
+		}
+		.pick {
+			display: grid;
+			gap: var(--space-1);
+			min-width: 0;
+		}
+		.pick select,
+		.pick input {
+			width: 100%;
+			min-width: 0;
+		}
+		.pick:has(option[value='inbox']) {
+			grid-column: 1 / -1;
+		}
+		.spacer {
+			display: none;
+		}
+		.bar > :global(button) {
+			justify-content: center;
+			min-height: var(--touch-target);
 		}
 		.against li {
 			grid-template-columns: minmax(0, 1fr) auto;

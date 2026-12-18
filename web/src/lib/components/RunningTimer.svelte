@@ -265,18 +265,42 @@
 		padding: var(--space-2) var(--space-1);
 		font-size: var(--text-xs);
 	}
+	/* A slim strip across the screen, in the frame's flow just above the tabs
+	   (the app layout), so it never covers the page: the dot, the title (a
+	   tap opens it), the time and Stop. */
 	.phone {
-		position: fixed;
-		left: var(--space-3);
-		right: calc(56px + 2 * var(--space-4));
-		bottom: calc(var(--tabbar-height) + var(--space-4) + env(safe-area-inset-bottom));
-		z-index: 19;
 		grid-template-areas: 'dot task clock stop';
 		grid-template-columns: auto minmax(0, 1fr) auto auto;
-		min-height: 56px;
-		background: var(--accent);
-		color: var(--accent-contrast);
-		box-shadow: var(--shadow-lg);
+		gap: 0 var(--space-3);
+		min-height: max(var(--tap-min), 40px);
+		padding: 0 0 0 var(--space-4);
+		border-width: var(--border-width) 0 0;
+		border-color: var(--border);
+		border-radius: 0;
+		background: var(--accent-soft);
+	}
+	.phone .task {
+		align-self: stretch;
+		font-size: var(--text-md);
+	}
+	.phone .clock {
+		color: var(--accent-text);
+		font-variant-numeric: tabular-nums;
+	}
+	.phone .stop {
+		align-self: stretch;
+		gap: var(--space-1);
+		padding: 0 var(--space-4);
+		border: none;
+		border-left: var(--border-width) solid var(--border);
+		border-radius: 0;
+		background: none;
+		color: var(--accent-text);
+		font-size: var(--text-sm);
+		font-weight: 600;
+	}
+	.phone .stop:active {
+		background: var(--surface-2);
 	}
 	.dot {
 		grid-area: dot;
@@ -284,9 +308,6 @@
 		height: 8px;
 		border-radius: var(--radius-full);
 		background: var(--accent);
-	}
-	.phone .dot {
-		background: var(--accent-contrast);
 	}
 	.task {
 		grid-area: task;

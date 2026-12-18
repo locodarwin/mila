@@ -61,6 +61,8 @@
 		/** Its width with nothing folded away, and with everything that can be. */
 		widest?: number;
 		narrowest?: number;
+		/** Docked: how much of the bottom of the window it and the keyboard cover, while it shows. */
+		height?: number;
 	}
 
 	let {
@@ -74,7 +76,9 @@
 		// eslint-disable-next-line no-useless-assignment -- read by the wiki, through bind:widest
 		widest = $bindable(0),
 		// eslint-disable-next-line no-useless-assignment -- read by the wiki, through bind:narrowest
-		narrowest = $bindable(0)
+		narrowest = $bindable(0),
+		// eslint-disable-next-line no-useless-assignment -- read by the wiki, through bind:height
+		height = $bindable(0)
 	}: Props = $props();
 	const uid = $props.id();
 
@@ -425,10 +429,14 @@
 	// On a phone: above the on-screen keyboard, while the page is being edited.
 	let within = $state(false);
 	let lift = $state(0);
+	let seenHeight = $state(0);
 	$effect(() => {
 		if (!docked || !window.visualViewport) return;
 		const vv = window.visualViewport;
-		const place = () => (lift = Math.max(0, innerHeight - vv.height - vv.offsetTop));
+		const place = () => {
+			lift = Math.max(0, innerHeight - vv.height - vv.offsetTop);
+			seenHeight = vv.height;
+		};
 		place();
 		vv.addEventListener('resize', place);
 		vv.addEventListener('scroll', place);
@@ -438,6 +446,17 @@
 		};
 	});
 	const shown = $derived(!docked || focused || within || open !== null);
+	let barHeight = $state(0);
+	$effect(() => {
+		height = docked && shown ? barHeight : 0;
+	});
+	// Docked, its menus are sheets just above it.
+	const menuBottom = $derived(docked ? `${lift + barHeight}px` : undefined);
+	const menuHeight = $derived(
+		docked && seenHeight
+			? `${Math.max(160, Math.min(seenHeight * 0.7, seenHeight - barHeight - 64))}px`
+			: undefined
+	);
 </script>
 
 {#snippet button(t: Tool)}
@@ -503,6 +522,7 @@
 		tabindex="-1"
 		style:bottom={docked ? `${lift}px` : undefined}
 		bind:this={bar}
+		bind:offsetHeight={barHeight}
 		onkeydown={keys}
 		onfocusin={() => (within = true)}
 		onfocusout={(e) => {
@@ -551,12 +571,15 @@
 
 <div
 	class="menu"
+	class:above={docked}
+	style:bottom={menuBottom}
+	style:max-height={menuHeight}
 	popover
 	id={styleMenuId}
 	role="menu"
 	aria-label="Text style"
 	tabindex="-1"
-	use:anchored
+	use:anchored={{ docked: () => docked }}
 	ontoggle={toggled}
 	onkeydown={menuKeys}
 	onmousedown={(e) => e.preventDefault()}
@@ -578,12 +601,15 @@
 
 <div
 	class="menu insert-menu"
+	class:above={docked}
+	style:bottom={menuBottom}
+	style:max-height={menuHeight}
 	popover
 	id={insertMenuId}
 	role="menu"
 	aria-label="Insert"
 	tabindex="-1"
-	use:anchored
+	use:anchored={{ docked: () => docked }}
 	ontoggle={toggled}
 	onkeydown={menuKeys}
 	onmousedown={(e) => e.preventDefault()}
@@ -801,6 +827,20 @@
 		.insert-menu:not(:popover-open) {
 			display: none;
 		}
+	}
+	/* Docked on a phone: a sheet over the row, the width of the screen. */
+	.menu.above {
+		top: auto;
+		width: auto;
+		right: var(--space-2);
+		left: var(--space-2);
+		max-height: 60dvh;
+		margin: 0 0 var(--space-1);
+		position-try-fallbacks: none;
+	}
+	.menu.above .option {
+		min-height: var(--touch-target);
+		font-size: var(--text-md);
 	}
 	.group {
 		min-width: 0;

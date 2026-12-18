@@ -3,7 +3,7 @@
 import { expect, test } from '@playwright/test';
 import { axe } from './axe';
 import { pairId, SYNC_SCHEMA } from '../src/lib/sync/entities';
-import { apiCall, newPerson, SIGNED_OUT } from './helpers';
+import { apiCall, expectShownAs, headerTool, newPerson, showAs, SIGNED_OUT } from './helpers';
 
 const day = (n: number) => {
 	const d = new Date();
@@ -36,18 +36,14 @@ test('Upcoming as a table, filtered, kept on the device, reset and saved as a vi
 	await expect(page.getByRole('button', { name: 'Reset' })).toHaveCount(0);
 
 	// A table, kept through a reload.
-	const showAs = page.getByRole('group', { name: 'Show as' });
-	await showAs.getByRole('button', { name: 'Table' }).click();
+	await showAs(page, 'Table');
 	// A phone shows a table's rows as a list.
 	const table = isMobile ? list : page.getByRole('treegrid');
 	await expect(table).toContainText('Pay the electricity bill');
 	await expect(table).not.toContainText('Book the dentist');
 	await page.reload();
 	await expect(table).toContainText('Order printer ink');
-	await expect(showAs.getByRole('button', { name: 'Table' })).toHaveAttribute(
-		'aria-pressed',
-		'true'
-	);
+	await expectShownAs(page, 'Table');
 
 	// Filtered to high priority, in the table and back in the list.
 	await page.getByRole('button', { name: 'Filter', exact: true }).click();
@@ -56,14 +52,14 @@ test('Upcoming as a table, filtered, kept on the device, reset and saved as a vi
 	await expect(table).not.toContainText('Order printer ink');
 	await expect(page.getByRole('button', { name: /Filter/ }).locator('.badge')).toHaveText('1');
 	await axe(page);
-	await showAs.getByRole('button', { name: 'List' }).click();
+	await showAs(page, 'List');
 	await expect(list).toContainText('Pay the electricity bill');
 	await expect(list).not.toContainText('Order printer ink');
 	// The list's own sections, filtered.
 	await expect(list.getByRole('heading', { name: 'Today' })).toBeVisible();
 
 	// Saved as a view of its own: only dated, high-priority tasks, as here.
-	await page.getByRole('button', { name: 'Save as view' }).click();
+	await headerTool(page, 'Save as view');
 	await expect(page).toHaveURL(/\/views\//);
 	await expect(page.getByLabel('View name')).toHaveValue('Upcoming list');
 	const saved = page.getByRole('list', { name: 'Tasks' });
@@ -73,7 +69,7 @@ test('Upcoming as a table, filtered, kept on the device, reset and saved as a vi
 
 	// Back on Upcoming, Reset puts it back as it comes, and Undo undoes that.
 	await page.goto(`/upcoming?ws=${ws}`);
-	await page.getByRole('button', { name: 'Reset' }).click();
+	await headerTool(page, 'Reset');
 	await expect(list).toContainText('Order printer ink');
 	await expect(page.getByRole('button', { name: 'Reset' })).toHaveCount(0);
 	await page.getByRole('button', { name: 'Undo' }).click();
@@ -110,10 +106,7 @@ test('My Day as a calendar shows what is picked, and Inbox keeps its own list', 
 	expect(push.status).toBe(200);
 	await page.goto(`/today?ws=${ws}`);
 	await expect(page.getByRole('list', { name: 'My Day' })).toContainText('Not picked');
-	await page
-		.getByRole('group', { name: 'Show as' })
-		.getByRole('button', { name: 'Calendar' })
-		.click();
+	await showAs(page, 'Calendar');
 	const main = page.locator('main');
 	await expect(main).toContainText('Water the seedlings');
 	await expect(main).not.toContainText('Not picked');
@@ -124,14 +117,10 @@ test('My Day as a calendar shows what is picked, and Inbox keeps its own list', 
 
 	// Each list keeps its own: the Inbox is still a list, with its add box.
 	await page.goto(`/?ws=${ws}`);
-	await expect(
-		page.getByRole('group', { name: 'Show as' }).getByRole('button', { name: 'List' })
-	).toHaveAttribute('aria-pressed', 'true');
+	await expectShownAs(page, 'List');
 	if (!isMobile) await expect(page.getByLabel('New task')).toBeVisible();
 	await page.goto(`/today?ws=${ws}`);
-	await expect(
-		page.getByRole('group', { name: 'Show as' }).getByRole('button', { name: 'Calendar' })
-	).toHaveAttribute('aria-pressed', 'true');
+	await expectShownAs(page, 'Calendar');
 	await context.close();
 });
 
@@ -248,8 +237,7 @@ test('Inbox, My Day and Upcoming as a board, by date, priority or a workspace fi
 	// Upcoming's board starts with its own days: Overdue, Today, Tomorrow,
 	// the days of the week by name, then Later.
 	await page.goto(`/upcoming?ws=${ws}`);
-	const showAs = page.getByRole('group', { name: 'Show as' });
-	await showAs.getByRole('button', { name: 'Board' }).click();
+	await showAs(page, 'Board');
 	const board = page.getByRole('group', { name: 'Board' });
 	const column = (name: string) => board.locator(`section[aria-label="${name}"]`);
 	await expect(board.locator('section h2')).toHaveText([
@@ -332,7 +320,7 @@ test('Inbox, My Day and Upcoming as a board, by date, priority or a workspace fi
 	// The Inbox's board adds a task to a column, with its priority, and saved
 	// as a view it stays a board.
 	await page.goto(`/?ws=${ws}`);
-	await showAs.getByRole('button', { name: 'Board' }).click();
+	await showAs(page, 'Board');
 	await column('Urgent').getByRole('button', { name: '+ Add a task' }).click();
 	await page.getByLabel('New task in Urgent').fill('Call the plumber');
 	await page.getByLabel('New task in Urgent').press('Enter');
@@ -340,7 +328,7 @@ test('Inbox, My Day and Upcoming as a board, by date, priority or a workspace fi
 	await expect(board).not.toContainText('Prune the hedge');
 	// Every card here is the Inbox's, so none says so.
 	await expect(board).not.toContainText('Inbox');
-	await page.getByRole('button', { name: 'Save as view' }).click();
+	await headerTool(page, 'Save as view');
 	await expect(page).toHaveURL(/\/views\//);
 	await expect(page.getByLabel('View name')).toHaveValue('Inbox board');
 	await expect(column('Urgent')).toContainText('Call the plumber');
@@ -349,7 +337,7 @@ test('Inbox, My Day and Upcoming as a board, by date, priority or a workspace fi
 
 	// My Day's board: a task added there is in My Day.
 	await page.goto(`/today?ws=${ws}`);
-	await showAs.getByRole('button', { name: 'Board' }).click();
+	await showAs(page, 'Board');
 	await column('Low').getByRole('button', { name: '+ Add a task' }).click();
 	await page.getByLabel('New task in Low').fill('Sweep the porch');
 	await page.getByLabel('New task in Low').press('Enter');
@@ -374,8 +362,7 @@ test("a board's columns and a timeline's task names resize, kept on the device",
 		due_date: day(0)
 	});
 	await page.goto(`/upcoming?ws=${ws}`);
-	const showAs = page.getByRole('group', { name: 'Show as' });
-	await showAs.getByRole('button', { name: 'Board' }).click();
+	await showAs(page, 'Board');
 	const board = page.getByRole('group', { name: 'Board' });
 	const widthOf = async (l: ReturnType<typeof page.locator>) =>
 		Math.round((await l.boundingBox())!.width);
@@ -409,7 +396,7 @@ test("a board's columns and a timeline's task names resize, kept on the device",
 	await expect.poll(() => widthOf(today)).toBe(start);
 
 	// The timeline's task names, the same way.
-	await showAs.getByRole('button', { name: 'Timeline' }).click();
+	await showAs(page, 'Timeline');
 	const names = page.getByRole('separator', { name: 'Resize the task names' });
 	await expect(names).toHaveAttribute('aria-valuenow', '280');
 	await names.focus();

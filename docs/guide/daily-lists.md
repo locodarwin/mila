@@ -27,7 +27,7 @@ My Day is your list for today. It is yours alone: nobody else in the workspace s
 To add a task:
 
 - On a task in a list, press `t`. The same key takes it out again.
-- Choose Add to My Day in the task's schedule chooser: its date button, or a swipe to the left on a phone.
+- Choose Add to My Day in the task's schedule chooser: its date button, or on a phone its menu or a swipe to the left.
 - Open the [command palette](search-and-palette.md) with a task focused or open, and choose Add the task to My Day.
 - Right-click a task and choose Add to My Day.
 - Use quick add while you are on My Day.

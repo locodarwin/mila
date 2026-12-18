@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { OWNER, apiCall } from './helpers';
+import { OWNER, apiCall, headerTool } from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -190,7 +190,7 @@ test('statuses can be renamed and the list follows', async ({ page }) => {
 	await page.getByLabel('Status', { exact: true }).selectOption({ label: 'In progress' });
 	await close(page);
 	await addTask(page, 'Second');
-	await page.getByRole('button', { name: 'Edit statuses' }).click();
+	await headerTool(page, 'Edit statuses');
 	const editor = page.getByRole('list', { name: 'Statuses' });
 	await editor.getByLabel('Status name').nth(1).fill('Next up');
 	await editor.getByLabel('Status name').nth(1).press('Enter');

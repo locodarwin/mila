@@ -33,7 +33,7 @@
 	import { pullDown } from '#lib/swipe.js';
 	import { scheduler } from '#lib/schedule.svelte.js';
 	import { contextMenu } from '#lib/contextMenu.svelte.js';
-	import { typing, ui } from '#lib/ui.svelte.js';
+	import { phoneChrome, typing, ui } from '#lib/ui.svelte.js';
 	import { ACTIONS } from '#lib/keys/actions.js';
 	import { keymap } from '#lib/keys/keymap.svelte.js';
 	import { openTask } from '#lib/taskLink.js';
@@ -68,20 +68,10 @@
 	$effect(() => {
 		if (scheduler.target) untrack(loadSchedule);
 	});
-	$effect(() => {
-		if (typeof requestIdleCallback !== 'function') return void setTimeout(loadSchedule, 1000);
-		const idle = requestIdleCallback(loadSchedule);
-		return () => cancelIdleCallback(idle);
-	});
 	const loadPalette = () =>
 		void import('#lib/components/CommandPalette.svelte').then((m) => (CommandPalette = m.default));
 	$effect(() => {
 		if (ui.overlay === 'palette') untrack(loadPalette);
-	});
-	$effect(() => {
-		if (typeof requestIdleCallback !== 'function') return void setTimeout(loadPalette, 1000);
-		const idle = requestIdleCallback(loadPalette);
-		return () => cancelIdleCallback(idle);
 	});
 	// Quick add and the shortcut sheet the same way: when the browser has a
 	// moment, or at once if a key or button asks for one first.
@@ -95,26 +85,12 @@
 		if (ui.overlay === 'quickadd') untrack(loadQuickAdd);
 		else if (ui.overlay === 'help') untrack(loadHelp);
 	});
-	$effect(() => {
-		const both = () => {
-			loadQuickAdd();
-			loadHelp();
-		};
-		if (typeof requestIdleCallback !== 'function') return void setTimeout(both, 1000);
-		const idle = requestIdleCallback(both);
-		return () => cancelIdleCallback(idle);
-	});
 	// The notification panel the same way: when the browser has a moment, or
 	// at once if a bell is pressed first, which then opens it.
 	let NotificationPanel =
 		$state.raw<typeof import('#lib/components/NotificationPanel.svelte').default>();
 	const loadPanel = () =>
 		import('#lib/components/NotificationPanel.svelte').then((m) => (NotificationPanel = m.default));
-	$effect(() => {
-		if (typeof requestIdleCallback !== 'function') return void setTimeout(loadPanel, 1000);
-		const idle = requestIdleCallback(() => void loadPanel());
-		return () => cancelIdleCallback(idle);
-	});
 	let resizing = $state(false);
 	const openId = $derived(page.url.searchParams.get('task'));
 	// Whether the person has a timer running, in any workspace on the device.
@@ -139,9 +115,21 @@
 	$effect(() => {
 		if (openId) void loadDetail();
 	});
+	// Each of these comes once the browser has a moment, all in one go, so
+	// opening any of them is still immediate: the schedule chooser, the
+	// palette, quick add, the shortcut sheet, the bell's panel and the task panel.
 	$effect(() => {
-		const idle = window.requestIdleCallback ?? ((fn: () => void) => setTimeout(fn, 1500));
-		idle(() => void loadDetail());
+		const all = () => {
+			loadSchedule();
+			loadPalette();
+			loadQuickAdd();
+			loadHelp();
+			void loadPanel();
+			void loadDetail();
+		};
+		if (typeof requestIdleCallback !== 'function') return void setTimeout(all, 1000);
+		const idle = requestIdleCallback(all);
+		return () => cancelIdleCallback(idle);
 	});
 
 	// Opening a task moves focus into it, unless focus is already there or
@@ -389,6 +377,9 @@
 			selection.on(session.workspace.id) &&
 			(selection.picking || selection.shown().length > 0)
 	);
+	// The running timer on a phone: a strip in the frame's flow, above the
+	// tabs, so it never covers the page (the add button sits above it).
+	const strip = $derived(timing && phone && !openId && !selecting && !phoneChrome.immersive);
 	const settingsHref = resolve('/(app)/settings');
 	const inSettings = $derived(page.url.pathname.startsWith(settingsHref));
 	const helpHref = resolve('/(app)/help');
@@ -446,6 +437,7 @@
 	class:detail-open={openId}
 	class:expanded={layout.expanded && !phone}
 	class:resizing
+	class:timing={strip}
 	style:--sidebar-width={collapsed ? undefined : `${layout.sidebarWidth}px`}
 	style:--detail-width={`${layout.detailWidth}px`}
 >
@@ -588,12 +580,18 @@
 	</nav>
 
 	<!-- tabindex: the skip link's target, and where focus goes when what had it is gone. -->
-	<main id="main" tabindex="-1" inert={sheetOpen} style:--above="{phone || notice ? above : 0}px">
+	<main
+		id="main"
+		tabindex="-1"
+		inert={sheetOpen}
+		class:no-fab={phone && !phoneChrome.fab}
+		style:--above="{phone || notice ? above : 0}px"
+	>
 		{#if phone || notice}
 			<!-- What sits over the page: a page one screen tall takes its height
 			     from what is left (--above), so main never scrolls with it. -->
 			<div class="above" bind:offsetHeight={above}>
-				{#if phone}
+				{#if phone && !phoneChrome.immersive}
 					<div class="phone-bar">
 						<WorkspaceSwitcher />
 						<SyncDot state={engine.state} pending={engine.pending} compact />
@@ -712,7 +710,7 @@
 	<!-- Out of the way while a sheet covers the page. -->
 	<button
 		class="fab"
-		class:hidden={scheduler.target !== null || (phone && selecting)}
+		class:hidden={scheduler.target !== null || (phone && (selecting || !phoneChrome.fab))}
 		type="button"
 		aria-label="Add a task"
 		onclick={() => ui.open('quickadd')}
@@ -720,16 +718,18 @@
 		<Plus size={24} />
 	</button>
 
-	{#if timing && phone && !openId}
+	{#if strip}
 		<!-- A landmark of its own: above the tabs it is in no other, where a
 		     screen reader moving by landmarks would never come to it. -->
-		<aside aria-label="Running timer">
+		<aside class="timer-strip" aria-label="Running timer">
 			{#await import('#lib/components/RunningTimer.svelte') then { default: RunningTimer }}
 				<RunningTimer variant="phone" />
 			{/await}
 		</aside>
 	{/if}
-	<TabBar inert={sheetOpen || (phone && selecting)} />
+	{#if !(phone && phoneChrome.immersive)}
+		<TabBar inert={sheetOpen || (phone && selecting)} />
+	{/if}
 </div>
 
 <style>
@@ -1040,10 +1040,26 @@
 		main:has(> :global([data-screen])) {
 			padding-bottom: 0;
 		}
+		/* The add button is for lists of tasks, which say so (data-fab="on":
+		   Inbox, My Day, Upcoming, a project's Tasks tab, a saved view but a
+		   report's, data-fab="off"). A page with none keeps no room for it. */
+		main.no-fab,
+		main:not(:has(:global([data-fab='on']))),
+		main:has(:global([data-fab='off'])) {
+			--fab-room: 0px;
+		}
+		.shell:not(:has(:global(main [data-fab='on']))) .fab,
+		.shell:has(:global(main [data-fab='off'])) .fab {
+			display: none;
+		}
+		/* The page, the running timer's strip (when one runs) and the tabs. */
 		.shell,
 		.shell.collapsed {
 			grid-template-columns: 1fr;
-			grid-template-rows: minmax(0, 1fr) auto;
+			grid-template-rows: minmax(0, 1fr) auto auto;
+		}
+		.timer-strip {
+			min-width: 0;
 		}
 		.sidebar {
 			display: none;
@@ -1067,6 +1083,19 @@
 		.detail-open .fab,
 		.fab.hidden {
 			display: none;
+		}
+		/* Above the timer's strip (RunningTimer's phone variant), and so are toasts. */
+		.timing .fab {
+			bottom: calc(
+				var(--tabbar-height) + max(var(--tap-min), 40px) + var(--space-4) +
+					env(safe-area-inset-bottom)
+			);
+		}
+		:global(body:has(.shell.timing)) :global(.toaster) {
+			bottom: calc(
+				max(var(--tabbar-height) + max(var(--tap-min), 40px), var(--selection-bar, 0px)) +
+					var(--space-4) + env(safe-area-inset-bottom)
+			);
 		}
 	}
 </style>

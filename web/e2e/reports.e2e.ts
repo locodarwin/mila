@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { axe } from './axe';
-import { apiCall, OWNER } from './helpers';
+import { apiCall, headerTool, OWNER } from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -393,7 +393,7 @@ test('A report saved as a view keeps its setup, and its charts go in a page', as
 	await axe(page);
 
 	// Shared, it can go in a page.
-	await page.getByRole('button', { name: 'Share with the workspace' }).click();
+	await headerTool(page, 'Share with the workspace');
 	await expect(page.locator('header .scope')).toHaveText('Kitchen · Shared');
 	if (isMobile) return; // the formatting bar is tried at the desktop width
 

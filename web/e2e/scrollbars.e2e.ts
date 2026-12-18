@@ -3,7 +3,7 @@
 // take room would draw a second, useless scrollbar at the window's edge.
 import { readFileSync } from 'node:fs';
 import { expect, request, test, type Page } from '@playwright/test';
-import { apiCall, INVITER, newPerson, OWNER, SIGNED_OUT } from './helpers';
+import { apiCall, INVITER, newPerson, OWNER, showAs, SIGNED_OUT } from './helpers';
 
 test.use({ storageState: OWNER });
 
@@ -36,8 +36,7 @@ test('no screen makes the page itself scroll', async ({ page, isMobile }) => {
 			['/settings/preferences', '']
 		]) {
 			await page.goto(path);
-			if (view)
-				await page.getByRole('group', { name: 'View' }).getByRole('button', { name: view }).click();
+			if (view) await showAs(page, view);
 			await expect(page.locator('main').first()).toBeVisible();
 			await expect
 				.poll(() =>
@@ -137,15 +136,15 @@ test('a view that scrolls inside itself leaves the page still', async ({ browser
 	expect(made.status()).toBe(201);
 	await owner.dispose();
 
-	for (const [path, group, view] of [
-		[`/projects/${project}?ws=${ws}`, 'View', 'Table'],
-		[`/projects/${project}?ws=${ws}`, 'View', 'Board'],
-		[`/projects/${project}?ws=${ws}`, 'View', 'Timeline'],
-		[`/upcoming?ws=${ws}`, 'Show as', 'Table']
+	for (const [path, view] of [
+		[`/projects/${project}?ws=${ws}`, 'Table'],
+		[`/projects/${project}?ws=${ws}`, 'Board'],
+		[`/projects/${project}?ws=${ws}`, 'Timeline'],
+		[`/upcoming?ws=${ws}`, 'Table']
 	]) {
 		await kim.goto(path);
 		await expect(kim.getByRole('region', { name: 'Theme suggestion' })).toBeVisible();
-		await kim.getByRole('group', { name: group }).getByRole('button', { name: view }).click();
+		await showAs(kim, view);
 		await expect(kim.getByText('Task 39').first()).toBeAttached();
 		await expect.poll(() => nested(kim), { message: `${path} as ${view}` }).toEqual([]);
 		await expect.poll(() => gap(kim), { message: `${path} as ${view}` }).toBe(0);

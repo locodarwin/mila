@@ -567,10 +567,70 @@ test('Files on a phone: the list, its folders and a file', async ({ browser, isM
 	await expect(row(page, 'Notes')).toBeVisible();
 	await row(page, 'Notes').getByRole('button', { name: 'Notes' }).click();
 	await expect(row(page, 'list.txt')).toContainText('3 B');
-	await row(page, 'list.txt').getByRole('button', { name: 'list.txt' }).click();
+	// The row's More button names it too: the name's button is the one starting with it.
+	await row(page, 'list.txt')
+		.getByRole('button', { name: /^list\.txt/ })
+		.click();
 	await expect(page.locator('.code')).toContainText('one');
-	await page.getByRole('button', { name: 'About this file' }).click();
-	await expect(page.getByRole('complementary', { name: 'About this file' })).toBeVisible();
+	// The file has the whole screen: no tabs, and More holds its buttons.
+	await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+	await page.getByRole('button', { name: 'More for this file' }).click();
+	await page.getByRole('menuitem', { name: 'Versions and details' }).click();
+	const about = page.getByRole('complementary', { name: 'About this file' });
+	await expect(about).toBeVisible();
+	await about.getByRole('button', { name: 'Close About this file' }).click();
+	await expect(about).toBeHidden();
+	// Back goes to the folder, and its back arrow to the top.
+	await page.getByRole('button', { name: 'Back to Notes' }).click();
+	await page.getByRole('button', { name: 'Back to Workspace Files' }).click();
+	await expect(row(page, 'Notes')).toBeVisible();
+	await page.close();
+});
+
+test('Files on a phone: Search, and Select with the bar at the bottom', async ({
+	browser,
+	isMobile
+}) => {
+	test.skip(!isMobile, 'for the phone');
+	const { page, workspace } = await newPerson(() => browser.newContext(SIGNED_OUT), 'Sel');
+	const ws = workspace.id;
+	await page.goto(`/files?ws=${ws}`);
+	await put(page, ws, 'one.txt', Buffer.from('1'));
+	await put(page, ws, 'two.txt', Buffer.from('2'));
+	await put(page, ws, 'kept.txt', Buffer.from('3'));
+	await page.reload();
+	await expect(row(page, 'kept.txt')).toBeVisible();
+	// No boxes or column names until Select.
+	await expect(page.getByRole('checkbox')).toHaveCount(0);
+	await expect(page.getByRole('columnheader')).toHaveCount(0);
+
+	// Search opens across the header.
+	await page.getByRole('button', { name: 'Search files' }).click();
+	await page.getByRole('searchbox', { name: 'Search files' }).fill('kept');
+	await expect(row(page, 'kept.txt')).toBeVisible();
+	await expect(row(page, 'one.txt')).toHaveCount(0);
+	await page.getByRole('button', { name: 'Cancel' }).click();
+	await expect(row(page, 'one.txt')).toBeVisible();
+
+	// Select, from More: taps pick, the bar at the bottom acts, the tabs make way.
+	await page.getByRole('button', { name: 'More for Workspace Files' }).click();
+	await page.getByRole('menuitem', { name: 'Select' }).click();
+	await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+	await row(page, 'one.txt')
+		.getByRole('button', { name: /^one\.txt/ })
+		.click();
+	await row(page, 'two.txt')
+		.getByRole('button', { name: /^two\.txt/ })
+		.click();
+	await expect(page.getByRole('checkbox', { name: 'Select one.txt' })).toBeChecked();
+	await expect(page.getByText('2 selected')).toBeVisible();
+	const bar = page.getByRole('toolbar', { name: 'Selected files' });
+	await bar.getByRole('button', { name: 'Delete' }).click();
+	await expect(page.getByText('Deleted 2 items')).toBeVisible();
+	await expect(row(page, 'one.txt')).toHaveCount(0);
+	await expect(bar).toHaveCount(0);
+	await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+	await expect(row(page, 'kept.txt')).toBeVisible();
 	await page.close();
 });
 

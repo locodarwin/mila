@@ -18,7 +18,8 @@
 	let { src, name, onfail }: { src: string; name: string; onfail?: () => void } = $props();
 
 	const ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
-	const GAP = 16;
+	/** The room around the pages: less on a phone. */
+	const GAP = matchMedia('(max-width: 720px)').matches ? 8 : 16;
 
 	let doc: PDFDocumentProxy | null = null;
 	let loading: PDFDocumentLoadingTask | null = null;
@@ -214,7 +215,7 @@
 			onclick={() => go(current - 1)}><ChevronLeft size={16} /></Button
 		>
 		<label class="page-no">
-			<span>Page</span>
+			<span class="word">Page</span>
 			<input
 				type="number"
 				min="1"
@@ -253,7 +254,7 @@
 			variant="ghost"
 			aria-pressed={zoom === 'fit'}
 			title="Make the pages as wide as the view"
-			onclick={() => zoomTo('fit')}>Fit width</Button
+			onclick={() => zoomTo('fit')}>Fit<span class="word"> width</span></Button
 		>
 	</div>
 	{#if failed}
@@ -363,6 +364,60 @@
 	}
 	.page :global(canvas) {
 		display: block;
+	}
+	/* A phone: the controls on one row, the pages with less room around them. */
+	@media (max-width: 720px) {
+		.bar {
+			flex-wrap: nowrap;
+			gap: 0;
+			padding: 0 var(--space-1);
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
+		.bar .word {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+		.page-no {
+			flex: none;
+			gap: var(--space-1);
+		}
+		.page-no input {
+			width: 3.2em;
+			text-align: center;
+			appearance: textfield;
+		}
+		.page-no input::-webkit-inner-spin-button,
+		.page-no input::-webkit-outer-spin-button {
+			appearance: none;
+			margin: 0;
+		}
+		.gap {
+			flex: 1;
+			min-width: var(--space-2);
+		}
+		.zoom {
+			min-width: 3em;
+		}
+		.bar :global(.button) {
+			flex: none;
+			justify-content: center;
+		}
+		.body {
+			gap: var(--space-2);
+			padding: var(--space-2);
+		}
+		/* The app's title bar is .page too (base.css): its padding pushed
+		   the picture off the page's right edge. */
+		.page {
+			display: block;
+			padding: 0;
+			border-bottom: none;
+		}
 	}
 	/* pdf.js's text layer: the page's words, unseen, over its picture. */
 	.page :global(.words) {

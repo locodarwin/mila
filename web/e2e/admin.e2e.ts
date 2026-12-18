@@ -3,6 +3,7 @@ import { axe } from './axe';
 import {
 	apiCall,
 	emailTo,
+	headerTool,
 	serverSignIn,
 	linkFromEmail,
 	newMember,
@@ -283,7 +284,7 @@ test('a guest is given a project and loses it again', async ({ page, browser, is
 	await expect(gus.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();
 	await expect(gus.getByText(name)).toHaveCount(0);
 
-	await page.getByRole('button', { name: `Share ${name} with guests` }).click();
+	await headerTool(page, 'Share with guests', { name: `Share ${name} with guests` });
 	const dialog = page.getByRole('dialog', { name: `Share ${name}` });
 	const box = dialog.getByRole('checkbox', { name: `Gus can see ${name}` });
 	await box.check();

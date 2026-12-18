@@ -32,7 +32,8 @@
 </p>
 <p>
 	The button beside it, New page from a template, starts a page from one of the workspace's page
-	templates. An empty page offers them too, under Start from a template. See
+	templates; on a phone it is in More. An empty page offers them too, under Start from a template.
+	See
 	<HelpLink topic="templates" section="pages">A wiki page from a template</HelpLink>.
 </p>
 <p>
@@ -52,7 +53,8 @@
 		id="wiki.tree"
 		lead=", with its button or "
 		otherwise=", with its button"
-	/>, and comes back the same way. On a phone, Show pages opens the tree as a sheet.
+	/>, and comes back the same way. On a phone, Show pages opens the tree as a sheet, with New page
+	at its top and, once the wiki has many pages, a field to find one by its title.
 </p>
 
 <h2 id="writing" tabindex="-1">Writing</h2>
@@ -69,6 +71,12 @@
 	off the page without deleting it. See <HelpLink topic="files" section="attaching"
 		>Attaching files to tasks and pages</HelpLink
 	>.
+</p>
+<p>
+	On a phone, the bar above the page is one row: Show pages, the page's path, which you can swipe
+	sideways to see the pages above it, Comments and More. Markdown and the lock are in More, as Edit
+	as Markdown and Lock this page. Tap the page to write in it: it takes the whole screen, with the
+	formatting row above the keyboard, until you tap Done.
 </p>
 <p>
 	Several people can write in a page at once, and everything each of them types stays. Their
@@ -135,7 +143,7 @@
 <p>
 	Lock a page when it is finished and should stay as it is. The lock button, right after Markdown
 	above the page, locks it and unlocks it again. Lock page and Unlock page are also in the page's
-	menu, and in the menu you get by right-clicking a page in the tree.
+	menu, and in the menu you get by right-clicking a page in the tree. On a phone they are in More.
 </p>
 <p>
 	While a page is locked, nobody can change its title, text, font, files or drawings, move it,

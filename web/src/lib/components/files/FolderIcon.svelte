@@ -1,13 +1,14 @@
 <script lang="ts">
-	// A folder in Files: a project's in another color.
+	// A folder in Files: a project's in another color. As a tile, a square
+	// the height of a phone's list row leads with.
 	import Folder from '@lucide/svelte/icons/folder';
 	import FolderKanban from '@lucide/svelte/icons/folder-kanban';
 
-	let { project = false }: { project?: boolean } = $props();
+	let { project = false, tile = false }: { project?: boolean; tile?: boolean } = $props();
 </script>
 
-<span class="folder" class:project aria-hidden="true">
-	{#if project}<FolderKanban size={18} />{:else}<Folder size={18} />{/if}
+<span class="folder" class:project class:tile aria-hidden="true">
+	{#if project}<FolderKanban size={tile ? 22 : 18} />{:else}<Folder size={tile ? 22 : 18} />{/if}
 </span>
 
 <style>
@@ -20,5 +21,16 @@
 	}
 	.project {
 		color: var(--palette-amber);
+	}
+	.tile {
+		align-items: center;
+		width: 40px;
+		height: 40px;
+		min-width: 0;
+		border-radius: var(--radius-md);
+		background: var(--palette-teal-soft);
+	}
+	.tile.project {
+		background: var(--palette-amber-soft);
 	}
 </style>

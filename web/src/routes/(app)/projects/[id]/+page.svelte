@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { menu, projectActions } from '#lib/contextMenu.svelte.js';
+	import { menu, projectActions, type MenuItem } from '#lib/contextMenu.svelte.js';
 	import { tick, untrack } from 'svelte';
 	import { intents } from '#lib/intents.svelte.js';
 	import { goto } from '$app/navigation';
@@ -267,6 +267,22 @@
 		await loadGuests().catch((err) => toasts.error(messageOf(err)));
 	}
 
+	// A phone's More: the page's own tools, then the project's menu.
+	const phoneTools = $derived.by((): MenuItem[] => {
+		const items: MenuItem[] = [];
+		if (tab !== 'tasks') return items;
+		if (organize)
+			items.push({
+				id: 'statuses',
+				label: 'Edit statuses',
+				// After the menu has closed, which would take the popover with it.
+				run: () => setTimeout(() => document.getElementById('status-editor')?.showPopover())
+			});
+		if (!session.workspace || canEditViews(session.workspace.role))
+			items.push({ id: 'view', label: 'Save as a view', run: saveView });
+		return items;
+	});
+
 	async function remove() {
 		if (!project) return;
 		const { id, name: gone } = project;
@@ -279,7 +295,8 @@
 <svelte:head><title>{project?.name ?? 'Project'} · Mila</title></svelte:head>
 
 {#if project}
-	<div class="project" data-screen>
+	<!-- A phone's add button is for the Tasks tab (the app layout). -->
+	<div class="project" data-screen data-fab={tab === 'tasks' ? 'on' : undefined}>
 		<header class="page" use:menu={projectActions(ws, project.id)}>
 			<!-- The name is a field; the page still needs a heading named after it. -->
 			<h1 class="visually-hidden">{project.name}</h1>
@@ -386,6 +403,23 @@
 					</button>
 				{/if}
 			</div>
+			{#await import('#lib/components/MoreButton.svelte') then { default: MoreButton }}
+				<MoreButton
+					class="icon phone-only"
+					label={`More for ${project.name}`}
+					menu={projectActions(ws, project.id)}
+					omit={['open', 'tab', 'wiki', 'rename', 'color', 'archive', 'unarchive', 'delete']}
+					extra={phoneTools}
+					last={organize
+						? [
+								project.archivedAt
+									? { id: 'unarchive', label: 'Unarchive', run: () => archive(false) }
+									: { id: 'archive', label: 'Archive', run: () => archive(true) },
+								{ id: 'delete', label: 'Delete', danger: true, run: remove }
+							]
+						: []}
+				/>
+			{/await}
 		</header>
 		{#if project.archivedAt}
 			<p class="archived">
@@ -491,6 +525,18 @@
 				{/await}
 			</div>
 		{:else}
+			<div class="phone-views">
+				{#await import('#lib/components/ShowAsButton.svelte') then { default: ShowAsButton }}
+					<ShowAsButton
+						class="show-as phone-only"
+						{views}
+						current={view}
+						onpick={show}
+						title="Show the tasks as a list, board, calendar, table or timeline"
+						word
+					/>
+				{/await}
+			</div>
 			<textarea
 				class="description"
 				aria-label="Project description"
@@ -723,5 +769,97 @@
 	}
 	.icon.save:hover {
 		color: var(--text-primary);
+	}
+	.project :global(.phone-only),
+	.phone-views {
+		display: none;
+	}
+	/* A phone: the header is the icon, the name and More, then the tabs, then
+	   on the Tasks tab a row with the view; the rest is in More. */
+	@media (max-width: 720px) {
+		.project > :global(.page) {
+			flex-wrap: nowrap;
+			height: 52px;
+			padding-block: 0;
+			gap: var(--space-1);
+		}
+		.tools {
+			display: contents;
+		}
+		/* The statuses' editor stays, for More to open, as a sheet. */
+		.tools > :global(:not([popover])) {
+			display: none;
+		}
+		.name {
+			font-size: calc(17px * var(--ui-scale));
+			font-weight: 600;
+			text-overflow: ellipsis;
+		}
+		.project :global(.phone-only) {
+			display: grid;
+		}
+		.project :global(.icon.phone-only) {
+			flex: none;
+			place-items: center;
+			width: var(--touch-target);
+			height: var(--touch-target);
+			margin-right: calc(-1 * var(--space-2));
+			border: none;
+			border-radius: var(--radius-md);
+			background: none;
+			color: var(--text-secondary);
+			cursor: pointer;
+		}
+		.project :global(.phone-only[aria-expanded='true']) {
+			background: var(--surface-2);
+			color: var(--text-primary);
+		}
+		.tabs {
+			gap: 0;
+			padding: 0 var(--space-2);
+		}
+		.tabs button {
+			flex: 1 0 auto;
+			justify-content: center;
+			min-height: var(--touch-target);
+			font-size: var(--text-md);
+		}
+		.tabs button :global(svg) {
+			display: none;
+		}
+		.phone-views {
+			display: flex;
+			flex: none;
+			align-items: center;
+			padding: 0 var(--space-2);
+			border-bottom: var(--border-width) solid var(--border);
+		}
+		.phone-views :global(.show-as) {
+			display: inline-flex;
+			align-items: center;
+			gap: var(--space-2);
+			min-height: var(--touch-target);
+			padding: 0 var(--space-2);
+			border: none;
+			border-radius: var(--radius-md);
+			background: none;
+			color: var(--text-primary);
+			font-size: var(--text-md);
+			font-weight: 550;
+			cursor: pointer;
+		}
+		.phone-views :global(.show-as[aria-expanded='true']) {
+			background: var(--surface-2);
+		}
+		.phone-views :global(.show-as svg:last-child) {
+			color: var(--text-secondary);
+		}
+		.description {
+			padding: var(--space-2) var(--space-4) calc(var(--space-2) - 1px);
+			max-height: calc(2lh + 2 * var(--space-2));
+		}
+		.archived {
+			padding: var(--space-2) var(--space-4);
+		}
 	}
 </style>

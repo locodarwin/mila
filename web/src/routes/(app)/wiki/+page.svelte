@@ -4,7 +4,6 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import EmptyState from '#lib/components/EmptyState.svelte';
-	import Wiki from '#lib/components/wiki/Wiki.svelte';
 	import { session } from '#lib/session.svelte.js';
 
 	const ws = $derived(session.workspace?.id ?? '');
@@ -29,7 +28,10 @@
 	/>
 {:else if ws}
 	<div class="frame" data-screen>
-		<Wiki {ws} projectId={null} {pageId} onopen={open} />
+		<!-- Loaded with the page rather than before it, as a project's Wiki tab does. -->
+		{#await import('#lib/components/wiki/Wiki.svelte') then { default: Wiki }}
+			<Wiki {ws} projectId={null} {pageId} onopen={open} />
+		{/await}
 	</div>
 {/if}
 

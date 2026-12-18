@@ -513,5 +513,38 @@
 		.entry-form .note {
 			grid-column: 1 / -1;
 		}
+		/* An entry: who and how long on the first line, what it was on under it. */
+		.entry {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr) auto auto;
+			gap: 2px var(--space-3);
+			padding-block: var(--space-2);
+		}
+		.entry > :global(*) {
+			grid-row: 1;
+		}
+		.entry > :global(form) {
+			grid-column: 1 / -1;
+		}
+		.who {
+			min-width: 0;
+			font-size: var(--text-md);
+			font-weight: 550;
+		}
+		.entry > .on {
+			grid-column: 2 / -1;
+			grid-row: 2;
+			font-size: var(--text-sm);
+		}
+		.entry > :global(.avatar) {
+			grid-row: 1 / span 2;
+		}
+		.dur {
+			grid-column: 3;
+		}
+		.entry > :global(button:last-child) {
+			grid-column: 4;
+			grid-row: 1 / span 2;
+		}
 	}
 </style>

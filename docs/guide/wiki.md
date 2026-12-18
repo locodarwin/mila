@@ -48,7 +48,7 @@ To move a page, drag it in the tree before, after or into another page. With the
 
 ## Giving a page more room
 
-The tree folds away with its button, or `Ctrl+.`, and comes back the same way. On a phone, Show pages opens the tree as a sheet.
+The tree folds away with its button, or `Ctrl+.`, and comes back the same way. On a phone, Show pages opens the tree as a sheet, with New page at its top and, once the wiki has many pages, a field to find one by its title.
 
 With the panel beside it showing, you can make a page wider or narrower: drag the grip in its bottom right corner, or anywhere along its right edge, as far as leaves the panel its room. The edge of the tree drags too. You can also focus an edge and use the arrow keys: `Shift` takes bigger steps, and `Home` and `End` go narrowest and widest. Double-click the page's grip, or press `Enter` on it, to put the page back to where it started.
 
@@ -72,9 +72,11 @@ Several people can write in a page at once, and everything each of them types st
 
 The Markdown button above a page shows it as Markdown, to read or edit. Press it again to go back.
 
+On a phone, the bar above the page is one row: Show pages, the page's path, which you can swipe sideways to see the pages above it, Comments and More. Markdown and the lock are in More, as Edit as Markdown (Show formatted goes back) and Lock this page. Tap the page to write in it: it takes the whole screen, with the formatting row above the keyboard, until you tap Done. A wide table scrolls sideways in its own box.
+
 ## Locking a page
 
-Lock a page when it is finished and should stay as it is. The lock button, right after Markdown above the page, locks it, and pressing it again unlocks it. Lock page and Unlock page are also in the page's menu and in its right-click menu in the tree.
+Lock a page when it is finished and should stay as it is. The lock button, right after Markdown above the page, locks it, and pressing it again unlocks it. Lock page and Unlock page are also in the page's menu and in its right-click menu in the tree. On a phone they are in More, as Lock this page and Unlock this page.
 
 While a page is locked, nobody can change its title, text, font, files or drawings, move it, delete it, or comment on it, through the app, the API or an agent. The page shows as it is, read-only, with a line under its title saying who locked it and when, and a lock beside it in the tree. Its comments can still be read, with their words highlighted in the page, its history opened, and a subpage added under it.
 

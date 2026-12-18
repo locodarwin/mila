@@ -206,7 +206,8 @@
 {/if}
 
 <style>
+	/* A phone's rows reach the screen's edges, and scroll clear of the add button. */
 	.list {
-		padding: var(--space-2) var(--space-4);
+		padding: 0 0 var(--fab-room, 0px);
 	}
 </style>

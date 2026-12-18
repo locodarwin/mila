@@ -12,16 +12,20 @@
 	// details and Download. A file someone has checked out says so under its
 	// header, with Check in for its holder; while someone else has it, its
 	// new versions and deletes wait. A file open in Collabora isn't checked
-	// out meanwhile.
+	// out meanwhile. On a phone it has the whole screen: one header row with
+	// More, which holds the buttons, and About a sheet from the bottom.
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Download from '@lucide/svelte/icons/download';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import Eye from '@lucide/svelte/icons/eye';
 	import Info from '@lucide/svelte/icons/info';
 	import Link from '@lucide/svelte/icons/link';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Pencil from '@lucide/svelte/icons/pencil';
+	import X from '@lucide/svelte/icons/x';
 	import { resolve } from '$app/paths';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
+	import { contextMenu, type MenuItem } from '../../contextMenu.svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { formatDate } from '../../dates';
 	import { Growing } from '../../growing.svelte';
@@ -70,6 +74,13 @@
 		oncheckout: (f: StoredFile) => void;
 		oncheckin: (f: StoredFile) => void;
 		onrelease: (f: StoredFile) => void;
+		/** A phone's: the whole screen, and its More. */
+		phone?: boolean;
+		/** What a phone's More offers beside the viewer's own: from Files. */
+		oncopylink?: (f: StoredFile) => void;
+		onrename?: (f: StoredFile) => void;
+		onmove?: (f: StoredFile) => void;
+		onversion?: (f: StoredFile) => void;
 	}
 
 	let {
@@ -83,7 +94,12 @@
 		ondelete,
 		oncheckout,
 		oncheckin,
-		onrelease
+		onrelease,
+		phone = false,
+		oncopylink,
+		onrename,
+		onmove,
+		onversion
 	}: Props = $props();
 	const replica = $derived(engine.replica(ws));
 	const versions = $derived(replica?.fileVersions(file.id) ?? []);
@@ -398,6 +414,87 @@
 
 	const Heading = $derived(heading);
 
+	/** A phone's More: everything the header and About's buttons do. */
+	function phoneMenu(): MenuItem[] {
+		const items: MenuItem[] = [
+			{ id: 'download', label: 'Download', run: download },
+			...(oncopylink ? [{ id: 'link', label: 'Copy link', run: () => oncopylink(file) }] : [])
+		];
+		if (!open) {
+			if (held === 'me')
+				items.push({ id: 'check-in', label: 'Check in…', run: () => oncheckin(file) });
+			else if (!held && version)
+				items.push({
+					id: 'check-out',
+					label: 'Check out and download',
+					run: () => oncheckout(file)
+				});
+			else if (held === 'other' && releases)
+				items.push({ id: 'release', label: 'Release check-out…', run: () => onrelease(file) });
+			if (canCollabora && held)
+				items.push({ id: 'read-only', label: 'Open read only', run: openCollabora });
+		}
+		items.push(
+			'separator',
+			{ id: 'attach', label: 'Attach to a task or page…', run: () => onattach(file) },
+			...(onversion
+				? [
+						{
+							id: 'version',
+							label: 'Upload a new version…',
+							unavailable:
+								held === 'other'
+									? `${holder} has it checked out. A new version can be added once it's checked in.`
+									: undefined,
+							run: () => onversion(file)
+						}
+					]
+				: []),
+			{ id: 'about', label: 'Versions and details', run: () => void showAbout() }
+		);
+		if (onrename || onmove) {
+			items.push('separator');
+			if (onrename) items.push({ id: 'rename', label: 'Rename…', run: () => onrename(file) });
+			if (onmove) items.push({ id: 'move', label: 'Move to…', run: () => onmove(file) });
+		}
+		items.push('separator', {
+			id: 'delete',
+			label: 'Delete',
+			danger: true,
+			unavailable:
+				held === 'other'
+					? `${holder} has it checked out. It can be deleted once it's checked in.`
+					: undefined,
+			run: () => ondelete(file)
+		});
+		return items;
+	}
+	function more(button: HTMLElement) {
+		if (contextMenu.open?.anchor === button) {
+			contextMenu.close(true);
+			return;
+		}
+		const r = button.getBoundingClientRect();
+		void contextMenu.show(
+			() => ({ name: file.name, kind: 'file actions', items: phoneMenu() }),
+			button,
+			{ x: r.left, y: r.bottom },
+			true
+		);
+	}
+	// About, on a phone a sheet: focus goes into it, and back to More after.
+	let moreButton = $state<HTMLButtonElement>();
+	let closeAbout = $state<HTMLButtonElement>();
+	async function showAbout() {
+		about = true;
+		await tick();
+		closeAbout?.focus();
+	}
+	function hideAbout() {
+		about = false;
+		if (phone) moreButton?.focus();
+	}
+
 	/** What a link leads to, for Used in. */
 	function linkOf(l: { kind: 'task' | 'page'; id: string }) {
 		if (l.kind === 'task') {
@@ -415,103 +512,145 @@
 
 <svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
 
-<div class="viewer" class:about class:editing={open}>
-	<header class="bar">
-		<Button variant="ghost" aria-label={backLabel} title={backLabel} onclick={back}
-			><ArrowLeft size={18} /></Button
+{#snippet keep()}
+	{#if editing}
+		<Button variant="primary" title="Close the editor and check the file in" onclick={stopEditing}
+			>Done</Button
 		>
-		<FileBadge name={file.name} mime={version?.mime} />
-		<div class="what">
-			<svelte:element this={Heading} class="name">{file.name}</svelte:element>
-			<div class="sub">
-				{[
-					where,
-					version ? sizeWords(version.size) : '',
-					version ? `version ${version.number}${current ? '' : ' (an old one)'}` : '',
-					held === 'me' ? 'checked out by you' : held ? `checked out by ${holder}` : '',
-					editing
-						? `editing in ${OFFICE_NAMES[editing.app]}`
-						: inCollabora
-							? 'open in the editor'
-							: ''
-				]
-					.filter(Boolean)
-					.join(' · ')}
-			</div>
-		</div>
-		<div class="actions">
-			<!-- Kept on a phone, where the other buttons move under About. -->
-			<span class="keep">
-				{#if editing}
-					<Button
-						variant="primary"
-						title="Close the editor and check the file in"
-						onclick={stopEditing}>Done</Button
-					>
-				{:else if inCollabora}
-					<Button
-						variant="primary"
-						title="Close the editor and go back to the file"
-						onclick={closeCollabora}>Done</Button
-					>
-				{:else if canOffice && held === 'other'}
-					<span class="held-by" title="Editing waits until it's checked in"
-						><Lock size={14} aria-hidden="true" />Checked out by {holder}{since
-							? ` since ${since}`
-							: ''}</span
-					>
-				{:else if canOffice && officeApp}
-					<Button
-						variant="primary"
-						aria-disabled={starting}
-						title={held === 'me'
-							? `Carry on editing in ${OFFICE_NAMES[officeApp]}: you have this checked out, and Done checks it in`
-							: `Check it out and edit in ${OFFICE_NAMES[officeApp]}, each save a new version; Done checks it in`}
-						onclick={startEditing}><Pencil size={16} />Edit</Button
-					>
-				{:else if canCollabora && held}
-					<Button
-						title={held === 'me'
-							? 'You have this checked out, so the editor opens it read only until you check it in'
-							: `${holder} has this checked out, so the editor opens it read only until it's checked in`}
-						onclick={openCollabora}><Eye size={16} />Open read only</Button
-					>
-				{:else if canCollabora}
-					<Button
-						variant="primary"
-						title="Edit in the browser with anyone else who has it open; each save becomes a new version"
-						onclick={openCollabora}><Pencil size={16} />Edit</Button
-					>
-				{/if}
-			</span>
-			{#if !open}
-				{#if held === 'me'}
-					<Button onclick={() => oncheckin(file)}>Check in</Button>
-				{:else if !held}
-					<Button
-						onclick={() => oncheckout(file)}
-						disabled={!version}
-						title="Check it out and download it, so nobody else adds a version until you check it in"
-						><Lock size={16} />Check out and download</Button
-					>
-				{/if}
-			{/if}
-			<Button onclick={download} disabled={!version}><Download size={16} />Download</Button>
-			<Button onclick={() => onattach(file)}><Link size={16} />Attach to a task or page…</Button>
-			<Button
-				variant="ghost"
-				class="about-button"
-				aria-label="About this file"
-				aria-expanded={about}
-				onclick={() => (about = !about)}><Info size={18} /></Button
+	{:else if inCollabora}
+		<Button
+			variant="primary"
+			title="Close the editor and go back to the file"
+			onclick={closeCollabora}>Done</Button
+		>
+	{:else if canOffice && held === 'other'}
+		<span class="held-by" title="Editing waits until it's checked in"
+			><Lock size={14} aria-hidden="true" />Checked out by {holder}{since
+				? ` since ${since}`
+				: ''}</span
+		>
+	{:else if canOffice && officeApp}
+		<Button
+			variant="primary"
+			aria-disabled={starting}
+			title={held === 'me'
+				? `Carry on editing in ${OFFICE_NAMES[officeApp]}: you have this checked out, and Done checks it in`
+				: `Check it out and edit in ${OFFICE_NAMES[officeApp]}, each save a new version; Done checks it in`}
+			onclick={startEditing}><Pencil size={16} />Edit</Button
+		>
+	{:else if canCollabora && held}
+		<Button
+			title={held === 'me'
+				? 'You have this checked out, so the editor opens it read only until you check it in'
+				: `${holder} has this checked out, so the editor opens it read only until it's checked in`}
+			onclick={openCollabora}><Eye size={16} />Open read only</Button
+		>
+	{:else if canCollabora}
+		<Button
+			variant="primary"
+			title="Edit in the browser with anyone else who has it open; each save becomes a new version"
+			onclick={openCollabora}><Pencil size={16} />Edit</Button
+		>
+	{/if}
+{/snippet}
+
+<div class="viewer" class:about class:editing={open} class:phone>
+	{#if phone}
+		<header class="phead">
+			<button type="button" class="icon" aria-label={backLabel} onclick={back}
+				><ArrowLeft size={22} /></button
 			>
-		</div>
-	</header>
+			<div class="what">
+				<svelte:element this={Heading} class="name">{file.name}</svelte:element>
+				<div class="sub">
+					{[
+						version ? sizeWords(version.size) : '',
+						version ? `version ${version.number}${current ? '' : ' (an old one)'}` : '',
+						editing
+							? `editing in ${OFFICE_NAMES[editing.app]}`
+							: inCollabora
+								? 'open in the editor'
+								: where
+					]
+						.filter(Boolean)
+						.join(' · ')}
+				</div>
+			</div>
+			{#if editing || inCollabora || (canOffice && held !== 'other') || (canCollabora && !held)}
+				<span class="pkeep">{@render keep()}</span>
+			{/if}
+			<button
+				bind:this={moreButton}
+				type="button"
+				class="icon"
+				aria-label="More for this file"
+				aria-haspopup="menu"
+				onclick={(e) => more(e.currentTarget)}><Ellipsis size={22} /></button
+			>
+		</header>
+	{:else}
+		<header class="bar">
+			<Button variant="ghost" aria-label={backLabel} title={backLabel} onclick={back}
+				><ArrowLeft size={18} /></Button
+			>
+			<FileBadge name={file.name} mime={version?.mime} />
+			<div class="what">
+				<svelte:element this={Heading} class="name">{file.name}</svelte:element>
+				<div class="sub">
+					{[
+						where,
+						version ? sizeWords(version.size) : '',
+						version ? `version ${version.number}${current ? '' : ' (an old one)'}` : '',
+						held === 'me' ? 'checked out by you' : held ? `checked out by ${holder}` : '',
+						editing
+							? `editing in ${OFFICE_NAMES[editing.app]}`
+							: inCollabora
+								? 'open in the editor'
+								: ''
+					]
+						.filter(Boolean)
+						.join(' · ')}
+				</div>
+			</div>
+			<div class="actions">
+				<span class="keep">{@render keep()}</span>
+				{#if !open}
+					{#if held === 'me'}
+						<Button onclick={() => oncheckin(file)}>Check in</Button>
+					{:else if !held}
+						<Button
+							onclick={() => oncheckout(file)}
+							disabled={!version}
+							title="Check it out and download it, so nobody else adds a version until you check it in"
+							><Lock size={16} />Check out and download</Button
+						>
+					{/if}
+				{/if}
+				<Button onclick={download} disabled={!version}><Download size={16} />Download</Button>
+				<Button onclick={() => onattach(file)}><Link size={16} />Attach to a task or page…</Button>
+				<!-- Wrapped: a Button given a class of its own loses its own. -->
+				<span class="about-button"
+					><Button
+						variant="ghost"
+						aria-label="About this file"
+						aria-expanded={about}
+						onclick={() => (about = !about)}><Info size={18} /></Button
+					></span
+				>
+			</div>
+		</header>
+	{/if}
 	{#if held && !open}
 		<div class="held" class:mine={held === 'me'} role="status">
 			<Lock size={18} aria-hidden="true" />
 			<span class="held-text">
-				{#if held === 'me'}
+				{#if phone}
+					<strong
+						>{held === 'me'
+							? 'You have this checked out'
+							: `${holder} has this checked out`}</strong
+					>{since ? ` since ${since}` : ''}.
+				{:else if held === 'me'}
 					<strong>You have this checked out</strong>{since ? ` since ${since}` : ''}. Others can
 					open and download it, but can't save over it until you check it in.
 				{:else}
@@ -527,7 +666,7 @@
 					title={`End ${holder}'s check-out, so others can add versions. They're told.`}
 					>Release…</Button
 				>
-				<span class="held-note">owners and admins only</span>
+				{#if !phone}<span class="held-note">owners and admins only</span>{/if}
 			{/if}
 		</div>
 	{/if}
@@ -661,18 +800,38 @@
 			{/if}
 		</section>
 
-		<aside class="side" aria-label="About this file">
-			<div class="phone-actions">
-				{#if held === 'me'}
-					<Button onclick={() => oncheckin(file)}>Check in</Button>
-				{:else if !held}
-					<Button onclick={() => oncheckout(file)} disabled={!version}
-						><Lock size={16} />Check out and download</Button
+		{#if phone && about}
+			<button
+				type="button"
+				class="scrim"
+				tabindex="-1"
+				aria-label="Close About this file"
+				onclick={hideAbout}
+			></button>
+		{/if}
+		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+		<aside
+			class="side"
+			aria-label="About this file"
+			onkeydown={(e) => {
+				if (phone && about && e.key === 'Escape') {
+					e.preventDefault();
+					hideAbout();
+				}
+			}}
+		>
+			{#if phone}
+				<div class="side-head">
+					<strong>About this file</strong>
+					<button
+						bind:this={closeAbout}
+						type="button"
+						class="icon"
+						aria-label="Close About this file"
+						onclick={hideAbout}><X size={20} /></button
 					>
-				{/if}
-				<Button onclick={download} disabled={!version}><Download size={16} />Download</Button>
-				<Button onclick={() => onattach(file)}><Link size={16} />Attach…</Button>
-			</div>
+				</div>
+			{/if}
 			<h2 class="label">Details</h2>
 			<dl>
 				<dt>Type</dt>
@@ -1138,9 +1297,6 @@
 	.danger-zone {
 		margin-top: var(--space-4);
 	}
-	.phone-actions {
-		display: none;
-	}
 	.editing .side,
 	.editing .actions :global(.about-button) {
 		display: none;
@@ -1182,11 +1338,139 @@
 		.actions > :global(.button:not(.about-button)) {
 			display: none;
 		}
-		.phone-actions {
-			display: flex;
-			flex-wrap: wrap;
-			gap: var(--space-2);
-			margin-bottom: var(--space-3);
-		}
+	}
+
+	/* A phone: the whole screen, one header row, About a sheet (drawn only
+	   on a phone, where `phone` is set). */
+	.viewer.phone {
+		position: fixed;
+		inset: 0;
+		z-index: 30;
+		height: auto;
+		min-height: 0;
+		padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+		background: var(--surface-0);
+	}
+	.phead {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: var(--space-1);
+		min-height: 52px;
+		padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+		border-bottom: var(--border-width) solid var(--border);
+	}
+	.phead .what {
+		flex: 1;
+		min-width: 0;
+		padding-left: var(--space-1);
+	}
+	.phead .name {
+		font-size: calc(17px * var(--ui-scale));
+		line-height: 1.3;
+	}
+	.phead .sub {
+		font-size: var(--text-sm);
+		line-height: 1.35;
+	}
+	.pkeep {
+		display: flex;
+		flex: none;
+	}
+	.icon {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: var(--touch-target);
+		height: var(--touch-target);
+		padding: 0;
+		border: none;
+		border-radius: var(--radius-md);
+		background: none;
+		color: var(--text-secondary);
+		cursor: pointer;
+	}
+	.icon:active {
+		background: var(--button-ghost-hover);
+	}
+	.phone .held {
+		flex-wrap: nowrap;
+		gap: var(--space-3);
+		padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
+	}
+	.phone .held :global(.button) {
+		flex: none;
+	}
+	.phone .held-text {
+		flex: 1 1 auto;
+		min-width: 0;
+		line-height: 1.35;
+	}
+	.phone .side {
+		display: block;
+		position: fixed;
+		inset: auto 0 0;
+		z-index: 32;
+		max-height: 82%;
+		padding: 0 var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));
+		overflow-y: auto;
+		border: var(--border-width) solid var(--border);
+		border-bottom: none;
+		border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+		background: var(--dialog-bg);
+		box-shadow: var(--shadow-lg);
+		visibility: hidden;
+		transform: translateY(100%);
+		transition:
+			transform var(--dur-panel) var(--ease),
+			visibility 0s linear var(--dur-panel);
+	}
+	.phone.about .side {
+		visibility: visible;
+		transform: none;
+		transition: transform var(--dur-panel) var(--ease);
+	}
+	.phone.editing .side {
+		display: none;
+	}
+	.scrim {
+		position: fixed;
+		inset: 0;
+		z-index: 31;
+		padding: 0;
+		border: none;
+		background: var(--scrim-sheet);
+		cursor: default;
+	}
+	.side-head {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		min-height: 52px;
+		margin: 0 calc(var(--space-4) * -1) var(--space-3);
+		padding: 0 var(--space-2) 0 var(--space-4);
+		border-bottom: var(--border-width) solid var(--border);
+		background: var(--dialog-bg);
+	}
+	.side-head strong {
+		font-size: calc(17px * var(--ui-scale));
+	}
+	.phone .side .label {
+		font-size: var(--text-xs);
+	}
+	.phone dl,
+	.phone .links,
+	.phone .versions {
+		font-size: var(--text-md);
+	}
+	.phone .versions li {
+		min-height: var(--touch-target);
+		align-items: center;
+	}
+	.phone .side .link {
+		min-height: var(--touch-target);
 	}
 </style>

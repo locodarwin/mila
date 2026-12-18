@@ -4,6 +4,7 @@ import {
 	test,
 	type Browser,
 	type BrowserContext,
+	type Locator,
 	type Page
 } from '@playwright/test';
 import { execFile } from 'node:child_process';
@@ -321,4 +322,87 @@ export function deliverEmail(raw: string) {
 	// Written whole under another name first, so the server never reads half of it.
 	writeFileSync(join(dir, `${name}.tmp`), raw.replace(/\r?\n/g, '\r\n'));
 	renameSync(join(dir, `${name}.tmp`), join(dir, `${name}.eml`));
+}
+
+/** Whether the page is a phone's: one row to a header, and More for the rest. */
+const onPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) <= 720;
+
+/** A list's or project's Show as buttons (a project's group is View), and a phone's one button. */
+const showAsGroup = (page: Page) => page.getByRole('group', { name: /^(Show as|View)$/ });
+const showAsButton = (page: Page) => page.getByRole('button', { name: /^Show as: / });
+
+/**
+ * Shows a list, a project's tasks or a saved view another way: the header's
+ * buttons, or on a phone the Show as button's sheet where there is one.
+ */
+export async function showAs(page: Page, view: string) {
+	await showAsGroup(page).or(showAsButton(page)).first().waitFor();
+	if (await showAsGroup(page).isVisible()) {
+		const button = showAsGroup(page).getByRole('button', { name: view });
+		await button.click();
+		await expect(button).toHaveAttribute('aria-pressed', 'true');
+		return;
+	}
+	await showAsButton(page).click();
+	await page.getByRole('menuitemcheckbox', { name: view, exact: true }).click();
+	await expect(page.getByRole('button', { name: `Show as: ${view}` })).toBeVisible();
+}
+
+/** Says which way it shows: the pressed button, or on a phone Show as's name. */
+export async function expectShownAs(page: Page, view: string) {
+	await showAsGroup(page).or(showAsButton(page)).first().waitFor();
+	if (await showAsGroup(page).isVisible())
+		await expect(showAsGroup(page).getByRole('button', { name: view })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+	else await expect(page.getByRole('button', { name: `Show as: ${view}` })).toBeVisible();
+}
+
+/**
+ * A tool in a header (Save as a view, Edit statuses): its button, or on a
+ * phone, where the header keeps it in More, the item there.
+ */
+export async function headerTool(
+	page: Page,
+	name: string,
+	/** The control on a wider screen, where it is named otherwise or is a link. */
+	wide: { name?: string; role?: 'button' | 'link' } = {}
+) {
+	const plain = page.getByRole(wide.role ?? 'button', { name: wide.name ?? name, exact: true });
+	const more = page.locator('main header.page').getByRole('button', { name: /^More for / });
+	if (onPhone(page)) await plain.or(more).first().waitFor();
+	if (!onPhone(page) || (await plain.isVisible())) return plain.click();
+	await more.click();
+	await page.getByRole('menuitem', { name, exact: true }).click();
+}
+
+/**
+ * Deletes a task from its row: the row's button, or on a phone, which keeps
+ * it out of the row, Delete in the menu a held finger brings up.
+ */
+export async function deleteFromRow(row: Locator, title: string) {
+	const page = row.page();
+	if (!onPhone(page)) return row.getByRole('button', { name: `Delete ${title}` }).click();
+	await row.evaluate(async (el) => {
+		const r = el.getBoundingClientRect();
+		const x = r.left + r.width / 2;
+		const y = r.top + Math.min(r.height / 2, 24);
+		const at = document.elementFromPoint(x, y) ?? el;
+		const o = {
+			pointerId: 11,
+			pointerType: 'touch',
+			isPrimary: true,
+			bubbles: true,
+			clientX: x,
+			clientY: y
+		};
+		at.dispatchEvent(new PointerEvent('pointerdown', o));
+		await new Promise((done) => setTimeout(done, 650));
+		at.dispatchEvent(new PointerEvent('pointerup', o));
+	});
+	await page
+		.getByRole('menu', { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) })
+		.getByRole('menuitem', { name: 'Delete', exact: true })
+		.click();
 }
