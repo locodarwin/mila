@@ -47,6 +47,7 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 		status_id: status,
 		sort_key: 'a0'
 	});
+	await make('saved-views', { name: 'Porch list', type: 'list', config: { filter: {} } });
 	// A bot in it, for its page and its badge. The admin's switch may be off
 	// for a moment in another test.
 	let bot = '';
@@ -68,6 +69,7 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 		'/today',
 		'/upcoming',
 		'/projects',
+		'/browse',
 		`/projects/${project}`,
 		// The task views are ?view=, the project's tabs ?tab=.
 		`/projects/${project}?view=board`,
@@ -123,13 +125,20 @@ test('everything that can be clicked says what it is', async ({ page }) => {
 		if (quiet.length) found[`${path} as a board`] = quiet;
 	}
 
+	// Browse with its New project sheet open.
+	await page.goto('/browse');
+	await page.locator('#main').getByRole('button', { name: 'New project', exact: true }).click();
+	await expect(page.getByRole('dialog', { name: 'New project', exact: true })).toBeVisible();
+	let quiet = await silent(page);
+	if (quiet.length) found['/browse, a new project'] = quiet;
+
 	// A wiki page's comments, with a thread on the whole page begun, and Insert
 	// an image with its Files.
 	await page.goto(`/projects/${project}?tab=wiki`);
 	await page.getByRole('button', { name: /^Comments on this page/ }).click();
 	await page.getByRole('button', { name: 'Comment on the page' }).first().click();
 	await expect(page.getByLabel('Your comment on the page')).toBeVisible();
-	let quiet = await silent(page);
+	quiet = await silent(page);
 	if (quiet.length) found['wiki comments'] = quiet;
 	await page.getByLabel('Page', { exact: true }).click();
 	await page.keyboard.type('/ima');

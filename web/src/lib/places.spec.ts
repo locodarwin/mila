@@ -14,6 +14,7 @@ describe('places', () => {
 			'/',
 			'/today',
 			'/upcoming',
+			'/browse',
 			'/projects',
 			'/wiki',
 			'/reports',

@@ -903,6 +903,9 @@
 			>
 		</div>
 	</section>
+	{#await import('./BrowseDemo.svelte') then { default: BrowseDemo }}
+		<BrowseDemo />
+	{/await}
 </div>
 
 <style>

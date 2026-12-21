@@ -58,23 +58,25 @@ test('phone screens', async ({ page }, info) => {
 		async (page: Page) => {
 			for (const f of fs) await f(page);
 		};
-	const hold = (text: string) => async (page: Page) => {
-		const el = page.getByRole('button', { name: new RegExp('^' + text) }).first();
-		const b = (await el.boundingBox())!;
-		await el.evaluate((e, b) => {
-			const o = {
-				pointerId: 3,
-				pointerType: 'touch',
-				isPrimary: true,
-				bubbles: true,
-				clientX: b.x + 30,
-				clientY: b.y + b.height / 2
-			};
-			e.dispatchEvent(new PointerEvent('pointerdown', o));
-			setTimeout(() => e.dispatchEvent(new PointerEvent('pointerup', o)), 900);
-		}, b);
-		await page.waitForTimeout(1500);
-	};
+	const hold =
+		(text: string, role: 'button' | 'link' = 'button') =>
+		async (page: Page) => {
+			const el = page.getByRole(role, { name: new RegExp('^' + text) }).first();
+			const b = (await el.boundingBox())!;
+			await el.evaluate((e, b) => {
+				const o = {
+					pointerId: 3,
+					pointerType: 'touch',
+					isPrimary: true,
+					bubbles: true,
+					clientX: b.x + 30,
+					clientY: b.y + b.height / 2
+				};
+				e.dispatchEvent(new PointerEvent('pointerdown', o));
+				setTimeout(() => e.dispatchEvent(new PointerEvent('pointerup', o)), 900);
+			}, b);
+			await page.waitForTimeout(1500);
+		};
 	const scrollDoc = async (page: Page) => {
 		await page.evaluate(() => {
 			const els = [...document.querySelectorAll('*')].filter(
@@ -90,6 +92,10 @@ test('phone screens', async ({ page }, info) => {
 		['02-today', go('/today')],
 		['03-upcoming', go('/upcoming')],
 		['04-projects', go('/projects')],
+		['04b-browse', go('/browse')],
+		['04c-browse-scrolled', then(go('/browse'), scrollDoc)],
+		['04d-browse-new-project', then(go('/browse'), tap('New project'))],
+		['04e-browse-view-menu', then(go('/browse'), hold('Roastery by area', 'link'))],
 		['05-project-list', go(`/projects/${proj}?tab=tasks`)],
 		['05b-project-list-scrolled', then(go(`/projects/${proj}?tab=tasks`), scrollDoc)],
 		['11-task-sheet', go(`/projects/${proj}?tab=tasks&task=${s.tasks['Service the afterburner']}`)],

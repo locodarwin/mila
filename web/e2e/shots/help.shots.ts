@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { appCode } from '../fixtures/totp';
+import { drag } from '../helpers';
 import {
 	api,
 	dropTheme,
@@ -25,6 +26,9 @@ const SIZES = join(import.meta.dirname, '../../src/lib/help/shots.json');
 
 test.use({ storageState: STATE });
 
+/** The Word file's text, in the frame the viewer draws it in. */
+const terms = (page: Page) =>
+	page.frameLocator('iframe[title="Wholesale terms.docx"]').getByText('Orders over 300 kg');
 const main = (page: Page) => page.locator('main');
 /** The page beside Settings' list, with its own margins. */
 const content = (page: Page) => page.locator('.content');
@@ -144,7 +148,8 @@ const SHOTS: Shot[] = [
 		viewport: { width: 390, height: 844 },
 		take: async (page) => {
 			await at(page, '/upcoming');
-			await page.locator('[data-schedule]').first().click();
+			// As the topic says: a finger swiping the first task to the left.
+			await drag(main(page).locator('[data-task-id]').first(), -220);
 			await expect(page.locator('.schedule[popover]')).toBeVisible();
 			await page.waitForTimeout(400);
 			return page.locator('body');
@@ -361,7 +366,7 @@ const SHOTS: Shot[] = [
 		take: async (page) => {
 			await at(page, '/files');
 			await page.getByRole('button', { name: 'Wholesale terms.docx' }).click();
-			await expect(page.getByText('Orders over 300 kg').first()).toBeVisible();
+			await expect(terms(page)).toBeVisible();
 			await page.waitForTimeout(500);
 			return main(page);
 		}
@@ -372,7 +377,7 @@ const SHOTS: Shot[] = [
 		take: async (page, s) => {
 			await at(page, '/files');
 			await page.getByRole('button', { name: 'Wholesale terms.docx' }).click();
-			await expect(page.getByText('Orders over 300 kg').first()).toBeVisible();
+			await expect(terms(page)).toBeVisible();
 			const id = new URL(page.url()).searchParams.get('file');
 			await api(page, 'POST', `/workspaces/${s.ws}/actions/check-out-file`, { file: id });
 			await expect(page.getByText('You have this checked out')).toBeVisible();

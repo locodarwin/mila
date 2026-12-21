@@ -4,7 +4,7 @@ This walk takes about ten minutes. It uses a made-up project, repainting a bedro
 
 ## 1. Make a project
 
-Press `g` then `p` to go to Projects, or use the plus beside Projects in the sidebar. Type `Paint the bedroom` as the new project's name and press `Enter`.
+Press `g` then `p` to go to Projects, or use the plus beside Projects in the sidebar (on a phone, in the Browse tab). Type `Paint the bedroom` as the new project's name and press `Enter`.
 
 The project opens. It starts with five statuses (Backlog, To do, In progress, Done and Canceled) and four tabs: Tasks, Project Wiki, Files and Time.
 

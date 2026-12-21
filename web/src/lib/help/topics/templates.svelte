@@ -32,6 +32,7 @@
 	palette for "from a template". Pick the template, name the project and choose its start date. The
 	task with the earliest date lands on the start date, and every other date moves with it.
 </p>
+<p>On a phone, From a template is under the plus beside Projects, in the Browse tab.</p>
 <p>
 	The new project's saved views are yours alone at first; share them as you would any view. Labels
 	the template uses that the workspace no longer has are made again. Its automations are made

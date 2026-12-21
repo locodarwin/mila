@@ -84,7 +84,7 @@ Labels mark tasks across a whole workspace. A label named as a group and a value
 
 Three things in Mila belong to you alone, even in a shared workspace: the tasks you pick for My Day, your reminders, and any saved view you have not shared.
 
-![Upcoming on a phone: overdue tasks first, each with its labels, assignee and date, a running timer above the tabs, and the tabs Inbox, My Day, Upcoming, Projects and Search along the bottom.](images/phone-light.webp)
+![Upcoming on a phone: overdue tasks first, each with its labels, assignee and date, a running timer above the tabs, and the tabs Inbox, My Day, Upcoming, Browse and Search along the bottom.](images/phone-light.webp)
 
 ## Finding your way around
 
@@ -92,7 +92,9 @@ At the top of the sidebar are the workspace menu and New task. Below them are In
 
 ![Mila in a browser: the sidebar on the left with Inbox, My Day, Upcoming, the wiki, Time, Reports and saved views; a project's tasks in the middle, grouped by status; and an open task's panel on the right with its status, priority, assignee, labels and schedule.](images/app-light.webp)
 
-On a phone, the tabs along the bottom are Inbox, My Day, Upcoming, Projects and Search, and lists of tasks have a round button for adding one. A running timer is a strip just above the tabs: tap its task to open it, or Stop. A page's header is one row, its title and a few buttons, with the rest of what it offers in More, the button with three dots.
+On a phone, the tabs along the bottom are Inbox, My Day, Upcoming, Browse and Search. Browse holds the rest of what a computer has in its sidebar: the workspace's Wiki, Files, Time and Reports, then your saved views, your projects and the trash. The plus beside Views or Projects makes a new one, and the arrow folds that list away.
+
+Lists of tasks on a phone have a round button for adding one. A running timer is a strip just above the tabs: tap its task to open it, or Stop. A page's header is one row, its title and a few buttons, with the rest of what it offers in More, the button with three dots.
 
 To go anywhere by typing, use the [command palette](search-and-palette.md): press `Ctrl+K` and type.
 

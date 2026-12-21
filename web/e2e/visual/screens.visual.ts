@@ -30,7 +30,15 @@ const SCREENS: Record<string, (s: ReturnType<typeof seed>) => string> = {
 	files: (s) => `/projects/${s.project}?tab=files`,
 	reports: () => '/reports?tab=status'
 };
-const PHONE = ['inbox', 'board', 'task', 'wiki', 'files'];
+const PHONE: typeof SCREENS = {
+	inbox: SCREENS.inbox!,
+	board: SCREENS.board!,
+	task: SCREENS.task!,
+	wiki: SCREENS.wiki!,
+	files: SCREENS.files!,
+	// A tab on a phone; a wide window has the sidebar instead.
+	browse: () => '/browse'
+};
 
 async function wear(page: Page, theme: string, scheme: string) {
 	await page.goto('/');
@@ -85,9 +93,9 @@ for (const scheme of ['light', 'dark']) {
 		await page.setViewportSize({ width: 412, height: 839 });
 		await page.clock.setFixedTime(TODAY);
 		await wear(page, 'standard', scheme);
-		for (const name of PHONE) {
+		for (const [name, url] of Object.entries(PHONE)) {
 			const file = `screen-phone-${scheme}-${name}.png`;
-			await shoot(page, SCREENS[name]!(seed()), file, 'standard', scheme);
+			await shoot(page, url(seed()), file, 'standard', scheme);
 		}
 	});
 }

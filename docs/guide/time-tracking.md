@@ -56,7 +56,7 @@ A view's [filter](filters.md) can ask for tasks with an estimate or none, tasks 
 
 ## The Time page
 
-Press `g` then `l`, or choose Time in the sidebar.
+Press `g` then `l`, or choose Time in the sidebar. On a phone, Time is in the Browse tab.
 
 ![The Time page for the last 8 weeks: the time logged in all and who logged the most, the hours each week stacked by person, the week under way lighter, and a row per person with a column per week and their totals.](images/time-light.webp)
 

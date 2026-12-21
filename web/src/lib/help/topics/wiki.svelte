@@ -13,7 +13,8 @@
 		trail=","
 		otherwise=","
 	/> and each project has one of its own, on the project's Project Wiki tab beside its tasks. A project
-	opens on whichever tab you had open last.
+	opens on whichever tab you had open last. On a phone, the workspace's wiki is under Wiki in the Browse
+	tab.
 </p>
 <Shot
 	name="wiki"

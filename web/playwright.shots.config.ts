@@ -27,7 +27,8 @@ export default defineConfig({
 	},
 	projects: [
 		{ name: 'seed', testMatch: /docs\.setup\.ts/ },
-		{ name: 'shots', dependencies: ['seed'] }
+		// The phone review pictures are playwright.phone.config.ts's.
+		{ name: 'shots', dependencies: ['seed'], testMatch: /(guide|help)\.shots\.ts/ }
 	],
 	webServer: {
 		command: [

@@ -77,7 +77,11 @@ export const HELP: Topic[] = [
 				]
 			},
 			{ id: 'statuses', title: 'Statuses', keywords: ['column', 'done', 'canceled', 'backlog'] },
-			{ id: 'saved-views', title: 'Saved views', keywords: ['save', 'share', 'personal', 'guest'] },
+			{
+				id: 'saved-views',
+				title: 'Saved views',
+				keywords: ['views', 'my views', 'find a view', 'save', 'share', 'personal', 'guest']
+			},
 			{
 				id: 'display',
 				title: 'Sort, group and show',
@@ -812,7 +816,17 @@ export const HELP: Topic[] = [
 		title: 'The wiki',
 		summary:
 			"Pages for what is not a task: the workspace's wiki, each project's, and their subpages.",
-		keywords: ['wiki', 'page', 'pages', 'docs', 'documents', 'notes', 'knowledge', 'markdown'],
+		keywords: [
+			'wiki',
+			'workspace wiki',
+			'page',
+			'pages',
+			'docs',
+			'documents',
+			'notes',
+			'knowledge',
+			'markdown'
+		],
 		sections: [
 			{ id: 'wikis', title: "The workspace's wiki and each project's", keywords: ['tab', 'guest'] },
 			{
@@ -863,6 +877,7 @@ export const HELP: Topic[] = [
 			"Documents, pictures and other files in folders: the workspace's and each project's, with versions and viewers.",
 		keywords: [
 			'files',
+			'workspace files',
 			'folders',
 			'documents',
 			'upload',
@@ -1181,9 +1196,24 @@ export const HELP: Topic[] = [
 	{
 		slug: 'touch-gestures',
 		title: 'Touch gestures',
-		summary: 'Swipes on a phone or tablet: complete, schedule, close a task, and search.',
+		summary:
+			'Finding your way around on a phone, and swipes to complete, schedule and close a task.',
 		keywords: ['swipe', 'phone', 'tablet', 'touch', 'gesture', 'mobile'],
 		sections: [
+			{
+				id: 'getting-around',
+				title: 'Getting around on a phone',
+				keywords: [
+					'phone',
+					'mobile',
+					'browse',
+					'tabs',
+					'tab bar',
+					'navigation',
+					'sidebar',
+					'views on a phone'
+				]
+			},
 			{ id: 'complete', title: 'Swipe right to complete', keywords: ['done', 'reopen'] },
 			{ id: 'schedule', title: 'Swipe left to schedule', keywords: ['date', 'later'] },
 			{ id: 'sheet', title: 'Closing a task', keywords: ['pull down', 'sheet', 'close'] },
@@ -1310,7 +1340,7 @@ export const HELP: Topic[] = [
 			{
 				id: 'lost',
 				title: 'If you lose your phone',
-				keywords: ['lost', 'reset', 'locked out', 'admin']
+				keywords: ['lost', 'phone stolen', 'reset', 'locked out', 'admin']
 			},
 			{
 				id: 'required',

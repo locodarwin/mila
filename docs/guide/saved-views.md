@@ -26,6 +26,8 @@ Right-click a view in the sidebar, or its name at the top of its page, for Open,
 
 Views sit under Views in the sidebar. The arrow beside Views folds the list away, and each device remembers whether it is folded. The plus beside it opens the list again as it makes a new view.
 
+On a phone, views are in the Browse tab, each with its layout beside its name, and Views there has the same arrow and plus.
+
 ## Layouts in a view
 
 The buttons at the top switch a view between [layouts](layouts.md). A view across every project can take any of them. Its board has a column for each priority, or for the choices of a select or person field every project shares, since statuses are a project's own. A report view has no layouts to switch between; it shows the Reports page's tabs.

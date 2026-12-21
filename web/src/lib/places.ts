@@ -18,7 +18,17 @@ export interface Holds {
 export type Address = Pick<URL, 'pathname' | 'search'>;
 
 /** The workspace's own lists: a place in any workspace. */
-const LISTS = ['/', '/today', '/upcoming', '/projects', '/wiki', '/reports', '/time', '/trash'];
+const LISTS = [
+	'/',
+	'/today',
+	'/upcoming',
+	'/browse',
+	'/projects',
+	'/wiki',
+	'/reports',
+	'/time',
+	'/trash'
+];
 
 /** What an address shows, if it is a place in a workspace: never Settings or Help. */
 export function placeOf(

@@ -12,6 +12,7 @@ import { readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { deflateSync } from 'node:zlib';
+import { settle } from './axe';
 
 export const DATA = join(import.meta.dirname, '../../tmp/e2e');
 export const OWNER = join(import.meta.dirname, '.auth/owner.json');
@@ -375,6 +376,59 @@ export async function headerTool(
 	if (!onPhone(page) || (await plain.isVisible())) return plain.click();
 	await more.click();
 	await page.getByRole('menuitem', { name, exact: true }).click();
+}
+
+/** A finger held still on an element, which brings its menu up as a sheet. */
+export async function hold(target: Locator) {
+	await settle(target.page());
+	await target.evaluate(async (el) => {
+		const r = el.getBoundingClientRect();
+		const x = r.left + r.width / 2;
+		const y = r.top + Math.min(r.height / 2, 24);
+		const at = document.elementFromPoint(x, y) ?? el;
+		const o = {
+			pointerId: 9,
+			pointerType: 'touch',
+			isPrimary: true,
+			bubbles: true,
+			clientX: x,
+			clientY: y
+		};
+		at.dispatchEvent(new PointerEvent('pointerdown', o));
+		await new Promise((done) => setTimeout(done, 650));
+		at.dispatchEvent(new PointerEvent('pointerup', o));
+	});
+}
+
+/** Drags a finger across an element: from its middle (or near its top) by dx, dy. */
+export async function drag(target: Locator, dx: number, dy = 0) {
+	// A row still sliding in would put the finger beside it.
+	await settle(target.page());
+	await target.evaluate(
+		(el, { dx, dy }) => {
+			const r = el.getBoundingClientRect();
+			const x = r.left + r.width / 2;
+			const y = r.top + Math.min(r.height / 2, 24);
+			// What a finger there would touch.
+			const target = document.elementFromPoint(x, y) ?? el;
+			const fire = (type: string, i: number) =>
+				target.dispatchEvent(
+					new PointerEvent(type, {
+						pointerId: 7,
+						pointerType: 'touch',
+						isPrimary: true,
+						bubbles: true,
+						cancelable: true,
+						clientX: x + (dx * i) / 10,
+						clientY: y + (dy * i) / 10
+					})
+				);
+			fire('pointerdown', 0);
+			for (let i = 1; i <= 10; i++) fire('pointermove', i);
+			fire('pointerup', 10);
+		},
+		{ dx, dy }
+	);
 }
 
 /**

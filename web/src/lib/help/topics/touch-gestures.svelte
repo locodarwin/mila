@@ -4,6 +4,20 @@
 	import Tip from '../../components/help/Tip.svelte';
 </script>
 
+<h2 id="getting-around" tabindex="-1">Getting around on a phone</h2>
+<p>
+	The tabs along the bottom are Inbox, My Day, Upcoming, Browse and Search. Browse holds the rest:
+	the workspace's Wiki, Files, Time and Reports, your saved views, your projects and the trash.
+</p>
+<p>
+	Tap a view or project in Browse to open it, or hold your finger on it for its menu. The plus
+	beside Views or Projects makes a new one, and the arrow folds that list away.
+</p>
+<p>
+	What you hide from the sidebar in Settings, Preferences is left out of Browse too. A guest has no
+	Inbox tab and no Wiki in Browse, and cannot make views or projects.
+</p>
+
 <h2 id="complete" tabindex="-1">Swipe right to complete</h2>
 <p>
 	Swipe a task to the right to complete it. The row holds for a second before it goes, and a message

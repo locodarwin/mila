@@ -177,12 +177,17 @@ class Layout {
 		write(KEYS.wikiSideOpen, open ? 'open' : 'closed');
 	}
 
+	/** Whether a list the sidebar and Browse share (views, projects) is unfolded. */
+	listOpen(id: string): boolean {
+		return !this.#folded.includes(id);
+	}
+
 	/**
 	 * Whether a list in the sidebar shows. A collapsed sidebar has no heading to open
 	 * one with, so its lists always show.
 	 */
 	sidebarListOpen(id: string): boolean {
-		return this.collapsed || !this.#folded.includes(id);
+		return this.collapsed || this.listOpen(id);
 	}
 
 	setSidebarList(id: string, open: boolean) {

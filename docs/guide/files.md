@@ -4,7 +4,7 @@ Files keeps the documents, pictures and other files your work needs, in folders:
 
 ## Workspace Files and each project's
 
-The workspace's files are under Workspace Files in the sidebar, or `g` then `f`. Each project's are on its Files tab, beside its Tasks and Project Wiki tabs.
+The workspace's files are under Workspace Files in the sidebar, or `g` then `f`. On a phone, they are under Files in the Browse tab. Each project's are on its Files tab, beside its Tasks and Project Wiki tabs.
 
 ![Workspace Files: the folders on the left, and the workspace's files with what uses them, when they changed, who changed them and their size.](images/files-light.webp)
 

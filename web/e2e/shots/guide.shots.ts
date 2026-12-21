@@ -25,6 +25,9 @@ const OUT = join(import.meta.dirname, '../../../docs/guide/images');
 
 test.use({ storageState: STATE });
 
+/** The Word file's text, in the frame the viewer draws it in. */
+const terms = (page: Page) =>
+	page.frameLocator('iframe[title="Wholesale terms.docx"]').getByText('Orders over 300 kg');
 const body = (page: Page) => page.locator('body');
 /** Goes to an address and waits for its page to be drawn. */
 const at = async (page: Page, url: string) => {
@@ -469,7 +472,7 @@ const SHOTS: Shot[] = [
 		take: async (page, s) => {
 			await at(page, '/files');
 			await page.getByRole('button', { name: 'Wholesale terms.docx' }).click();
-			await expect(page.getByText('Orders over 300 kg').first()).toBeVisible();
+			await expect(terms(page)).toBeVisible();
 			const id = new URL(page.url()).searchParams.get('file');
 			await api(page, 'POST', `/workspaces/${s.ws}/actions/check-out-file`, { file: id });
 			await expect(page.getByText('You have this checked out')).toBeVisible();

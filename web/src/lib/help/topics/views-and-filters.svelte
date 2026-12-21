@@ -120,6 +120,12 @@
 	which starts out showing the tasks assigned to you.
 </p>
 <p>
+	On a phone, saved views are in the Browse tab, with the same plus and arrow beside Views. <HelpLink
+		topic="touch-gestures"
+		section="getting-around">Getting around on a phone</HelpLink
+	>
+</p>
+<p>
 	The arrow beside Views or Projects in the sidebar folds that list away. Each device remembers
 	which are folded.
 </p>

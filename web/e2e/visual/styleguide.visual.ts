@@ -29,6 +29,10 @@ for (const character of characters) {
 			await expect(page.getByRole('heading', { name: 'Style guide' })).toBeVisible();
 			// The saved views' sections load apart (ViewsDemo.svelte).
 			await expect(page.getByRole('heading', { name: 'Board by priority' })).toBeVisible();
+			// A phone's Browse, which loads with them (BrowseDemo.svelte).
+			await expect(
+				page.getByRole('heading', { name: 'Browse', exact: true, level: 2 })
+			).toBeVisible();
 			// The project board, and the selection bar.
 			await expect(page.locator('.board-demo [data-card]').first()).toBeVisible();
 			await expect(page.getByRole('toolbar', { name: '2 tasks selected' }).first()).toBeVisible();

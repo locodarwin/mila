@@ -3,18 +3,18 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
-	import FolderKanban from '@lucide/svelte/icons/folder-kanban';
 	import Inbox from '@lucide/svelte/icons/inbox';
+	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 	import Search from '@lucide/svelte/icons/search';
 	import Sun from '@lucide/svelte/icons/sun';
-	import { ui } from '../ui.svelte';
+	import { inBrowse, ui } from '../ui.svelte';
 
 	// The phone's main navigation, at the bottom of the screen. The app
 	// layout shows it only on a phone; the style guide always (inline).
 	// inert while the task sheet covers the screen (app layout).
 	let { inline = false, inert = false }: { inline?: boolean; inert?: boolean } = $props();
 
-	const projects = resolve('/(app)/projects');
+	const browse = resolve('/(app)/browse');
 	const tabs = $derived([
 		// A guest has no inbox.
 		...(session.workspace?.role === 'guest'
@@ -22,10 +22,11 @@
 			: [{ href: resolve('/(app)'), label: 'Inbox', icon: Inbox }]),
 		{ href: resolve('/(app)/today'), label: 'My Day', icon: Sun },
 		{ href: resolve('/(app)/upcoming'), label: 'Upcoming', icon: CalendarDays },
-		{ href: projects, label: 'Projects', icon: FolderKanban }
+		{ href: browse, label: 'Browse', icon: LayoutGrid }
 	]);
+	// Browse is current on the pages it leads to as well.
 	const current = (href: string) =>
-		href === projects ? page.url.pathname.startsWith(href) : page.url.pathname === href;
+		href === browse ? inBrowse(page.url.pathname) : page.url.pathname === href;
 </script>
 
 <nav class="tabs" class:inline aria-label="Main" {inert}>

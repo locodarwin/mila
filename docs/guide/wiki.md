@@ -4,7 +4,7 @@ A wiki is for what you want to keep that is not a task: how things are done, dec
 
 ## The workspace's wiki and each project's
 
-The workspace has one wiki, under Workspace Wiki in the sidebar, or `g` then `w`. Each project has its own, on the project's Project Wiki tab beside its Tasks tab. A project opens on whichever tab you had open last.
+The workspace has one wiki, under Workspace Wiki in the sidebar, or `g` then `w`. On a phone, it is Wiki in the Browse tab. Each project has its own, on the project's Project Wiki tab beside its Tasks tab. A project opens on whichever tab you had open last.
 
 Every wiki starts with a main page, named after its workspace or project.
 

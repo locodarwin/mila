@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HELP } from './index';
 import { searchHelp, SHORTCUTS } from './search';
 
 describe('searchHelp', () => {
@@ -37,6 +38,52 @@ describe('searchHelp', () => {
 		for (const q of ['change shortcut', 'remap', 'keyboard'])
 			expect(first(q)).toMatchObject({ topic: SHORTCUTS, title: 'Keyboard shortcuts' });
 		expect(first('remap').command).toBeUndefined();
+	});
+
+	it('puts a topic first for its own name', () => {
+		for (const t of HELP) {
+			const [hit] = searchHelp(t.title);
+			expect(hit, t.title).toMatchObject({ topic: t.slug, title: t.title });
+			expect(hit.section, t.title).toBeUndefined();
+		}
+		// And for what the sidebar calls its page, whatever says where that is on a phone.
+		for (const [q, topic] of [
+			['workspace wiki', 'wiki'],
+			['workspace files', 'files'],
+			['time page', 'time-tracking'],
+			['reports', 'reports']
+		]) {
+			expect(searchHelp(q)[0], q).toMatchObject({ topic });
+			expect(searchHelp(q)[0].section, q).toBeUndefined();
+			expect(
+				searchHelp(q).some((h) => h.section === 'getting-around'),
+				q
+			).toBe(false);
+		}
+	});
+
+	it('still finds a lost phone, and Touch gestures for search', () => {
+		// The palette shows the first five.
+		const five = (q: string) =>
+			searchHelp(q)
+				.slice(0, 5)
+				.map((h) => `${h.topic}#${h.section ?? ''}`);
+		expect(five('phone')).toContain('signing-in#lost');
+		expect(five('search')).toContain('touch-gestures#search');
+	});
+
+	it('says where saved views and the rest are on a phone', () => {
+		// The palette shows the first five.
+		const sections = (q: string) =>
+			searchHelp(q)
+				.slice(0, 5)
+				.map((h) => h.section);
+		expect(searchHelp('views')[0]).toMatchObject({
+			topic: 'views-and-filters',
+			section: 'saved-views'
+		});
+		for (const q of ['views', 'browse', 'phone', 'phone views', 'tabs', 'sidebar'])
+			expect(sections(q), q).toContain('getting-around');
 	});
 
 	it('finds nothing for nothing', () => {

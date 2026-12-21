@@ -90,7 +90,7 @@
 	you choose: this week, last week, this month, last month, the last 8 or 12 weeks, this quarter, last
 	quarter, or between two days. Show a row for each person, project or label, for every project or one.
 	A week has a column for each day; anything longer has one for each week, starting on the day set in
-	your preferences.
+	your preferences. On a phone, Time is in the Browse tab.
 </p>
 <Shot
 	name="time-page"

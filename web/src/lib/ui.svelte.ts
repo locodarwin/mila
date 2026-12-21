@@ -66,3 +66,7 @@ export function withoutFab(): () => void {
 export function immersive(): () => void {
 	return hold((n) => (wholeScreen += n));
 }
+
+/** Whether an address is Browse or a page it leads to, so its tab is the current one. */
+export const inBrowse = (pathname: string) =>
+	/^\/(browse|projects|views|wiki|files|time|reports|trash)(\/|$)/.test(pathname);

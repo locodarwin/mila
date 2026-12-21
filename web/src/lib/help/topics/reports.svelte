@@ -8,7 +8,7 @@
 	Reports in the sidebar<Keys id="go.reports" lead=", or " trail="," /> shows how work is going, in three
 	tabs: Project status, Workload, and Throughput and cycle time. Your device works them out from the tasks
 	it holds, so they work offline, and they count only the tasks you can see. A guest's reports cover the
-	projects shared with them.
+	projects shared with them. On a phone, Reports is in the Browse tab.
 </p>
 <Shot
 	name="reports-status"
@@ -19,7 +19,10 @@
 	tasks in archived projects and canceled tasks are left out. A task you reopen counts as open until
 	you finish it again, and then it counts as done on that day.
 </p>
-<p>Time logged has a page of its own: Time in the sidebar, which Reports links to.</p>
+<p>
+	Time logged has a page of its own: Time in the sidebar, or in the Browse tab on a phone. Reports
+	links to it too.
+</p>
 <p>
 	A summary of each week can come by email too: turn on the weekly report in Settings,
 	Notifications. The server works it out by the same rules.

@@ -8,8 +8,8 @@
 <p>
 	Right-click a task, a view or a project for what you can do to it, without opening it first. A
 	task's menu works wherever the task shows: lists, boards, tables, calendars and timelines, My Day,
-	Upcoming, subtasks and a view in a page. A view's and a project's work in the sidebar, on the
-	Projects page, and on their own page's title.
+	Upcoming, subtasks and a view in a page. A view's and a project's work in the sidebar, in Browse
+	on a phone, and on their own page's title; a project's works on the Projects page too.
 </p>
 <p>
 	The same goes for a wiki page in the tree, a board column's heading when the board is by status, a

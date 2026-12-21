@@ -11,7 +11,8 @@
 		lead=" or with "
 		trail=","
 		otherwise=","
-	/> and each project's are on its Files tab, beside its tasks and its wiki.
+	/> and each project's are on its Files tab, beside its tasks and its wiki. On a phone, the workspace's
+	are under Files in the Browse tab.
 </p>
 <Shot
 	name="files"

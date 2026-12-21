@@ -1,10 +1,19 @@
 // The phone: the tab bar, swipes, the task sheet and touch target sizes.
 // Playwright's touchscreen only taps, so swipes are pointer events with
 // pointerType "touch", which is what swipe.ts listens for.
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { settle } from './axe';
-import { apiCall, newPerson, OWNER, pngBuffer, settingsWorkspace, SIGNED_OUT } from './helpers';
+import {
+	apiCall,
+	drag,
+	hold,
+	newPerson,
+	OWNER,
+	pngBuffer,
+	settingsWorkspace,
+	SIGNED_OUT
+} from './helpers';
 
 test.use({ storageState: OWNER });
 test.skip(({ isMobile }) => !isMobile, 'phone only');
@@ -26,69 +35,16 @@ async function addTask(page: Page, title: string) {
 	await expect(row(page, title)).toBeVisible();
 }
 
-/** A finger held still on an element, which brings its menu up as a sheet. */
-async function hold(target: Locator) {
-	await settle(target.page());
-	await target.evaluate(async (el) => {
-		const r = el.getBoundingClientRect();
-		const x = r.left + r.width / 2;
-		const y = r.top + Math.min(r.height / 2, 24);
-		const at = document.elementFromPoint(x, y) ?? el;
-		const o = {
-			pointerId: 9,
-			pointerType: 'touch',
-			isPrimary: true,
-			bubbles: true,
-			clientX: x,
-			clientY: y
-		};
-		at.dispatchEvent(new PointerEvent('pointerdown', o));
-		await new Promise((done) => setTimeout(done, 650));
-		at.dispatchEvent(new PointerEvent('pointerup', o));
-	});
-}
-
 /** Shows a list another way, from its header's Show as sheet. */
 async function showAs(page: Page, view: string) {
 	await page.getByRole('button', { name: /^Show as: / }).click();
 	await page.getByRole('menuitemcheckbox', { name: view, exact: true }).click();
 }
 
-/** Drags a finger across an element: from its middle (or near its top) by dx, dy. */
-async function drag(target: Locator, dx: number, dy = 0) {
-	// A row still sliding in would put the finger beside it.
-	await settle(target.page());
-	await target.evaluate(
-		(el, { dx, dy }) => {
-			const r = el.getBoundingClientRect();
-			const x = r.left + r.width / 2;
-			const y = r.top + Math.min(r.height / 2, 24);
-			// What a finger there would touch.
-			const target = document.elementFromPoint(x, y) ?? el;
-			const fire = (type: string, i: number) =>
-				target.dispatchEvent(
-					new PointerEvent(type, {
-						pointerId: 7,
-						pointerType: 'touch',
-						isPrimary: true,
-						bubbles: true,
-						cancelable: true,
-						clientX: x + (dx * i) / 10,
-						clientY: y + (dy * i) / 10
-					})
-				);
-			fire('pointerdown', 0);
-			for (let i = 1; i <= 10; i++) fire('pointermove', i);
-			fire('pointerup', 10);
-		},
-		{ dx, dy }
-	);
-}
-
 test('the tab bar has Search, and Settings is behind the gear', async ({ page }) => {
 	await page.goto('/');
 	const tabs = page.locator('nav.tabs');
-	await expect(tabs.getByRole('link')).toHaveText(['Inbox', 'My Day', 'Upcoming', 'Projects']);
+	await expect(tabs.getByRole('link')).toHaveText(['Inbox', 'My Day', 'Upcoming', 'Browse']);
 	await tabs.getByRole('button', { name: 'Search' }).click();
 	const palette = page.getByRole('dialog', { name: 'Command palette' });
 	await expect(palette).toBeVisible();
@@ -124,6 +80,7 @@ test('the add button is on task lists only', async ({ page }) => {
 	const url = await newProject(page, `Add ${Date.now()}`);
 	await expect(fab).toBeVisible();
 	for (const path of [
+		'/browse',
 		'/projects',
 		'/settings',
 		'/help',
@@ -626,6 +583,14 @@ test('controls are big enough to tap', async ({ page }) => {
 				] as [string, () => Promise<unknown>]
 		),
 		['projects', () => page.goto('/projects')],
+		['browse', () => page.goto('/browse')],
+		[
+			'browse new project',
+			async () => {
+				await page.getByRole('button', { name: 'New project', exact: true }).click();
+				await expect(page.getByRole('dialog', { name: 'New project', exact: true })).toBeVisible();
+			}
+		],
 		['settings', () => page.goto('/settings')],
 		['profile', () => page.goto('/settings/profile')],
 		[

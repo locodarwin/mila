@@ -4,7 +4,7 @@ The trash is for things you meant to delete. The archive is for finished project
 
 ## The trash
 
-Open it with Trash at the foot of the sidebar. The trash needs a connection.
+Open it with Trash at the foot of the sidebar, or at the end of the Browse tab on a phone. The trash needs a connection.
 
 Deleted projects, tasks, wiki pages, templates, and folders and files from [Files](files.md) stay here for 30 days, then are gone for good. Each shows when it was deleted, with a Restore button.
 
@@ -25,7 +25,7 @@ Comments, checklist items, a task's or page's own files, labels, fields and save
 
 Archive, in a project's header or its right-click menu, takes the project out of the sidebar and lists, and keeps everything in it. A toast offers Undo.
 
-Archived projects are listed under Archived on the Projects page. Open one to see it as usual, with a note at the top saying it is archived.
+Archived projects are listed under Archived on the Projects page. Open one to see it as usual, with a note at the top saying it is archived. On a phone, Archived projects in the Browse tab opens the Projects page.
 
 ![An archived project open, with the note at the top saying it is archived and Unarchive in its header.](images/archived-project-light.webp)
  Unarchive, in its header or its right-click menu, brings it back.

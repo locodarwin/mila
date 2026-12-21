@@ -1,29 +1,16 @@
-<script lang="ts">
-	import { menu, viewActions } from '../contextMenu.svelte';
+<script lang="ts" module>
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import Layers from '@lucide/svelte/icons/layers';
-	import Plus from '@lucide/svelte/icons/plus';
-	import Users from '@lucide/svelte/icons/users';
-	import { canEditViews } from '../roles';
-	import { session } from '../session.svelte';
-	import { createView } from '../sync/data';
-	import { engine } from '../sync/engine.svelte';
 	import { layout } from '../layout.svelte';
-	import { collapse } from '../motion';
+	import { createView } from '../sync/data';
 	import { toasts } from '../toasts.svelte';
 
-	// The style guide gives it a sample workspace and person.
-	let { ws: sampleWs, me: sampleMe }: { ws?: string; me?: string } = $props();
-	const ws = $derived(sampleWs ?? session.workspace?.id ?? '');
-	const me = $derived(sampleMe ?? session.user?.id ?? '');
-	const views = $derived(engine.replica(ws)?.views(me) ?? []);
-
-	const open = $derived(layout.sidebarListOpen('views'));
-
-	async function add() {
+	/**
+	 * New view, here and on a phone's Browse: makes a list of the person's own
+	 * tasks and opens it. Kept with the sidebar, which every page has, so it
+	 * works offline and after an update.
+	 */
+	export async function newView(ws: string, me: string) {
 		layout.setSidebarList('views', true);
 		try {
 			const id = await createView(ws, {
@@ -38,6 +25,27 @@
 			toasts.error(err instanceof Error ? err.message : 'Could not create the view.');
 		}
 	}
+</script>
+
+<script lang="ts">
+	import { menu, viewActions } from '../contextMenu.svelte';
+	import { page } from '$app/state';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import Layers from '@lucide/svelte/icons/layers';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Users from '@lucide/svelte/icons/users';
+	import { canEditViews } from '../roles';
+	import { session } from '../session.svelte';
+	import { engine } from '../sync/engine.svelte';
+	import { collapse } from '../motion';
+
+	// The style guide gives it a sample workspace and person.
+	let { ws: sampleWs, me: sampleMe }: { ws?: string; me?: string } = $props();
+	const ws = $derived(sampleWs ?? session.workspace?.id ?? '');
+	const me = $derived(sampleMe ?? session.user?.id ?? '');
+	const views = $derived(engine.replica(ws)?.views(me) ?? []);
+
+	const open = $derived(layout.sidebarListOpen('views'));
 </script>
 
 <section class="section">
@@ -66,7 +74,7 @@
 				type="button"
 				aria-label="New view"
 				title={layout.collapsed ? 'New view' : undefined}
-				onclick={add}
+				onclick={() => newView(ws, me)}
 			>
 				<Plus size={16} />
 			</button>

@@ -9,8 +9,8 @@ A menu offers only what you may do. A guest, for example, does not see Move to o
 | Right-click | Where |
 |---|---|
 | A task | Wherever it shows: lists, boards, tables, calendars and timelines, My Day, Upcoming, subtasks in a task's panel, and a view in a wiki page |
-| A view | In the sidebar, and its name at the top of its own page |
-| A project | In the sidebar, on the Projects page, and its name at the top of its own page |
+| A view | In the sidebar, in Browse on a phone, and its name at the top of its own page |
+| A project | In the sidebar, in Browse on a phone, on the Projects page, and its name at the top of its own page |
 | A wiki page | In the tree of pages |
 | A board column | Its heading, when the board's columns are statuses |
 | A comment | On a task |

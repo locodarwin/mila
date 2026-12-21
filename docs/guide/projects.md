@@ -7,6 +7,7 @@ A project holds a body of work: its tasks, its statuses, its wiki and its files.
 - Choose the plus beside Projects in the sidebar, type a name and press `Enter`.
 - On the Projects page, reached with `g` then `p`, type in New project.
 - From a [template](templates.md), with From a template on the Projects page.
+- On a phone, choose the plus beside Projects in the Browse tab, which offers From a template too.
 
 The Projects page lists each project with how many open tasks it has, with archived projects below.
 
@@ -14,7 +15,7 @@ The Projects page lists each project with how many open tasks it has, with archi
 
 To reorder projects in the sidebar, focus one and use `Alt+Up` and `Alt+Down`.
 
-The arrow beside Projects in the sidebar folds the list away, and each device remembers whether it is folded. The plus beside it opens the list again to add a project. A collapsed sidebar has no fold, and its lists always show.
+The arrow beside Projects in the sidebar folds the list away, and each device remembers whether it is folded. The plus beside it opens the list again to add a project. A collapsed sidebar has no fold, and its lists always show. On a phone, the Browse tab lists your projects.
 
 ## A project's menu
 

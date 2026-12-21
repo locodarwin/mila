@@ -42,6 +42,8 @@ Labeled boxes or Summary lines. See [The two layouts](tasks.md#the-two-layouts).
 
 Hide what you do not use, and put the rest in your order. The items are Inbox, My Day, Upcoming, Workspace Wiki, Workspace Files, Time, Reports, Views and Projects. The arrow buttons move an item, as do `Alt+Up` and `Alt+Down`.
 
+On a phone, what you hide here is left out of the Browse tab too. Browse keeps its own order, and a hidden Inbox, My Day or Upcoming keeps its tab.
+
 Guests do not see Inbox or Workspace Wiki in the sidebar whichever way this is set.
 
 ## Keyboard

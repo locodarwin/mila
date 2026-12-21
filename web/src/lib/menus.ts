@@ -5,6 +5,7 @@
 import { goto } from '$app/navigation';
 import { tick } from 'svelte';
 import { resolve } from '$app/paths';
+import { page } from '$app/state';
 import { copyText } from './clipboard';
 import { canCopyFrom, COPY_LABEL, copyHref } from './copyTo';
 import type { MenuItem, MenuSpec } from './contextMenu.svelte';
@@ -293,7 +294,10 @@ export function viewMenu(ws: string, viewId: string): MenuSpec | null {
 			run: async () => {
 				const id = await shareView(ws, view);
 				toasts.show(`Shared ${view.name} with the workspace`);
-				await goto(resolve('/(app)/views/[id]', { id }), { replace: true });
+				// The view's own page is gone; any other stays in the history to go back to.
+				await goto(resolve('/(app)/views/[id]', { id }), {
+					replace: page.url.pathname === viewHref(view.id)
+				});
 			}
 		});
 	if (may(canEditViews))
