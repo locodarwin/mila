@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -581,7 +582,7 @@ func (s *Service) handleChange(ctx context.Context, payload []byte) error {
 		out = s.forOwners(ctx, out, func(bot string) string { return actor + " assigned " + bot + " to " + task.Title })
 	case "comment", "comment_edited":
 		mentioned := newMentions(c.Body, c.Previous)
-		excerpt := s.excerpts(ctx, c.WorkspaceID, c.Body)
+		excerpt := s.excerpts(ctx, c.WorkspaceID, task.ProjectID, c.Body)
 		for _, id := range mentioned {
 			n := base
 			n.UserID, n.Kind, n.Title, n.Body = id, Mention, actor+" mentioned you in "+task.Title, excerpt(id)
@@ -640,7 +641,7 @@ func (s *Service) threadChanged(ctx context.Context, c change) error {
 	actor := s.nameOf(ctx, c.ActorID)
 	base := Notice{WorkspaceID: c.WorkspaceID, Thread: &thread, ActorID: c.ActorID}
 	mentioned := newMentions(c.Body, c.Previous)
-	excerpt := s.excerpts(ctx, c.WorkspaceID, c.Body)
+	excerpt := s.excerpts(ctx, c.WorkspaceID, thread.ProjectID, c.Body)
 	var out []Notice
 	for _, id := range mentioned {
 		n := base
@@ -724,6 +725,9 @@ func (s *Service) unblocked(ctx context.Context, c change, done syncer.TaskBrief
 	}
 	return s.Send(ctx, out...)
 }
+
+// maxLooked is how many different tasks and pages an excerpt names by their titles.
+const maxLooked = 50
 
 // where names a task's project for a notification's text.
 func where(t syncer.TaskBrief) string {
@@ -1014,7 +1018,7 @@ func referenceKind(href string) string {
 // excerpts gives a comment's excerpt for each person told: a task or page it
 // refers to shows its title now to those who may see it, and as "a task" or
 // "a page" to anyone else, as the app shows it. Each is looked up once.
-func (s *Service) excerpts(ctx context.Context, workspaceID, body string) func(userID string) string {
+func (s *Service) excerpts(ctx context.Context, workspaceID, projectID, body string) func(userID string) string {
 	type target struct {
 		title, projectID string
 		ok               bool
@@ -1036,14 +1040,29 @@ func (s *Service) excerpts(ctx context.Context, workspaceID, body string) func(u
 		found[href] = t
 		return t
 	}
+	plain := sync.OnceValue(func() string { return Excerpt(body, 200) })
 	return func(userID string) string {
+		// Anyone can be named, and plan drops whoever can't see where: no looking up for them.
+		if sees, err := s.tasks.SeesProject(ctx, userID, workspaceID, projectID); err != nil || !sees {
+			return plain()
+		}
+		shown := map[string]string{}
 		return excerpt(body, 200, func(href string) string {
+			if title, asked := shown[href]; asked {
+				return title
+			}
+			title := "a " + referenceKind(href)
+			// Each takes up at least a letter of the few shown, and its place in the queue.
+			if len(shown) >= maxLooked {
+				return title
+			}
 			if t := look(href); t.ok {
 				if sees, err := s.tasks.SeesProject(ctx, userID, workspaceID, t.projectID); err == nil && sees {
-					return t.title
+					title = t.title
 				}
 			}
-			return "a " + referenceKind(href)
+			shown[href] = title
+			return title
 		})
 	}
 }

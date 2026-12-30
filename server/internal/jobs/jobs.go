@@ -303,7 +303,8 @@ func (r *Runner) runPeriodic(ctx context.Context) {
 	}
 	r.mu.Unlock()
 	for _, p := range due {
-		if err := p.fn(ctx); err != nil && ctx.Err() == nil {
+		work := func(ctx context.Context, _ []byte) error { return p.fn(ctx) }
+		if err := safely(ctx, work, nil); err != nil && ctx.Err() == nil {
 			r.log.Warn("periodic work failed", "work", p.name, "err", err)
 		}
 	}

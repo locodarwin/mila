@@ -828,7 +828,12 @@ func (c Config) Redacted() Config {
 // redactURL hides a URL's user name as well as its password: some mail
 // services (Postmark) take the same secret token as both.
 func redactURL(raw string) string {
-	if u, err := url.Parse(raw); err == nil && u.User != nil {
+	u, err := url.Parse(raw)
+	if err != nil {
+		// Its password can't be told from the rest: a bare % in it is often what is wrong.
+		return "not a valid URL"
+	}
+	if u.User != nil {
 		if _, ok := u.User.Password(); ok {
 			u.User = url.UserPassword("redacted", "redacted")
 		} else {

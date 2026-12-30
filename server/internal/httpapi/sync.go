@@ -144,7 +144,7 @@ func (h *handlers) syncSocket(w http.ResponseWriter, r *http.Request) {
 	if a == nil {
 		return
 	}
-	h.hub.Serve(w, r, a.User.ID, a.Session.ID, h.originHosts)
+	h.hub.Serve(w, r, a.User.ID, a.Session.ID, a.Session.ExpiresAt, h.originHosts)
 }
 
 func (h *handlers) ListTrash(w http.ResponseWriter, r *http.Request, workspaceID api.WorkspaceId) {

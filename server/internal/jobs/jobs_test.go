@@ -311,6 +311,18 @@ func TestConcurrentKindsDoNotHoldUpTheRest(t *testing.T) {
 	})
 }
 
+// Work done every so often that panics doesn't take the server with it.
+func TestPeriodicWorkThatPanics(t *testing.T) {
+	r := jobs.New(store.New(dbtest.Open(t)), slog.New(slog.DiscardHandler), time.Now)
+	after := false
+	r.Every("one", time.Hour, func(context.Context) error { panic("no") })
+	r.Every("two", time.Hour, func(context.Context) error { after = true; return nil })
+	r.Pass(t.Context())
+	if !after {
+		t.Error("what came after it didn't run")
+	}
+}
+
 // Periodic work (the reminder scan) runs on time while a job takes long,
 // such as an email to a mail server that does not answer.
 func TestPeriodicWorkDoesNotWaitForJobs(t *testing.T) {

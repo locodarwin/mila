@@ -166,13 +166,14 @@ func (h *Hub) broadcast(match func(*client) bool, m message) {
 }
 
 // Serve upgrades the request to a WebSocket for a signed-in user and keeps
-// it until either side closes. originHosts are the hosts browsers may
+// it until either side closes, or the session ends at until: the app then
+// comes back, and is asked who it is again. originHosts are the hosts browsers may
 // connect from, beyond the server's own.
-func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, userID, sessionID string, originHosts []string) {
+func (h *Hub) Serve(w http.ResponseWriter, r *http.Request, userID, sessionID string, until time.Time, originHosts []string) {
 	// Every open tab and device holds one; more than this is no person's.
 	// The place is taken as it is counted, so upgrades that arrive
 	// together cannot all pass.
-	ctx, cancel := context.WithCancel(r.Context())
+	ctx, cancel := context.WithDeadline(r.Context(), until)
 	defer cancel()
 	c := &client{userID: userID, sessionID: sessionID, send: make(chan []byte, 64), cancel: cancel, rooms: map[string]time.Time{}}
 	h.mu.Lock()

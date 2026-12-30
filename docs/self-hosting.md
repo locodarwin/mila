@@ -389,6 +389,8 @@ Without them, Settings, Email to task says the server has no mailbox, and everyt
 | Proton | Reached through Proton Mail Bridge, which offers IMAP on your own machine, with a certificate of its own: `imap://user:password@127.0.0.1:1143/INBOX?verify=off`. |
 | Microsoft (Outlook.com, Microsoft 365) | These take no password over IMAP: Mila signs in through Microsoft instead. See [A Microsoft mailbox](#a-microsoft-mailbox) below. |
 
+**Forged mail.** Mila takes mail only from the person or someone they named, and turns away what the receiving mail server found forged. It reads that in the header `Authentication-Results`, so use a mail server that writes one and takes out any that a sender put in. Without it, only the address itself, which nobody else should know, guards the tasks.
+
 ### A Microsoft mailbox
 
 Outlook.com, Hotmail and Microsoft 365 take no password over IMAP, so Mila signs in to them through Microsoft, with an app you register once in Microsoft Entra. It asks only to read and delete mail over IMAP, and to stay signed in; nothing else of the account. But that reaches every mailbox the account you sign in as can open, not only Mila's: sign in as the mailbox's own account. A 365 shared mailbox works too, such as `tasks@contoso.com`, made in the Exchange admin center (Recipients, Mailboxes, Add a shared mailbox). A shared mailbox cannot sign in itself: sign in as an account with full access to it and to nothing else. Settings, Admin warns when the account you signed in as is not the mailbox's own. Mila keeps the sign-in in its database, sealed with a key in the data directory, `secret.key`: a backup of the database alone can't use it, but a copy of the whole data directory can, so keep such copies as you would the mailbox's password.
