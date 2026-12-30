@@ -260,19 +260,28 @@ func list(n *Node, alt bool) string {
 // and each column takes the alignment its first cell has. A cell holds
 // one line of text, so its paragraphs and line breaks become spaces.
 func table(n *Node) string {
-	cols := 0
+	cols, count := 0, 0
 	for _, r := range n.Content {
 		cols = max(cols, len(r.Content))
+		count += len(r.Content)
 	}
 	if cols == 0 {
 		return ""
 	}
+	// Filled up to its widest row, a very uneven table would be far more than it is. A row
+	// may have fewer cells than the heading.
+	whole := cols * len(n.Content)
+	uneven := whole > 1000 && whole > 4*count
 	line := func(cells []string) string {
 		return "| " + strings.Join(cells, " | ") + " |"
 	}
 	var out []string
 	for i, r := range n.Content {
-		cells := make([]string, cols)
+		width := cols
+		if uneven && i > 0 {
+			width = max(len(r.Content), 1)
+		}
+		cells := make([]string, width)
 		for j, c := range r.Content {
 			var parts []string
 			for _, b := range c.Content {
@@ -618,7 +627,7 @@ var reader = goldmark.New(
 		parser.WithInlineParsers(inlineParsers()...),
 		parser.WithParagraphTransformers(paragraphTransformers()...),
 	)),
-	goldmark.WithExtensions(extension.Strikethrough, extension.Table, extension.TaskList),
+	goldmark.WithExtensions(extension.Strikethrough, tables{}, extension.TaskList),
 )
 
 // maxLineNesting is how many quotes and list items one line may open.

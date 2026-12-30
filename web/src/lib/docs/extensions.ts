@@ -30,6 +30,7 @@ import {
 } from './formatting';
 import { common, createLowlight } from 'lowlight';
 import { safeLanguage } from './diagrams';
+import './tableLimit';
 
 /** GitHub's boxes, `> [!NOTE]` and the rest, in the order the menu offers them. */
 export const CALLOUT_KINDS = ['note', 'tip', 'important', 'warning', 'caution'] as const;
