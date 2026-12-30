@@ -239,6 +239,10 @@ func (s *Service) VerifyMagicLink(ctx context.Context, token string, c Client) (
 		return nil, err
 	}
 	user, err := s.st.GetUserByEmail(ctx, email)
+	if errors.Is(err, sql.ErrNoRows) {
+		// The account has had another address since the link was sent.
+		return nil, fail(Forbidden, "This sign-in link has expired or was already used. Ask for a new one.")
+	}
 	if err != nil {
 		return nil, err
 	}

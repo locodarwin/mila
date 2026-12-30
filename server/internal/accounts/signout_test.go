@@ -46,7 +46,7 @@ func TestSignOutEverywhereLeavesNoWayBack(t *testing.T) {
 		}
 
 		sent := f.mail.count()
-		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, accounts.Client{}); err != nil {
+		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, "", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		_, err := f.svc.ConfirmEmailChange(ctx, dana.ID, change, accounts.Client{})
@@ -145,7 +145,7 @@ func TestSignOutEverywhereEndsAppCodes(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, accounts.Client{}); err != nil {
+		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, "", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		var refused *accounts.OAuthError
@@ -186,7 +186,7 @@ func TestSignOutEverywhereEndsInvitesWebhooksAndDevices(t *testing.T) {
 		}
 
 		sent := f.mail.count()
-		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, accounts.Client{}); err != nil {
+		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, "", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := f.svc.PreviewInvite(ctx, taken); accounts.KindOf(err) != accounts.NotFound {

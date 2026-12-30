@@ -13,14 +13,16 @@
 		me?: string;
 		/** Gives or takes admin rights; done when the list shows the outcome. */
 		onadmin?: (user: User, on: boolean) => void | Promise<void>;
-		/** Ends every session of the user; pressed twice. */
-		onsignout?: (user: User) => void;
+		/** Ends every session of the user, giving them back an address they had if one is chosen; pressed twice. */
+		onsignout?: (user: User, email?: string) => void;
 		/** Takes down the user's picture; done when the list has it gone. */
 		onremovepicture?: (user: User) => void | Promise<void>;
 	}
 
 	let { users, me, onadmin, onsignout, onremovepicture }: Props = $props();
 	let confirming = $state<string | null>(null);
+	/** The address the one being signed out gets the next sign-in link at. */
+	let email = $state('');
 	const admins = $derived(users.filter((u) => u.isInstanceAdmin).length);
 
 	// The button pressed goes with the picture, so focus moves on to the
@@ -46,10 +48,11 @@
 	function signOut(u: User) {
 		if (confirming !== u.id) {
 			confirming = u.id;
+			email = u.email;
 			return;
 		}
 		confirming = null;
-		onsignout?.(u);
+		onsignout?.(u, email === u.email ? undefined : email);
 	}
 </script>
 
@@ -87,6 +90,20 @@
 				>
 					Remove picture
 				</Button>
+			{/if}
+			{#if confirming === u.id && u.formerEmails.length}
+				<label class="former">
+					<span>Sign-in links go to</span>
+					<select bind:value={email}>
+						{#each [u.email, ...u.formerEmails] as address (address)}
+							<option value={address}>{address}</option>
+						{/each}
+					</select>
+					<span class="sub">
+						The address changed in the last 30 days. If they didn’t change it, choose the one they
+						had.
+					</span>
+				</label>
 			{/if}
 			<Button
 				size="sm"
@@ -141,6 +158,12 @@
 		background: var(--accent-soft);
 		font-size: var(--text-xs);
 		font-weight: 600;
+	}
+	.former {
+		display: grid;
+		flex-basis: 100%;
+		gap: var(--space-1);
+		font-size: var(--text-sm);
 	}
 	.toggle {
 		position: relative;

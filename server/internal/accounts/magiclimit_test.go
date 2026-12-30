@@ -54,7 +54,7 @@ func TestKnownBrowserHasItsOwnSignInLinks(t *testing.T) {
 		}
 		// Signed out everywhere, her browsers count as anyone's again, and
 		// anyone's five are used up.
-		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, accounts.Client{}); err != nil {
+		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, "", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		sent := f.mail.count()

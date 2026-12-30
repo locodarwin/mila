@@ -125,8 +125,13 @@ func (h *handlers) RequestBackup(w http.ResponseWriter, r *http.Request) {
 }
 
 func adminUserJSON(u accounts.AdminUser) api.AdminUser {
+	former := u.FormerEmails
+	if former == nil {
+		former = []string{}
+	}
 	return api.AdminUser{
-		Id: u.ID, Email: u.Email, Name: u.Name, Avatar: avatarPath(u.Avatar), IsInstanceAdmin: u.IsInstanceAdmin,
+		FormerEmails: former,
+		Id:           u.ID, Email: u.Email, Name: u.Name, Avatar: avatarPath(u.Avatar), IsInstanceAdmin: u.IsInstanceAdmin,
 		CreatedAt: u.CreatedAt, Devices: u.Devices, LastActiveAt: u.LastActiveAt,
 	}
 }
@@ -178,7 +183,15 @@ func (h *handlers) SignOutUser(w http.ResponseWriter, r *http.Request, userID ap
 	if a == nil || !h.requireRecentSignIn(w, r, a) {
 		return
 	}
-	n, err := h.acc.SignOutEverywhere(r.Context(), a.User.ID, userID, clientOf(r))
+	var body api.SignOutUserJSONRequestBody
+	if r.ContentLength != 0 && !h.decode(w, r, &body) {
+		return
+	}
+	email := ""
+	if body.Email != nil {
+		email = *body.Email
+	}
+	n, err := h.acc.SignOutEverywhere(r.Context(), a.User.ID, userID, email, clientOf(r))
 	if err != nil {
 		h.fail(w, r, err)
 		return

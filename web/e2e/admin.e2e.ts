@@ -216,6 +216,30 @@ test('changing who is an admin, or signing someone out everywhere, offers to sig
 	await context.close();
 });
 
+test('an admin gives an account the address it had back as they sign it out', async ({ page }) => {
+	const email = uniqueEmail('taken');
+	const former = uniqueEmail('hers');
+	let asked: unknown;
+	await page.route('**/api/v1/admin/users', async (route) => {
+		const answer = await route.fetch();
+		const [first] = (await answer.json()) as Record<string, unknown>[];
+		const taken = { ...first, id: 'x', name: 'Mara Vell', email, formerEmails: [former] };
+		await route.fulfill({ response: answer, json: [{ ...first, formerEmails: [] }, taken] });
+	});
+	await page.route('**/api/v1/admin/users/x/sign-out', (route) => {
+		asked = route.request().postDataJSON();
+		return route.fulfill({ json: { sessions: 2 } });
+	});
+	await page.goto('/settings/admin');
+	const row = accounts(page).getByRole('listitem').filter({ hasText: email });
+	await row.getByRole('button', { name: 'Sign out everywhere: Mara Vell' }).click();
+	await row.getByRole('combobox', { name: 'Sign-in links go to' }).selectOption(former);
+	await axe(page);
+	await row.getByRole('button', { name: 'Confirm sign out: Mara Vell' }).click();
+	await expect(page.getByText('Signed Mara Vell out of 2 devices')).toBeVisible();
+	expect(asked).toEqual({ email: former });
+});
+
 test('an admin cancels any open invitation', async ({ page }) => {
 	await page.goto('/');
 	const ws = await apiCall(page, 'POST', '/workspaces', { name: `Invites ${Date.now()}` });

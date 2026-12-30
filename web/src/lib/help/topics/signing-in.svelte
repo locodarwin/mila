@@ -170,6 +170,10 @@
 	again. Every admin is emailed when the requirement changes.
 </p>
 <p>
+	If someone got into an account and changed its email address, press Sign out everywhere, and
+	choose the address the person had before you confirm. That works for 30 days after the change.
+</p>
+<p>
 	If every admin is locked out, someone at the server can run
 	<code>mila user reset-second-step</code> with the person's email address. Add
 	<code>--remove-passkeys</code> when the lost device held a passkey.

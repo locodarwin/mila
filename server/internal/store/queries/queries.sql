@@ -1379,6 +1379,10 @@ WHERE user_id = sqlc.arg(user_id) AND (CAST(sqlc.arg(before) AS TEXT) = '' OR id
 ORDER BY id DESC
 LIMIT CAST(sqlc.arg(max_rows) AS BIGINT);
 
+-- name: ListEmailChangesSince :many
+SELECT user_id, detail FROM security_events
+WHERE kind = 'email_changed' AND created_at >= sqlc.arg(since) ORDER BY id DESC;
+
 -- name: CountKnownDevices :one
 SELECT COUNT(*) FROM known_devices WHERE user_id = sqlc.arg(user_id);
 

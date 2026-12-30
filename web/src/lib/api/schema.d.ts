@@ -6211,7 +6211,7 @@ export interface components {
 		SecurityEvent: {
 			id: string;
 			kind: components['schemas']['SecurityEventKind'];
-			/** @description For sign_in, how: passkey, magic_link, setup, invite, desktop, local (the desktop app opening its place on this computer), second_step (an email link, then a second step), totp (an address and an authenticator app's code, the app named in detail) or organization (the organization's provider). For org_sign_in_changed, admin. For org_linked and org_sign_in_refused, organization. For org_unlinked, admin or command. For unlinked_org_of, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. For email_server_changed, what was done: added, changed, removed, chosen (put in use), imported, connected (a Microsoft sign-in begun) or disconnected. Otherwise empty. */
+			/** @description For sign_in, how: passkey, magic_link, setup, invite, desktop, local (the desktop app opening its place on this computer), second_step (an email link, then a second step), totp (an address and an authenticator app's code, the app named in detail) or organization (the organization's provider). For org_sign_in_changed, admin. For org_linked and org_sign_in_refused, organization. For org_unlinked, admin or command. For unlinked_org_of, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self, or admin where one put an earlier address back. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. For email_server_changed, what was done: added, changed, removed, chosen (put in use), imported, connected (a Microsoft sign-in begun) or disconnected. Otherwise empty. */
 			method: string;
 			/** @description A sign-in from a browser this account had not signed in from before. */
 			newDevice: boolean;
@@ -6457,6 +6457,8 @@ export interface components {
 			createdAt: string;
 			/** @description Devices signed in now. */
 			devices: number;
+			/** @description The addresses the account had in the last 30 days, the latest first. */
+			formerEmails: string[];
 			/**
 			 * Format: date-time
 			 * @description When they last used Mila, as far back as 30 days after their last session ended.
@@ -13606,7 +13608,14 @@ export interface operations {
 			};
 			cookie?: never;
 		};
-		requestBody?: never;
+		requestBody?: {
+			content: {
+				'application/json': {
+					/** @description One of the account's formerEmails, to give it back that address: whoever took the account may have changed it, and would get the sign-in links. Left out, the address stays. */
+					email?: string;
+				};
+			};
+		};
 		responses: {
 			/** @description Signed out. */
 			200: {

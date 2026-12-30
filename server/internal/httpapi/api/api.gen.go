@@ -3682,10 +3682,13 @@ type AdminUser struct {
 	CreatedAt time.Time `json:"createdAt"`
 
 	// Devices Devices signed in now.
-	Devices         int    `json:"devices"`
-	Email           string `json:"email"`
-	Id              string `json:"id"`
-	IsInstanceAdmin bool   `json:"isInstanceAdmin"`
+	Devices int    `json:"devices"`
+	Email   string `json:"email"`
+
+	// FormerEmails The addresses the account had in the last 30 days, the latest first.
+	FormerEmails    []string `json:"formerEmails"`
+	Id              string   `json:"id"`
+	IsInstanceAdmin bool     `json:"isInstanceAdmin"`
 
 	// LastActiveAt When they last used Mila, as far back as 30 days after their last session ended.
 	LastActiveAt *time.Time `json:"lastActiveAt,omitempty"`
@@ -6780,7 +6783,7 @@ type SecurityEvent struct {
 	Ip   string            `json:"ip"`
 	Kind SecurityEventKind `json:"kind"`
 
-	// Method For sign_in, how: passkey, magic_link, setup, invite, desktop, local (the desktop app opening its place on this computer), second_step (an email link, then a second step), totp (an address and an authenticator app's code, the app named in detail) or organization (the organization's provider). For org_sign_in_changed, admin. For org_linked and org_sign_in_refused, organization. For org_unlinked, admin or command. For unlinked_org_of, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. For email_server_changed, what was done: added, changed, removed, chosen (put in use), imported, connected (a Microsoft sign-in begun) or disconnected. Otherwise empty.
+	// Method For sign_in, how: passkey, magic_link, setup, invite, desktop, local (the desktop app opening its place on this computer), second_step (an email link, then a second step), totp (an address and an authenticator app's code, the app named in detail) or organization (the organization's provider). For org_sign_in_changed, admin. For org_linked and org_sign_in_refused, organization. For org_unlinked, admin or command. For unlinked_org_of, admin. For session_revoked, admin_granted and admin_revoked, who: self, admin or command (the mila command at the server). For token_revoked, command when an app was deleted at the server (mila oauth delete). For email_changed, self, or admin where one put an earlier address back. For authenticator_removed, security_key_removed and second_step_reset, admin or command when a reset took them. For email_server_changed, what was done: added, changed, removed, chosen (put in use), imported, connected (a Microsoft sign-in begun) or disconnected. Otherwise empty.
 	Method string `json:"method"`
 
 	// NewDevice A sign-in from a browser this account had not signed in from before.
@@ -8123,6 +8126,12 @@ type MakeUserBotJSONBody struct {
 type ResetSecondStepJSONBody struct {
 	// RemovePasskeys Remove their passkeys too.
 	RemovePasskeys *bool `json:"removePasskeys,omitempty"`
+}
+
+// SignOutUserJSONBody defines parameters for SignOutUser.
+type SignOutUserJSONBody struct {
+	// Email One of the account's formerEmails, to give it back that address: whoever took the account may have changed it, and would get the sign-in links. Left out, the address stays.
+	Email *string `json:"email,omitempty"`
 }
 
 // SignInWithAppCodeJSONBody defines parameters for SignInWithAppCode.
@@ -10033,6 +10042,9 @@ type MakeUserBotJSONRequestBody MakeUserBotJSONBody
 
 // ResetSecondStepJSONRequestBody defines body for ResetSecondStep for application/json ContentType.
 type ResetSecondStepJSONRequestBody ResetSecondStepJSONBody
+
+// SignOutUserJSONRequestBody defines body for SignOutUser for application/json ContentType.
+type SignOutUserJSONRequestBody SignOutUserJSONBody
 
 // SignInWithAppCodeJSONRequestBody defines body for SignInWithAppCode for application/json ContentType.
 type SignInWithAppCodeJSONRequestBody SignInWithAppCodeJSONBody

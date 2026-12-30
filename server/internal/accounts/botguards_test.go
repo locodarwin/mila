@@ -288,7 +288,7 @@ func TestSignOutEverywhereEndsBotsTokens(t *testing.T) {
 		dana := f.join(t, owner, ws.ID, "dana@example.com", "Dana", authz.Admin)
 		_, secret := f.botIn(t, dana, ws.ID, "Dana's", authz.Member)
 		_, other := f.botIn(t, dana, ws.ID, "Other", authz.Member)
-		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, accounts.Client{}); err != nil {
+		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, "", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		wantKind(t, second(f.svc.AuthenticateToken(ctx, secret)), accounts.Unauthenticated)

@@ -199,6 +199,7 @@
 			isInstanceAdmin: true,
 			createdAt: hoursAgo(2000),
 			devices: 2,
+			formerEmails: [],
 			lastActiveAt: hoursAgo(0.1)
 		},
 		{
@@ -209,6 +210,7 @@
 			isInstanceAdmin: false,
 			createdAt: hoursAgo(400),
 			devices: 1,
+			formerEmails: [],
 			lastActiveAt: hoursAgo(30)
 		},
 		{
@@ -218,7 +220,8 @@
 			avatar: null,
 			isInstanceAdmin: false,
 			createdAt: hoursAgo(90),
-			devices: 0
+			devices: 0,
+			formerEmails: []
 		}
 	]);
 	let demoInvites = $state<Schemas['AdminInvite'][]>([

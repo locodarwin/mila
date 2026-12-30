@@ -73,10 +73,13 @@
 		await load().catch((err) => toasts.error(messageOf(err)));
 	}
 
-	async function signOut(u: Schemas['AdminUser']) {
+	async function signOut(u: Schemas['AdminUser'], email?: string) {
 		try {
 			const res = await call(
-				api.POST('/admin/users/{userId}/sign-out', { params: { path: { userId: u.id } } })
+				api.POST('/admin/users/{userId}/sign-out', {
+					params: { path: { userId: u.id } },
+					body: { email }
+				})
 			);
 			toasts.show(
 				`Signed ${u.name} out of ${res.sessions} ${res.sessions === 1 ? 'device' : 'devices'}`

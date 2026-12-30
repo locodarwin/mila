@@ -251,7 +251,7 @@ func TestInstanceAdmins(t *testing.T) {
 			f.svc.InstanceAccess(ctx, dana.User.ID, authz.BackUpInstance),
 			second(f.svc.Users(ctx, dana.User.ID)),
 			second(f.svc.SetInstanceAdmin(ctx, dana.User.ID, dana.User.ID, true, accounts.Client{})),
-			second(f.svc.SignOutEverywhere(ctx, dana.User.ID, owner.User.ID, accounts.Client{})),
+			second(f.svc.SignOutEverywhere(ctx, dana.User.ID, owner.User.ID, "", accounts.Client{})),
 			second(f.svc.AllInvites(ctx, dana.User.ID)),
 			f.svc.CancelInvite(ctx, dana.User.ID, uuid.NewString()),
 			second(f.svc.CountUsers(ctx, dana.User.ID)),
@@ -297,7 +297,7 @@ func TestInstanceAdmins(t *testing.T) {
 		wantKind(t, err, accounts.NotFound)
 
 		// Signing someone out everywhere ends every session of theirs.
-		n, err := f.svc.SignOutEverywhere(ctx, owner.User.ID, dana.User.ID, accounts.Client{})
+		n, err := f.svc.SignOutEverywhere(ctx, owner.User.ID, dana.User.ID, "", accounts.Client{})
 		if err != nil || n != 1 {
 			t.Fatalf("SignOutEverywhere = %d, %v", n, err)
 		}

@@ -389,6 +389,7 @@ type Querier interface {
 	// Jobs in the slow lane (exports, imports, backups), whose kinds share a
 	// prefix.
 	ListDueJobsOfLane(ctx context.Context, arg ListDueJobsOfLaneParams) ([]string, error)
+	ListEmailChangesSince(ctx context.Context, since time.Time) ([]ListEmailChangesSinceRow, error)
 	// Email server profiles (Settings, Admin, Email)
 	ListEmailServers(ctx context.Context) ([]EmailServer, error)
 	ListExportIDs(ctx context.Context) ([]string, error)

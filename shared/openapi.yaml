@@ -3929,6 +3929,19 @@ paths:
         account too.
       parameters:
         - { $ref: "#/components/parameters/UserId" }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  description: >-
+                    One of the account's formerEmails, to give it back that address: whoever took
+                    the account may have changed it, and would get the sign-in links. Left out, the
+                    address stays.
       responses:
         "200":
           description: Signed out.
@@ -9342,7 +9355,7 @@ components:
             session_revoked, admin_granted and admin_revoked, who: self,
             admin or command (the mila command at the server). For
             token_revoked, command when an app was deleted at the server
-            (mila oauth delete). For email_changed, self. For
+            (mila oauth delete). For email_changed, self, or admin where one put an earlier address back. For
             authenticator_removed, security_key_removed and
             second_step_reset, admin or command when a reset took them.
             For email_server_changed, what was done: added, changed, removed,
@@ -9607,7 +9620,7 @@ components:
 
     AdminUser:
       type: object
-      required: [id, email, name, avatar, isInstanceAdmin, createdAt, devices]
+      required: [id, email, name, avatar, isInstanceAdmin, createdAt, devices, formerEmails]
       properties:
         id: { type: string }
         email: { type: string }
@@ -9616,6 +9629,10 @@ components:
         isInstanceAdmin: { type: boolean }
         createdAt: { type: string, format: date-time }
         devices: { type: integer, description: Devices signed in now. }
+        formerEmails:
+          type: array
+          items: { type: string }
+          description: The addresses the account had in the last 30 days, the latest first.
         lastActiveAt:
           type: string
           format: date-time

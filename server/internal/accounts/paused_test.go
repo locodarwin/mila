@@ -77,7 +77,7 @@ func TestWebhooksPausedAreToldOnlyOnceDone(t *testing.T) {
 		bot                   bool
 	}{
 		{"signing out everywhere", func(ctx context.Context, f *fixture, owner, dana store.User, _ string) error {
-			_, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, accounts.Client{})
+			_, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, "", accounts.Client{})
 			return err
 		}, "INSERT", "security_events", "NEW.kind = '" + accounts.EventSignedOut + "'", false},
 		{"turning an account into a bot", func(ctx context.Context, f *fixture, owner, dana store.User, _ string) error {

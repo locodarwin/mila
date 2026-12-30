@@ -360,7 +360,7 @@ func TestSignOutEverywhereTakesTheSecondStep(t *testing.T) {
 		dana := f.member(t, owner, "dana@example.com", "Dana")
 		addApp(t, f, dana, "Not Dana's")
 		in, _ := linkFor(t, f, "dana@example.com")
-		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, accounts.Client{}); err != nil {
+		if _, err := f.svc.SignOutEverywhere(ctx, owner.ID, dana.ID, "", accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := f.svc.PendingSecondStep(ctx, in.Step.Token); accounts.KindOf(err) != accounts.Unauthenticated {
