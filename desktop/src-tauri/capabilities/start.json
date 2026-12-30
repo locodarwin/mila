@@ -4,7 +4,6 @@
   "description": "The app's own Places screen, which chooses and keeps the places work lives in.",
   "windows": ["main"],
   "permissions": [
-    "core:default",
     "allow-places-list",
     "allow-place-status",
     "allow-connect-server",
