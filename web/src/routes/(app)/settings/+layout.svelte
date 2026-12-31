@@ -163,7 +163,7 @@
 
 <style>
 	/* The settings: up to 1,120 px, and from 1,000 px two columns, which the
-	   sections a page marks half share (Shawn's option C, 2026-11-15). */
+	   sections a page marks half share. */
 	.content {
 		display: grid;
 		gap: var(--space-6);

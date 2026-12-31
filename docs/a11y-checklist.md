@@ -192,7 +192,7 @@ Keyboard, run with Playwright on desktop Chromium against a build of `c7f73597` 
 - API tokens: the new token's field takes focus, and Escape from Change what it reaches gives focus back to its button. After Save, focus is lost. Failing. The dialog opens with focus on All your workspaces even when These workspaces only is chosen.
 - Wiki comments: Comment on the page puts focus in its box; after sending with Ctrl+Enter, or Escape or Cancel, focus is lost. Failing.
 
-Screen reader: not run. Shawn runs items 25 to 33 with Orca and VoiceOver, with the failures above fixed first.
+Screen reader: not run. Items 25 to 33 are run by hand with Orca and VoiceOver, with the failures above fixed first.
 
 ### Release 3.0 freeze (2026-11-08 to 2026-11-15)
 
@@ -200,7 +200,7 @@ Stage 3 (2026-11-08). Screens added since M6 and the last pass: Reports and a sa
 
 Automated: all of the above green on desktop and phone. New for these screens: axe on a saved report view and on an invitation opened while signed in as someone else, and the arrow keys inside a report in a page (a chart's points step with the keys and show their values, and the page's text is left alone).
 
-Budgets: initial JavaScript, the API, idle memory and the browser budgets pass; Lighthouse's script check now counts the first load only (Shawn, 2026-11-09), and passes.
+Budgets: initial JavaScript, the API, idle memory and the browser budgets pass; Lighthouse's script check now counts the first load only, and passes.
 
 After stage 3 (2026-11-15). Screens and changes added since: time by week on the Time page and its chart; the weekly report email's settings; hours logged to a project (its Time tab) and Log time on the Time page; the calendar's busy days; Inbox, My Day and Upcoming as boards, Upcoming by day; resizable board columns, timeline names and table columns; Markdown heading levels and the Pages colors; the theme editor rebuilt (search, rows that open in place, clicking the preview); Settings grouped with a workspace picker, and two sections to a row on a wide screen. The desktop app's right-click menus need the desktop app and are not checked here.
 
@@ -210,7 +210,7 @@ Fixed: on a phone the running timer above the tabs was in no landmark, so a scre
 
 `make test` on 2026-11-15, after the fix: the Go tests, Vitest (1256 tests) and Playwright (671 passed, 186 skipped as desktop or phone only) all green. The run before it had one failure, the phone timer above.
 
-By hand: Shawn ran the keyboard and screen-reader items above for stage 3's screens on 2026-11-15 (his task "Run the keyboard and screen-reader checks on the new screens"). The screens after stage 3 are checked by the tests above only. Good enough for the public release, he found, with some changes likely wanted later; those will be listed here when he names them.
+By hand: the keyboard and screen-reader items above were run for stage 3's screens on 2026-11-15. The screens after stage 3 are checked by the tests above only. Good enough for the public release, with some changes likely wanted later; those will be listed here.
 
 ### M6 (2026-10-29)
 
@@ -218,7 +218,7 @@ Automated: all of the above green on desktop and phone (see the M6 report for co
 
 Fixed in M6 from the accessibility survey: a skip link; names kept (visually hidden, with tooltips) in the collapsed sidebar; focus into the task panel when it opens and back to the row when it closes; the page under the phone sheet made inert; Escape no longer closes the open task from quick add, the palette, the shortcut sheet or a field that handles Escape itself; scroll padding under the panel's sticky header and above the phone's add button; toasts that pause on hover and focus, with errors in an assertive region and no nested live regions; an `h1` on project and view pages and real headings for status groups and sections; the List, Board and Calendar switcher as toggle buttons instead of a half-built tab list; `aria-current="date"` on today in the calendar and the `.today` class collision that clipped today's cell; screen-reader text for due, overdue, badges and assignees, and an icon as well as color for overdue; calendar entries at least 24px tall; `--border-control` at 3:1 for checkboxes and text fields; focus outlines that survive forced colors; a check mark on pressed filter chips and a bar on the chosen palette option; one polite announcer for moves, filter counts, palette results and the connection; a sync indicator on phones; a roving tabindex for lists (the completed list too) and the board, with arrow keys between cards; live regions inside each modal dialog, since the page's own are inert behind it; focus back to the calendar entry or other control that opened a task; toasts that resume after a keyboard Undo removes the focused one, with focus going back where it was; project, view and bell tooltips in the collapsed sidebar, with the section names hidden there too; sidebar project and item moves announced; focus to the new heading after a sign-in, setup or invite step replaces its form; shortcut hints hidden while single-key shortcuts are off.
 
-By hand: not yet run for M6. Shawn runs the keyboard and screen-reader lists above (Orca and VoiceOver) and records the results here.
+By hand: not yet run for M6. The results of the keyboard and screen-reader lists above (Orca and VoiceOver) go here.
 
 Known gaps, deferred:
 

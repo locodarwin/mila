@@ -33,7 +33,7 @@ import (
 // Signing in with an organization: its OpenID Connect provider (Okta,
 // Microsoft Entra ID, Google Workspace, Authentik or any other) signs people
 // in who are on this Mila already, matched by the verified email address it
-// gives. Decided by Shawn, 2026-11-30: existing people only, for now; and
+// gives. Existing people only, for now; and
 // addresses at the organization's domains must sign in this way, so turning
 // someone off there ends their access here, while everyone else keeps the
 // email link.
@@ -894,7 +894,7 @@ func (s *Service) FinishOrgSignIn(ctx context.Context, state, code, browser, vie
 		return nil, fail(Forbidden, "%s", refused.person)
 	}
 	// Only addresses at the domains sign in this way: the button is no way
-	// past the second step for anyone else (Shawn's decision, 2026-11-30).
+	// past the second step for anyone else.
 	if !trying && !atDomain(email, conn.Domains) {
 		return nil, &apperr.Error{Kind: Forbidden, Code: "outside_organization",
 			Message: "This button is for addresses at " + domainWords(conn.Domains) + ". Sign in with the email link instead."}

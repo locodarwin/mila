@@ -6,9 +6,7 @@ name: Nightly
 # browser tests on the phone layout, the performance budgets in the
 # browser and visual regression of the style guide. Run by hand (Actions,
 # Nightly, Run workflow) before a release when a change touches what they
-# cover; nothing runs it on a schedule (Shawn, 2026-11-07: GitHub's
-# minutes, which a public repository no longer spends). Every job runs on
-# GitHub's machines. The desktop app is built and tried by its own workflow
+# cover; nothing runs it on a schedule. Every job runs on GitHub's machines. The desktop app is built and tried by its own workflow
 # on every version tag.
 on:
   workflow_dispatch:

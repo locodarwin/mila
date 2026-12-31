@@ -21,7 +21,7 @@ import type { Priority } from './sync/entities';
  * What a row whose Task Type is not "Task" does (ClickUp's Lead and Account,
  * and any custom type): 'skip' leaves it out, and the dry run lists it;
  * 'label' brings it in as a task with a label named after its type; 'task'
- * brings it in as any other task. Shawn chose to leave them out (2026-11-07).
+ * brings it in as any other task. The app leaves them out.
  */
 export const OTHER_TYPES: Dialect['otherTypes'] = 'skip';
 

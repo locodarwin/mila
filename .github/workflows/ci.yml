@@ -140,8 +140,7 @@ jobs:
   # STAGING_SSH_KEY in the staging environment, which only main may deploy
   # to, so no other job or branch can read it (the private half of the key
   # in the deploy user's authorized_keys), and the repository variables
-  # STAGING_HOST and STAGING_KNOWN_HOSTS (its ssh-keyscan line); the
-  # server's side is deploy/staging/README.md.
+  # STAGING_HOST and STAGING_KNOWN_HOSTS (its ssh-keyscan line).
   image:
     needs: [go, web, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

@@ -33,7 +33,7 @@ func TestTurnAccountIntoBot(t *testing.T) {
 		if _, err := f.svc.SetInstanceAdmin(ctx, owner.ID, larry.ID, true, accounts.Client{}); err != nil {
 			t.Fatal(err)
 		}
-		token, secret, err := f.svc.CreateToken(ctx, larry.ID, accounts.TokenInput{Name: "wintermute", CanWrite: true}, accounts.Client{})
+		token, secret, err := f.svc.CreateToken(ctx, larry.ID, accounts.TokenInput{Name: "laptop", CanWrite: true}, accounts.Client{})
 		if err != nil {
 			t.Fatal(err)
 		}

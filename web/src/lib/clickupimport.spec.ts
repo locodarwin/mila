@@ -110,7 +110,7 @@ describe("ClickUp's columns", () => {
 		]);
 	});
 
-	it('leave other types out, as Shawn chose', () => {
+	it('leave other types out', () => {
 		expect(OTHER_TYPES).toBe('skip');
 		expect(NO_TIME).toEqual(['00:00', '04:00']);
 	});

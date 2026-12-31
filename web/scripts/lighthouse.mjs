@@ -14,7 +14,7 @@
 // app fetches the command palette, the task panel and the schedule chooser
 // (about 35 KB), so their first use is instant; Lighthouse counts those
 // too, so its own script check in lighthouserc.json is only a guard on the
-// whole, at 300 KB (Shawn's choice, 2026-11-09).
+// whole, at 300 KB.
 //
 //   make build && node scripts/lighthouse.mjs      (or make lighthouse)
 //

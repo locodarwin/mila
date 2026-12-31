@@ -182,7 +182,7 @@ func TestConvertGuards(t *testing.T) {
 		}
 
 		// An app's token and its own.
-		_, secret, err := f.svc.CreateToken(ctx, larry.ID, accounts.TokenInput{Name: "wintermute", CanWrite: true}, accounts.Client{})
+		_, secret, err := f.svc.CreateToken(ctx, larry.ID, accounts.TokenInput{Name: "laptop", CanWrite: true}, accounts.Client{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -271,7 +271,7 @@ func TestConvertGuards(t *testing.T) {
 			t.Fatalf("its own token = %v", err)
 		}
 		live, _ := f.svc.Tokens(ctx, larry.ID)
-		if len(live) != 1 || live[0].Name != "wintermute" {
+		if len(live) != 1 || live[0].Name != "laptop" {
 			t.Fatalf("tokens left = %+v", live)
 		}
 	})
