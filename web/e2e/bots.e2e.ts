@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { axe } from './axe';
-import { apiCall, newPerson, OWNER, SIGNED_OUT, uniqueEmail } from './helpers';
+import { apiCall, newPerson, OWNER, serverSignIn, SIGNED_OUT, uniqueEmail } from './helpers';
 
 test.use({ storageState: OWNER });
 test.skip(({ isMobile }) => isMobile, 'the phone sees the same pages; phone.e2e.ts measures them');
@@ -151,11 +151,12 @@ test('a bot is made, works through a token reaching two workspaces, is assigned,
 	await context.close();
 });
 
-test('an admin turns bots off and on, and turns an account into a bot', async ({
-	page,
-	browser
-}) => {
+test('an admin turns bots off and on, and turns an account into a bot', async ({ browser }) => {
 	test.slow();
+	// Turning an account into a bot needs a sign-in from the last ten minutes, and
+	// the run's saved session may be older than that by now.
+	const admin = await browser.newContext(SIGNED_OUT);
+	const page = await serverSignIn(admin, 'owner@example.com');
 	// Names of their own, as the admin's lists hold everyone on the server.
 	const tag = Date.now().toString(36);
 	const owner = `Otto ${tag}`;
@@ -233,6 +234,7 @@ test('an admin turns bots off and on, and turns an account into a bot', async ({
 	await page.getByRole('button', { name: `Delete ${name}` }).click();
 	await page.getByRole('button', { name: `Confirm deleting ${name}` }).click();
 	await expect(page.getByRole('list', { name: 'Every bot' }).getByText(name)).toHaveCount(0);
+	await admin.close();
 	await otto.context.close();
 	await ann.context.close();
 });
