@@ -53,7 +53,12 @@ test('a bot is made, works through a token reaching two workspaces, is assigned,
 	);
 
 	// Its page: another workspace, and a token reaching two of three.
-	await bots.getByRole('link', { name: 'Larry' }).click();
+	// The row says it opens, has one link, and opens wherever it is pressed.
+	const row = bots.getByRole('listitem').filter({ hasText: 'Larry' });
+	await expect(row.getByText('Manage')).toBeVisible();
+	await expect(row.getByRole('link')).toHaveCount(1);
+	await expect(row.getByRole('link', { name: 'Manage Larry', exact: true })).toBeVisible();
+	await row.click({ position: { x: 24, y: 24 } });
 	await expect(bea.getByRole('heading', { name: 'Larry', level: 2 })).toBeVisible();
 	await bea.getByRole('button', { name: 'Add to a workspace' }).click();
 	await bea.getByRole('combobox', { name: 'Workspace to add it to' }).selectOption('Bea Three');

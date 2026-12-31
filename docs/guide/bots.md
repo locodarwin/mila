@@ -14,7 +14,7 @@ Anyone who is a member of a shared workspace can make bots, up to 25. A guest ca
 4. Leave Make a token now ticked, choose Read only or Read and write, and choose Make bot.
 5. Copy the token: Mila shows it only this once.
 
-![Settings, Bots: the bots you own, each with its workspaces, how many tokens it has and when it was last used.](images/bots-light.webp)
+![Settings, Bots: the bots you own, each with its workspaces, how many tokens it has, when it was last used and Manage.](images/bots-light.webp)
 
 The first token reaches all the bot's workspaces and never expires. To make one that reaches fewer or ends, use New token on the bot's page.
 
@@ -22,7 +22,7 @@ As a guest, a bot sees only the projects shared with it. Share them as you would
 
 ## A bot's page
 
-Choose a bot's name in Settings, Bots to open its page.
+In Settings, Bots, choose Manage beside a bot, or anywhere in its row, to open its page.
 
 ![A bot's page: its name and owner, its workspaces with their roles, and its tokens with Change and Revoke.](images/bot-page-light.webp)
 

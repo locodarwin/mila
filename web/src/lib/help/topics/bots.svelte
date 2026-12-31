@@ -23,8 +23,8 @@
 	project's Share. A bot is never an admin or owner of a workspace.
 </p>
 <p>
-	The bot is yours: only you change its name, picture, workspaces and tokens, on its page in
-	Settings, Bots. You can have up to 25.
+	The bot is yours: only you change its name, picture, workspaces and tokens. Choose Manage beside
+	it in Settings, Bots to open its page. You can have up to 25.
 </p>
 <p>
 	In a place the desktop app keeps on this computer, a bot joins as a member, since there are no
@@ -34,7 +34,7 @@
 </p>
 <Shot
 	name="bots"
-	alt="Settings, Bots: New bot, and your bots listed with their Bot badge, the workspaces each is in, its tokens and when it was last used."
+	alt="Settings, Bots: New bot, and your bots listed with their Bot badge, the workspaces each is in, its tokens, when it was last used and Manage."
 />
 <p>
 	A bot never reaches further than you could put it. If you leave a workspace, or are no longer an

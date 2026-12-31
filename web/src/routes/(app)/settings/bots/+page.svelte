@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Settings, Bots: the person's bots, each opening its own page, and
 	// making one.
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { api, call, type Schemas } from '#lib/api/client.js';
@@ -88,7 +89,7 @@
 					<Avatar name={b.name} src={b.avatar} size={36} />
 					<div class="grow">
 						<div class="name">
-							<a class="link" href={resolve('/(app)/settings/bots/[id]', { id: b.id })}>{b.name}</a>
+							{b.name}
 							<BotBadge owner={b.ownerName} />
 						</div>
 						<p class="sub">{workspacesLine(b)}</p>
@@ -97,6 +98,13 @@
 						<span>{tokensLine(b)}</span>
 						<span>{b.lastUsedAt ? `Last used ${relative(b.lastUsedAt)}` : 'Never used'}</span>
 					</div>
+					<a
+						class="manage"
+						href={resolve('/(app)/settings/bots/[id]', { id: b.id })}
+						aria-label={`Manage ${b.name}`}
+						title="Its name, picture, workspaces and tokens"
+						>Manage <ChevronRight size={16} aria-hidden="true" /></a
+					>
 				</li>
 			{/each}
 		</ul>
@@ -161,6 +169,7 @@
 		list-style: none;
 	}
 	.bots li {
+		position: relative;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -168,6 +177,9 @@
 		padding: calc(var(--space-3) - 1px);
 		border: var(--border-width) solid var(--border);
 		border-radius: var(--radius-md);
+	}
+	.bots li:hover {
+		background: var(--row-hover-bg);
 	}
 	.grow {
 		flex: 1 1 14rem;
@@ -190,5 +202,47 @@
 		justify-items: end;
 		font-size: var(--text-xs);
 		color: var(--text-secondary);
+	}
+	.manage {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		gap: var(--space-1);
+		color: var(--accent-text);
+		font-weight: 500;
+	}
+	/* The link reaches over the whole row, and shows its focus around it. */
+	.manage::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: var(--radius-md);
+	}
+	.manage:focus-visible {
+		box-shadow: none;
+	}
+	.manage:focus-visible::after {
+		box-shadow: var(--focus-ring);
+	}
+	/* On a phone, its tokens and last use go under its workspaces, with Manage at the end. */
+	@media (max-width: 720px) {
+		.bots li {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			row-gap: 0;
+		}
+		.bots li > :global(:first-child),
+		.manage {
+			grid-row: 1 / span 2;
+		}
+		.use {
+			display: flex;
+			flex-wrap: wrap;
+			grid-column: 2;
+			gap: 0 var(--space-3);
+		}
+		.manage {
+			grid-column: 3;
+		}
 	}
 </style>
