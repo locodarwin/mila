@@ -238,6 +238,8 @@ test('an admin gives an account the address it had back as they sign it out', as
 	await row.getByRole('button', { name: 'Confirm sign out: Mara Vell' }).click();
 	await expect(page.getByText('Signed Mara Vell out of 2 devices')).toBeVisible();
 	expect(asked).toEqual({ email: former });
+	// The list is asked for again: let that finish before the test does.
+	await page.unrouteAll({ behavior: 'wait' });
 });
 
 test('an admin cancels any open invitation', async ({ page }) => {

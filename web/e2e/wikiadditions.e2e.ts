@@ -37,6 +37,19 @@ async function select(page: Page, words: string) {
 	}, words);
 }
 
+/** Whether the caret stands before everything written on the page. */
+function caretAtStart(page: Page) {
+	return page.evaluate(() => {
+		const s = getSelection();
+		const root = document.querySelector('.wiki .doc-body');
+		if (!s?.isCollapsed || !s.anchorNode || !root?.contains(s.anchorNode)) return false;
+		const before = document.createRange();
+		before.setStart(root, 0);
+		before.setEnd(s.anchorNode, s.anchorOffset);
+		return before.toString() === '';
+	});
+}
+
 const mark = (page: Page) => page.locator('.wiki .doc-body .comment-mark');
 const card = (page: Page, words: string) =>
 	page.getByRole('article', { name: `Comments on: ${words}` });
@@ -77,10 +90,14 @@ test.describe('comments pinned to text', () => {
 		await page.getByRole('button', { name: 'Markdown', exact: true }).click();
 
 		// Typing before the words moves the highlight with them. Leaving the
-		// Markdown view draws the editor again: wait until it has the caret.
+		// Markdown view draws the editor again, and just after it takes the focus
+		// it puts the caret back where the click was: press until it stays.
 		await body.click();
-		await expect(body).toBeFocused();
-		await page.keyboard.press('ControlOrMeta+Home');
+		await expect(async () => {
+			await page.keyboard.press('ControlOrMeta+Home');
+			await page.waitForTimeout(100);
+			expect(await caretAtStart(page)).toBe(true);
+		}).toPass();
 		await page.keyboard.type('Note: ');
 		await expect(body).toContainText('Note: We roast');
 		// At once, not only once the edit has been sent.
