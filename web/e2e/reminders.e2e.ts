@@ -84,7 +84,9 @@ test('reminders are set, listed, follow the due time and come with a repeat', as
 	const named = day.toLocaleDateString('en-US', {
 		weekday: 'short',
 		month: 'short',
-		day: 'numeric'
+		day: 'numeric',
+		// Around New Year the day is in another year, which is then named.
+		...(day.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {})
 	});
 	await expect(list.getByRole('listitem')).toHaveText([
 		'1 hour before due',

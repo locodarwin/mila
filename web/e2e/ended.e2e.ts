@@ -197,6 +197,7 @@ test('a session that ended keeps its copy while the server cannot be asked', asy
 test("a proxy's refusal leaves the open app's copy, and it syncs once let through", async ({
 	browser
 }) => {
+	test.slow();
 	const { page, context, workspace } = await withCopy(() => browser.newContext(SIGNED_OUT), 'Pia');
 	// A proxy in front of Mila asks for its own sign-in: every call, the
 	// check of the session included, is refused with its page, not Mila's.
@@ -210,8 +211,9 @@ test("a proxy's refusal leaves the open app's copy, and it syncs once let throug
 			body: '<h1>Sign in to the proxy</h1>'
 		});
 	});
-	// The edit kept goes again, is refused, and the app asks twice.
-	await expect.poll(() => asked, { timeout: 20_000 }).toBeGreaterThanOrEqual(2);
+	// The edit kept goes again, is refused, and the app asks twice. Each wait
+	// is twice the one before, so on a slow computer the second can take a while.
+	await expect.poll(() => asked, { timeout: 50_000 }).toBeGreaterThanOrEqual(2);
 	await expect(page).not.toHaveURL(/\/login/);
 	expect(await copyOf(page, workspace.id)).toMatchObject({ synced: true, outbox: 1, files: true });
 
